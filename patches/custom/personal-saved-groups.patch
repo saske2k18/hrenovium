@@ -1,0 +1,833 @@
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn
+@@ -65,6 +65,15 @@ source_set("impl") {
+     "//ui/webui",
+   ]
+ 
++  if (is_win) {
++    deps += [
++      "//chrome/browser/tab_group_sync:factories",
++      "//chrome/browser/ui/tabs/saved_tab_groups",
++      "//components/saved_tab_groups/public",
++      "//components/tabs:public",
++    ]
++  }
++
+   # Custom theme background images (BrowserThemePack) and the legacy NTP
+   # resource cache are desktop-only. On Android the page is themed purely
+   # through the ColorProvider, exactly like the first-party WebUI NTP.
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
+@@ -27,6 +27,15 @@ struct Theme {
+   most_visited.mojom.MostVisitedTheme most_visited;
+ };
+ 
++// A saved group represented by its stable profile-local identifier.
++struct GroupTile {
++  string id;
++  string title;
++  int32 color;
++  int32 tab_count;
++  bool is_open;
++};
++
+ // Used by the WebUI page to bootstrap bidirectional communication.
+ interface PageHandlerFactory {
+   // The WebUI page's |BrowserProxy| singleton calls this method when the page
+@@ -42,10 +51,16 @@ interface PageHandler {
+ 
+   // Starts a search in this tab using the current default provider.
+   Search(string query) => (bool accepted);
++  GetSavedGroups() => (array<GroupTile> groups);
++  OpenSavedGroup(string id) => (bool accepted);
++  CloseSavedGroup(string id) => (bool accepted);
+ };
+ 
+ // WebUI-side handler for requests from the browser.
+ interface Page {
+   // Sets the current theme.
+   SetTheme(Theme theme);
++
++  // Notifies the page that profile saved tab groups changed.
++  OnSavedGroupsChanged();
+ };
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
+@@ -5,9 +5,11 @@
+ #ifndef CHROME_BROWSER_UI_WEBUI_NEW_TAB_PAGE_THIRD_PARTY_NEW_TAB_PAGE_THIRD_PARTY_HANDLER_H_
+ #define CHROME_BROWSER_UI_WEBUI_NEW_TAB_PAGE_THIRD_PARTY_NEW_TAB_PAGE_THIRD_PARTY_HANDLER_H_
+ 
++#include <memory>
+ #include <string>
+ 
+ #include "base/memory/raw_ptr.h"
++#include "base/scoped_observation.h"
+ #include "build/build_config.h"
+ #include "chrome/browser/themes/theme_service_observer.h"
+ #include "chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom.h"
+@@ -20,7 +22,6 @@
+ #include "ui/native_theme/native_theme_observer.h"
+ 
+ #if BUILDFLAG(IS_ANDROID)
+-#include "base/scoped_observation.h"
+ #include "content/public/browser/web_contents_observer.h"
+ #endif
+ 
+@@ -54,8 +55,18 @@ class NewTabPageThirdPartyHandler
+   // new_tab_page_third_party::mojom::PageHandler:
+   void UpdateTheme() override;
+   void Search(const std::string& query, SearchCallback callback) override;
++  void GetSavedGroups(GetSavedGroupsCallback callback) override;
++  void OpenSavedGroup(const std::string& id,
++                      OpenSavedGroupCallback callback) override;
++  void CloseSavedGroup(const std::string& id,
++                       CloseSavedGroupCallback callback) override;
+ 
+  private:
++#if BUILDFLAG(IS_WIN)
++  class SavedGroupObserver;
++  void NotifySavedGroupsChanged();
++#endif
++
+   // ThemeServiceObserver:
+   void OnThemeChanged() override;
+ 
+@@ -74,6 +85,10 @@ class NewTabPageThirdPartyHandler
+   raw_ptr<Profile> profile_;
+   raw_ptr<content::WebContents> web_contents_;
+ 
++#if BUILDFLAG(IS_WIN)
++  std::unique_ptr<SavedGroupObserver> saved_group_observer_;
++#endif
++
+ #if BUILDFLAG(IS_ANDROID)
+   // TODO(crbug.com/571788628): On Android a light/dark switch is an Activity
+   // theme change. ThemeService only notifies when the color scheme is changed
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+@@ -4,6 +4,9 @@
+ 
+ #include "chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h"
+ 
++#include <utility>
++#include <vector>
++
+ #include "base/containers/span.h"
+ #include "base/feature_list.h"
+ #include "base/strings/string_util.h"
+@@ -30,11 +33,77 @@
+ #include "ui/native_theme/native_theme.h"
+ #include "url/gurl.h"
+ 
++#if BUILDFLAG(IS_WIN)
++#include "base/scoped_observation.h"
++#include "base/uuid.h"
++#include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
++#include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_utils.h"
++#include "components/saved_tab_groups/public/saved_tab_group.h"
++#include "components/saved_tab_groups/public/tab_group_sync_service.h"
++#include "components/tabs/public/tab_interface.h"
++#endif
++
+ #if !BUILDFLAG(IS_ANDROID)
+ #include "chrome/browser/ui/webui/ntp/ntp_resource_cache.h"
+ #include "chrome/browser/ui/webui/util/webui_util_desktop.h"
+ #endif
+ 
++#if BUILDFLAG(IS_WIN)
++class NewTabPageThirdPartyHandler::SavedGroupObserver
++    : public tab_groups::TabGroupSyncService::Observer {
++ public:
++  SavedGroupObserver(tab_groups::TabGroupSyncService* service,
++                     NewTabPageThirdPartyHandler* handler)
++      : handler_(handler) {
++    if (service) {
++      observation_.Observe(service);
++    }
++  }
++
++  SavedGroupObserver(const SavedGroupObserver&) = delete;
++  SavedGroupObserver& operator=(const SavedGroupObserver&) = delete;
++  ~SavedGroupObserver() override = default;
++
++  void OnInitialized() override { handler_->NotifySavedGroupsChanged(); }
++  void OnWillBeDestroyed() override { observation_.Reset(); }
++  void OnTabGroupAdded(const tab_groups::SavedTabGroup& group,
++                       tab_groups::TriggerSource source) override {
++    handler_->NotifySavedGroupsChanged();
++  }
++  void OnTabGroupUpdated(const tab_groups::SavedTabGroup& group,
++                         tab_groups::TriggerSource source) override {
++    handler_->NotifySavedGroupsChanged();
++  }
++  void OnTabGroupRemoved(const tab_groups::LocalTabGroupID& local_id,
++                         tab_groups::TriggerSource source) override {
++    handler_->NotifySavedGroupsChanged();
++  }
++  void OnTabGroupRemoved(const base::Uuid& sync_id,
++                         tab_groups::TriggerSource source) override {
++    handler_->NotifySavedGroupsChanged();
++  }
++  void OnTabGroupMigrated(const tab_groups::SavedTabGroup& new_group,
++                          const base::Uuid& old_sync_id,
++                          tab_groups::TriggerSource source) override {
++    handler_->NotifySavedGroupsChanged();
++  }
++  void OnTabGroupLocalIdChanged(
++      const base::Uuid& sync_id,
++      const std::optional<tab_groups::LocalTabGroupID>& local_id) override {
++    handler_->NotifySavedGroupsChanged();
++  }
++  void OnTabGroupsReordered(tab_groups::TriggerSource source) override {
++    handler_->NotifySavedGroupsChanged();
++  }
++
++ private:
++  raw_ptr<NewTabPageThirdPartyHandler> handler_;
++  base::ScopedObservation<tab_groups::TabGroupSyncService,
++                          tab_groups::TabGroupSyncService::Observer>
++      observation_{this};
++};
++#endif  // BUILDFLAG(IS_WIN)
++
+ NewTabPageThirdPartyHandler::NewTabPageThirdPartyHandler(
+     mojo::PendingReceiver<new_tab_page_third_party::mojom::PageHandler>
+         pending_page_handler,
+@@ -47,6 +116,12 @@ NewTabPageThirdPartyHandler::NewTabPageThirdPartyHandler(
+       receiver_{this, std::move(pending_page_handler)} {
+   // Listen for theme installation.
+   ThemeServiceFactory::GetForProfile(profile_)->AddObserver(this);
++#if BUILDFLAG(IS_WIN)
++  if (profile_ && profile_->IsRegularProfile()) {
++    saved_group_observer_ = std::make_unique<SavedGroupObserver>(
++        tab_groups::TabGroupSyncServiceFactory::GetForProfile(profile_), this);
++  }
++#endif
+ #if BUILDFLAG(IS_ANDROID)
+   native_theme_observation_.Observe(ui::NativeTheme::GetInstanceForNativeUi());
+   Observe(web_contents);
+@@ -54,6 +129,9 @@ NewTabPageThirdPartyHandler::NewTabPageThirdPartyHandler(
+ }
+ 
+ NewTabPageThirdPartyHandler::~NewTabPageThirdPartyHandler() {
++#if BUILDFLAG(IS_WIN)
++  saved_group_observer_.reset();
++#endif
+   ThemeServiceFactory::GetForProfile(profile_)->RemoveObserver(this);
+ }
+ 
+@@ -96,6 +174,86 @@ void NewTabPageThirdPartyHandler::Search(const std::string& query,
+   web_contents_->GetController().LoadURLWithParams(params);
+ }
+ 
++void NewTabPageThirdPartyHandler::GetSavedGroups(
++    GetSavedGroupsCallback callback) {
++  std::vector<new_tab_page_third_party::mojom::GroupTilePtr> tiles;
++#if BUILDFLAG(IS_WIN)
++  if (profile_ && profile_->IsRegularProfile()) {
++    if (auto* service =
++            tab_groups::TabGroupSyncServiceFactory::GetForProfile(profile_)) {
++      for (const auto& group : service->GetAllGroups()) {
++        if (!group.saved_tabs().empty()) {
++          tiles.push_back(new_tab_page_third_party::mojom::GroupTile::New(
++              group.saved_guid().AsLowercaseString(),
++              base::UTF16ToUTF8(group.title()), static_cast<int>(group.color()),
++              static_cast<int32_t>(group.saved_tabs().size()),
++              group.local_group_id().has_value()));
++        }
++      }
++    }
++  }
++#endif
++  std::move(callback).Run(std::move(tiles));
++}
++
++void NewTabPageThirdPartyHandler::OpenSavedGroup(
++    const std::string& id,
++    OpenSavedGroupCallback callback) {
++#if BUILDFLAG(IS_WIN)
++  const auto uuid = base::Uuid::ParseLowercase(id);
++  auto* service =
++      profile_ && profile_->IsRegularProfile()
++          ? tab_groups::TabGroupSyncServiceFactory::GetForProfile(profile_)
++          : nullptr;
++  auto* tab = tabs::TabInterface::MaybeGetFromContents(web_contents_);
++  if (uuid.is_valid() && service && tab && tab->GetBrowserWindowInterface()) {
++    const auto group = service->GetGroup(uuid);
++    if (group && !group->saved_tabs().empty()) {
++      const auto opened = tab_groups::SavedTabGroupUtils::OpenSavedTabGroup(
++          tab->GetBrowserWindowInterface(), uuid,
++          tab_groups::OpeningSource::kOpenedFromRevisitUi, service);
++      std::move(callback).Run(opened.has_value());
++      return;
++    }
++  }
++#endif
++  std::move(callback).Run(false);
++}
++
++#if BUILDFLAG(IS_WIN)
++void NewTabPageThirdPartyHandler::CloseSavedGroup(
++    const std::string& id,
++    CloseSavedGroupCallback callback) {
++  const auto uuid = base::Uuid::ParseLowercase(id);
++  auto* service =
++      profile_ && profile_->IsRegularProfile()
++          ? tab_groups::TabGroupSyncServiceFactory::GetForProfile(profile_)
++          : nullptr;
++  if (uuid.is_valid() && service) {
++    const auto group = service->GetGroup(uuid);
++    if (group && group->local_group_id().has_value()) {
++      tab_groups::SavedTabGroupUtils::RemoveGroupFromTabstrip(
++          nullptr, group->local_group_id().value());
++      std::move(callback).Run(true);
++      return;
++    }
++  }
++  std::move(callback).Run(false);
++}
++
++void NewTabPageThirdPartyHandler::NotifySavedGroupsChanged() {
++  if (page_.is_bound()) {
++    page_->OnSavedGroupsChanged();
++  }
++}
++#else
++void NewTabPageThirdPartyHandler::CloseSavedGroup(
++    const std::string& id,
++    CloseSavedGroupCallback callback) {
++  std::move(callback).Run(false);
++}
++#endif
++
+ void NewTabPageThirdPartyHandler::OnThemeChanged() {
+   NotifyAboutTheme();
+ }
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
+@@ -19,12 +19,20 @@
+     </form>
+     <p id="search-status" role="status"></p>
+     <section aria-labelledby="shortcuts-title">
+-      <h1 id="shortcuts-title">Ярлыки</h1>
++      <div id="grid-heading">
++        <h1 id="shortcuts-title">Ярлыки</h1>
++        <label><input id="show-groups" type="checkbox" checked>
++          Показывать группы</label>
++      </div>
+       <p id="grid-status" role="status"></p>
+       <ol id="grid"></ol>
+     </section>
+   </main>
+   <dialog id="pin-dialog" aria-labelledby="pin-title">
++    <div id="pin-type" role="group" aria-label="Тип ярлыка">
++      <button id="pin-site-mode" type="button" aria-pressed="true">Сайт</button>
++      <button id="pin-group-mode" type="button" aria-pressed="false">Группа</button>
++    </div>
+     <form id="pin-form">
+       <h2 id="pin-title">Добавить сайт</h2>
+       <label for="pin-url">Адрес</label>
+@@ -37,6 +45,16 @@
+         <button type="submit">Добавить</button>
+       </div>
+     </form>
++    <form id="pin-group-form" hidden>
++      <h2 id="pin-group-title">Закрепить группу</h2>
++      <label for="pin-group">Сохранённая группа</label>
++      <select id="pin-group" required></select>
++      <p id="pin-group-status" role="status"></p>
++      <div class="dialog-actions">
++        <button id="pin-group-cancel" type="button">Отмена</button>
++        <button id="pin-group-submit" type="submit">Закрепить</button>
++      </div>
++    </form>
+   </dialog>
+ </body>
+ </html>
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+@@ -87,6 +87,65 @@ h2 { margin: 0 0 16px;
+  font-size: 20px;
+  font-weight: 600; }
+ 
++#grid-heading {
++  display: flex;
++  flex-wrap: wrap;
++  align-items: baseline;
++  justify-content: space-between;
++  gap: 4px 16px;
++}
++
++#show-groups {
++  accent-color: var(--accent);
++}
++
++.slot.reserved {
++  border-style: dashed;
++  background: transparent;
++}
++
++.slot.group-slot {
++  border-color: color-mix(in srgb, var(--group-color, var(--accent)) 55%, var(--line));
++}
++
++.slot > .group-link {
++  cursor: grab;
++}
++
++.group-link:active {
++  cursor: grabbing;
++}
++
++.site-mark.group-mark {
++  border-inline-start: 5px solid var(--group-color, var(--accent));
++  box-shadow: 0 0 0 1px color-mix(in srgb, var(--group-color, var(--accent)) 35%, transparent);
++}
++
++#pin-type {
++  display: flex;
++  gap: 8px;
++  margin-block-end: 14px;
++}
++
++#pin-type button,
++#pin-group {
++  border: 1px solid var(--line);
++  border-radius: 8px;
++  background: var(--background);
++  padding: 6px 10px;
++  color: inherit;
++  font: inherit;
++}
++
++#pin-type button[aria-pressed='true'] {
++  border-color: var(--accent);
++  color: var(--accent);
++}
++
++#pin-group {
++  width: 100%;
++}
++
+ [role='status'] { margin: 6px 0;
+  color: var(--muted); }
+ 
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+@@ -2,14 +2,26 @@
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
+ 
++import type {GroupTile} from './new_tab_page_third_party.mojom-webui.js';
+ import {browserProxyFactory} from './new_tab_page_third_party.mojom-webui.js';
+ 
+-interface Shortcut {
++interface SiteShortcut {
+   name: string;
+   url: string;
+ }
+ 
++interface GroupShortcut {
++  groupId: string;
++}
++
++type Shortcut = SiteShortcut|GroupShortcut;
++
+ const storageKey = 'personal-new-tab.shortcuts.v1';
++const groupVisibilityKey = 'personal-new-tab.show-groups';
++const groupColors = [
++  '#79838d', '#4285f4', '#ea4335', '#f9ab00', '#34a853',
++  '#d01884', '#a142f4', '#24a8a8', '#fa7b17',
++];
+ const cellCount = 12;
+ const grid = document.querySelector<HTMLOListElement>('#grid')!;
+ const gridStatus = document.querySelector<HTMLParagraphElement>('#grid-status')!;
+@@ -19,12 +31,50 @@ const pinUrl = document.querySelector<HTMLInputElement>('#pin-url')!;
+ const pinName = document.querySelector<HTMLInputElement>('#pin-name')!;
+ const query = document.querySelector<HTMLInputElement>('#query')!;
+ const searchStatus = document.querySelector<HTMLParagraphElement>('#search-status')!;
+-const {handler} = browserProxyFactory.getInstance();
++const showGroups = document.querySelector<HTMLInputElement>('#show-groups')!;
++const groupForm = document.querySelector<HTMLFormElement>('#pin-group-form')!;
++const groupSelect = document.querySelector<HTMLSelectElement>('#pin-group')!;
++const groupStatus = document.querySelector<HTMLElement>('#pin-group-status')!;
++const groupSubmit =
++    document.querySelector<HTMLButtonElement>('#pin-group-submit')!;
++const siteMode = document.querySelector<HTMLButtonElement>('#pin-site-mode')!;
++const groupMode = document.querySelector<HTMLButtonElement>('#pin-group-mode')!;
++const {callbackRouter, handler} = browserProxyFactory.getInstance();
++
++let groups = new Map<string, GroupTile>();
++let groupRequest = 0;
++showGroups.checked = localStorage.getItem(groupVisibilityKey) !== 'false';
+ 
+ let addingTo: number|null = null;
+ let movingFrom: number|null = null;
+ let draggingFrom: number|null = null;
+-let draggedUrl: string|null = null;
++let draggedKey: string|null = null;
++
++function groupColor(color?: number): string {
++  return groupColors[color ?? 0] ?? groupColors[0]!;
++}
++
++function formatTabCount(count: number): string {
++  const mod100 = count % 100;
++  const mod10 = count % 10;
++  const noun = (mod100 >= 11 && mod100 <= 14) ? 'вкладок' :
++      mod10 === 1 ? 'вкладка' :
++      (mod10 >= 2 && mod10 <= 4) ? 'вкладки' : 'вкладок';
++  return `${count} ${noun}`;
++}
++
++function groupOptionLabel(group: GroupTile): string {
++  const title = group.title || 'Группа без названия';
++  return `${title} (${formatTabCount(group.tabCount)})`;
++}
++
++function groupTileTooltip(title: string, group?: GroupTile): string {
++  if (!group) {
++    return `${title} (недоступна)`;
++  }
++  const state = group.isOpen ? 'открыта' : 'сохранена';
++  return `${title} (${formatTabCount(group.tabCount)}, ${state})`;
++}
+ 
+ function parseAddress(value: string): URL|null {
+   const address = value.trim();
+@@ -53,6 +103,11 @@ function readGrid(): Array<Shortcut|null> {
+   }
+   return Array.from({length: cellCount}, (_, index) => {
+     const item: unknown = Array.isArray(cells) ? cells[index] : null;
++    if (item && typeof item === 'object' && 'groupId' in item &&
++        typeof item.groupId === 'string' &&
++        /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(item.groupId)) {
++      return {groupId: item.groupId};
++    }
+     if (!item || typeof item !== 'object' || !('name' in item) ||
+         !('url' in item) || typeof item.name !== 'string' ||
+         typeof item.url !== 'string') {
+@@ -77,10 +132,22 @@ function commitGrid(cells: Array<Shortcut|null>, focusIndex: number): boolean {
+   return true;
+ }
+ 
+-function moveShortcut(from: number, to: number, expectedUrl?: string) {
++function shortcutKey(shortcut: Shortcut): string {
++  return 'groupId' in shortcut ? shortcut.groupId : shortcut.url;
++}
++
++function moveShortcut(from: number, to: number, expectedKey?: string) {
+   const cells = readGrid();
+   const source = cells[from];
+-  if (from === to || !source || (expectedUrl && expectedUrl !== source.url)) {
++  const target = cells[to];
++  if (target && 'groupId' in target && !showGroups.checked) {
++    movingFrom = null;
++    gridStatus.textContent = '';
++    renderGrid();
++    grid.children[from]?.querySelector<HTMLElement>('a, button')?.focus();
++    return;
++  }
++  if (from === to || !source || (expectedKey && expectedKey !== shortcutKey(source))) {
+     movingFrom = null;
+     gridStatus.textContent = '';
+     renderGrid();
+@@ -110,6 +177,12 @@ function renderGrid() {
+     slot.dataset['cell'] = String(index);
+     grid.append(slot);
+ 
++    if (shortcut && 'groupId' in shortcut && !showGroups.checked) {
++      slot.classList.add('reserved');
++      slot.setAttribute('aria-label', 'Зарезервированная ячейка ' + (index + 1));
++      continue;
++    }
++
+     if (!shortcut) {
+       const add = button('+', 'Добавить ярлык, ячейка ' + (index + 1));
+       add.className = 'add';
+@@ -121,29 +194,59 @@ function renderGrid() {
+         addingTo = index;
+         pinForm.reset();
+         pinUrl.setCustomValidity('');
++        selectPinMode(false);
+         pinDialog.showModal();
++        pinUrl.focus();
+       });
+       slot.append(add);
+       continue;
+     }
+ 
+-    const link = document.createElement('a');
+-    link.href = shortcut.url;
+-    link.title = shortcut.url;
++    let link: HTMLElement;
++    let title: string;
++    let group: GroupTile|undefined;
++    if ('groupId' in shortcut) {
++      group = groups.get(shortcut.groupId);
++      title = group ? group.title || 'Группа без названия' : 'Сохранённая группа';
++      const groupButton = button('', title);
++      groupButton.className = 'group-link';
++      groupButton.title = groupTileTooltip(title, group);
++      slot.classList.add('group-slot');
++      slot.style.setProperty('--group-color', groupColor(group?.color));
++      link = groupButton;
++    } else {
++      const anchor = document.createElement('a');
++      anchor.href = shortcut.url;
++      anchor.title = shortcut.url;
++      title = shortcut.name;
++      link = anchor;
++    }
+     link.draggable = true;
+     const mark = document.createElement('span');
+     mark.className = 'site-mark';
+     mark.setAttribute('aria-hidden', 'true');
+-    mark.textContent = Array.from(shortcut.name)[0]?.toLocaleUpperCase() || '•';
++    if ('groupId' in shortcut) {
++      mark.classList.add('group-mark');
++      mark.style.setProperty('--group-color', groupColor(group?.color));
++    }
++    mark.textContent = Array.from(title)[0]?.toLocaleUpperCase() || '•';
+     const name = document.createElement('span');
+     name.className = 'site-name';
+-    name.textContent = shortcut.name;
++    name.textContent = title;
+     link.append(mark, name);
+     link.addEventListener('click', event => {
+       if (movingFrom !== null && !event.ctrlKey && !event.metaKey &&
+           !event.shiftKey && !event.altKey) {
+         event.preventDefault();
+         moveShortcut(movingFrom, index);
++      } else if ('groupId' in shortcut) {
++        void handler.openSavedGroup(shortcut.groupId).then(({accepted}) => {
++          if (!accepted) {
++            gridStatus.textContent = 'Эта группа недоступна.';
++          }
++        }).catch(() => {
++          gridStatus.textContent = 'Не удалось открыть группу.';
++        });
+       }
+     });
+     link.addEventListener('dragstart', event => {
+@@ -151,7 +254,7 @@ function renderGrid() {
+         return;
+       }
+       draggingFrom = index;
+-      draggedUrl = shortcut.url;
++      draggedKey = shortcutKey(shortcut);
+       event.dataTransfer.effectAllowed = 'move';
+       event.dataTransfer.setData('application/x-personal-shortcut', String(index));
+     });
+@@ -159,17 +262,35 @@ function renderGrid() {
+ 
+     const actions = document.createElement('div');
+     actions.className = 'tile-actions';
+-    const move = button('↔', 'Переместить «' + shortcut.name + '»');
++    if ('groupId' in shortcut) {
++      const closeGroup = button('−', 'Закрыть группу «' + title + '»');
++      closeGroup.className = 'close-group';
++      closeGroup.hidden = !group?.isOpen;
++      closeGroup.addEventListener('click', () => {
++        void handler.closeSavedGroup(shortcut.groupId).then(({accepted}) => {
++          if (!accepted) {
++            gridStatus.textContent = 'Группа уже закрыта.';
++          }
++        }).catch(() => {
++          gridStatus.textContent = 'Не удалось закрыть группу.';
++        });
++      });
++      actions.append(closeGroup);
++    }
++    const move = button('↔', 'Переместить «' + title + '»');
++    move.className = 'move-tile';
+     move.addEventListener('click', () => {
+       movingFrom = index;
+       gridStatus.textContent = 'Выберите ячейку назначения. Esc — отмена.';
+       grid.querySelector('.move-source')?.classList.remove('move-source');
+       slot.classList.add('move-source');
+     });
+-    const remove = button('×', 'Удалить «' + shortcut.name + '»');
++    const remove = button('×', 'Удалить «' + title + '»');
++    remove.className = 'remove-tile';
+     remove.addEventListener('click', () => {
+       const current = readGrid();
+-      if (current[index]?.url === shortcut.url) {
++      const currentShortcut = current[index];
++      if (currentShortcut && shortcutKey(currentShortcut) === shortcutKey(shortcut)) {
+         current[index] = null;
+         commitGrid(current, index);
+       }
+@@ -186,13 +307,14 @@ function dropCell(event: DragEvent): HTMLElement|null {
+ 
+ function clearDrag() {
+   draggingFrom = null;
+-  draggedUrl = null;
++  draggedKey = null;
+   grid.querySelector('.drop-target')?.classList.remove('drop-target');
+ }
+ 
+ grid.addEventListener('dragover', event => {
+   const slot = dropCell(event);
+-  if (draggingFrom === null || !slot || !event.dataTransfer) {
++  if (draggingFrom === null || !slot || slot.classList.contains('reserved') ||
++      !event.dataTransfer) {
+     return;
+   }
+   event.preventDefault();
+@@ -213,17 +335,132 @@ grid.addEventListener('dragleave', event => {
+ 
+ grid.addEventListener('drop', event => {
+   const slot = dropCell(event);
+-  if (draggingFrom === null || !draggedUrl || !slot) {
++  if (draggingFrom === null || !draggedKey || !slot ||
++      slot.classList.contains('reserved')) {
+     return;
+   }
+   event.preventDefault();
+   const from = draggingFrom;
+-  const url = draggedUrl;
++  const key = draggedKey;
+   clearDrag();
+-  moveShortcut(from, Number(slot.dataset['cell']), url);
++  moveShortcut(from, Number(slot.dataset['cell']), key);
+ });
+ document.addEventListener('dragend', clearDrag);
+ 
++async function refreshGroups(updatePicker = false) {
++  const request = ++groupRequest;
++  try {
++    const response = await handler.getSavedGroups();
++    if (request !== groupRequest) {
++      return;
++    }
++    groups = new Map(response.groups.map(group => [group.id, group]));
++    // Keep the focused tile and drag source stable if the data did not change.
++    for (const slot of grid.querySelectorAll<HTMLElement>('.slot')) {
++      const tile = slot.querySelector<HTMLButtonElement>('.group-link');
++      if (!tile) {
++        continue;
++      }
++      const cell = readGrid()[Number(slot.dataset['cell'])];
++      if (!cell || !('groupId' in cell)) {
++        continue;
++      }
++      const group = groups.get(cell.groupId);
++      const title = group ? group.title || 'Группа без названия' :
++                            'Сохранённая группа';
++      const color = groupColor(group?.color);
++      slot.style.setProperty('--group-color', color);
++      tile.title = groupTileTooltip(title, group);
++      const closeBtn = slot.querySelector<HTMLButtonElement>('.close-group');
++      if (closeBtn) {
++        closeBtn.hidden = !group?.isOpen;
++        closeBtn.setAttribute('aria-label', 'Закрыть группу «' + title + '»');
++      }
++      const name = tile.querySelector<HTMLElement>('.site-name')!;
++      if (name.textContent !== title) {
++        name.textContent = title;
++        tile.setAttribute('aria-label', title);
++        slot.querySelector<HTMLButtonElement>('.move-tile')!
++            .setAttribute('aria-label', 'Переместить «' + title + '»');
++        slot.querySelector<HTMLButtonElement>('.remove-tile')!
++            .setAttribute('aria-label', 'Удалить «' + title + '»');
++      }
++      const mark = tile.querySelector<HTMLElement>('.group-mark')!;
++      mark.textContent = Array.from(title)[0]?.toLocaleUpperCase() || '•';
++      mark.style.setProperty('--group-color', color);
++    }
++    if (updatePicker && pinDialog.open && !groupForm.hidden) {
++      const selected = groupSelect.value;
++      groupSelect.replaceChildren(...Array.from(groups.values(), group =>
++          new Option(groupOptionLabel(group), group.id)));
++      if (groups.has(selected)) {
++        groupSelect.value = selected;
++      }
++      groupSubmit.disabled = !groups.size;
++      groupStatus.textContent = groups.size ? '' : 'Сохранённых групп пока нет.';
++    }
++  } catch {
++    if (updatePicker && request === groupRequest) {
++      groupStatus.textContent = 'Не удалось загрузить группы.';
++    }
++  }
++}
++
++function selectPinMode(group: boolean) {
++  pinForm.hidden = group;
++  groupForm.hidden = !group;
++  siteMode.setAttribute('aria-pressed', String(!group));
++  groupMode.setAttribute('aria-pressed', String(group));
++  pinDialog.setAttribute('aria-labelledby', group ? 'pin-group-title' : 'pin-title');
++  if (group) {
++    groupSelect.replaceChildren();
++    groupSubmit.disabled = true;
++    groupStatus.textContent = 'Загрузка групп…';
++    void refreshGroups(true);
++  }
++}
++
++siteMode.addEventListener('click', () => {
++  selectPinMode(false);
++  pinUrl.focus();
++});
++groupMode.addEventListener('click', () => selectPinMode(true));
++document.querySelector('#pin-group-cancel')!.addEventListener('click', () => {
++  pinDialog.close();
++});
++groupForm.addEventListener('submit', event => {
++  event.preventDefault();
++  const index = addingTo;
++  const id = groupSelect.value;
++  const cells = readGrid();
++  if (index === null || cells[index] || !groups.has(id)) {
++    groupStatus.textContent = 'Группа или ячейка уже недоступна.';
++    return;
++  }
++  cells[index] = {groupId: id};
++  if (commitGrid(cells, index)) {
++    pinDialog.close();
++    grid.children[index]?.querySelector<HTMLElement>('button')?.focus();
++  }
++});
++showGroups.addEventListener('change', () => {
++  try {
++    localStorage.setItem(groupVisibilityKey, String(showGroups.checked));
++  } catch {
++    showGroups.checked = !showGroups.checked;
++    gridStatus.textContent = 'Не удалось сохранить видимость групп.';
++    return;
++  }
++  movingFrom = null;
++  gridStatus.textContent = '';
++  renderGrid();
++});
++window.addEventListener('focus', () => {
++  if (!pinDialog.open) {
++    void refreshGroups();
++  }
++});
++
+ pinUrl.addEventListener('input', () => pinUrl.setCustomValidity(''));
+ document.querySelector('#pin-cancel')!.addEventListener('click', () => {
+   pinDialog.close();
+@@ -263,7 +500,9 @@ document.addEventListener('keydown', event => {
+   }
+ });
+ window.addEventListener('storage', event => {
+-  if (event.key === storageKey || event.key === null) {
++  if (event.key === storageKey || event.key === groupVisibilityKey ||
++      event.key === null) {
++    showGroups.checked = localStorage.getItem(groupVisibilityKey) !== 'false';
+     movingFrom = null;
+     gridStatus.textContent = '';
+     renderGrid();
+@@ -286,4 +525,8 @@ document.querySelector('#search')!.addEventListener('submit', async event => {
+     searchStatus.textContent = 'Поиск недоступен. Обновите вкладку и повторите.';
+   }
+ });
++callbackRouter.onSavedGroupsChanged.addListener(() => {
++  void refreshGroups(true);
++});
+ renderGrid();
++void refreshGroups();

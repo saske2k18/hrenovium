@@ -1,0 +1,1196 @@
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+index 7e48ba3..9a067c3 100644
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+@@ -50,16 +50,35 @@
+ 
+ body { margin: 0; }
+ 
++#wallpaper-backdrop {
++  position: fixed;
++  inset: -24px;
++  z-index: -1;
++  background-color: #3a3552;
++  background-image: var(--wallpaper-gradient), var(--wallpaper-url, url('dusk.webp'));
++  background-size: cover;
++  background-position: center;
++  filter: blur(calc(var(--wallpaper-blur-px, 0) * 1px)) brightness(var(--wallpaper-brightness, 1));
++  transition: filter .25s ease;
++}
++
+ main {
+   min-height: 100dvh;
+   padding: clamp(12px, 2.5vmin, 32px);
+   display: flex;
+   flex-direction: column;
+-  background-color: #494360;
+-  background-image: var(--wallpaper-gradient), url('dusk.webp');
+-  background-size: cover;
+-  background-position: center;
+-  padding-block-start: clamp(30px, 10vh, 104px);
++  background: transparent;
++  padding-block-start: clamp(24px, 8vh, 88px);
++}
++
++#ntp-clock {
++  align-self: center;
++  margin-bottom: 14px;
++  font-size: clamp(38px, 6vw, 60px);
++  font-weight: 300;
++  letter-spacing: -0.02em;
++  color: rgba(255, 255, 255, 0.94);
++  text-shadow: 0 6px 24px rgba(10, 10, 22, 0.45);
+ }
+ 
+ main section {
+@@ -70,6 +89,28 @@ main section {
+   margin-inline: auto;
+ }
+ 
++main section:has(#overview-columns:not([hidden]), #grid.compact-grid) {
++  width: min(860px, 100%);
++}
++
++@media (max-width: 600px) {
++  main {
++    padding-block-start: 14px;
++  }
++
++  .collections {
++    gap: 2px;
++    padding: 3px;
++  }
++
++  .collections button {
++    flex: 1 1 auto;
++    min-height: 26px;
++    padding: 2px 7px;
++    font-size: 11px;
++  }
++}
++
+ button,
+  input { font: inherit;
+  color: inherit; }
+@@ -281,20 +322,248 @@ h2 { margin: 0 0 16px;
+ }
+ 
+ .site-mark {
+-  width: 28px;
++  width: 40px;
++  height: 40px;
+   aspect-ratio: 1;
+   display: grid;
+   place-items: center;
+-  border-radius: 28%;
+-  color: white;
+-  background: linear-gradient(146deg, oklch(68% .14 var(--hue, 265)),
+-      oklch(39% .18 var(--hue, 265)));
+-  border: 1px solid #ffffff70;
+-  box-shadow: inset 0 2px 3px #fff6, 0 5px 14px #20132f4d;
+-  font-size: clamp(22px, 3.3vmin, 36px);
++  border-radius: 12px;
++  color: var(--ink);
++  background: light-dark(rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.14));
++  backdrop-filter: blur(12px);
++  border: 1px solid rgba(255, 255, 255, 0.36);
++  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 4px 12px rgba(15, 12, 28, 0.2);
++  font-size: 18px;
+   font-weight: 600;
+-  height: 28px;
++}
++
++.group-slot .site-mark.group-mark {
++  color: #fff;
++  background: linear-gradient(145deg, color-mix(in oklab, var(--group-color, #6f7cff) 85%, #fff),
++      var(--group-color, #6f7cff));
++}
++
++.site-icon {
++  width: 24px;
++  height: 24px;
++  border-radius: 6px;
+   object-fit: contain;
++  display: block;
++}
++
++#grid.compact-grid {
++  grid-template-columns: repeat(6, minmax(0, 1fr));
++  grid-auto-rows: minmax(82px, auto);
++  grid-template-rows: none;
++  gap: 10px;
++}
++
++#grid.compact-grid .site-mark {
++  width: 34px;
++  height: 34px;
++  border-radius: 10px;
++}
++
++.slot[data-tile-size='2x1'] {
++  grid-column: span 2;
++}
++
++.slot[data-tile-size='2x2'] {
++  grid-column: span 2;
++  grid-row: span 2;
++}
++
++.slot[data-tile-size='2x2'] .site-mark {
++  width: 52px;
++  height: 52px;
++  border-radius: 16px;
++}
++
++.slot[data-tile-size='2x2'] .site-icon {
++  width: 32px;
++  height: 32px;
++}
++
++.heading-controls {
++  display: flex;
++  flex-wrap: wrap;
++  align-items: center;
++  gap: 8px;
++}
++
++#grid-density,
++#customize-tiles-btn {
++  padding: 5px 11px;
++  border-radius: 999px;
++  border: 1px solid rgba(255, 255, 255, 0.28);
++  background: rgba(255, 255, 255, 0.14);
++  backdrop-filter: blur(14px);
++  color: inherit;
++  font-size: 12px;
++}
++
++#grid-density[aria-pressed='true'],
++#customize-tiles-btn[aria-pressed='true'] {
++  border-color: var(--accent);
++  background: color-mix(in srgb, var(--accent) 26%, transparent);
++}
++
++.tile-size-bar {
++  position: absolute;
++  left: 6px;
++  bottom: 6px;
++  display: flex;
++  gap: 4px;
++  z-index: 3;
++}
++
++.tile-size-bar button {
++  font-size: 10px;
++  padding: 2px 5px;
++  border-radius: 6px;
++  border: 1px solid rgba(255,255,255,0.3);
++  background: rgba(24, 22, 38, 0.78);
++  color: #fff;
++}
++
++.tile-size-bar button[aria-pressed='true'] {
++  background: var(--accent);
++  color: #161426;
++  font-weight: 700;
++}
++
++#overview-columns {
++  display: grid;
++  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
++  gap: 12px;
++}
++
++.overview-col {
++  background: light-dark(rgba(255,255,255,0.72), rgba(32, 30, 50, 0.72));
++  backdrop-filter: blur(20px);
++  border: 1px solid rgba(255,255,255,0.24);
++  border-radius: 16px;
++  padding: 12px;
++}
++
++.overview-col h3 {
++  margin: 0 0 8px;
++  font-size: 13px;
++  display: flex;
++  justify-content: space-between;
++  align-items: center;
++}
++
++.overview-col ul {
++  list-style: none;
++  padding: 0;
++  margin: 0;
++  display: flex;
++  flex-direction: column;
++  gap: 4px;
++}
++
++.overview-col a {
++  display: flex;
++  align-items: center;
++  gap: 8px;
++  padding: 5px 6px;
++  border-radius: 10px;
++  text-decoration: none;
++  color: inherit;
++  font-size: 12.5px;
++}
++
++.overview-col a:hover {
++  background: rgba(255,255,255,0.14);
++}
++
++.overview-col a img {
++  width: 16px;
++  height: 16px;
++  border-radius: 4px;
++  flex-shrink: 0;
++}
++
++#collection-more-wrap {
++  display: flex;
++  justify-content: center;
++  margin-top: 14px;
++}
++
++#collection-more-btn {
++  padding: 8px 18px;
++  border-radius: 999px;
++  border: 1px solid rgba(255,255,255,0.3);
++  background: rgba(255,255,255,0.18);
++  backdrop-filter: blur(12px);
++}
++
++dialog#welcome {
++  max-width: 560px;
++  width: calc(100% - 32px);
++  border-radius: 22px;
++  border: 1px solid rgba(255,255,255,0.28);
++  background: rgba(30, 28, 46, 0.92);
++  backdrop-filter: blur(26px);
++  color: #f4f2ff;
++  padding: 22px;
++}
++
++.welcome-section {
++  margin: 12px 0;
++  padding: 12px;
++  border-radius: 14px;
++  background: rgba(255,255,255,0.06);
++  border: 1px solid rgba(255,255,255,0.14);
++}
++
++.welcome-field {
++  display: flex;
++  flex-direction: column;
++  gap: 6px;
++  font-size: 13px;
++}
++
++.welcome-field select {
++  padding: 7px 10px;
++  border-radius: 10px;
++  border: 1px solid rgba(255,255,255,0.2);
++  background: rgba(18, 17, 30, 0.85);
++  color: #f4f2ff;
++}
++
++.welcome-checks {
++  display: flex;
++  flex-wrap: wrap;
++  gap: 10px;
++  margin: 10px 0;
++  font-size: 12.5px;
++}
++
++.welcome-actions {
++  display: flex;
++  flex-wrap: wrap;
++  gap: 8px;
++  align-items: center;
++}
++
++.welcome-actions button,
++.welcome-link-btn {
++  padding: 8px 14px;
++  border-radius: 10px;
++  border: 1px solid rgba(255,255,255,0.22);
++  background: rgba(255,255,255,0.12);
++  color: #f4f2ff;
++  text-decoration: none;
++  font-size: 13px;
++}
++
++.welcome-actions .primary-btn {
++  background: #8fd6bd;
++  color: #16231e;
++  border-color: transparent;
++  font-weight: 600;
+ }
+ 
+ .site-name {
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
+index 1a1253e..df0e4d7 100644
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
+@@ -8,7 +8,9 @@
+   <script type="module" src="personal_new_tab.js"></script>
+ </head>
+ <body>
++  <div id="wallpaper-backdrop" aria-hidden="true"></div>
+   <main>
++    <div id="ntp-clock" hidden>00:00</div>
+     <form id="search" role="search">
+       <button type="submit" aria-label="Искать" title="Искать">
+         <span class="magnifier" aria-hidden="true"></span>
+@@ -21,30 +23,64 @@
+     <section aria-labelledby="shortcuts-title">
+       <nav class="collections" aria-label="Коллекции новой вкладки">
+         <button type="button" data-collection="pinned" aria-pressed="true">Закреплённое</button>
++        <button type="button" data-collection="overview" aria-pressed="false">Обзор</button>
+         <button type="button" data-collection="bookmarks" aria-pressed="false">Закладки</button>
+         <button type="button" data-collection="recent" aria-pressed="false">Недавнее</button>
+-        <button type="button" data-collection="frequent" aria-pressed="false">Часто посещаемые</button>
++        <button type="button" data-collection="frequent" aria-pressed="false">Частое</button>
++        <button type="button" data-collection="imported" aria-pressed="false">Импорт</button>
++        <button type="button" data-collection="groups" aria-pressed="false">Группы</button>
++        <button type="button" data-collection="downloads" aria-pressed="false">Загрузки</button>
++        <button type="button" data-collection="reading" aria-pressed="false">Чтение</button>
+       </nav>
+       <div id="grid-heading">
+         <h1 id="shortcuts-title">Мои сайты</h1>
+-        <button id="show-groups" type="button" role="switch" aria-checked="true">Показывать группы</button>
+-        <a id="personal-settings-link" href="chrome://personal-settings">Личные настройки</a>
++        <div class="heading-controls">
++          <button id="grid-density" type="button" aria-pressed="false" title="Переключить плотность сетки">Сетка 4×3</button>
++          <button id="customize-tiles-btn" type="button" aria-pressed="false" title="Изменить размер плиток (1×1, 2×1, 2×2)">Настроить плитки</button>
++          <button id="show-groups" type="button" role="switch" aria-checked="true">Показывать группы</button>
++          <a id="personal-settings-link" href="chrome://personal-settings">Личные настройки</a>
++        </div>
+       </div>
+       <p id="grid-status" role="status"></p>
+       <ol id="grid"></ol>
++      <div id="overview-columns" hidden></div>
+       <p id="collection-status" role="status"></p>
+       <ol id="collection-list" hidden></ol>
++      <div id="collection-more-wrap" hidden>
++        <button id="collection-more-btn" type="button">Показать ещё</button>
++      </div>
+     </section>
+   </main>
+   <dialog id="welcome" aria-labelledby="welcome-title">
+     <h2 id="welcome-title">Добро пожаловать в HrenOvium</h2>
+-    <p>Перенесите свои закладки и пароли или выберите HrenOvium основным браузером.</p>
+-    <div class="welcome-links">
+-      <a href="chrome://personal-settings/#import-title">Перенести данные</a>
+-      <a href="chrome://settings/defaultBrowser">Сделать браузером по умолчанию</a>
++    <p class="welcome-sub">Перенесите закладки, частые сайты и историю из других браузеров, загрузите пароли из CSV или сделайте HrenOvium браузером по умолчанию.</p>
++    <div class="welcome-section">
++      <label class="welcome-field">
++        <span>Найденный профиль браузера</span>
++        <select id="welcome-profile-select"></select>
++      </label>
++      <div class="welcome-checks">
++        <label><input id="w-opt-bookmarks" type="checkbox" checked> Закладки</label>
++        <label><input id="w-opt-tiles" type="checkbox" checked> Плитки на главную</label>
++        <label><input id="w-opt-history" type="checkbox" checked> История</label>
++        <label><input id="w-opt-top" type="checkbox" checked> Топ сайтов</label>
++        <label><input id="w-opt-search" type="checkbox" checked> Поисковики</label>
++      </div>
++      <div class="welcome-actions">
++        <button id="welcome-import-btn" type="button" class="primary-btn">Импортировать сейчас</button>
++        <button id="welcome-csv-btn" type="button">Пароли из CSV...</button>
++      </div>
++      <p id="welcome-import-status" role="status"></p>
++    </div>
++    <div class="welcome-section">
++      <div class="welcome-actions">
++        <button id="welcome-default-btn" type="button">Сделать HrenOvium браузером по умолчанию</button>
++        <a class="welcome-link-btn" href="chrome://personal-settings/#import-title">Открыть расширенные настройки</a>
++      </div>
++      <p id="welcome-default-status" role="status"></p>
+     </div>
+     <form method="dialog" class="dialog-actions">
+-      <button type="submit" autofocus>Пропустить</button>
++      <button id="welcome-skip-btn" type="submit" autofocus>Готово / Пропустить</button>
+     </form>
+   </dialog>
+   <dialog id="pin-dialog" aria-labelledby="pin-title">
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+index 52079ca..e1863fa 100644
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+@@ -5,13 +5,17 @@
+ import type {GroupTile} from './new_tab_page_third_party.mojom-webui.js';
+ import {browserProxyFactory, PersonalSiteSource} from './new_tab_page_third_party.mojom-webui.js';
+ 
++type TileSize = '1x1'|'2x1'|'2x2';
++
+ interface SiteShortcut {
+   name: string;
+   url: string;
++  size?: TileSize;
+ }
+ 
+ interface GroupShortcut {
+   groupId: string;
++  size?: TileSize;
+ }
+ 
+ type Shortcut = SiteShortcut|GroupShortcut;
+@@ -23,7 +27,10 @@ const groupColors = [
+   '#79838d', '#4285f4', '#ea4335', '#f9ab00', '#34a853',
+   '#d01884', '#a142f4', '#24a8a8', '#fa7b17',
+ ];
+-const cellCount = 12;
++const defaultCellCount = 12;
++const compactDensityKey = 'personal-new-tab.compact-grid.v1';
++let compactGrid = localStorage.getItem(compactDensityKey) === 'true';
++let customizeTilesMode = false;
+ const grid = document.querySelector<HTMLOListElement>('#grid')!;
+ const gridStatus = document.querySelector<HTMLParagraphElement>('#grid-status')!;
+ const pinDialog = document.querySelector<HTMLDialogElement>('#pin-dialog')!;
+@@ -41,8 +48,53 @@ const groupSubmit =
+ const siteMode = document.querySelector<HTMLButtonElement>('#pin-site-mode')!;
+ const groupMode = document.querySelector<HTMLButtonElement>('#pin-group-mode')!;
+ const {callbackRouter, handler} = browserProxyFactory.getInstance();
++const ntpClock = document.querySelector<HTMLElement>('#ntp-clock')!;
++const searchBoxEl = document.querySelector<HTMLElement>('#search')!;
++const searchBtnEl = document.querySelector<HTMLElement>('#search button')!;
++
++function updateClockText() {
++  const now = new Date();
++  ntpClock.textContent = now.toLocaleTimeString('ru-RU', {
++    hour: '2-digit', minute: '2-digit',
++  });
++}
++setInterval(updateClockText, 15000);
++
+ callbackRouter.setTheme.addListener(theme => {
+   document.documentElement.dataset['personalTheme'] = theme.personalTheme;
++  const rootStyle = document.documentElement.style;
++  if (theme.wallpaperEnabled && theme.wallpaperVersion > 0) {
++    rootStyle.setProperty('--wallpaper-url', `url('personal-wallpaper.png?v=${theme.wallpaperVersion}')`);
++    rootStyle.setProperty('--wallpaper-blur-px', String(theme.wallpaperBlur));
++    const brightness = Math.max(0.25, 1 - theme.wallpaperDim / 110);
++    rootStyle.setProperty('--wallpaper-brightness', brightness.toFixed(2));
++    if (theme.wallpaperPrimaryColor) {
++      searchBoxEl.style.background = `linear-gradient(145deg, ${theme.wallpaperPrimaryColor}cc, ${theme.wallpaperAccentColor || theme.wallpaperPrimaryColor}99)`;
++    }
++    if (theme.wallpaperAccentColor) {
++      searchBtnEl.style.background = `${theme.wallpaperAccentColor}d9`;
++      searchBtnEl.style.color = '#ffffff';
++    }
++  } else {
++    rootStyle.removeProperty('--wallpaper-url');
++    rootStyle.removeProperty('--wallpaper-blur-px');
++    rootStyle.removeProperty('--wallpaper-brightness');
++    searchBoxEl.style.background = '';
++    searchBtnEl.style.background = '';
++    searchBtnEl.style.color = '';
++  }
++  ntpClock.hidden = !theme.wallpaperShowClock;
++  if (theme.wallpaperShowClock) {
++    updateClockText();
++  }
++});
++callbackRouter.onSiteIconUpdated.addListener(pageUrl => {
++  for (const img of document.querySelectorAll<HTMLImageElement>('img.site-icon')) {
++    if (img.dataset['pageUrl'] === pageUrl) {
++      const base = img.dataset['baseSrc'] || img.src;
++      img.src = `${base}&r=${Date.now()}`;
++    }
++  }
+ });
+ handler.updateTheme();
+ 
+@@ -106,6 +158,15 @@ function parseAddress(value: string): URL|null {
+   }
+ }
+ 
++function targetCellCount(parsedLength = 0): number {
++  const base = compactGrid ? 18 : defaultCellCount;
++  return Math.max(base, Math.min(24, parsedLength || 0));
++}
++
++function parseTileSize(raw: unknown): TileSize|undefined {
++  return raw === '2x1' || raw === '2x2' ? raw : undefined;
++}
++
+ function readGrid(): Array<Shortcut|null> {
+   const raw = localStorage.getItem(storageKey);
+   let cells: unknown;
+@@ -114,12 +175,16 @@ function readGrid(): Array<Shortcut|null> {
+   } catch {
+     cells = null;
+   }
+-  return Array.from({length: cellCount}, (_, index) => {
++  const count = targetCellCount(Array.isArray(cells) ? cells.length : 0);
++  return Array.from({length: count}, (_, index) => {
+     const item: unknown = Array.isArray(cells) ? cells[index] : null;
++    const size = item && typeof item === 'object' && 'size' in item
++        ? parseTileSize((item as {size?: unknown}).size)
++        : undefined;
+     if (item && typeof item === 'object' && 'groupId' in item &&
+         typeof item.groupId === 'string' &&
+         /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(item.groupId)) {
+-      return {groupId: item.groupId};
++      return size ? {groupId: item.groupId, size} : {groupId: item.groupId};
+     }
+     if (!item || typeof item !== 'object' || !('name' in item) ||
+         !('url' in item) || typeof item.name !== 'string' ||
+@@ -127,7 +192,9 @@ function readGrid(): Array<Shortcut|null> {
+       return null;
+     }
+     const url = parseAddress(item.url);
+-    return url ? {name: item.name, url: url.href} : null;
++    return url ? (size ? {name: item.name, url: url.href, size}
++                       : {name: item.name, url: url.href})
++               : null;
+   });
+ }
+ 
+@@ -181,14 +248,68 @@ function button(text: string, label: string): HTMLButtonElement {
+   return element;
+ }
+ 
++const gridDensityBtn = document.querySelector<HTMLButtonElement>('#grid-density')!;
++const customizeTilesBtn = document.querySelector<HTMLButtonElement>('#customize-tiles-btn')!;
++gridDensityBtn.setAttribute('aria-pressed', String(compactGrid));
++gridDensityBtn.textContent = compactGrid ? 'Мелкая 6×N' : 'Сетка 4×3';
++grid.classList.toggle('compact-grid', compactGrid);
++
++gridDensityBtn.addEventListener('click', () => {
++  compactGrid = !compactGrid;
++  localStorage.setItem(compactDensityKey, String(compactGrid));
++  gridDensityBtn.setAttribute('aria-pressed', String(compactGrid));
++  gridDensityBtn.textContent = compactGrid ? 'Мелкая 6×N' : 'Сетка 4×3';
++  grid.classList.toggle('compact-grid', compactGrid);
++  renderGrid();
++});
++
++customizeTilesBtn.addEventListener('click', () => {
++  customizeTilesMode = !customizeTilesMode;
++  customizeTilesBtn.setAttribute('aria-pressed', String(customizeTilesMode));
++  renderGrid();
++});
++
++function setTileSize(index: number, size: TileSize) {
++  const cells = readGrid();
++  const item = cells[index];
++  if (!item) return;
++  if (size === '1x1') {
++    delete item.size;
++  } else {
++    item.size = size;
++  }
++  commitGrid(cells, index);
++}
++
+ function renderGrid() {
+   const cells = readGrid();
++  const cols = compactGrid ? 6 : 4;
++  const absorbed = new Set<number>();
++  for (let i = 0; i < cells.length; i++) {
++    const sc = cells[i];
++    if (!sc || !sc.size) continue;
++    if ((sc.size === '2x1' || sc.size === '2x2') &&
++        (i + 1) % cols !== 0 && i + 1 < cells.length && !cells[i + 1]) {
++      absorbed.add(i + 1);
++    }
++    if (sc.size === '2x2' && i + cols < cells.length && !cells[i + cols]) {
++      absorbed.add(i + cols);
++    }
++    if (sc.size === '2x2' && (i + 1) % cols !== 0 &&
++        i + cols + 1 < cells.length && !cells[i + cols + 1]) {
++      absorbed.add(i + cols + 1);
++    }
++  }
++  const urlsToEnsure: string[] = [];
+   grid.replaceChildren();
+   for (const [index, shortcut] of cells.entries()) {
+     const slot = document.createElement('li');
+     slot.className = shortcut ? 'slot' : 'slot empty';
+     slot.classList.toggle('move-source', movingFrom === index);
+     slot.dataset['cell'] = String(index);
++    if (absorbed.has(index)) {
++      slot.hidden = true;
++    }
+     grid.append(slot);
+ 
+     if (shortcut && 'groupId' in shortcut && !visibleGroups()) {
+@@ -216,6 +337,12 @@ function renderGrid() {
+       continue;
+     }
+ 
++    if (shortcut.size) {
++      slot.dataset['tileSize'] = shortcut.size;
++    }
++    if (!('groupId' in shortcut)) {
++      urlsToEnsure.push(shortcut.url);
++    }
+     let link: HTMLElement;
+     let title: string;
+     let group: GroupTile|undefined;
+@@ -321,6 +448,26 @@ function renderGrid() {
+     });
+     actions.append(move, remove);
+     slot.append(actions);
++    if (customizeTilesMode) {
++      const sizeBar = document.createElement('div');
++      sizeBar.className = 'tile-size-bar';
++      for (const sz of ['1x1', '2x1', '2x2'] as TileSize[]) {
++        const b = document.createElement('button');
++        b.type = 'button';
++        b.textContent = sz;
++        b.setAttribute('aria-pressed', String((shortcut.size ?? '1x1') === sz));
++        b.addEventListener('click', ev => {
++          ev.preventDefault();
++          ev.stopPropagation();
++          setTileSize(index, sz);
++        });
++        sizeBar.append(b);
++      }
++      slot.append(sizeBar);
++    }
++  }
++  if (urlsToEnsure.length) {
++    handler.ensureSiteIcons(urlsToEnsure);
+   }
+ }
+ 
+@@ -591,10 +738,13 @@ function siteIcon(url: string): HTMLImageElement {
+     scaleFactor: String(window.devicePixelRatio || 1) + 'x',
+     showFallbackMonogram: '',
+   });
++  const baseSrc = 'chrome://favicon2/?' + params.toString();
+   icon.alt = '';
+   icon.draggable = false;
+   icon.className = 'site-icon';
+-  icon.src = 'chrome://favicon2/?' + params.toString();
++  icon.dataset['pageUrl'] = url;
++  icon.dataset['baseSrc'] = baseSrc;
++  icon.src = baseSrc;
+   return icon;
+ }
+ 
+@@ -604,53 +754,146 @@ const collections: ReadonlyMap<string, PersonalSiteSource> = new Map([
+   ['bookmarks', PersonalSiteSource.kBookmarks],
+   ['recent', PersonalSiteSource.kRecent],
+   ['frequent', PersonalSiteSource.kFrequent],
++  ['imported', PersonalSiteSource.kImported],
++  ['downloads', PersonalSiteSource.kDownloads],
++  ['reading', PersonalSiteSource.kReadingList],
+ ]);
++const overviewColumnsEl = document.querySelector<HTMLElement>('#overview-columns')!;
+ const collectionList = document.querySelector<HTMLOListElement>('#collection-list')!;
+ const collectionStatus =
+     document.querySelector<HTMLElement>('#collection-status')!;
++const collectionMoreWrap = document.querySelector<HTMLElement>('#collection-more-wrap')!;
++const collectionMoreBtn = document.querySelector<HTMLButtonElement>('#collection-more-btn')!;
+ let activeCollection = 'pinned';
+ let pendingCollection = 0;
++let currentCollectionOffset = 0;
++
++function appendCollectionSites(sites: Array<{title: string; url: string}>) {
++  const urls: string[] = [];
++  for (const site of sites) {
++    const tile = document.createElement('li');
++    const link = document.createElement('a');
++    const mark = document.createElement('span');
++    const label = document.createElement('span');
++    tile.className = 'slot';
++    link.href = site.url;
++    link.title = site.url;
++    mark.className = 'site-mark';
++    mark.setAttribute('aria-hidden', 'true');
++    mark.append(siteIcon(site.url));
++    label.className = 'site-name';
++    label.textContent = site.title || new URL(site.url).hostname;
++    link.append(mark, label);
++    tile.append(link);
++    collectionList.append(tile);
++    urls.push(site.url);
++  }
++  if (urls.length) {
++    handler.ensureSiteIcons(urls);
++  }
++}
++
+ async function selectCollection(key: string) {
+   activeCollection = key;
++  currentCollectionOffset = 0;
+   const serial = ++pendingCollection;
+-  for (const button of collectionButtons) {
+-    button.setAttribute('aria-pressed', String(button.dataset['collection'] === key));
++  for (const b of collectionButtons) {
++    b.setAttribute('aria-pressed', String(b.dataset['collection'] === key));
+   }
+-  const source = collections.get(key);
+-  grid.hidden = source !== undefined;
+-  showGroups.hidden = grid.hidden;
+-  collectionList.hidden = !grid.hidden;
++  const isPinned = key === 'pinned';
++  grid.hidden = !isPinned;
++  gridDensityBtn.hidden = !isPinned;
++  customizeTilesBtn.hidden = !isPinned;
++  showGroups.hidden = !isPinned;
++  overviewColumnsEl.hidden = key !== 'overview';
++  collectionList.hidden = isPinned || key === 'overview';
++  collectionMoreWrap.hidden = true;
+   collectionList.replaceChildren();
++  overviewColumnsEl.replaceChildren();
+   collectionStatus.textContent = '';
+-  if (source === undefined) {
+-    return;
+-  }
++  if (isPinned) return;
+   collectionStatus.textContent = 'Загрузка…';
+   try {
+-    const {sites} = await handler.getPersonalSites(source);
+-    if (serial !== pendingCollection) {
++    if (key === 'overview') {
++      const {columns} = await handler.getNtpOverviewColumns();
++      if (serial !== pendingCollection) return;
++      collectionStatus.textContent = columns.length ? '' : 'Нет данных';
++      const urls: string[] = [];
++      for (const col of columns) {
++        const box = document.createElement('section');
++        box.className = 'overview-col';
++        const h = document.createElement('h3');
++        h.textContent = col.label;
++        const ul = document.createElement('ul');
++        for (const s of col.sites) {
++          const li = document.createElement('li');
++          const a = document.createElement('a');
++          a.href = s.url;
++          a.title = s.url;
++          const sp = document.createElement('span');
++          sp.textContent = s.title || new URL(s.url).hostname;
++          a.append(siteIcon(s.url), sp);
++          li.append(a);
++          ul.append(li);
++          urls.push(s.url);
++        }
++        box.append(h, ul);
++        overviewColumnsEl.append(box);
++      }
++      if (urls.length) handler.ensureSiteIcons(urls);
+       return;
+     }
+-    collectionStatus.textContent = sites.length ? '' : 'Здесь пока ничего нет';
+-    for (const site of sites) {
+-      const tile = document.createElement('li');
+-      const link = document.createElement('a');
+-      const label = document.createElement('span');
+-      tile.className = 'slot';
+-      link.href = site.url;
+-      link.title = site.url;
+-      label.className = 'site-name';
+-      label.textContent = site.title || new URL(site.url).hostname;
+-      link.append(siteIcon(site.url), label);
+-      tile.append(link);
+-      collectionList.append(tile);
++    if (key === 'groups') {
++      const {groups: list} = await handler.getSavedGroups();
++      if (serial !== pendingCollection) return;
++      collectionStatus.textContent = list.length ? '' : 'Сохранённых групп пока нет';
++      for (const g of list) {
++        const tile = document.createElement('li');
++        tile.className = 'slot group-slot';
++        tile.style.setProperty('--group-color', groupColor(g.color));
++        const btn = document.createElement('button');
++        btn.type = 'button';
++        btn.className = 'group-link';
++        const mk = document.createElement('span');
++        mk.className = 'site-mark group-mark';
++        mk.style.setProperty('--group-color', groupColor(g.color));
++        mk.textContent = Array.from(g.title || 'Г')[0]?.toLocaleUpperCase() || 'Г';
++        const lb = document.createElement('span');
++        lb.className = 'site-name';
++        lb.textContent = `${g.title || 'Группа'} (${g.tabCount})`;
++        btn.append(mk, lb);
++        btn.addEventListener('click', () => void handler.openSavedGroup(g.id));
++        tile.append(btn);
++        collectionList.append(tile);
++      }
++      return;
+     }
++    const source = collections.get(key);
++    if (source === undefined) return;
++    const {sites, hasMore} = await handler.getPersonalSitesPage(source, 0);
++    if (serial !== pendingCollection) return;
++    currentCollectionOffset = sites.length;
++    collectionStatus.textContent = sites.length ? '' : 'Здесь пока ничего нет';
++    appendCollectionSites(sites);
++    collectionMoreWrap.hidden = !hasMore;
+   } catch {
+     if (serial === pendingCollection) {
+       collectionStatus.textContent = 'Не удалось открыть коллекцию';
+     }
+   }
+ }
++
++collectionMoreBtn.addEventListener('click', async () => {
++  const source = collections.get(activeCollection);
++  if (source === undefined) return;
++  const serial = pendingCollection;
++  const {sites, hasMore} = await handler.getPersonalSitesPage(
++      source, currentCollectionOffset);
++  if (serial !== pendingCollection) return;
++  currentCollectionOffset += sites.length;
++  appendCollectionSites(sites);
++  collectionMoreWrap.hidden = !hasMore;
++});
+ for (const button of collectionButtons) {
+   button.addEventListener('click', () => void selectCollection(button.dataset['collection']!));
+ }
+@@ -662,17 +905,73 @@ window.addEventListener('focus', () => {
+ 
+ const welcome = document.querySelector<HTMLDialogElement>('#welcome')!;
+ const welcomeKey = 'personal-new-tab.welcome.v1';
+-const skipWelcome = new URL(location.href).searchParams.has('skipWelcome');
+-if (!skipWelcome && !localStorage.getItem(welcomeKey)) {
+-  // Existing profiles should keep their familiar landing page.
+-  if (localStorage.getItem(storageKey)) {
++const urlParams = new URL(location.href).searchParams;
++const skipWelcome = urlParams.has('skipWelcome');
++const forceFirstRun = urlParams.has('firstRun');
++
++async function initWelcomeWizard() {
++  const sel = document.querySelector<HTMLSelectElement>('#welcome-profile-select')!;
++  const importBtn = document.querySelector<HTMLButtonElement>('#welcome-import-btn')!;
++  const csvBtn = document.querySelector<HTMLButtonElement>('#welcome-csv-btn')!;
++  const importStatus = document.querySelector<HTMLElement>('#welcome-import-status')!;
++  const defBtn = document.querySelector<HTMLButtonElement>('#welcome-default-btn')!;
++  const defStatus = document.querySelector<HTMLElement>('#welcome-default-status')!;
++  try {
++    const {profiles} = await handler.detectImportProfiles();
++    sel.replaceChildren();
++    if (!profiles.length) {
++      sel.add(new Option('Профили браузеров не найдены', ''));
++      importBtn.disabled = true;
++    } else {
++      importBtn.disabled = false;
++      for (const p of profiles) {
++        sel.add(new Option(`${p.browserName} · ${p.profileName} (${p.bookmarksCount})`, p.id));
++      }
++    }
++  } catch {}
++  try {
++    const {state} = await handler.getDefaultBrowserState();
++    if (state.isDefault) {
++      defBtn.disabled = true;
++      defStatus.textContent = 'HrenOvium уже выбран браузером по умолчанию.';
++    }
++  } catch {}
++  importBtn.addEventListener('click', async () => {
++    if (!sel.value) return;
++    importStatus.textContent = 'Перенос данных...';
++    const bm = document.querySelector<HTMLInputElement>('#w-opt-bookmarks')!.checked;
++    const tl = document.querySelector<HTMLInputElement>('#w-opt-tiles')!.checked;
++    const hs = document.querySelector<HTMLInputElement>('#w-opt-history')!.checked;
++    const ts = document.querySelector<HTMLInputElement>('#w-opt-top')!.checked;
++    const se = document.querySelector<HTMLInputElement>('#w-opt-search')!.checked;
++    const {result} = await handler.importFromDetectedProfileDeep(
++        sel.value, bm, true, hs, ts, se, tl);
++    importStatus.textContent = result.message;
++    if (result.ok) {
++      void syncNtpStateFromBrowser();
++    }
++  });
++  csvBtn.addEventListener('click', async () => {
++    const {result} = await handler.importPasswordsFromCsv('');
++    importStatus.textContent = result.message;
++  });
++  defBtn.addEventListener('click', async () => {
++    const {state} = await handler.requestDefaultBrowser();
++    defStatus.textContent = state.isDefault
++        ? 'HrenOvium установлен браузером по умолчанию.'
++        : 'Откройте системные настройки Windows, чтобы завершить выбор HrenOvium.';
++  });
++}
++
++if (!skipWelcome && (forceFirstRun || !localStorage.getItem(welcomeKey))) {
++  if (!forceFirstRun && localStorage.getItem(storageKey)) {
+     localStorage.setItem(welcomeKey, 'true');
+   } else {
+-    // Show once when the user chooses a step, closes the welcome or presses Esc.
+     welcome.addEventListener('close', () => localStorage.setItem(welcomeKey, 'true'));
+     for (const link of welcome.querySelectorAll('a')) {
+       link.addEventListener('click', () => welcome.close());
+     }
++    void initWelcomeWizard();
+     welcome.showModal();
+   }
+ }
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+index a83d99e..f27bf04 100644
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+@@ -292,3 +292,62 @@ section h2 {
+     flex-wrap: wrap;
+   }
+ }
++
++#settings-search-input {
++  width: 100%;
++  padding: 7px 10px;
++  margin-bottom: 6px;
++  border-radius: 10px;
++  border: 1px solid rgba(255, 255, 255, 0.22);
++  background: rgba(255, 255, 255, 0.08);
++  color: inherit;
++  font-size: 13px;
++}
++
++.toggle-row input[type='checkbox'] {
++  appearance: none;
++  width: 42px;
++  height: 24px;
++  border-radius: 999px;
++  background: rgba(255, 255, 255, 0.2);
++  border: 1px solid rgba(255, 255, 255, 0.26);
++  position: relative;
++  cursor: pointer;
++  flex-shrink: 0;
++  transition: background .18s ease, border-color .18s ease;
++}
++
++.toggle-row input[type='checkbox']::after {
++  content: '';
++  position: absolute;
++  top: 2px;
++  left: 2px;
++  width: 18px;
++  height: 18px;
++  border-radius: 50%;
++  background: #fff;
++  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
++  transition: transform .18s ease;
++}
++
++.toggle-row input[type='checkbox']:checked {
++  background: #77d4b3;
++  border-color: transparent;
++}
++
++.toggle-row input[type='checkbox']:checked::after {
++  transform: translateX(18px);
++}
++
++.wallpaper-controls {
++  margin: 14px 0;
++  padding: 12px;
++  border-radius: 14px;
++  background: rgba(255, 255, 255, 0.05);
++  border: 1px solid rgba(255, 255, 255, 0.14);
++}
++
++.wallpaper-controls h3 {
++  margin: 0 0 8px;
++  font-size: 14px;
++}
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.html b/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
+index 8fd4490..2a5166e 100644
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
+@@ -11,6 +11,7 @@
+   <div class="settings-shell">
+     <nav class="settings-nav" aria-label="Разделы настроек">
+       <a class="settings-wordmark" href="chrome://newtab">HrenOvium</a>
++      <input id="settings-search-input" type="search" placeholder="Поиск настроек..." aria-label="Поиск по настройкам">
+       <a href="#layout-title">Окно</a>
+       <a href="#tabs-title">Вкладки</a>
+       <a href="#memory-title">Память</a>
+@@ -94,6 +95,7 @@
+           <option value="tide">Прилив</option>
+           <option value="apricot">Абрикос</option>
+           <option value="graphite">Графит</option>
++          <option value="wallpaper">Свои обои</option>
+         </select>
+       </label>
+       <p class="hint">Тема меняет окно и стартовую страницу. Цвета с отметкой «Свой» перекрывают тему.</p>
+@@ -127,6 +129,28 @@
+           </div>
+         </div>
+       </div>
++      <div class="wallpaper-controls">
++        <h3>Свои обои и автопалитра Liquid Glass</h3>
++        <div class="inline-actions">
++          <input id="wallpaper-file-input" type="file" accept="image/*">
++          <button id="clear-wallpaper-btn" type="button">Удалить обои</button>
++        </div>
++        <div class="field-grid">
++          <label class="number-field">
++            <span>Затемнение (0–80%)</span>
++            <input id="pref-wallpaper-dim" type="range" min="0" max="80" value="28">
++          </label>
++          <label class="number-field">
++            <span>Размытие фона (0–28 px)</span>
++            <input id="pref-wallpaper-blur" type="range" min="0" max="28" value="0">
++          </label>
++        </div>
++        <label class="toggle-row">
++          <span>Показывать минималистичные часы над поиском</span>
++          <input id="pref-wallpaper-clock" type="checkbox">
++        </label>
++        <p id="wallpaper-status" class="shortcut-msg" role="status"></p>
++      </div>
+       <div class="inline-actions">
+         <button id="reset-colors-btn" type="button">Восстановить стандартную тему</button>
+       </div>
+@@ -224,12 +248,16 @@
+       </div>
+       <div class="toolbar-toggles">
+         <label class="toggle-chip"><input id="import-opt-bookmarks" type="checkbox" checked><span>Закладки с папками</span></label>
+-        <label class="toggle-chip"><input id="import-opt-settings" type="checkbox" checked><span>Поддерживаемые настройки интерфейса</span></label>
++        <label class="toggle-chip"><input id="import-opt-tiles" type="checkbox" checked><span>Плитки на главную</span></label>
++        <label class="toggle-chip"><input id="import-opt-history" type="checkbox" checked><span>История посещений</span></label>
++        <label class="toggle-chip"><input id="import-opt-top-sites" type="checkbox" checked><span>Топ сайтов и табло</span></label>
++        <label class="toggle-chip"><input id="import-opt-search" type="checkbox" checked><span>Поисковые системы</span></label>
++        <label class="toggle-chip"><input id="import-opt-settings" type="checkbox" checked><span>Настройки интерфейса</span></label>
+       </div>
+       <div class="inline-actions">
+         <button id="run-import-btn" type="button" class="primary">Импортировать выбранный профиль</button>
++        <button id="import-passwords-csv-btn" type="button">Импортировать пароли (CSV)...</button>
+         <a class="nav-link" href="chrome-extension://ndhjhjmpgogamhnpmmbofookpjppfdln/import.html" target="_blank">Мастер HTML-импорта вручную</a>
+-        <a class="nav-link" href="chrome://password-manager/settings" target="_blank">Безопасный импорт паролей (CSV)</a>
+       </div>
+       <p id="import-status" class="shortcut-msg" role="status"></p>
+     </section>
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+index c2e17b8..8a1beef 100644
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+@@ -36,9 +36,21 @@ const addCookieDomainBtn = document.querySelector<HTMLButtonElement>('#add-cooki
+ const trustedCookieList = document.querySelector<HTMLDivElement>('#trusted-cookie-list')!;
+ const detectProfilesBtn = document.querySelector<HTMLButtonElement>('#detect-profiles-btn')!;
+ const importProfileSelect = document.querySelector<HTMLSelectElement>('#import-profile-select')!;
++const settingsSearchInput = document.querySelector<HTMLInputElement>('#settings-search-input')!;
++const wallpaperFileInput = document.querySelector<HTMLInputElement>('#wallpaper-file-input')!;
++const clearWallpaperBtn = document.querySelector<HTMLButtonElement>('#clear-wallpaper-btn')!;
++const elWallpaperDim = document.querySelector<HTMLInputElement>('#pref-wallpaper-dim')!;
++const elWallpaperBlur = document.querySelector<HTMLInputElement>('#pref-wallpaper-blur')!;
++const elWallpaperClock = document.querySelector<HTMLInputElement>('#pref-wallpaper-clock')!;
++const wallpaperStatus = document.querySelector<HTMLParagraphElement>('#wallpaper-status')!;
+ const importOptBookmarks = document.querySelector<HTMLInputElement>('#import-opt-bookmarks')!;
++const importOptTiles = document.querySelector<HTMLInputElement>('#import-opt-tiles')!;
++const importOptHistory = document.querySelector<HTMLInputElement>('#import-opt-history')!;
++const importOptTopSites = document.querySelector<HTMLInputElement>('#import-opt-top-sites')!;
++const importOptSearch = document.querySelector<HTMLInputElement>('#import-opt-search')!;
+ const importOptSettings = document.querySelector<HTMLInputElement>('#import-opt-settings')!;
+ const runImportBtn = document.querySelector<HTMLButtonElement>('#run-import-btn')!;
++const importPasswordsCsvBtn = document.querySelector<HTMLButtonElement>('#import-passwords-csv-btn')!;
+ const importStatus = document.querySelector<HTMLParagraphElement>('#import-status')!;
+ const backupPasswordInput = document.querySelector<HTMLInputElement>('#backup-password')!;
+ const backupWithPasswords = document.querySelector<HTMLInputElement>('#backup-with-passwords')!;
+@@ -412,13 +424,105 @@ detectProfilesBtn.addEventListener('click', () => {
+   });
+ });
+ 
++settingsSearchInput.addEventListener('input', () => {
++  const q = settingsSearchInput.value.trim().toLocaleLowerCase();
++  for (const card of document.querySelectorAll<HTMLElement>('main section.card')) {
++    const match = !q || (card.textContent || '').toLocaleLowerCase().includes(q);
++    card.hidden = !match;
++  }
++});
++
++function rgbToHex(r: number, g: number, b: number): string {
++  return '#' + [r, g, b].map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
++}
++
++function extractWallpaperPalette(dataUrl: string): Promise<{primary: string; accent: string}> {
++  return new Promise(resolve => {
++    const img = new Image();
++    img.onload = () => {
++      const canvas = document.createElement('canvas');
++      canvas.width = 48;
++      canvas.height = 48;
++      const ctx = canvas.getContext('2d');
++      if (!ctx) return resolve({primary: '#35314d', accent: '#7c73d6'});
++      ctx.drawImage(img, 0, 0, 48, 48);
++      const data = ctx.getImageData(0, 0, 48, 48).data;
++      let rSum = 0, gSum = 0, bSum = 0, cnt = 0;
++      let bestSat = -1, ar = 124, ag = 115, ab = 214;
++      for (let i = 0; i < data.length; i += 4) {
++        const r = data[i]!, g = data[i + 1]!, b = data[i + 2]!;
++        rSum += r; gSum += g; bSum += b; cnt++;
++        const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
++        const sat = mx - mn;
++        if (sat > bestSat && mx > 50 && mn < 220) {
++          bestSat = sat; ar = r; ag = g; ab = b;
++        }
++      }
++      const pr = cnt ? rSum / cnt : 53, pg = cnt ? gSum / cnt : 49, pb = cnt ? bSum / cnt : 77;
++      resolve({primary: rgbToHex(pr, pg, pb), accent: rgbToHex(ar, ag, ab)});
++    };
++    img.onerror = () => resolve({primary: '#35314d', accent: '#7c73d6'});
++    img.src = dataUrl;
++  });
++}
++
++wallpaperFileInput.addEventListener('change', () => {
++  const file = wallpaperFileInput.files?.[0];
++  if (!file) return;
++  wallpaperStatus.textContent = 'Применение обоев и палитры...';
++  const reader = new FileReader();
++  reader.onload = async () => {
++    const dataUrl = String(reader.result || '');
++    const comma = dataUrl.indexOf(',');
++    if (comma < 0) return;
++    const b64 = dataUrl.slice(comma + 1);
++    const pal = await extractWallpaperPalette(dataUrl);
++    const {ok} = await handler.setPersonalWallpaper(
++        b64, pal.primary, pal.accent,
++        Number(elWallpaperDim.value) || 28,
++        Number(elWallpaperBlur.value) || 0,
++        elWallpaperClock.checked);
++    wallpaperStatus.className = ok ? 'shortcut-msg ok' : 'shortcut-msg err';
++    wallpaperStatus.textContent = ok
++        ? `Обои применены (палитра: ${pal.primary}, ${pal.accent}).`
++        : 'Не удалось сохранить обои (лимит 16 МБ).';
++    if (ok) elTheme.value = 'wallpaper';
++  };
++  reader.readAsDataURL(file);
++});
++
++for (const ctrl of [elWallpaperDim, elWallpaperBlur, elWallpaperClock]) {
++  ctrl.addEventListener('change', async () => {
++    await handler.updateWallpaperOptions(
++        elTheme.value === 'wallpaper',
++        Number(elWallpaperDim.value) || 28,
++        Number(elWallpaperBlur.value) || 0,
++        elWallpaperClock.checked);
++  });
++}
++
++clearWallpaperBtn.addEventListener('click', async () => {
++  const {ok} = await handler.clearPersonalWallpaper();
++  if (ok && elTheme.value === 'wallpaper') elTheme.value = 'dusk';
++  wallpaperStatus.textContent = ok ? 'Обои удалены.' : '';
++});
++
+ runImportBtn.addEventListener('click', async () => {
+   const id = importProfileSelect.value;
+   if (!id) return;
+   importStatus.className = 'shortcut-msg';
+   importStatus.textContent = 'Импорт данных...';
+-  const {result} = await handler.importFromDetectedProfile(
+-      id, importOptBookmarks.checked, importOptSettings.checked);
++  const {result} = await handler.importFromDetectedProfileDeep(
++      id, importOptBookmarks.checked, importOptSettings.checked,
++      importOptHistory.checked, importOptTopSites.checked,
++      importOptSearch.checked, importOptTiles.checked);
++  importStatus.className = result.ok ? 'shortcut-msg ok' : 'shortcut-msg err';
++  importStatus.textContent = result.message;
++});
++
++importPasswordsCsvBtn.addEventListener('click', async () => {
++  importStatus.className = 'shortcut-msg';
++  const {result} = await handler.importPasswordsFromCsv('');
+   importStatus.className = result.ok ? 'shortcut-msg ok' : 'shortcut-msg err';
+   importStatus.textContent = result.message;
+ });

@@ -1,0 +1,745 @@
+--- a/chrome/browser/resources/new_tab_page_third_party/BUILD.gn
++++ b/chrome/browser/resources/new_tab_page_third_party/BUILD.gn
+@@ -12,6 +12,14 @@
+   static_files = [ "new_tab_page_third_party.html" ]
+   ts_files = [ "new_tab_page_third_party.ts" ]
+ 
++  if (is_win) {
++    static_files += [
++      "personal_new_tab.css",
++      "personal_new_tab.html",
++    ]
++    ts_files += [ "personal_new_tab.ts" ]
++  }
++
+   mojo_files_deps = [ "//chrome/browser/ui/webui/new_tab_page_third_party:mojo_bindings_ts__generator" ]
+   mojo_files = [ "$root_gen_dir/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom-webui.ts" ]
+ 
+--- /dev/null
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+@@ -0,0 +1,224 @@
++:root {
++  color-scheme: light dark;
++  --background: light-dark(#edf1ed, #181e1d);
++  --surface: light-dark(#f9fbf8, #252f2c);
++  --ink: light-dark(#213330, #e2ede8);
++  --muted: light-dark(#4d625c, #adc2b9);
++  --line: light-dark(#b4c2bc, #4b6059);
++  --accent: light-dark(#006955, #8fd6bd);
++  --mark: light-dark(#e0ece6, #374943);
++  background: var(--background);
++  color: var(--ink);
++  font: 15px/1.45 'Segoe UI', sans-serif;
++}
++
++* { box-sizing: border-box; }
++
++body { margin: 0; }
++
++main {
++  width: min(820px, 100% - 40px);
++  margin: clamp(32px, 9vh, 96px) auto 40px;
++}
++
++button,
++ input { font: inherit;
++ color: inherit; }
++
++button { cursor: pointer; }
++
++:focus-visible { outline: 2px solid var(--accent);
++ outline-offset: 3px; }
++
++#search {
++  display: flex;
++  min-height: 58px;
++  align-items: center;
++  border: 1px solid var(--line);
++  border-radius: 16px;
++  background: var(--surface);
++}
++
++#search:focus-within { border-color: var(--accent); }
++
++#search button,
++ #query {
++  border: 0;
++  background: transparent;
++}
++
++#search button {
++  flex: 0 0 50px;
++  height: 46px;
++  color: var(--accent);
++}
++
++#query { width: 100%;
++ padding: 12px 18px 12px 0; }
++
++#query::placeholder { color: var(--muted); }
++
++#query:focus { outline: none; }
++
++.magnifier {
++  position: relative;
++  display: inline-block;
++  width: 16px;
++  height: 16px;
++  border: 2px solid currentColor;
++  border-radius: 50%;
++}
++
++.magnifier::after {
++  content: '';
++  position: absolute;
++  width: 8px;
++  height: 2px;
++  inset: 12px auto auto 10px;
++  background: currentColor;
++  transform: rotate(45deg);
++}
++
++h1 { margin: 20px 0 12px;
++ font-size: 18px;
++ font-weight: 600; }
++
++h2 { margin: 0 0 16px;
++ font-size: 20px;
++ font-weight: 600; }
++
++[role='status'] { margin: 6px 0;
++ color: var(--muted); }
++
++[role='status']:empty { display: none; }
++
++#grid {
++  display: grid;
++  grid-template-columns: repeat(4, minmax(0, 1fr));
++  gap: clamp(6px, 1.6vw, 14px);
++  list-style: none;
++  padding: 0;
++  margin: 0;
++}
++
++.slot {
++  position: relative;
++  min-width: 0;
++  height: 112px;
++  border: 1px solid var(--line);
++  border-radius: 14px;
++  background: var(--surface);
++}
++
++.slot.empty { border-style: dashed;
++ background: transparent; }
++
++.slot.drop-target,
++ .slot.move-source { border: 2px solid var(--accent); }
++
++.slot:hover,
++ .slot:focus-within { border-color: var(--accent); }
++
++.slot > :first-child {
++  display: flex;
++  flex-direction: column;
++  align-items: center;
++  justify-content: center;
++  gap: 8px;
++  width: 100%;
++  height: 100%;
++  padding: 0 6px;
++  border: 0;
++  border-radius: inherit;
++  background: transparent;
++  color: inherit;
++  text-decoration: none;
++}
++
++.site-mark {
++  display: grid;
++  place-items: center;
++  width: 36px;
++  height: 36px;
++  border-radius: 11px;
++  color: var(--accent);
++  background: var(--mark);
++  font-size: 18px;
++  font-weight: 600;
++}
++
++.site-name {
++  width: 100%;
++  overflow: hidden;
++  text-overflow: ellipsis;
++  white-space: nowrap;
++  text-align: center;
++}
++
++.add { color: var(--muted);
++ font-size: 26px; }
++
++.slot a[draggable='true'] { cursor: grab; }
++
++.slot a[draggable='true']:active { cursor: grabbing; }
++
++.tile-actions {
++  position: absolute;
++  display: flex;
++  top: 4px;
++  right: 5px;
++  gap: 2px;
++  opacity: 0;
++}
++
++.slot:hover .tile-actions,
++ .slot:focus-within .tile-actions { opacity: 1; }
++@media (hover: none) { .tile-actions { opacity: 1; } }
++
++.tile-actions button {
++  display: grid;
++  place-items: center;
++  width: 26px;
++  height: 26px;
++  padding: 0;
++  border: 0;
++  border-radius: 8px;
++  background: var(--surface);
++  color: var(--muted);
++  font-size: 17px;
++}
++
++.tile-actions button:hover { background: var(--mark);
++ color: var(--ink); }
++
++dialog {
++  width: min(390px, 100% - 32px);
++  padding: 22px;
++  border: 1px solid var(--line);
++  border-radius: 16px;
++  background: var(--surface);
++  color: var(--ink);
++}
++
++dialog::backdrop { background: #14201c80; }
++
++dialog label { display: block;
++ margin: 12px 0 4px; }
++
++dialog input,
++ .dialog-actions button {
++  border: 1px solid var(--line);
++  border-radius: 9px;
++  background: var(--background);
++  padding: 8px 12px;
++}
++
++dialog input { width: 100%; }
++
++.dialog-actions {
++  display: flex;
++  flex-wrap: wrap;
++  justify-content: flex-end;
++  gap: 8px;
++  margin-top: 20px;
++}
+--- /dev/null
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
+@@ -0,0 +1,42 @@
++<!doctype html>
++<html lang="ru">
++<head>
++  <meta charset="utf-8">
++  <meta name="viewport" content="width=device-width, initial-scale=1">
++  <title>$i18n{title}</title>
++  <link rel="stylesheet" href="personal_new_tab.css">
++  <script type="module" src="personal_new_tab.js"></script>
++</head>
++<body>
++  <main>
++    <form id="search" role="search">
++      <button type="submit" aria-label="Искать" title="Искать">
++        <span class="magnifier" aria-hidden="true"></span>
++      </button>
++      <input id="query" type="search" aria-label="Поиск в интернете"
++          placeholder="Поиск в интернете" autocomplete="off" maxlength="2048"
++          required>
++    </form>
++    <p id="search-status" role="status"></p>
++    <section aria-labelledby="shortcuts-title">
++      <h1 id="shortcuts-title">Ярлыки</h1>
++      <p id="grid-status" role="status"></p>
++      <ol id="grid"></ol>
++    </section>
++  </main>
++  <dialog id="pin-dialog" aria-labelledby="pin-title">
++    <form id="pin-form">
++      <h2 id="pin-title">Добавить сайт</h2>
++      <label for="pin-url">Адрес</label>
++      <input id="pin-url" type="text" inputmode="url"
++          placeholder="example.org" maxlength="2048" required autofocus>
++      <label for="pin-name">Название</label>
++      <input id="pin-name" type="text" maxlength="80">
++      <div class="dialog-actions">
++        <button id="pin-cancel" type="button">Отмена</button>
++        <button type="submit">Добавить</button>
++      </div>
++    </form>
++  </dialog>
++</body>
++</html>
+--- /dev/null
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+@@ -0,0 +1,289 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++import {browserProxyFactory} from './new_tab_page_third_party.mojom-webui.js';
++
++interface Shortcut {
++  name: string;
++  url: string;
++}
++
++const storageKey = 'personal-new-tab.shortcuts.v1';
++const cellCount = 12;
++const grid = document.querySelector<HTMLOListElement>('#grid')!;
++const gridStatus = document.querySelector<HTMLParagraphElement>('#grid-status')!;
++const pinDialog = document.querySelector<HTMLDialogElement>('#pin-dialog')!;
++const pinForm = document.querySelector<HTMLFormElement>('#pin-form')!;
++const pinUrl = document.querySelector<HTMLInputElement>('#pin-url')!;
++const pinName = document.querySelector<HTMLInputElement>('#pin-name')!;
++const query = document.querySelector<HTMLInputElement>('#query')!;
++const searchStatus = document.querySelector<HTMLParagraphElement>('#search-status')!;
++const {handler} = browserProxyFactory.getInstance();
++
++let addingTo: number|null = null;
++let movingFrom: number|null = null;
++let draggingFrom: number|null = null;
++let draggedUrl: string|null = null;
++
++function parseAddress(value: string): URL|null {
++  const address = value.trim();
++  if (!address || /\s/.test(address)) {
++    return null;
++  }
++  // Recognize bare hosts (including localhost:port and IPv6) and HTTP(S) URLs.
++  const hasScheme = /^[a-z][a-z\d+.-]*:/i.test(address) &&
++      !/^[^/:]+:\d+(?:[/?#]|$)/.test(address);
++  try {
++    const url = new URL(hasScheme ? address : 'https://' + address);
++    return (url.protocol === 'https:' || url.protocol === 'http:') &&
++            url.hostname && !url.username && !url.password ? url : null;
++  } catch {
++    return null;
++  }
++}
++
++function readGrid(): Array<Shortcut|null> {
++  const raw = localStorage.getItem(storageKey);
++  let cells: unknown;
++  try {
++    cells = raw === null ? null : JSON.parse(raw);
++  } catch {
++    cells = null;
++  }
++  return Array.from({length: cellCount}, (_, index) => {
++    const item: unknown = Array.isArray(cells) ? cells[index] : null;
++    if (!item || typeof item !== 'object' || !('name' in item) ||
++        !('url' in item) || typeof item.name !== 'string' ||
++        typeof item.url !== 'string') {
++      return null;
++    }
++    const url = parseAddress(item.url);
++    return url ? {name: item.name, url: url.href} : null;
++  });
++}
++
++function commitGrid(cells: Array<Shortcut|null>, focusIndex: number): boolean {
++  try {
++    localStorage.setItem(storageKey, JSON.stringify(cells));
++  } catch {
++    gridStatus.textContent = 'Не удалось сохранить ярлыки.';
++    return false;
++  }
++  movingFrom = null;
++  gridStatus.textContent = '';
++  renderGrid();
++  grid.children[focusIndex]?.querySelector<HTMLElement>('a, button')?.focus();
++  return true;
++}
++
++function moveShortcut(from: number, to: number, expectedUrl?: string) {
++  const cells = readGrid();
++  const source = cells[from];
++  if (from === to || !source || (expectedUrl && expectedUrl !== source.url)) {
++    movingFrom = null;
++    gridStatus.textContent = '';
++    renderGrid();
++    grid.children[from]?.querySelector<HTMLElement>('a, button')?.focus();
++    return;
++  }
++  [cells[from], cells[to]] = [cells[to]!, source];
++  commitGrid(cells, to);
++}
++
++function button(text: string, label: string): HTMLButtonElement {
++  const element = document.createElement('button');
++  element.type = 'button';
++  element.textContent = text;
++  element.title = label;
++  element.setAttribute('aria-label', label);
++  return element;
++}
++
++function renderGrid() {
++  const cells = readGrid();
++  grid.replaceChildren();
++  for (const [index, shortcut] of cells.entries()) {
++    const slot = document.createElement('li');
++    slot.className = shortcut ? 'slot' : 'slot empty';
++    slot.classList.toggle('move-source', movingFrom === index);
++    slot.dataset['cell'] = String(index);
++    grid.append(slot);
++
++    if (!shortcut) {
++      const add = button('+', 'Добавить ярлык, ячейка ' + (index + 1));
++      add.className = 'add';
++      add.addEventListener('click', () => {
++        if (movingFrom !== null) {
++          moveShortcut(movingFrom, index);
++          return;
++        }
++        addingTo = index;
++        pinForm.reset();
++        pinUrl.setCustomValidity('');
++        pinDialog.showModal();
++      });
++      slot.append(add);
++      continue;
++    }
++
++    const link = document.createElement('a');
++    link.href = shortcut.url;
++    link.title = shortcut.url;
++    link.draggable = true;
++    const mark = document.createElement('span');
++    mark.className = 'site-mark';
++    mark.setAttribute('aria-hidden', 'true');
++    mark.textContent = Array.from(shortcut.name)[0]?.toLocaleUpperCase() || '•';
++    const name = document.createElement('span');
++    name.className = 'site-name';
++    name.textContent = shortcut.name;
++    link.append(mark, name);
++    link.addEventListener('click', event => {
++      if (movingFrom !== null && !event.ctrlKey && !event.metaKey &&
++          !event.shiftKey && !event.altKey) {
++        event.preventDefault();
++        moveShortcut(movingFrom, index);
++      }
++    });
++    link.addEventListener('dragstart', event => {
++      if (!event.dataTransfer) {
++        return;
++      }
++      draggingFrom = index;
++      draggedUrl = shortcut.url;
++      event.dataTransfer.effectAllowed = 'move';
++      event.dataTransfer.setData('application/x-personal-shortcut', String(index));
++    });
++    slot.append(link);
++
++    const actions = document.createElement('div');
++    actions.className = 'tile-actions';
++    const move = button('↔', 'Переместить «' + shortcut.name + '»');
++    move.addEventListener('click', () => {
++      movingFrom = index;
++      gridStatus.textContent = 'Выберите ячейку назначения. Esc — отмена.';
++      grid.querySelector('.move-source')?.classList.remove('move-source');
++      slot.classList.add('move-source');
++    });
++    const remove = button('×', 'Удалить «' + shortcut.name + '»');
++    remove.addEventListener('click', () => {
++      const current = readGrid();
++      if (current[index]?.url === shortcut.url) {
++        current[index] = null;
++        commitGrid(current, index);
++      }
++    });
++    actions.append(move, remove);
++    slot.append(actions);
++  }
++}
++
++function dropCell(event: DragEvent): HTMLElement|null {
++  return event.target instanceof Element ?
++      event.target.closest<HTMLElement>('.slot') : null;
++}
++
++function clearDrag() {
++  draggingFrom = null;
++  draggedUrl = null;
++  grid.querySelector('.drop-target')?.classList.remove('drop-target');
++}
++
++grid.addEventListener('dragover', event => {
++  const slot = dropCell(event);
++  if (draggingFrom === null || !slot || !event.dataTransfer) {
++    return;
++  }
++  event.preventDefault();
++  event.dataTransfer.dropEffect = 'move';
++  if (!slot.classList.contains('drop-target')) {
++    grid.querySelector('.drop-target')?.classList.remove('drop-target');
++    slot.classList.add('drop-target');
++  }
++});
++
++grid.addEventListener('dragleave', event => {
++  const slot = dropCell(event);
++  if (slot && (!(event.relatedTarget instanceof Node) ||
++               !slot.contains(event.relatedTarget))) {
++    slot.classList.remove('drop-target');
++  }
++});
++
++grid.addEventListener('drop', event => {
++  const slot = dropCell(event);
++  if (draggingFrom === null || !draggedUrl || !slot) {
++    return;
++  }
++  event.preventDefault();
++  const from = draggingFrom;
++  const url = draggedUrl;
++  clearDrag();
++  moveShortcut(from, Number(slot.dataset['cell']), url);
++});
++document.addEventListener('dragend', clearDrag);
++
++pinUrl.addEventListener('input', () => pinUrl.setCustomValidity(''));
++document.querySelector('#pin-cancel')!.addEventListener('click', () => {
++  pinDialog.close();
++});
++pinDialog.addEventListener('close', () => {
++  addingTo = null;
++});
++pinForm.addEventListener('submit', event => {
++  event.preventDefault();
++  const url = parseAddress(pinUrl.value);
++  if (!url) {
++    pinUrl.setCustomValidity('Введите адрес сайта HTTP или HTTPS.');
++    pinUrl.reportValidity();
++    return;
++  }
++  const cells = readGrid();
++  if (addingTo === null || cells[addingTo]) {
++    pinDialog.close();
++    gridStatus.textContent = 'Эта ячейка уже занята.';
++    renderGrid();
++    return;
++  }
++  const index = addingTo;
++  cells[index] = {name: pinName.value.trim() || url.hostname, url: url.href};
++  if (commitGrid(cells, index)) {
++    pinDialog.close();
++    grid.children[index]?.querySelector('a')?.focus();
++  } else {
++    pinUrl.setCustomValidity('Не удалось сохранить ярлык.');
++    pinUrl.reportValidity();
++  }
++});
++
++document.addEventListener('keydown', event => {
++  if (event.key === 'Escape' && movingFrom !== null) {
++    moveShortcut(movingFrom, movingFrom);
++  }
++});
++window.addEventListener('storage', event => {
++  if (event.key === storageKey || event.key === null) {
++    movingFrom = null;
++    gridStatus.textContent = '';
++    renderGrid();
++  }
++});
++
++document.querySelector('#search')!.addEventListener('submit', async event => {
++  event.preventDefault();
++  const terms = query.value.trim();
++  searchStatus.textContent = '';
++  if (!terms) {
++    return;
++  }
++  try {
++    const {accepted} = await handler.search(terms);
++    if (!accepted) {
++      searchStatus.textContent = 'Проверьте поисковую систему в настройках.';
++    }
++  } catch {
++    searchStatus.textContent = 'Поиск недоступен. Обновите вкладку и повторите.';
++  }
++});
++renderGrid();
+--- a/chrome/browser/search/search.cc
++++ b/chrome/browser/search/search.cc
+@@ -177,9 +177,11 @@
+       return NewTabURLDetails(GURL(), NEW_TAB_URL_INCOGNITO);
+     }
+ 
++#if BUILDFLAG(IS_WIN)
++    // Keep the personal NTP and its grid at one origin across engine changes.
++    const GURL local_url(chrome::kChromeUINewTabPageThirdPartyURL);
++#elif BUILDFLAG(IS_ANDROID)
+     const bool default_is_google = DefaultSearchProviderIsGoogle(profile);
+-
+-#if BUILDFLAG(IS_ANDROID)
+     const bool is_desktop_android = IsWebUiNtpEnabledForDesktopAndroid();
+     GURL local_url(
+         is_desktop_android ? chrome::ChromeUINewTabPageURLAsGURL() : GURL());
+@@ -197,6 +199,7 @@
+       }
+     }
+ #else
++    const bool default_is_google = DefaultSearchProviderIsGoogle(profile);
+     const GURL local_url(default_is_google
+                              ? chrome::ChromeUINewTabPageURLAsGURL()
+                              : GURL(chrome::kChromeUINewTabPageThirdPartyURL));
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn
+@@ -45,6 +45,7 @@
+     "//chrome/browser:browser_features",
+     "//chrome/browser/profiles:profile",
+     "//chrome/browser/resources/new_tab_page_third_party:resources",
++    "//chrome/browser/search_engines",
+     "//chrome/browser/themes",
+     "//chrome/browser/ui/color:color_headers",
+     "//chrome/browser/ui/search",
+@@ -57,6 +58,7 @@
+     "//components/prefs",
+     "//components/search",
+     "//content/public/browser",
++    "//services/network/public/cpp",
+     "//ui/color",
+     "//ui/gfx:color_utils",
+     "//ui/native_theme",
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
+@@ -39,6 +39,9 @@
+ interface PageHandler {
+   // Called to update the theme.
+   UpdateTheme();
++
++  // Starts a search in this tab using the current default provider.
++  Search(string query) => (bool accepted);
+ };
+ 
+ // WebUI-side handler for requests from the browser.
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+@@ -4,9 +4,13 @@
+ 
+ #include "chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h"
+ 
++#include "base/containers/span.h"
+ #include "base/feature_list.h"
++#include "base/strings/string_util.h"
++#include "base/strings/utf_string_conversions.h"
+ #include "build/build_config.h"
+ #include "chrome/browser/profiles/profile.h"
++#include "chrome/browser/search_engines/template_url_service_factory.h"
+ #include "chrome/browser/themes/theme_properties.h"
+ #include "chrome/browser/themes/theme_service.h"
+ #include "chrome/browser/themes/theme_service_factory.h"
+@@ -15,10 +19,16 @@
+ #include "chrome/grit/theme_resources.h"
+ #include "components/prefs/pref_service.h"
+ #include "components/search/ntp_features.h"
++#include "components/search_engines/template_url.h"
++#include "components/search_engines/template_url_service.h"
++#include "content/public/browser/navigation_controller.h"
+ #include "content/public/browser/web_contents.h"
++#include "services/network/public/cpp/resource_request_body.h"
++#include "ui/base/page_transition_types.h"
+ #include "ui/color/color_provider.h"
+ #include "ui/gfx/color_utils.h"
+ #include "ui/native_theme/native_theme.h"
++#include "url/gurl.h"
+ 
+ #if !BUILDFLAG(IS_ANDROID)
+ #include "chrome/browser/ui/webui/ntp/ntp_resource_cache.h"
+@@ -49,6 +59,41 @@
+ 
+ void NewTabPageThirdPartyHandler::UpdateTheme() {
+   NotifyAboutTheme();
++}
++
++void NewTabPageThirdPartyHandler::Search(const std::string& query,
++                                        SearchCallback callback) {
++  const std::u16string terms(
++      base::TrimWhitespace(base::UTF8ToUTF16(query), base::TRIM_ALL));
++  TemplateURLService* service =
++      TemplateURLServiceFactory::GetForProfile(profile_);
++  const TemplateURL* provider =
++      service ? service->GetDefaultSearchProvider() : nullptr;
++  if (terms.empty() || terms.size() > 2048 || !provider) {
++    std::move(callback).Run(false);
++    return;
++  }
++
++  TemplateURLRef::PostContent post;
++  const GURL url(provider->url_ref().ReplaceSearchTerms(
++      TemplateURLRef::SearchTermsArgs(terms), service->search_terms_data(),
++      &post));
++  if (!url.SchemeIsHTTPOrHTTPS()) {
++    std::move(callback).Run(false);
++    return;
++  }
++
++  content::NavigationController::LoadURLParams params(url);
++  params.transition_type = ui::PAGE_TRANSITION_GENERATED;
++  if (!post.second.empty()) {
++    params.load_type = content::NavigationController::LOAD_TYPE_HTTP_POST;
++    params.post_content_type = post.first;
++    params.post_data =
++        network::ResourceRequestBody::CreateFromCopyOfBytes(
++            base::as_byte_span(post.second));
++  }
++  std::move(callback).Run(true);
++  web_contents_->GetController().LoadURLWithParams(params);
+ }
+ 
+ void NewTabPageThirdPartyHandler::OnThemeChanged() {
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
+@@ -4,6 +4,8 @@
+ 
+ #ifndef CHROME_BROWSER_UI_WEBUI_NEW_TAB_PAGE_THIRD_PARTY_NEW_TAB_PAGE_THIRD_PARTY_HANDLER_H_
+ #define CHROME_BROWSER_UI_WEBUI_NEW_TAB_PAGE_THIRD_PARTY_NEW_TAB_PAGE_THIRD_PARTY_HANDLER_H_
++
++#include <string>
+ 
+ #include "base/memory/raw_ptr.h"
+ #include "build/build_config.h"
+@@ -51,6 +53,7 @@
+ 
+   // new_tab_page_third_party::mojom::PageHandler:
+   void UpdateTheme() override;
++  void Search(const std::string& query, SearchCallback callback) override;
+ 
+  private:
+   // ThemeServiceObserver:
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_ui.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_ui.cc
+@@ -180,7 +180,12 @@
+ 
+   webui::SetupWebUIDataSource(
+       source, kNewTabPageThirdPartyResources,
+-      IDR_NEW_TAB_PAGE_THIRD_PARTY_NEW_TAB_PAGE_THIRD_PARTY_HTML);
++#if BUILDFLAG(IS_WIN)
++      IDR_NEW_TAB_PAGE_THIRD_PARTY_PERSONAL_NEW_TAB_HTML
++#else
++      IDR_NEW_TAB_PAGE_THIRD_PARTY_NEW_TAB_PAGE_THIRD_PARTY_HTML
++#endif
++  );
+ }
+ }  // namespace
+ 

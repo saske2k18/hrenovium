@@ -1,0 +1,295 @@
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+@@ -436,13 +436,12 @@
+   position: relative;
+   min-width: 0;
+   min-height: 0;
+-  border: 1px solid transparent;
++  border: 1px solid light-dark(rgba(255, 255, 255, 0.38), rgba(255, 255, 255, 0.18));
+   border-radius: 15px;
+-  --tile-tint: color-mix(in oklab, var(--custom-theme-tone, var(--theme-highlight)) 28%,
+-      light-dark(#fff, #202027));
+-  background: var(--tile-tint);
+-  border-color: color-mix(in oklab, var(--ink) 12%, transparent);
+-  box-shadow: 0 4px 13px #16121f26;
++  background: light-dark(rgba(255, 255, 255, 0.24), rgba(24, 24, 34, 0.44));
++  backdrop-filter: saturate(180%) blur(22px);
++  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 8px 20px rgba(14, 12, 26, 0.18);
++  transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+ }
+ 
+ 
+@@ -451,8 +450,11 @@
+  .slot.move-source { border: 2px solid var(--accent); }
+ 
+ .slot:hover,
+- .slot:focus-within { border-color: var(--rim);
+- background: var(--wash); }
++ .slot:focus-within {
++  border-color: light-dark(rgba(255, 255, 255, 0.65), rgba(255, 255, 255, 0.34));
++  background: light-dark(rgba(255, 255, 255, 0.36), rgba(38, 38, 52, 0.56));
++  transform: translateY(-1px);
++}
+ 
+ #grid .slot > :is(a, .group-link),
+ #collection-list .slot > :is(a, .group-link) {
+@@ -485,8 +487,10 @@
+   border-radius: 12px;
+   color: var(--ink);
+   flex: none;
+-  background: color-mix(in oklab, var(--tile-tint) 62%, light-dark(white, #61616e));
+-  border: 1px solid color-mix(in oklab, var(--ink) 10%, transparent);
++  background: light-dark(rgba(255, 255, 255, 0.56), rgba(255, 255, 255, 0.14));
++  backdrop-filter: blur(12px);
++  border: 1px solid rgba(255, 255, 255, 0.42);
++  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+   font-size: 18px;
+   font-weight: 600;
+ }
+@@ -636,14 +640,15 @@
+ 
+ .mini-tile-grid {
+   display: grid;
+-  gap: 7px;
++  grid-template-columns: repeat(2, minmax(0, 1fr));
++  gap: 8px;
+   list-style: none;
+   padding: 0;
+   margin: 0;
+ }
+ 
+ .slot.site-card {
+-  border-radius: 12px;
++  border-radius: 14px;
+ }
+ 
+ .slot > a.site-card-link:first-child {
+@@ -651,13 +656,13 @@
+   grid-template-columns: auto minmax(0, 1fr);
+   align-content: center;
+   justify-content: stretch;
+-  min-block-size: 68px;
+-  gap: 11px;
+-  padding: 8px 11px;
++  min-block-size: 64px;
++  gap: 10px;
++  padding: 8px 10px;
+ }
+ 
+ .slot.mini-slot > a.site-card-link:first-child {
+-  padding-inline-end: 65px;
++  padding-inline-end: 10px;
+ }
+ 
+ .slot .site-card-link .site-mark {
+@@ -699,9 +704,8 @@
+ 
+ .mini-slot-actions {
+   position: absolute;
+-  inset-block-start: 50%;
+-  inset-inline-end: 8px;
+-  transform: translateY(-50%);
++  inset-block-start: 6px;
++  inset-inline-end: 6px;
+   display: flex;
+   gap: 3px;
+   opacity: 0;
+--- a/chrome/browser/ui/views/extensions/extensions_menu_coordinator.cc
++++ b/chrome/browser/ui/views/extensions/extensions_menu_coordinator.cc
+@@ -117,7 +117,8 @@
+       views::WidgetDelegate::OwnedByWidgetPassKey());
+   bubble_delegate->set_margins(gfx::Insets(0));
+ #if BUILDFLAG(IS_WIN)
+-  bubble_delegate->set_corner_radius(16);
++  bubble_delegate->set_corner_radius(18);
++  bubble_delegate->set_margins(gfx::Insets(8));
+   bubble_delegate->SetBackgroundColor(ui::kColorBubbleBackground);
+ #endif
+   bubble_delegate->set_fixed_width(
+--- a/chrome/browser/ui/views/extensions/extensions_menu_view.cc
++++ b/chrome/browser/ui/views/extensions/extensions_menu_view.cc
+@@ -101,7 +101,8 @@
+   }
+   set_margins(gfx::Insets(0));
+ #if BUILDFLAG(IS_WIN)
+-  set_corner_radius(16);
++  set_corner_radius(18);
++  set_margins(gfx::Insets(8));
+   SetBackgroundColor(ui::kColorBubbleBackground);
+ #endif
+ 
+--- a/chrome/browser/ui/views/profiles/profile_menu_view_base.cc
++++ b/chrome/browser/ui/views/profiles/profile_menu_view_base.cc
+@@ -424,7 +424,8 @@
+   SetButtons(static_cast<int>(ui::mojom::DialogButton::kNone));
+   set_margins(gfx::Insets(0));
+ #if BUILDFLAG(IS_WIN)
+-  set_corner_radius(16);
++  set_corner_radius(18);
++  set_margins(gfx::Insets(8));
+   SetBackgroundColor(ui::kColorBubbleBackground);
+ #endif
+   CHECK(!anchor_element.IsNull(), base::NotFatalUntil::M162);
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+@@ -583,63 +583,78 @@
+                const favicon_base::FaviconRawBitmapResult& res) {
+               if (!self || !self->profile_ || !self->icon_fetcher_) return;
+               if (res.is_valid()) return;
+-              GURL icon_url = target_url.DeprecatedGetOriginAsURL().Resolve(
+-                  "/favicon.ico");
+-              auto* fs = FaviconServiceFactory::GetForProfile(
+-                  self->profile_, ServiceAccessType::EXPLICIT_ACCESS);
+-              if (!fs || fs->WasUnableToDownloadFavicon(icon_url)) return;
+-              static constexpr net::NetworkTrafficAnnotationTag kTag =
+-                  net::DefineNetworkTrafficAnnotation("hrenovium_ntp_favicon", R"(
+-                    semantics {
+-                      sender: "HrenOvium New Tab Page"
+-                      description: "Fetches site favicon.ico for NTP tiles."
+-                      trigger: "Displaying a tile without a cached favicon."
+-                      data: "Site origin favicon.ico URL only."
+-                      destination: WEBSITE
+-                    }
+-                    policy {
+-                      cookies_allowed: NO
+-                      setting: "Always active for user tiles on NTP."
+-                    }
+-                  )");
+-              image_fetcher::ImageFetcherParams params(
+-                  kTag, "hrenovium_ntp_favicon");
+-              params.set_max_download_size(512 * 1024);
+-              params.set_frame_size(gfx::Size(64, 64));
+-              self->icon_fetcher_->FetchImage(
+-                  icon_url,
+-                  base::BindOnce(
+-                      [](base::WeakPtr<NewTabPageThirdPartyHandler> h,
+-                         GURL p_url, GURL i_url, const gfx::Image& image,
+-                         const image_fetcher::RequestMetadata&) {
+-                        if (!h || !h->profile_) return;
+-                        auto* fsvc = FaviconServiceFactory::GetForProfile(
+-                            h->profile_, ServiceAccessType::EXPLICIT_ACCESS);
+-                        if (!fsvc) return;
+-                        if (image.IsEmpty()) {
+-                          fsvc->UnableToDownloadFavicon(i_url);
+-                          return;
+-                        }
+-                        fsvc->SetOnDemandFavicons(
+-                            p_url, i_url, favicon_base::IconType::kFavicon,
+-                            image,
+-                            base::BindOnce(
+-                                [](base::WeakPtr<NewTabPageThirdPartyHandler> hh,
+-                                   std::string spec, bool ok) {
+-                                  if (hh && ok) {
+-                                    hh->page_->OnSiteIconUpdated(spec);
+-                                  }
+-                                },
+-                                h, p_url.spec()));
+-                      },
+-                      self, target_url, icon_url),
+-                  params);
++              self->TryFetchSiteFaviconCandidate(target_url, 0);
+             },
+             weak_ptr_factory_.GetWeakPtr(), page_url),
+         &personal_sites_tasks_);
+   }
+ #endif
+ }
++
++#if BUILDFLAG(IS_WIN)
++void NewTabPageThirdPartyHandler::TryFetchSiteFaviconCandidate(
++    const GURL& page_url,
++    size_t idx) {
++  static constexpr std::array<const char*, 3> kCandidates = {
++      "/apple-touch-icon.png", "/favicon.ico", "/favicon.png"};
++  if (!profile_ || !icon_fetcher_ || idx >= kCandidates.size()) {
++    return;
++  }
++  GURL icon_url =
++      page_url.DeprecatedGetOriginAsURL().Resolve(kCandidates[idx]);
++  auto* fs = FaviconServiceFactory::GetForProfile(
++      profile_, ServiceAccessType::EXPLICIT_ACCESS);
++  if (!fs || fs->WasUnableToDownloadFavicon(icon_url)) {
++    TryFetchSiteFaviconCandidate(page_url, idx + 1);
++    return;
++  }
++  static constexpr net::NetworkTrafficAnnotationTag kTag =
++      net::DefineNetworkTrafficAnnotation("hrenovium_ntp_favicon", R"(
++        semantics {
++          sender: "HrenOvium New Tab Page"
++          description: "Fetches site favicon for NTP tiles."
++          trigger: "Displaying a tile without a cached favicon."
++          data: "Site origin icon URL only."
++          destination: WEBSITE
++        }
++        policy {
++          cookies_allowed: NO
++          setting: "Always active for user tiles on NTP."
++        }
++      )");
++  image_fetcher::ImageFetcherParams params(kTag, "hrenovium_ntp_favicon");
++  params.set_max_download_size(512 * 1024);
++  params.set_frame_size(gfx::Size(64, 64));
++  icon_fetcher_->FetchImage(
++      icon_url,
++      base::BindOnce(
++          [](base::WeakPtr<NewTabPageThirdPartyHandler> hh, GURL page_u,
++             GURL i_url, size_t cur_idx, const gfx::Image& image,
++             const image_fetcher::RequestMetadata&) {
++            if (!hh || !hh->profile_) return;
++            auto* fsvc = FaviconServiceFactory::GetForProfile(
++                hh->profile_, ServiceAccessType::EXPLICIT_ACCESS);
++            if (!fsvc) return;
++            if (image.IsEmpty()) {
++              fsvc->UnableToDownloadFavicon(i_url);
++              hh->TryFetchSiteFaviconCandidate(page_u, cur_idx + 1);
++              return;
++            }
++            fsvc->SetOnDemandFavicons(
++                page_u, i_url, favicon_base::IconType::kFavicon, image,
++                base::BindOnce(
++                    [](base::WeakPtr<NewTabPageThirdPartyHandler> handler_ptr,
++                       std::string spec, bool ok) {
++                      if (handler_ptr && ok) {
++                        handler_ptr->page_->OnSiteIconUpdated(spec);
++                      }
++                    },
++                    hh, page_u.spec()));
++          },
++          weak_ptr_factory_.GetWeakPtr(), page_url, icon_url, idx),
++      params);
++}
++#endif
+ 
+ void NewTabPageThirdPartyHandler::GetSavedGroups(
+     GetSavedGroupsCallback callback) {
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
+@@ -163,6 +163,7 @@
+ #if BUILDFLAG(IS_WIN)
+   class SavedGroupObserver;
+   void NotifySavedGroupsChanged();
++  void TryFetchSiteFaviconCandidate(const GURL& page_url, size_t idx);
+ #endif
+ 
+   // ThemeServiceObserver:
+--- a/ui/views/controls/menu/menu_config_win.cc
++++ b/ui/views/controls/menu/menu_config_win.cc
+@@ -31,13 +31,13 @@
+                              &high_contrast, 0) &&
+       (high_contrast.dwFlags & HCF_HIGHCONTRASTON);
+   if (!high_contrast_active) {
+-    corner_radius = 16;
++    corner_radius = 18;
+     item_vertical_margin = 8;
+     item_horizontal_border_padding = 16;
+-    between_item_vertical_padding = 2;
+-    separator_horizontal_border_padding = 12;
+-    item_corner_radius = 9;
+-    rounded_menu_vertical_border_size = 8;
++    between_item_vertical_padding = 3;
++    separator_horizontal_border_padding = 14;
++    item_corner_radius = 10;
++    rounded_menu_vertical_border_size = 10;
+   } else {
+     item_corner_radius = 8;
+     rounded_menu_vertical_border_size = 6;

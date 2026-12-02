@@ -1,0 +1,201 @@
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.cc
+@@ -83,6 +83,8 @@
+ namespace {
+ 
+ constexpr char kImportedBookmarkFolderKey[] = "hrenovium.imported_root";
++constexpr char kAccountBackupRoleKey[] = "hrenovium.backup_account_role";
++constexpr char kAccountBackupContainerRole[] = "account";
+ constexpr std::string_view kBackupMagic = "HRENBAK1";
+ constexpr uint32_t kPbkdf2Iterations = 210000;
+ constexpr size_t kAes256KeyBytes = 32;
+@@ -819,6 +821,33 @@
+   return res;
+ }
+ 
++struct BookmarkBackupRoot {
++  using Getter = const bookmarks::BookmarkPermanentNode*
++      (bookmarks::BookmarkModel::*)() const;
++  const char* key;
++  std::u16string_view label;
++  Getter local_reader;
++  Getter account_reader;
++};
++
++constexpr BookmarkBackupRoot kBookmarkBackupRoots[] = {
++    {"bookmark_bar", u"Панель закладок",
++     &bookmarks::BookmarkModel::bookmark_bar_node,
++     &bookmarks::BookmarkModel::account_bookmark_bar_node},
++    {"other", u"Другие закладки", &bookmarks::BookmarkModel::other_node,
++     &bookmarks::BookmarkModel::account_other_node},
++    {"mobile", u"Мобильные закладки", &bookmarks::BookmarkModel::mobile_node,
++     &bookmarks::BookmarkModel::account_mobile_node},
++};
++
++bool IsAccountBookmarkRecoveryRole(std::string_view role) {
++  return role == kAccountBackupContainerRole ||
++         std::ranges::any_of(kBookmarkBackupRoots,
++                             [role](const BookmarkBackupRoot& root) {
++                               return role == root.key;
++                             });
++}
++
+ base::ListValue SerializeBookmarkChildren(
+     const bookmarks::BookmarkNode* parent,
+     int* total_links) {
+@@ -831,6 +860,14 @@
+     item.Set("title", base::UTF16ToUTF8(child->GetTitle()));
+     if (child->is_folder()) {
+       item.Set("type", "folder");
++      if (PersonalDataExchange::IsMarkedImportedBookmarkFolder(*child)) {
++        item.Set("imported", true);
++      }
++      std::string recovered_role;
++      if (child->GetMetaInfo(kAccountBackupRoleKey, &recovered_role) &&
++          IsAccountBookmarkRecoveryRole(recovered_role)) {
++        item.Set("recovered_account_role", std::move(recovered_role));
++      }
+       item.Set("children", SerializeBookmarkChildren(child.get(), total_links));
+     } else {
+       item.Set("type", "url");
+@@ -840,6 +877,43 @@
+     list.Append(std::move(item));
+   }
+   return list;
++}
++
++base::DictValue SerializeBookmarkRoots(const bookmarks::BookmarkModel& model,
++                                       int* total_links) {
++  base::DictValue local;
++  base::DictValue account;
++  for (const auto& root : kBookmarkBackupRoots) {
++    if (const auto* node = (model.*root.local_reader)()) {
++      local.Set(root.key, SerializeBookmarkChildren(node, total_links));
++    }
++    if (const auto* node = (model.*root.account_reader)()) {
++      account.Set(root.key, SerializeBookmarkChildren(node, total_links));
++    }
++  }
++  if (!account.empty()) {
++    local.Set("account", std::move(account));
++  }
++  return local;
++}
++
++const bookmarks::BookmarkNode* FindOrAddAccountRecoveryFolder(
++    bookmarks::BookmarkModel* model,
++    const bookmarks::BookmarkNode* parent,
++    const std::string& role,
++    std::u16string_view title) {
++  for (const auto& child : parent->children()) {
++    std::string existing_role;
++    if (child->is_folder() &&
++        child->GetMetaInfo(kAccountBackupRoleKey, &existing_role) &&
++        existing_role == role) {
++      return child.get();
++    }
++  }
++  const bookmarks::BookmarkNode::MetaInfoMap metadata{
++      {kAccountBackupRoleKey, role}};
++  return model->AddFolder(parent, parent->children().size(),
++                          std::u16string(title), &metadata);
+ }
+ 
+ void RestoreBookmarkList(bookmarks::BookmarkModel* model,
+@@ -860,15 +934,24 @@
+         base::UTF8ToUTF16(title_str ? *title_str : std::string());
+     if (type && *type == "folder") {
+       const bookmarks::BookmarkNode* existing_folder = nullptr;
+-      for (const auto& child : parent->children()) {
+-        if (child->is_folder() && child->GetTitle() == title) {
+-          existing_folder = child.get();
+-          break;
++      const std::string* recovered_role = item.FindString("recovered_account_role");
++      if (recovered_role && IsAccountBookmarkRecoveryRole(*recovered_role)) {
++        existing_folder = FindOrAddAccountRecoveryFolder(
++            model, parent, *recovered_role, title);
++      } else {
++        for (const auto& child : parent->children()) {
++          if (child->is_folder() && child->GetTitle() == title) {
++            existing_folder = child.get();
++            break;
++          }
+         }
+-      }
+-      if (!existing_folder) {
+-        existing_folder =
+-            model->AddFolder(parent, parent->children().size(), title);
++        if (!existing_folder) {
++          existing_folder =
++              model->AddFolder(parent, parent->children().size(), title);
++        }
++      }
++      if (existing_folder && item.FindBool("imported").value_or(false)) {
++        model->SetNodeMetaInfo(existing_folder, kImportedBookmarkFolderKey, "1");
+       }
+       if (const base::ListValue* sub = item.FindList("children")) {
+         RestoreBookmarkList(model, existing_folder, *sub, restored_links);
+@@ -892,6 +975,35 @@
+       if (!exists && model->AddURL(parent, parent->children().size(), title, url)) {
+         ++(*restored_links);
+       }
++    }
++  }
++}
++
++void RestoreBookmarkRoots(bookmarks::BookmarkModel* model,
++                          const base::DictValue& bookmarks,
++                          int* restored_links) {
++  const base::DictValue* account = bookmarks.FindDict("account");
++  const auto* local_other = model->other_node();
++  const bookmarks::BookmarkNode* local_account_container = nullptr;
++  for (const auto& root : kBookmarkBackupRoots) {
++    if (const auto* list = bookmarks.FindList(root.key)) {
++      RestoreBookmarkList(model, (model->*root.local_reader)(), *list,
++                          restored_links);
++    }
++    const auto* account_list = account ? account->FindList(root.key) : nullptr;
++    if (!local_other || !account_list || account_list->empty()) {
++      continue;
++    }
++    // Keep imported account data in the local profile, including when a
++    // different account happens to be signed in on this destination.
++    if (!local_account_container) {
++      local_account_container = FindOrAddAccountRecoveryFolder(
++          model, local_other, kAccountBackupContainerRole, u"Закладки аккаунта");
++    }
++    if (local_account_container) {
++      const auto* folder = FindOrAddAccountRecoveryFolder(
++          model, local_account_container, root.key, root.label);
++      RestoreBookmarkList(model, folder, *account_list, restored_links);
+     }
+   }
+ }
+@@ -1522,10 +1634,7 @@
+           BookmarkModelFactory::GetForBrowserContext(profile_);
+       bm && bm->loaded()) {
+     int bm_count = 0;
+-    bm_dict.Set("bookmark_bar",
+-                SerializeBookmarkChildren(bm->bookmark_bar_node(), &bm_count));
+-    bm_dict.Set("other",
+-                SerializeBookmarkChildren(bm->other_node(), &bm_count));
++    bm_dict = SerializeBookmarkRoots(*bm, &bm_count);
+     stats->bookmarks_count = bm_count;
+   }
+   payload->Set("bookmarks", std::move(bm_dict));
+@@ -1910,14 +2019,7 @@
+               if (bookmarks::BookmarkModel* bm =
+                       BookmarkModelFactory::GetForBrowserContext(self->profile_);
+                   bm && bm->loaded()) {
+-                if (const base::ListValue* bar = bm_dict->FindList("bookmark_bar")) {
+-                  RestoreBookmarkList(bm, bm->bookmark_bar_node(), *bar,
+-                                      &res->bookmarks_count);
+-                }
+-                if (const base::ListValue* other = bm_dict->FindList("other")) {
+-                  RestoreBookmarkList(bm, bm->other_node(), *other,
+-                                      &res->bookmarks_count);
+-                }
++                RestoreBookmarkRoots(bm, *bm_dict, &res->bookmarks_count);
+               }
+             }
+ 

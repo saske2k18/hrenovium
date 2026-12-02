@@ -1,0 +1,289 @@
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+@@ -46,6 +46,168 @@
+   --search-button-ink: #364153;
+ }
+ 
++:root[data-personal-theme='aurora'] {
++  --background: light-dark(#cdebe3, #183836);
++  --accent: light-dark(#0f6b5c, #7fe3cc);
++  --wallpaper-gradient: radial-gradient(circle at 20% 20%, #34d3997a, transparent 52%),
++      radial-gradient(circle at 82% 28%, #8b5cf670, transparent 50%),
++      linear-gradient(140deg, #0d2b2ae0, #164e48d4 52%, #241b4ae6);
++  --search-glass: linear-gradient(145deg, #ecfdf5eb, #a7f3d0c4);
++  --search-button-glass: linear-gradient(145deg, #fff9, #6ee7b7a6);
++  --search-button-ink: #0f5146;
++}
++
++:root[data-personal-theme='midnight'] {
++  --background: light-dark(#ccd6eb, #161f36);
++  --accent: light-dark(#24468e, #93b4ff);
++  --wallpaper-gradient: radial-gradient(circle at 75% 18%, #3b82f660, transparent 48%),
++      linear-gradient(145deg, #0b132be6, #1c2541d9 52%, #2d1e4fe0);
++  --search-glass: linear-gradient(145deg, #eef4ffed, #b8ccf2c4);
++  --search-button-glass: linear-gradient(145deg, #fff9, #93b4f5a8);
++  --search-button-ink: #1b3670;
++}
++
++:root[data-personal-theme='sakura'] {
++  --background: light-dark(#f5d7e3, #472838);
++  --accent: light-dark(#a12c5c, #ffb3cf);
++  --wallpaper-gradient: radial-gradient(circle at 22% 22%, #f9a8d488, transparent 50%),
++      radial-gradient(circle at 80% 75%, #fda4af75, transparent 55%),
++      linear-gradient(140deg, #6b2944c9, #be5d83b5 48%, #4b2338d9);
++  --search-glass: linear-gradient(145deg, #fff2f7ed, #fbcfe8c7);
++  --search-button-glass: linear-gradient(145deg, #fff9, #f9a8d4ad);
++  --search-button-ink: #83224a;
++}
++
++:root[data-personal-theme='emerald'] {
++  --background: light-dark(#cce7d6, #193626);
++  --accent: light-dark(#156b3b, #86efac);
++  --wallpaper-gradient: radial-gradient(circle at 25% 25%, #22c55e66, transparent 50%),
++      linear-gradient(142deg, #0d3320de, #166534c7 52%, #0f291ee3);
++  --search-glass: linear-gradient(145deg, #f0fdf4ed, #bbf7d0c4);
++  --search-button-glass: linear-gradient(145deg, #fff9, #86efaca8);
++  --search-button-ink: #14532d;
++}
++
++:root[data-personal-theme='amber'] {
++  --background: light-dark(#f3dfc2, #47361c);
++  --accent: light-dark(#92520a, #fcd34d);
++  --wallpaper-gradient: radial-gradient(circle at 75% 22%, #f59e0b73, transparent 50%),
++      linear-gradient(145deg, #784212cc, #b4691eb8 50%, #45260de0);
++  --search-glass: linear-gradient(145deg, #fffbebed, #fde68ac4);
++  --search-button-glass: linear-gradient(145deg, #fff9, #fcd34dad);
++  --search-button-ink: #78350f;
++}
++
++:root[data-personal-theme='ocean'] {
++  --background: light-dark(#c9dff2, #142c47);
++  --accent: light-dark(#0e5aa7, #7dd3fc);
++  --wallpaper-gradient: radial-gradient(circle at 20% 80%, #0284c770, transparent 55%),
++      linear-gradient(145deg, #0c2647e0, #0369a1c7 50%, #172554e3);
++  --search-glass: linear-gradient(145deg, #f0f9ffed, #bae6fdc4);
++  --search-button-glass: linear-gradient(145deg, #fff9, #7dd3fcaa);
++  --search-button-ink: #0c4a6e;
++}
++
++:root[data-personal-theme='lavender'] {
++  --background: light-dark(#e2d9f3, #32274a);
++  --accent: light-dark(#623aa2, #d8b4fe);
++  --wallpaper-gradient: radial-gradient(circle at 78% 24%, #c084fc70, transparent 52%),
++      linear-gradient(140deg, #3b2466d6, #7e57c2bd 50%, #2a1b47e3);
++  --search-glass: linear-gradient(145deg, #faf5ffed, #e9d5ffc7);
++  --search-button-glass: linear-gradient(145deg, #fff9, #d8b4fead);
++  --search-button-ink: #581c87;
++}
++
++:root[data-personal-theme='crimson'] {
++  --background: light-dark(#f2d0d4, #4a1f26);
++  --accent: light-dark(#9f1239, #fda4af);
++  --wallpaper-gradient: radial-gradient(circle at 24% 25%, #e11d486e, transparent 52%),
++      linear-gradient(142deg, #4c0519e0, #9f1239c4 50%, #3b0a17e3);
++  --search-glass: linear-gradient(145deg, #fff1f2ed, #fecdd3c7);
++  --search-button-glass: linear-gradient(145deg, #fff9, #fda4afad);
++  --search-button-ink: #881337;
++}
++
++:root[data-personal-theme='nordic'] {
++  --background: light-dark(#d7e1ea, #222d38);
++  --accent: light-dark(#2c5270, #9ec5e6);
++  --wallpaper-gradient: linear-gradient(135deg, #1e293be0, #475569cf 50%, #334155e0);
++  --search-glass: linear-gradient(145deg, #f8fafced, #cbd5e1c9);
++  --search-button-glass: linear-gradient(145deg, #fff9, #94a3b8ad);
++  --search-button-ink: #1e293b;
++}
++
++:root[data-personal-theme='sunset'] {
++  --background: light-dark(#f4d4cc, #4a272a);
++  --accent: light-dark(#b43b30, #fdba74);
++  --wallpaper-gradient: radial-gradient(circle at 75% 25%, #fb923c80, transparent 52%),
++      radial-gradient(circle at 20% 75%, #c084fc6b, transparent 55%),
++      linear-gradient(145deg, #7c2d12cf, #be4b5eb8 50%, #3b1d4ae0);
++  --search-glass: linear-gradient(145deg, #fff7eded, #fed7aac7);
++  --search-button-glass: linear-gradient(145deg, #fff9, #fdba74ad);
++  --search-button-ink: #9a3412;
++}
++
++:root[data-personal-theme='forest'] {
++  --background: light-dark(#d2e3d0, #1f3322);
++  --accent: light-dark(#2e5c34, #a7d9aa);
++  --wallpaper-gradient: radial-gradient(circle at 25% 22%, #4ade8055, transparent 50%),
++      linear-gradient(145deg, #142918e0, #2d5a34c9 50%, #1a2e1ee3);
++  --search-glass: linear-gradient(145deg, #f3faf3ed, #c6e6c8c7);
++  --search-button-glass: linear-gradient(145deg, #fff9, #9fd8a4ad);
++  --search-button-ink: #1d4423;
++}
++
++:root[data-personal-theme='cyber'] {
++  --background: light-dark(#d4d6f4, #1d1d3d);
++  --accent: light-dark(#4f46e5, #67e8f9);
++  --wallpaper-gradient: radial-gradient(circle at 20% 25%, #06b6d475, transparent 50%),
++      radial-gradient(circle at 82% 75%, #a855f77a, transparent 52%),
++      linear-gradient(140deg, #0f172ae6, #312e81d4 50%, #4c1d95e6);
++  --search-glass: linear-gradient(145deg, #eef2ffed, #c7d2fec7);
++  --search-button-glass: linear-gradient(145deg, #fff9, #67e8f9ad);
++  --search-button-ink: #312e81;
++}
++
++:root[data-personal-theme='sand'] {
++  --background: light-dark(#ede3d5, #3d342a);
++  --accent: light-dark(#7c5c38, #e6c9a2);
++  --wallpaper-gradient: linear-gradient(142deg, #5c4b37cf, #9c8262bd 50%, #3d3124de);
++  --search-glass: linear-gradient(145deg, #fdfaf5ed, #e7d9c5c9);
++  --search-button-glass: linear-gradient(145deg, #fff9, #dec6a4ad);
++  --search-button-ink: #574128;
++}
++
++:root[data-personal-theme='plum'] {
++  --background: light-dark(#e6d2e8, #3a223d);
++  --accent: light-dark(#782982, #e89ef0);
++  --wallpaper-gradient: radial-gradient(circle at 75% 25%, #d946ef66, transparent 50%),
++      linear-gradient(142deg, #3b0764de, #701a75c4 50%, #2e1036e3);
++  --search-glass: linear-gradient(145deg, #fdf4ffed, #f0abfcc7);
++  --search-button-glass: linear-gradient(145deg, #fff9, #e879f9ad);
++  --search-button-ink: #581c87;
++}
++
++:root[data-personal-theme='ice'] {
++  --background: light-dark(#d6ebf5, #1b3340);
++  --accent: light-dark(#026aa7, #7dd3fc);
++  --wallpaper-gradient: radial-gradient(circle at 25% 22%, #38bdf866, transparent 52%),
++      linear-gradient(140deg, #0c4a6ed4, #38bdf8a6 50%, #164e63de);
++  --search-glass: linear-gradient(145deg, #f0f9ffed, #cbe9f8c9);
++  --search-button-glass: linear-gradient(145deg, #fff9, #93d9f5ad);
++  --search-button-ink: #075985;
++}
++
++:root[data-personal-theme='mint'] {
++  --background: light-dark(#d0ede6, #183831);
++  --accent: light-dark(#0d7a64, #5eead4);
++  --wallpaper-gradient: radial-gradient(circle at 75% 25%, #2dd4bf6b, transparent 52%),
++      linear-gradient(142deg, #115e59d6, #0f766ec2 50%, #134e4ae0);
++  --search-glass: linear-gradient(145deg, #f0fdfaed, #99f6e4c7);
++  --search-button-glass: linear-gradient(145deg, #fff9, #5eead4ad);
++  --search-button-ink: #115e59;
++}
++
+ * { box-sizing: border-box; }
+ 
+ html { scrollbar-width: none; }
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
+@@ -96,6 +96,22 @@
+           <option value="tide">Прилив</option>
+           <option value="apricot">Абрикос</option>
+           <option value="graphite">Графит</option>
++          <option value="aurora">Северное сияние</option>
++          <option value="midnight">Полночь</option>
++          <option value="sakura">Сакура</option>
++          <option value="emerald">Изумруд</option>
++          <option value="amber">Янтарь</option>
++          <option value="ocean">Океан</option>
++          <option value="lavender">Лаванда</option>
++          <option value="crimson">Кармин</option>
++          <option value="nordic">Нордик</option>
++          <option value="sunset">Закат</option>
++          <option value="forest">Хвойный лес</option>
++          <option value="cyber">Неон</option>
++          <option value="sand">Песок</option>
++          <option value="plum">Слива</option>
++          <option value="ice">Лёд</option>
++          <option value="mint">Мята</option>
+           <option value="wallpaper">Свои обои</option>
+         </select>
+       </label>
+--- a/chrome/browser/themes/theme_service.cc
++++ b/chrome/browser/themes/theme_service.cc
+@@ -143,6 +143,54 @@
+     {"graphite",
+      {0xffd9dde5, 0xfff1f2f6, 0xffcbd0db},
+      {0xff303540, 0xff454d5b, 0xff333946}},
++    {"aurora",
++     {0xffcdebe3, 0xffecfaf6, 0xffb8e0d6},
++     {0xff183836, 0xff295652, 0xff1e4340}},
++    {"midnight",
++     {0xffccd6eb, 0xffeaf0fb, 0xffb8c6e0},
++     {0xff161f36, 0xff263459, 0xff1c2742}},
++    {"sakura",
++     {0xfff5d7e3, 0xfffff0f6, 0xffecc3d4},
++     {0xff472838, 0xff63394e, 0xff522e40}},
++    {"emerald",
++     {0xffcce7d6, 0xffeaf8ef, 0xffb6dbc4},
++     {0xff193626, 0xff28543c, 0xff1e402d}},
++    {"amber",
++     {0xfff3dfc2, 0xfffff5e6, 0xffe8cfa9},
++     {0xff47361c, 0xff634c29, 0xff523e21}},
++    {"ocean",
++     {0xffc9dff2, 0xffeaf4fc, 0xffb2d1eb},
++     {0xff142c47, 0xff22456b, 0xff193454}},
++    {"lavender",
++     {0xffe2d9f3, 0xfff4f0fc, 0xffd1c4eb},
++     {0xff32274a, 0xff483869, 0xff3a2e54}},
++    {"crimson",
++     {0xfff2d0d4, 0xfffceef0, 0xffe6b8bd},
++     {0xff4a1f26, 0xff692e38, 0xff54242c}},
++    {"nordic",
++     {0xffd7e1ea, 0xffeff4f8, 0xffc4d2df},
++     {0xff222d38, 0xff344352, 0xff293542}},
++    {"sunset",
++     {0xfff4d4cc, 0xfffff0ec, 0xffe8bfb5},
++     {0xff4a272a, 0xff69383c, 0xff542d30}},
++    {"forest",
++     {0xffd2e3d0, 0xffeff7ee, 0xffbfd6bc},
++     {0xff1f3322, 0xff304d34, 0xff253b28}},
++    {"cyber",
++     {0xffd4d6f4, 0xffeeeffe, 0xffc0c3eb},
++     {0xff1d1d3d, 0xff2e2e5e, 0xff23234a}},
++    {"sand",
++     {0xffede3d5, 0xfffaf6f0, 0xffe0d3c1},
++     {0xff3d342a, 0xff574a3c, 0xff473d31}},
++    {"plum",
++     {0xffe6d2e8, 0xfff7eef8, 0xffd6bdd9},
++     {0xff3a223d, 0xff543259, 0xff442847}},
++    {"ice",
++     {0xffd6ebf5, 0xffeff9fd, 0xffc0dfed},
++     {0xff1b3340, 0xff2b4e61, 0xff213d4d}},
++    {"mint",
++     {0xffd0ede6, 0xffedfaf7, 0xffbae2d8},
++     {0xff183831, 0xff28574c, 0xff1e423a}},
+ };
+ 
+ const PersonalThemePreset* FindPersonalThemePreset(std::string_view id) {
+--- a/chrome/browser/ui/views/frame/browser_view.cc
++++ b/chrome/browser/ui/views/frame/browser_view.cc
+@@ -6836,6 +6836,33 @@
+     } else if (theme == "graphite") {
+       c1 = dark ? SkColorSetRGB(0x1c, 0x1c, 0x1e) : SkColorSetRGB(0xe5, 0xe5, 0xea);
+       c2 = dark ? SkColorSetRGB(0x2c, 0x2c, 0x2e) : SkColorSetRGB(0xd1, 0xd1, 0xd6);
++    } else if (theme == "aurora" || theme == "mint") {
++      c1 = dark ? SkColorSetRGB(0x18, 0x38, 0x36) : SkColorSetRGB(0xcd, 0xeb, 0xe3);
++      c2 = dark ? SkColorSetRGB(0x24, 0x1b, 0x4a) : SkColorSetRGB(0xb8, 0xe0, 0xd6);
++    } else if (theme == "midnight" || theme == "cyber") {
++      c1 = dark ? SkColorSetRGB(0x16, 0x1f, 0x36) : SkColorSetRGB(0xcc, 0xd6, 0xeb);
++      c2 = dark ? SkColorSetRGB(0x2d, 0x1e, 0x4f) : SkColorSetRGB(0xb8, 0xc6, 0xe0);
++    } else if (theme == "sakura" || theme == "crimson") {
++      c1 = dark ? SkColorSetRGB(0x47, 0x28, 0x38) : SkColorSetRGB(0xf5, 0xd7, 0xe3);
++      c2 = dark ? SkColorSetRGB(0x52, 0x2e, 0x40) : SkColorSetRGB(0xec, 0xc3, 0xd4);
++    } else if (theme == "emerald" || theme == "forest") {
++      c1 = dark ? SkColorSetRGB(0x19, 0x36, 0x26) : SkColorSetRGB(0xcc, 0xe7, 0xd6);
++      c2 = dark ? SkColorSetRGB(0x1e, 0x40, 0x2d) : SkColorSetRGB(0xb6, 0xdb, 0xc4);
++    } else if (theme == "amber" || theme == "sand") {
++      c1 = dark ? SkColorSetRGB(0x47, 0x36, 0x1c) : SkColorSetRGB(0xf3, 0xdf, 0xc2);
++      c2 = dark ? SkColorSetRGB(0x52, 0x3e, 0x21) : SkColorSetRGB(0xe8, 0xcf, 0xa9);
++    } else if (theme == "ocean" || theme == "ice") {
++      c1 = dark ? SkColorSetRGB(0x14, 0x2c, 0x47) : SkColorSetRGB(0xc9, 0xdf, 0xf2);
++      c2 = dark ? SkColorSetRGB(0x19, 0x34, 0x54) : SkColorSetRGB(0xb2, 0xd1, 0xeb);
++    } else if (theme == "lavender" || theme == "plum") {
++      c1 = dark ? SkColorSetRGB(0x32, 0x27, 0x4a) : SkColorSetRGB(0xe2, 0xd9, 0xf3);
++      c2 = dark ? SkColorSetRGB(0x3a, 0x2e, 0x54) : SkColorSetRGB(0xd1, 0xc4, 0xeb);
++    } else if (theme == "nordic") {
++      c1 = dark ? SkColorSetRGB(0x22, 0x2d, 0x38) : SkColorSetRGB(0xd7, 0xe1, 0xea);
++      c2 = dark ? SkColorSetRGB(0x29, 0x35, 0x42) : SkColorSetRGB(0xc4, 0xd2, 0xdf);
++    } else if (theme == "sunset") {
++      c1 = dark ? SkColorSetRGB(0x4a, 0x27, 0x2a) : SkColorSetRGB(0xf4, 0xd4, 0xcc);
++      c2 = dark ? SkColorSetRGB(0x3b, 0x1d, 0x4a) : SkColorSetRGB(0xe8, 0xbf, 0xb5);
+     }
+     cc::PaintFlags grad;
+     grad.setShader(gfx::CreateGradientShader(

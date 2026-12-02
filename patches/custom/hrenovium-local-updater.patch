@@ -1,0 +1,739 @@
+--- a/chrome/common/pref_names.h
++++ b/chrome/common/pref_names.h
+@@ -654,6 +654,10 @@
+     "personal_browser.ntp.sync_version";
+ inline constexpr char kPersonalImportTestRoot[] =
+     "personal_browser.import.test_root";
++inline constexpr char kPersonalUpdateFeedDir[] =
++    "personal_browser.update.feed_dir";
++inline constexpr char kPersonalLastUpdateLaunch[] =
++    "personal_browser.update.last_launch";
+ 
+ // An integer pref that records how many times a user hovers on a bookmark bar
+ // button.
+--- a/chrome/browser/ui/browser_ui_prefs.cc
++++ b/chrome/browser/ui/browser_ui_prefs.cc
+@@ -154,6 +154,8 @@
+   registry->RegisterBooleanPref(prefs::kPersonalNtpShowGroups, true);
+   registry->RegisterIntegerPref(prefs::kPersonalNtpSyncVersion, 0);
+   registry->RegisterStringPref(prefs::kPersonalImportTestRoot, "");
++  registry->RegisterStringPref(prefs::kPersonalUpdateFeedDir, "");
++  registry->RegisterStringPref(prefs::kPersonalLastUpdateLaunch, "");
+   registry->RegisterInt64Pref(prefs::kBookmarkBarHoverCount, 0);
+   registry->RegisterInt64Pref(prefs::kBookmarkBarNavigationCount, 0);
+   registry->RegisterTimePref(prefs::kBookmarkBarPreviousInitialRenderOnNtpTime,
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn
+@@ -6,6 +6,22 @@
+ import("//ui/webui/webui_features.gni")
+ 
+ assert(enable_webui_ntp)
++
++if (is_win) {
++  source_set("personal_local_updater") {
++    sources = [
++      "personal_local_updater.cc",
++      "personal_local_updater.h",
++    ]
++    deps = [
++      "//base",
++      "//chrome/browser/profiles:profile",
++      "//chrome/common:constants",
++      "//components/prefs",
++      "//crypto",
++    ]
++  }
++}
+ 
+ mojom("mojo_bindings") {
+   sources = [ "new_tab_page_third_party.mojom" ]
+@@ -73,6 +89,10 @@
+       "personal_data_exchange.h",
+     ]
+     deps += [
++      ":personal_local_updater",
++      "//chrome/browser/lifetime",
++    ]
++    deps += [
+       "//chrome/app:command_ids",
+       "//chrome/browser/bookmarks",
+       "//chrome/browser/history",
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
+@@ -112,6 +112,16 @@
+   string message;
+ };
+ 
++struct LocalUpdateStatus {
++  string current_version;
++  bool available;
++  string tag;
++  string installer_name;
++  string sha256;
++  bool sha256_verified;
++  string message;
++};
++
+ // Used by the WebUI page to bootstrap bidirectional communication.
+ interface PageHandlerFactory {
+   // The WebUI page's |BrowserProxy| singleton calls this method when the page
+@@ -155,6 +165,8 @@
+                          bool restore_passwords,
+                          string optional_path)
+       => (BackupResult result);
++  CheckLocalUpdate() => (LocalUpdateStatus status);
++  InstallLocalUpdate() => (bool started, string message);
+ };
+ 
+ // WebUI-side handler for requests from the browser.
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
+@@ -95,6 +95,9 @@
+       bool restore_passwords,
+       const std::string& optional_path,
+       RestoreEncryptedBackupCallback callback) override;
++  void CheckLocalUpdate(CheckLocalUpdateCallback callback) override;
++  void InstallLocalUpdate(
++      InstallLocalUpdateCallback callback) override;
+ 
+  private:
+ #if BUILDFLAG(IS_WIN)
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+@@ -15,7 +15,9 @@
+ #include "components/content_settings/core/common/content_settings_types.h"
+ #include "components/content_settings/core/common/pref_names.h"
+ #if BUILDFLAG(IS_WIN)
++#include "chrome/browser/lifetime/application_lifetime.h"
+ #include "chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.h"
++#include "chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.h"
+ #endif
+ 
+ #include <algorithm>
+@@ -650,6 +652,33 @@
+   data_exchange_->RestoreEncryptedBackup(
+       password, restore_passwords, optional_path, std::move(callback));
+ }
++
++void NewTabPageThirdPartyHandler::CheckLocalUpdate(
++    CheckLocalUpdateCallback callback) {
++  CheckForVerifiedLocalUpdate(
++      profile_, base::BindOnce(
++                    [](CheckLocalUpdateCallback cb,
++                       PersonalUpdateInfo info) {
++                      auto out = new_tab_page_third_party::mojom::
++                          LocalUpdateStatus::New();
++                      out->current_version = info.current_version;
++                      out->available = info.available;
++                      out->tag = info.tag;
++                      out->installer_name = info.installer_name;
++                      out->sha256 = info.sha256;
++                      out->sha256_verified = info.sha256_verified;
++                      out->message = info.message;
++                      std::move(cb).Run(std::move(out));
++                    },
++                    std::move(callback)));
++}
++
++void NewTabPageThirdPartyHandler::InstallLocalUpdate(
++    InstallLocalUpdateCallback callback) {
++  LaunchVerifiedLocalUpdateAndRestart(
++      profile_, base::BindOnce(&chrome::AttemptExit),
++      std::move(callback));
++}
+ #else
+ void NewTabPageThirdPartyHandler::CloseSavedGroup(
+     const std::string& id,
+@@ -742,6 +771,18 @@
+   auto res = new_tab_page_third_party::mojom::BackupResult::New();
+   res->ok = false;
+   std::move(callback).Run(std::move(res));
++}
++
++void NewTabPageThirdPartyHandler::CheckLocalUpdate(
++    CheckLocalUpdateCallback callback) {
++  auto out =
++      new_tab_page_third_party::mojom::LocalUpdateStatus::New();
++  std::move(callback).Run(std::move(out));
++}
++
++void NewTabPageThirdPartyHandler::InstallLocalUpdate(
++    InstallLocalUpdateCallback callback) {
++  std::move(callback).Run(false, "");
+ }
+ #endif
+ 
+--- a/chrome/browser/ui/views/toolbar/BUILD.gn
++++ b/chrome/browser/ui/views/toolbar/BUILD.gn
+@@ -364,6 +364,7 @@
+     "//content/public/browser",
+     "//extensions/browser/api/feedback_private",
+     "//extensions/browser",
++    "//chrome/browser/ui/webui/new_tab_page_third_party:personal_local_updater",
+     "//extensions/common",
+     "//media",
+     "//media/capture/mojom:video_capture",
+--- a/chrome/browser/ui/views/toolbar/toolbar_view.h
++++ b/chrome/browser/ui/views/toolbar/toolbar_view.h
+@@ -370,6 +370,7 @@
+   void UpdatePersonalToolbarButtonVisibility();
+   void UpdatePersonalPinTopBarButtonIcon();
+   void OnPersonalShieldButtonPressed();
++  void OnPersonalUpdateButtonPressed();
+   void OnPersonalSidePanelButtonPressed();
+   void OnPersonalDownloadsButtonPressed();
+   void OnPersonalPinTopBarButtonPressed();
+@@ -497,6 +498,9 @@
+   BooleanPrefMember personal_top_bar_pinned_;
+ 
+   raw_ptr<ToolbarButton> personal_shield_button_ = nullptr;
++  raw_ptr<ToolbarButton> personal_update_button_ = nullptr;
++  std::string personal_update_tag_;
++  std::string personal_update_sha256_;
+   raw_ptr<ToolbarButton> personal_side_panel_button_ = nullptr;
+   raw_ptr<ToolbarButton> personal_downloads_button_ = nullptr;
+   raw_ptr<ToolbarButton> personal_pin_top_bar_button_ = nullptr;
+@@ -531,6 +535,7 @@
+   bool should_show_glic_actor_ = false;
+ 
+   bool was_mouse_down_ = false;
++  base::WeakPtrFactory<ToolbarView> weak_ptr_factory_{this};
+ };
+ 
+ extern const ui::ClassProperty<bool>* const kActionItemUnderlineIndicatorKey;
+--- a/chrome/browser/ui/views/toolbar/toolbar_view.cc
++++ b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+@@ -80,7 +80,14 @@
+ #include "chrome/browser/ui/views/contextual_tasks/contextual_tasks_ephemeral_button_utils.h"
+ #include "chrome/browser/extensions/extension_view_host.h"
+ #include "chrome/browser/extensions/extension_view_host_factory.h"
++#include "chrome/browser/lifetime/application_lifetime.h"
+ #include "chrome/browser/ui/views/extensions/extension_popup.h"
++#include "chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.h"
++#include "ui/base/mojom/dialog_button.mojom.h"
++#include "ui/views/bubble/bubble_dialog_delegate_view.h"
++#include "ui/views/controls/button/md_text_button.h"
++#include "ui/views/controls/label.h"
++#include "ui/views/layout/box_layout.h"
+ #include "components/vector_icons/vector_icons.h"
+ #include "extensions/browser/extension_registry.h"
+ #include "extensions/common/extension.h"
+@@ -623,6 +630,36 @@
+   }
+ 
+   {
++    auto update_btn = std::make_unique<ToolbarButton>(base::BindRepeating(
++        &ToolbarView::OnPersonalUpdateButtonPressed,
++        base::Unretained(this)));
++    update_btn->SetVectorIcon(kSystemUpdateAltIcon);
++    update_btn->SetVisible(false);
++    personal_update_button_ = AddChildView(std::move(update_btn));
++#if BUILDFLAG(IS_WIN)
++    CheckForVerifiedLocalUpdate(
++        browser_->GetProfile(),
++        base::BindOnce(
++            [](base::WeakPtr<ToolbarView> self, PersonalUpdateInfo info) {
++              if (!self || !self->personal_update_button_ ||
++                  !info.available || !info.sha256_verified) {
++                return;
++              }
++              self->personal_update_tag_ = info.tag;
++              self->personal_update_sha256_ = info.sha256;
++              const std::u16string label =
++                  u"Обновление " + base::UTF8ToUTF16(info.tag);
++              self->personal_update_button_->SetHighlight(
++                  u"Обновление", std::nullopt);
++              self->personal_update_button_->SetTooltipText(label);
++              self->personal_update_button_->GetViewAccessibility().SetName(
++                  label);
++              self->personal_update_button_->SetVisible(true);
++              self->InvalidateLayout();
++            },
++            weak_ptr_factory_.GetWeakPtr()));
++#endif
++
+     auto downloads_btn = std::make_unique<ToolbarButton>(base::BindRepeating(
+         &ToolbarView::OnPersonalDownloadsButtonPressed,
+         base::Unretained(this)));
+@@ -2325,6 +2362,82 @@
+   }
+ }
+ 
++namespace {
++class PersonalUpdateConfirmBubble : public views::BubbleDialogDelegate {
++ public:
++  PersonalUpdateConfirmBubble(views::View* anchor,
++                              Profile* profile,
++                              const std::string& tag,
++                              const std::string& sha256)
++      : views::BubbleDialogDelegate(anchor,
++                                    views::BubbleBorder::TOP_RIGHT) {
++    SetTitle(u"Локальное обновление hrenovium");
++    SetButtons(static_cast<int>(ui::mojom::DialogButton::kNone));
++    SetShowCloseButton(true);
++    auto content = std::make_unique<views::View>();
++    auto* layout = content->SetLayoutManager(std::make_unique<views::BoxLayout>(
++        views::BoxLayout::Orientation::kVertical, gfx::Insets(12), 10));
++    layout->set_cross_axis_alignment(
++        views::BoxLayout::CrossAxisAlignment::kStretch);
++    const std::u16string summary =
++        u"Сборка " + base::UTF8ToUTF16(tag) +
++        u" проверена по SHA-256 (" +
++        base::UTF8ToUTF16(sha256.substr(0, std::min<size_t>(16, sha256.size()))) +
++        u"...). Установка выполнится только после подтверждения и перезапуска.";
++    auto* label = content->AddChildView(std::make_unique<views::Label>(summary));
++    label->SetMultiLine(true);
++    label->SetHorizontalAlignment(gfx::ALIGN_LEFT);
++    label->SetMaximumWidth(320);
++
++    auto* row = content->AddChildView(std::make_unique<views::View>());
++    row->SetLayoutManager(std::make_unique<views::BoxLayout>(
++        views::BoxLayout::Orientation::kHorizontal, gfx::Insets(), 8));
++    auto* later = row->AddChildView(std::make_unique<views::MdTextButton>(
++        base::BindRepeating(&PersonalUpdateConfirmBubble::OnLater,
++                            base::Unretained(this)),
++        u"Позже"));
++    later->GetViewAccessibility().SetName(u"Позже");
++    auto* install = row->AddChildView(std::make_unique<views::MdTextButton>(
++        base::BindRepeating(&PersonalUpdateConfirmBubble::OnInstall,
++                            base::Unretained(this),
++                            profile),
++        u"Установить и перезапустить"));
++    install->SetStyle(ui::ButtonStyle::kProminent);
++    install->GetViewAccessibility().SetName(u"Установить и перезапустить");
++    SetContentsView(std::move(content));
++  }
++
++ private:
++  void OnLater() {
++    if (GetWidget()) {
++      GetWidget()->Close();
++    }
++  }
++  void OnInstall(Profile* profile) {
++    if (GetWidget()) {
++      GetWidget()->Close();
++    }
++#if BUILDFLAG(IS_WIN)
++    LaunchVerifiedLocalUpdateAndRestart(
++        profile, base::BindOnce(&chrome::AttemptExit), base::DoNothing());
++#endif
++  }
++};
++}  // namespace
++
++void ToolbarView::OnPersonalUpdateButtonPressed() {
++  if (!personal_update_button_ || !browser_ || !browser_->GetProfile() ||
++      personal_update_tag_.empty()) {
++    return;
++  }
++  views::BubbleDialogDelegate::CreateBubbleDeprecated(
++      std::make_unique<PersonalUpdateConfirmBubble>(
++          personal_update_button_.get(), browser_->GetProfile(),
++          personal_update_tag_, personal_update_sha256_),
++      views::Widget::InitParams::NATIVE_WIDGET_OWNS_WIDGET)
++      ->Show();
++}
++
+ void ToolbarView::OnPersonalPinTopBarButtonPressed() {
+   browser_view_->TogglePersonalTopBarPinned();
+ }
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
+@@ -196,6 +196,21 @@
+       <p id="backup-status" class="shortcut-msg" role="status"></p>
+     </section>
+ 
++    <section class="card" aria-labelledby="updates-title">
++      <h2 id="updates-title">Локальные обновления hrenovium</h2>
++      <p class="hint">Сборка проверяется по контрольной сумме SHA-256 и устанавливается только после явного подтверждения и перезапуска.</p>
++      <div id="update-summary" class="hint">Проверка локальных сборок...</div>
++      <label class="toggle-chip">
++        <input id="confirm-local-update" type="checkbox">
++        <span>Подтверждаю установку локального обновления и перезапуск браузера</span>
++      </label>
++      <div class="inline-actions">
++        <button id="check-update-btn" type="button">Проверить обновления</button>
++        <button id="install-update-btn" type="button" class="primary" disabled>Установить и перезапустить</button>
++      </div>
++      <p id="update-status" class="shortcut-msg" role="status"></p>
++    </section>
++
+     <div class="actions-bar">
+       <button id="save-btn" type="button" class="primary">Сохранить изменения</button>
+     </div>
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+@@ -35,6 +35,12 @@
+ const createBackupBtn = document.querySelector<HTMLButtonElement>('#create-backup-btn')!;
+ const restoreBackupBtn = document.querySelector<HTMLButtonElement>('#restore-backup-btn')!;
+ const backupStatus = document.querySelector<HTMLParagraphElement>('#backup-status')!;
++const updateSummary = document.querySelector<HTMLDivElement>('#update-summary')!;
++const confirmLocalUpdate = document.querySelector<HTMLInputElement>('#confirm-local-update')!;
++const checkUpdateBtn = document.querySelector<HTMLButtonElement>('#check-update-btn')!;
++const installUpdateBtn = document.querySelector<HTMLButtonElement>('#install-update-btn')!;
++const updateStatus = document.querySelector<HTMLParagraphElement>('#update-status')!;
++let verifiedUpdateReady = false;
+ 
+ const btnCheckboxes = {
+   back: document.querySelector<HTMLInputElement>('#btn-back')!,
+@@ -363,8 +369,38 @@
+   }
+ });
+ 
++function syncInstallUpdateButton(): void {
++  installUpdateBtn.disabled = !(verifiedUpdateReady && confirmLocalUpdate.checked);
++}
++
++async function refreshLocalUpdate(): Promise<void> {
++  const {status} = await handler.checkLocalUpdate();
++  verifiedUpdateReady = status.available && status.sha256Verified;
++  updateSummary.textContent = status.available
++      ? `Текущая: ${status.currentVersion} · Доступна: ${status.tag} (${status.installerName}, SHA-256: ${status.sha256.slice(0, 16)}...)`
++      : `Текущая: ${status.currentVersion} · ${status.message}`;
++  syncInstallUpdateButton();
++}
++
++confirmLocalUpdate.addEventListener('change', syncInstallUpdateButton);
++
++checkUpdateBtn.addEventListener('click', () => {
++  updateStatus.textContent = 'Проверка каталога обновлений...';
++  void refreshLocalUpdate().then(() => {
++    updateStatus.textContent = '';
++  });
++});
++
++installUpdateBtn.addEventListener('click', async () => {
++  if (!confirmLocalUpdate.checked) return;
++  const {started, message} = await handler.installLocalUpdate();
++  updateStatus.className = started ? 'shortcut-msg ok' : 'shortcut-msg err';
++  updateStatus.textContent = message;
++});
++
+ async function init(): Promise<void> {
+   void refreshDetectedProfiles();
++  void refreshLocalUpdate();
+   const {state} = await handler.getPersonalSettings();
+   applyState(state);
+   for (const entry of Object.values(scInputs)) {
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.h b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.h
+new file mode 100644
+--- /dev/null
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.h
+@@ -0,0 +1,30 @@
++#ifndef CHROME_BROWSER_UI_WEBUI_NEW_TAB_PAGE_THIRD_PARTY_PERSONAL_LOCAL_UPDATER_H_
++#define CHROME_BROWSER_UI_WEBUI_NEW_TAB_PAGE_THIRD_PARTY_PERSONAL_LOCAL_UPDATER_H_
++
++#include <string>
++
++#include "base/functional/callback.h"
++
++class Profile;
++
++struct PersonalUpdateInfo {
++  std::string current_version;
++  bool available = false;
++  std::string tag;
++  std::string installer_name;
++  std::string installer_path;
++  std::string sha256;
++  bool sha256_verified = false;
++  std::string message;
++};
++
++void CheckForVerifiedLocalUpdate(
++    Profile* profile,
++    base::OnceCallback<void(PersonalUpdateInfo)> callback);
++
++void LaunchVerifiedLocalUpdateAndRestart(
++    Profile* profile,
++    base::OnceClosure attempt_exit_cb,
++    base::OnceCallback<void(bool started, const std::string& message)> callback);
++
++#endif  // CHROME_BROWSER_UI_WEBUI_NEW_TAB_PAGE_THIRD_PARTY_PERSONAL_LOCAL_UPDATER_H_
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
+new file mode 100644
+--- /dev/null
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
+@@ -0,0 +1,281 @@
++#include "chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.h"
++
++#include <algorithm>
++#include <array>
++#include <cstdint>
++#include <optional>
++#include <string>
++#include <utility>
++#include <vector>
++
++#include "base/base_paths.h"
++#include "base/command_line.h"
++#include "base/files/file.h"
++#include "base/files/file_enumerator.h"
++#include "base/files/file_path.h"
++#include "base/files/file_util.h"
++#include "base/functional/bind.h"
++#include "base/json/json_reader.h"
++#include "base/path_service.h"
++#include "base/process/launch.h"
++#include "base/strings/string_number_conversions.h"
++#include "base/strings/string_split.h"
++#include "base/strings/string_util.h"
++#include "base/task/thread_pool.h"
++#include "base/values.h"
++#include "chrome/browser/profiles/profile.h"
++#include "chrome/common/pref_names.h"
++#include "components/prefs/pref_service.h"
++#include "crypto/hash.h"
++
++namespace {
++
++constexpr char kCurrentHrenoviumBuildTag[] = "158.0.8127.88-1.1";
++
++std::string ComputeFileSha256Hex(const base::FilePath& path) {
++  base::File file(path, base::File::FLAG_OPEN | base::File::FLAG_READ);
++  if (!file.IsValid()) {
++    return std::string();
++  }
++  std::array<uint8_t, crypto::hash::kSha256Size> digest;
++  if (!crypto::hash::HashFile(crypto::hash::kSha256, &file, digest)) {
++    return std::string();
++  }
++  return base::ToLowerASCII(base::HexEncode(digest));
++}
++
++bool VerifySha256SumsFile(const base::FilePath& dir,
++                          const std::string& filename,
++                          const std::string& expected_hex) {
++  base::FilePath sums_path = dir.Append(FILE_PATH_LITERAL("SHA256SUMS.txt"));
++  if (!base::PathExists(sums_path)) {
++    return true;
++  }
++  std::string raw;
++  if (!base::ReadFileToStringWithMaxSize(sums_path, &raw, 1024 * 1024)) {
++    return false;
++  }
++  for (std::string_view line :
++       base::SplitStringPiece(raw, "\n", base::TRIM_WHITESPACE,
++                              base::SPLIT_WANT_NONEMPTY)) {
++    std::vector<std::string_view> parts = base::SplitStringPiece(
++        line, " \t", base::TRIM_WHITESPACE, base::SPLIT_WANT_NONEMPTY);
++    if (parts.size() >= 2) {
++      std::string hash = base::ToLowerASCII(parts[0]);
++      std::string_view file_token = parts.back();
++      while (!file_token.empty() && file_token[0] == '*') {
++        file_token.remove_prefix(1);
++      }
++      if (file_token == filename) {
++        return hash == expected_hex;
++      }
++    }
++  }
++  return true;
++}
++
++std::vector<base::FilePath> ResolveFeedCandidates(
++    const std::string& pref_feed_dir,
++    const std::string& switch_feed_dir) {
++  std::vector<base::FilePath> candidates;
++  if (!switch_feed_dir.empty()) {
++    candidates.push_back(base::FilePath::FromUTF8Unsafe(switch_feed_dir));
++    return candidates;
++  }
++  if (!pref_feed_dir.empty()) {
++    candidates.push_back(base::FilePath::FromUTF8Unsafe(pref_feed_dir));
++    return candidates;
++  }
++  base::FilePath exe_dir;
++  if (base::PathService::Get(base::DIR_EXE, &exe_dir)) {
++    candidates.push_back(exe_dir.DirName().DirName().Append(
++        FILE_PATH_LITERAL("updates")));
++  }
++  candidates.push_back(
++      base::FilePath(FILE_PATH_LITERAL("D:\\хромиум\\updates")));
++  return candidates;
++}
++
++PersonalUpdateInfo ScanFeedOnWorker(const std::string& pref_feed_dir,
++                                    const std::string& switch_feed_dir) {
++  PersonalUpdateInfo best;
++  best.current_version = kCurrentHrenoviumBuildTag;
++  best.message = "Обновлений не найдено. Установлена актуальная локальная сборка.";
++
++  std::vector<base::FilePath> feeds =
++      ResolveFeedCandidates(pref_feed_dir, switch_feed_dir);
++  for (const auto& feed_dir : feeds) {
++    if (!base::DirectoryExists(feed_dir)) {
++      continue;
++    }
++    std::vector<base::FilePath> version_dirs;
++    base::FileEnumerator e(feed_dir, /*recursive=*/false,
++                           base::FileEnumerator::DIRECTORIES);
++    for (base::FilePath sub = e.Next(); !sub.empty(); sub = e.Next()) {
++      if (base::PathExists(sub.Append(FILE_PATH_LITERAL("release-manifest.json")))) {
++        version_dirs.push_back(sub);
++      }
++    }
++    std::sort(version_dirs.rbegin(), version_dirs.rend());
++    for (const auto& vdir : version_dirs) {
++      std::string manifest_raw;
++      if (!base::ReadFileToStringWithMaxSize(
++              vdir.Append(FILE_PATH_LITERAL("release-manifest.json")),
++              &manifest_raw, 2 * 1024 * 1024)) {
++        continue;
++      }
++      std::optional<base::DictValue> dict =
++          base::JSONReader::ReadDict(manifest_raw, base::JSON_PARSE_RFC);
++      if (!dict) {
++        continue;
++      }
++      bool verified = dict->FindBool("verified").value_or(false);
++      bool installed = dict->FindBool("installed").value_or(false);
++      const std::string* tag = dict->FindString("tag");
++      const std::string* product = dict->FindString("product");
++      const std::string* exe_file =
++          dict->FindStringByDottedPath("artifacts.installer_exe.file");
++      const std::string* exe_sha =
++          dict->FindStringByDottedPath("artifacts.installer_exe.sha256");
++      if (!verified || installed || !tag || !exe_file || !exe_sha) {
++        continue;
++      }
++      if (!product && *tag == kCurrentHrenoviumBuildTag &&
++          base::StartsWith(*exe_file, "ungoogled-chromium",
++                           base::CompareCase::INSENSITIVE_ASCII)) {
++        continue;
++      }
++      base::FilePath rel = base::FilePath::FromUTF8Unsafe(*exe_file);
++      if (rel.IsAbsolute() || rel.BaseName() != rel) {
++        continue;
++      }
++      base::FilePath installer_abs = vdir.Append(rel);
++      std::string actual_sha = ComputeFileSha256Hex(installer_abs);
++      std::string expected_sha = base::ToLowerASCII(*exe_sha);
++      bool hash_ok = !actual_sha.empty() && actual_sha == expected_sha &&
++                     VerifySha256SumsFile(vdir, *exe_file, expected_sha);
++
++      PersonalUpdateInfo info;
++      info.current_version = kCurrentHrenoviumBuildTag;
++      info.tag = *tag;
++      info.installer_name = *exe_file;
++      info.installer_path = installer_abs.AsUTF8Unsafe();
++      info.sha256 = expected_sha;
++      info.sha256_verified = hash_ok;
++      info.available = hash_ok;
++      info.message = hash_ok
++                         ? ("Доступно обновление " + *tag +
++                            " (SHA-256 проверен). Требуется ваше подтверждение и перезапуск.")
++                         : ("Найдена сборка " + *tag +
++                            ", но контрольная сумма SHA-256 не совпала.");
++      return info;
++    }
++  }
++  return best;
++}
++
++struct LaunchWorkerResult {
++  bool ok = false;
++  std::string message;
++};
++
++LaunchWorkerResult VerifyAndLaunchOnWorker(const PersonalUpdateInfo& info,
++                                           bool dry_run) {
++  LaunchWorkerResult res;
++  if (!info.available || !info.sha256_verified || info.installer_path.empty()) {
++    res.message = "Нет проверенного пакета обновления для установки.";
++    return res;
++  }
++  base::FilePath installer =
++      base::FilePath::FromUTF8Unsafe(info.installer_path);
++  std::string actual_sha = ComputeFileSha256Hex(installer);
++  if (actual_sha.empty() || actual_sha != info.sha256) {
++    res.message = "Повторная проверка SHA-256 перед запуском не пройдена.";
++    return res;
++  }
++  if (!dry_run) {
++    base::CommandLine cmd(installer);
++    base::LaunchOptions options;
++    if (!base::LaunchProcess(cmd, options).IsValid()) {
++      res.message = "Не удалось запустить установщик обновления.";
++      return res;
++    }
++  }
++  res.ok = true;
++  res.message = dry_run ? ("Тестовый запуск установки подтверждён (" +
++                           info.tag + "). Выполняется выход.")
++                        : ("Установщик " + info.installer_name +
++                           " запущен. Завершаем работу браузера.");
++  return res;
++}
++
++std::string ReadPrefString(Profile* profile, const char* pref) {
++  return (profile && profile->GetPrefs())
++             ? profile->GetPrefs()->GetString(pref)
++             : std::string();
++}
++
++}  // namespace
++
++void CheckForVerifiedLocalUpdate(
++    Profile* profile,
++    base::OnceCallback<void(PersonalUpdateInfo)> callback) {
++  std::string pref_feed =
++      ReadPrefString(profile, prefs::kPersonalUpdateFeedDir);
++  std::string switch_feed =
++      base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
++          "personal-update-feed");
++  base::ThreadPool::PostTaskAndReplyWithResult(
++      FROM_HERE, {base::MayBlock(), base::TaskPriority::BEST_EFFORT},
++      base::BindOnce(&ScanFeedOnWorker, std::move(pref_feed),
++                     std::move(switch_feed)),
++      std::move(callback));
++}
++
++void LaunchVerifiedLocalUpdateAndRestart(
++    Profile* profile,
++    base::OnceClosure attempt_exit_cb,
++    base::OnceCallback<void(bool started, const std::string& message)> callback) {
++  std::string pref_feed =
++      ReadPrefString(profile, prefs::kPersonalUpdateFeedDir);
++  std::string switch_feed =
++      base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
++          "personal-update-feed");
++  bool dry_run = base::CommandLine::ForCurrentProcess()->HasSwitch(
++      "personal-update-dry-run");
++
++  CheckForVerifiedLocalUpdate(
++      profile,
++      base::BindOnce(
++          [](PrefService* prefs, bool dry_run_flag,
++             base::OnceClosure exit_cb,
++             base::OnceCallback<void(bool, const std::string&)> cb,
++             PersonalUpdateInfo info) {
++            if (!info.available || !info.sha256_verified) {
++              std::move(cb).Run(false, info.message);
++              return;
++            }
++            base::ThreadPool::PostTaskAndReplyWithResult(
++                FROM_HERE,
++                {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
++                base::BindOnce(&VerifyAndLaunchOnWorker, info, dry_run_flag),
++                base::BindOnce(
++                    [](PrefService* p, std::string tag,
++                       std::string installer_path, base::OnceClosure on_exit,
++                       base::OnceCallback<void(bool, const std::string&)> done_cb,
++                       LaunchWorkerResult lr) {
++                      if (lr.ok && p) {
++                        p->SetString(prefs::kPersonalLastUpdateLaunch,
++                                     tag + "|" + installer_path);
++                      }
++                      std::move(done_cb).Run(lr.ok, lr.message);
++                      if (lr.ok && on_exit) {
++                        std::move(on_exit).Run();
++                      }
++                    },
++                    prefs, info.tag, info.installer_path, std::move(exit_cb),
++                    std::move(cb)));
++          },
++          profile ? profile->GetPrefs() : nullptr, dry_run,
++          std::move(attempt_exit_cb), std::move(callback)));
++}

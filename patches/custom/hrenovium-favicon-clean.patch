@@ -1,0 +1,46 @@
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+@@ -680,14 +680,21 @@
+   border-radius: 10px;
+ }
+ 
++.site-mark:has(.site-icon) {
++  background: transparent;
++  border: 0;
++  box-shadow: none;
++  backdrop-filter: none;
++}
++
+ .slot .site-card-link .site-icon {
+-  width: 30px;
+-  height: 30px;
++  width: 32px;
++  height: 32px;
+ }
+ 
+ .site-labels {
+   display: grid;
+-  gap: 3px;
++  gap: 2px;
+   min-width: 0;
+ }
+ 
+@@ -698,7 +705,7 @@
+   overflow-wrap: anywhere;
+   white-space: normal;
+   text-align: start;
+-  font-size: 14px;
++  font-size: 12.6px;
+   font-weight: 650;
+ }
+ 
+@@ -707,7 +714,7 @@
+   text-overflow: ellipsis;
+   white-space: nowrap;
+   color: var(--muted);
+-  font-size: 11px;
++  font-size: 10px;
+   line-height: 1.25;
+ }
+ 

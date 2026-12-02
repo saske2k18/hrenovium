@@ -1,0 +1,58 @@
+--- a/chrome/browser/download/download_target_determiner.cc
++++ b/chrome/browser/download/download_target_determiner.cc
+@@ -4,6 +4,7 @@
+ 
+ #include "chrome/browser/download/download_target_determiner.h"
+ 
++#include <initializer_list>
+ #include <optional>
+ #include <string>
+ #include <vector>
+@@ -101,6 +102,30 @@
+ 
+ namespace {
+ 
++#if BUILDFLAG(IS_WIN)
++base::FilePath SubdirectoryForDownload(const base::FilePath& name) {
++  struct Category {
++    const wchar_t* directory;
++    std::initializer_list<const wchar_t*> extensions;
++  };
++  const Category categories[] = {
++      {L"Images", {L".avif", L".gif", L".heic", L".jpeg", L".jpg", L".png", L".svg", L".webp"}},
++      {L"Audio", {L".aac", L".flac", L".m4a", L".mp3", L".ogg", L".wav"}},
++      {L"Video", {L".avi", L".m4v", L".mkv", L".mov", L".mp4", L".webm"}},
++      {L"Documents", {L".csv", L".doc", L".docx", L".odt", L".pdf", L".pptx", L".txt", L".xlsx"}},
++      {L"Archives", {L".7z", L".gz", L".rar", L".tar", L".zip"}},
++  };
++  for (const auto& category : categories) {
++    for (const auto* extension : category.extensions) {
++      if (name.MatchesFinalExtension(extension)) {
++        return base::FilePath(category.directory);
++      }
++    }
++  }
++  return {};
++}
++#endif
++
+ const base::FilePath::CharType kCrdownloadSuffix[] =
+     FILE_PATH_LITERAL(".crdownload");
+ 
+@@ -405,6 +430,16 @@
+     should_notify_extensions_ = true;
+     virtual_path_ = target_directory.Append(generated_filename);
+     containment_directory_ = target_directory;
++#if BUILDFLAG(IS_WIN)
++    if (confirmation_reason_ == DownloadConfirmationReason::NONE &&
++        !download_prefs_->IsDownloadPathManaged()) {
++      const auto subdirectory = SubdirectoryForDownload(generated_filename);
++      if (!subdirectory.empty()) {
++        virtual_path_ = target_directory.Append(subdirectory).Append(generated_filename);
++        create_target_directory_ = true;
++      }
++    }
++#endif
+     CHECK(virtual_path_.IsAbsolute(), base::NotFatalUntil::M161);
+   } else {
+     conflict_action_ = DownloadPathReservationTracker::OVERWRITE;

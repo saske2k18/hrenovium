@@ -1,0 +1,494 @@
+--- a/chrome/browser/resources/hrenovium_sites/content.js
++++ b/chrome/browser/resources/hrenovium_sites/content.js
+@@ -3,6 +3,7 @@
+     slower: 'KeyS',
+     faster: 'KeyD',
+     resetSpeed: 'KeyR',
++    pipKey: 'KeyP',
+     rememberVideoSpeed: true,
+     videoSpeedByHost: {},
+     rejectConsent: true,
+@@ -217,11 +218,22 @@
+     const isSlower = event.code === config.slower;
+     const isFaster = event.code === config.faster;
+     const isReset = event.code === config.resetSpeed;
+-    if (!isSlower && !isFaster && !isReset) return;
++    const isPip = event.code === config.pipKey;
++    if (!isSlower && !isFaster && !isReset && !isPip) return;
+     const videos = Array.from(document.querySelectorAll('video')).filter(v =>
+       v.getClientRects().length && v.checkVisibility({checkVisibilityCSS: true}));
+     const video = videos.find(v => !v.paused && !v.ended) || videos[0];
+     if (!video) return;
++    if (isPip) {
++      event.preventDefault();
++      event.stopImmediatePropagation();
++      if (document.pictureInPictureElement) {
++        void document.exitPictureInPicture().catch(() => {});
++      } else if (document.pictureInPictureEnabled && !video.disablePictureInPicture) {
++        void video.requestPictureInPicture().catch(() => {});
++      }
++      return;
++    }
+     if (isReset) {
+       video.playbackRate = 1.0;
+     } else {
+--- a/chrome/browser/resources/hrenovium_sites/options.html
++++ b/chrome/browser/resources/hrenovium_sites/options.html
+@@ -14,6 +14,9 @@
+ <textarea id="customFilterRules" rows="4" placeholder="Пример: ||ads.example.com^ или 0.0.0.0 tracker.net" spellcheck="false"></textarea>
+ <label for="customFilterFile">Загрузить список правил из файла (.txt)</label>
+ <input id="customFilterFile" type="file" accept=".txt">
++<label for="filterSubscriptionUrls">Подписки на списки фильтров (URL, один в строке)</label>
++<textarea id="filterSubscriptionUrls" rows="2" placeholder="https://easylist.to/easylist/easylist.txt" spellcheck="false"></textarea>
++<div class="sub-row"><button id="refreshSubscriptionsBtn" type="button">Обновить подписки</button> <span id="subscriptionStatus"></span></div>
+ <label class="toggle"><input id="rejectConsent" type="checkbox"><span>Отклонять необязательные cookies в распознанных баннерах</span></label>
+ <label class="toggle"><input id="blockAnnoyances" type="checkbox"><span>Скрывать назойливые оверлеи подписки и блокировку прокрутки</span></label>
+ <label for="exceptSites">Сайты без автоотказа в баннерах и оверлеях</label>
+@@ -22,6 +25,7 @@
+ <label for="slower">Замедлить на 0,05×</label><select id="slower"></select>
+ <label for="faster">Ускорить на 0,05×</label><select id="faster"></select>
+ <label for="resetSpeed">Сброс скорости на 1,00×</label><select id="resetSpeed"></select>
++<label for="pipKey">Картинка в картинке (PiP)</label><select id="pipKey"></select>
+ <label class="toggle"><input id="rememberVideoSpeed" type="checkbox"><span>Запоминать выбранную скорость отдельно для каждого сайта</span></label>
+ </section><button type="submit">Сохранить</button> <output aria-live="polite"></output>
+ </form></main><script src="options.js"></script></html>
+--- a/chrome/browser/resources/hrenovium_sites/options.js
++++ b/chrome/browser/resources/hrenovium_sites/options.js
+@@ -3,10 +3,12 @@
+   slower: 'KeyS',
+   faster: 'KeyD',
+   resetSpeed: 'KeyR',
++  pipKey: 'KeyP',
+   rememberVideoSpeed: true,
+   exceptSites: [],
+   adExceptSites: [],
+   customFilterRules: '',
++  filterSubscriptionUrls: [],
+   blockAds: true,
+   stripTracking: true,
+   rejectConsent: true,
+@@ -14,7 +16,7 @@
+ };
+ async function init() {
+   const state = await chrome.storage.local.get(defaults);
+-  for (const id of ['slower', 'faster', 'resetSpeed']) {
++  for (const id of ['slower', 'faster', 'resetSpeed', 'pipKey']) {
+     for (const letter of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') el(id).add(new Option(letter, 'Key' + letter));
+     el(id).value = state[id];
+   }
+@@ -23,8 +25,17 @@
+   }
+   el('adExceptSites').value = (state.adExceptSites || []).join('\n');
+   el('customFilterRules').value = state.customFilterRules || '';
++  el('filterSubscriptionUrls').value = (state.filterSubscriptionUrls || []).join('\n');
+   el('exceptSites').value = (state.exceptSites || []).join('\n');
+ }
++el('refreshSubscriptionsBtn').addEventListener('click', async () => {
++  const status = el('subscriptionStatus');
++  const urls = el('filterSubscriptionUrls').value.trim().split(/\s+/).filter(Boolean);
++  await chrome.storage.local.set({filterSubscriptionUrls: urls});
++  status.textContent = 'Обновление...';
++  const res = await chrome.runtime.sendMessage({type: 'refreshSubscriptions'});
++  status.textContent = res?.ok ? `Обновлено доменов: ${res.count}` : (res?.message || 'Ошибка обновления');
++});
+ el('customFilterFile').addEventListener('change', async () => {
+   const file = el('customFilterFile').files?.[0];
+   if (!file) return;
+@@ -34,9 +45,9 @@
+ document.querySelector('form').addEventListener('submit', async e => {
+   e.preventDefault();
+   const status = document.querySelector('output');
+-  const slower = el('slower').value, faster = el('faster').value, resetSpeed = el('resetSpeed').value;
+-  if (new Set([slower, faster, resetSpeed]).size < 3) {
+-    status.value = 'Выберите три разные клавиши управления видео.';
++  const slower = el('slower').value, faster = el('faster').value, resetSpeed = el('resetSpeed').value, pipKey = el('pipKey').value;
++  if (new Set([slower, faster, resetSpeed, pipKey]).size < 4) {
++    status.value = 'Выберите четыре разные клавиши управления видео.';
+     return;
+   }
+   function parseDomainLines(raw) {
+@@ -52,11 +63,13 @@
+   if (!exceptSites || !adExceptSites) {
+     status.value = 'Введите только доменное имя сайта.'; return;
+   }
++  const filterSubscriptionUrls = el('filterSubscriptionUrls').value.trim().split(/\s+/).filter(Boolean);
+   await chrome.storage.local.set({
+-    slower, faster, resetSpeed,
++    slower, faster, resetSpeed, pipKey,
+     rememberVideoSpeed: el('rememberVideoSpeed').checked,
+     exceptSites, adExceptSites,
+     customFilterRules: el('customFilterRules').value,
++    filterSubscriptionUrls,
+     blockAds: el('blockAds').checked,
+     stripTracking: el('stripTracking').checked,
+     rejectConsent: el('rejectConsent').checked,
+--- a/chrome/browser/resources/hrenovium_sites/worker.js
++++ b/chrome/browser/resources/hrenovium_sites/worker.js
+@@ -87,11 +87,12 @@
+ let updates = Promise.resolve();
+ function updateFilter() {
+   updates = updates.catch(console.error).then(async () => {
+-    const {blockAds, adExceptSites, customFilterRules, stripTracking} =
++    const {blockAds, adExceptSites, customFilterRules, cachedSubscriptionRules, stripTracking} =
+         await chrome.storage.local.get({
+           blockAds: true,
+           adExceptSites: [],
+           customFilterRules: '',
++          cachedSubscriptionRules: '',
+           stripTracking: true,
+         });
+     const existing = await chrome.declarativeNetRequest.getDynamicRules();
+@@ -108,7 +109,8 @@
+           resourceTypes,
+         },
+       });
+-      const custom = parseCustomFilterHosts(customFilterRules);
++      const custom = parseCustomFilterHosts(
++          [customFilterRules, cachedSubscriptionRules].filter(Boolean).join('\n'));
+       if (custom.anyParty.length > 0) {
+         addRules.push({
+           id: 100,
+@@ -179,12 +181,41 @@
+   return updates;
+ }
+ 
++async function refreshSubscriptions() {
++  const {filterSubscriptionUrls} = await chrome.storage.local.get({filterSubscriptionUrls: []});
++  const chunks = [];
++  for (const raw of filterSubscriptionUrls) {
++    try {
++      const u = new URL(raw);
++      const isLocal = (u.hostname === '127.0.0.1' || u.hostname === 'localhost') && u.protocol === 'http:';
++      if (u.protocol !== 'https:' && !isLocal) continue;
++      const resp = await fetch(u.href, {cache: 'no-store'});
++      if (resp.ok) {
++        chunks.push((await resp.text()).slice(0, 512 * 1024));
++      }
++    } catch {}
++  }
++  const combined = chunks.join('\n');
++  const parsed = parseCustomFilterHosts(combined);
++  await chrome.storage.local.set({cachedSubscriptionRules: combined});
++  await updateFilter();
++  return {ok: true, count: parsed.anyParty.length + parsed.thirdPartyOnly.length};
++}
++
++chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
++  if (msg && msg.type === 'refreshSubscriptions') {
++    refreshSubscriptions().then(sendResponse, () => sendResponse({ok: false}));
++    return true;
++  }
++});
++
+ chrome.runtime.onInstalled.addListener(updateFilter);
+ chrome.runtime.onStartup.addListener(updateFilter);
+ chrome.storage.onChanged.addListener((changes, area) => {
+   if (area === 'local' &&
+       (changes.blockAds || changes.adExceptSites ||
+-       changes.customFilterRules || changes.stripTracking)) {
++       changes.customFilterRules || changes.cachedSubscriptionRules ||
++       changes.stripTracking)) {
+     updateFilter();
+   }
+ });
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+@@ -672,6 +672,40 @@
+   font-size: 11px;
+ }
+ 
++.mini-slot-actions {
++  position: absolute;
++  top: 5px;
++  right: 5px;
++  display: flex;
++  gap: 4px;
++  opacity: 0;
++  transition: opacity 0.14s ease;
++}
++
++.mini-slot:hover .mini-slot-actions,
++.mini-slot:focus-within .mini-slot-actions {
++  opacity: 1;
++}
++
++.mini-slot-actions button {
++  width: 20px;
++  height: 20px;
++  display: grid;
++  place-items: center;
++  padding: 0;
++  border: 1px solid rgba(255, 255, 255, 0.35);
++  border-radius: 50%;
++  background: light-dark(rgba(255, 255, 255, 0.85), rgba(32, 32, 36, 0.85));
++  color: var(--ink);
++  font-size: 13px;
++  line-height: 1;
++}
++
++.mini-slot-actions button:hover {
++  background: var(--accent);
++  color: #fff;
++}
++
+ #overview-columns[hidden],
+ .three-col-grid[hidden] {
+   display: none;
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+@@ -808,6 +808,39 @@
+   }
+ }
+ 
++const hiddenHomeKey = 'personal-new-tab.hidden-home.v1';
++
++function readHiddenHomeUrls(): Set<string> {
++  try {
++    const raw = localStorage.getItem(hiddenHomeKey);
++    const parsed = raw ? JSON.parse(raw) : [];
++    return new Set(Array.isArray(parsed) ? parsed.filter(u => typeof u === 'string') : []);
++  } catch {
++    return new Set();
++  }
++}
++
++function hideHomeUrl(url: string): void {
++  const hidden = readHiddenHomeUrls();
++  hidden.add(url);
++  try {
++    localStorage.setItem(hiddenHomeKey, JSON.stringify([...hidden]));
++  } catch {}
++  void refreshHomeThreeCols();
++}
++
++function pinSiteFromHome(title: string, url: string): void {
++  const cells = readGrid();
++  const emptyIndex = cells.findIndex(c => c === null);
++  if (emptyIndex === -1) {
++    collectionStatus.textContent = 'Нет свободных ячеек в «Закреплённом».';
++    return;
++  }
++  cells[emptyIndex] = {name: title, url};
++  commitGrid(cells, emptyIndex);
++  collectionStatus.textContent = `Закреплено: ${title}`;
++}
++
+ async function refreshHomeThreeCols() {
+   try {
+     const defs: Array<[string, PersonalSiteSource]> = [
+@@ -815,10 +848,11 @@
+       ['Недавнее', PersonalSiteSource.kRecent],
+       ['Часто посещаемые', PersonalSiteSource.kFrequent],
+     ];
++    const hidden = readHiddenHomeUrls();
+     const pages = await Promise.all(
+         defs.map(async ([label, source]) => {
+           const {sites} = await handler.getPersonalSitesPage(source, 0);
+-          return {label, sites};
++          return {label, sites: sites.filter(s => !hidden.has(s.url))};
+         }));
+     if (activeCollection !== 'home') {
+       return;
+@@ -839,15 +873,41 @@
+         const a = document.createElement('a');
+         a.href = s.url;
+         a.title = s.url;
++        const labelText = s.title || new URL(s.url).hostname;
+         const mk = document.createElement('span');
+         mk.className = 'site-mark';
+         mk.setAttribute('aria-hidden', 'true');
+         mk.append(siteIcon(s.url));
+         const sp = document.createElement('span');
+         sp.className = 'site-name';
+-        sp.textContent = s.title || new URL(s.url).hostname;
++        sp.textContent = labelText;
+         a.append(mk, sp);
+-        li.append(a);
++
++        const actions = document.createElement('div');
++        actions.className = 'mini-slot-actions';
++        const pinBtn = document.createElement('button');
++        pinBtn.type = 'button';
++        pinBtn.title = 'Закрепить';
++        pinBtn.setAttribute('aria-label', `Закрепить ${labelText}`);
++        pinBtn.textContent = '+';
++        pinBtn.addEventListener('click', (e) => {
++          e.preventDefault();
++          e.stopPropagation();
++          pinSiteFromHome(labelText, s.url);
++        });
++        const hideBtn = document.createElement('button');
++        hideBtn.type = 'button';
++        hideBtn.title = 'Скрыть с главной';
++        hideBtn.setAttribute('aria-label', `Скрыть ${labelText}`);
++        hideBtn.textContent = '×';
++        hideBtn.addEventListener('click', (e) => {
++          e.preventDefault();
++          e.stopPropagation();
++          hideHomeUrl(s.url);
++        });
++        actions.append(pinBtn, hideBtn);
++
++        li.append(a, actions);
+         ol.append(li);
+         urls.push(s.url);
+       }
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+@@ -403,3 +403,42 @@
+   margin: 0 0 8px;
+   font-size: 13px;
+ }
++
++.theme-gallery {
++  display: grid;
++  grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
++  gap: 8px;
++  margin: 8px 0 4px;
++}
++
++.theme-swatch {
++  display: flex;
++  flex-direction: column;
++  gap: 5px;
++  padding: 5px;
++  border: 1.5px solid var(--line);
++  border-radius: 10px;
++  background: var(--surface-alt);
++  color: inherit;
++  font: inherit;
++  font-size: 11.5px;
++  text-align: left;
++  cursor: pointer;
++}
++
++.theme-swatch:hover {
++  border-color: var(--accent);
++}
++
++.theme-swatch[aria-selected='true'] {
++  border-color: var(--accent);
++  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 28%, transparent);
++  font-weight: 600;
++}
++
++.theme-swatch-preview {
++  display: block;
++  width: 100%;
++  height: 28px;
++  border-radius: 6px;
++}
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
+@@ -115,6 +115,7 @@
+           <option value="wallpaper">Свои обои</option>
+         </select>
+       </label>
++      <div id="theme-gallery" class="theme-gallery" role="listbox" aria-label="Галерея тем"></div>
+       <details class="mac-disclosure">
+         <summary>Тонкая настройка цветов панели и вкладок</summary>
+         <div class="field-grid">
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+@@ -130,6 +130,7 @@
+   elTabMin.value = String(state.tabMinWidth);
+   elCarouselBg.value = state.carouselBackground === 'gradient' ? 'gradient' : 'wallpaper';
+   elTheme.value = state.personalTheme;
++  syncThemeGallerySelection(state.personalTheme);
+   elTopBarCustom.checked = Boolean(state.topBarColor);
+   elTopBarColor.value = state.topBarColor || '#29263c';
+   elTabActiveCustom.checked = Boolean(state.tabActiveColor);
+@@ -383,6 +384,7 @@
+ 
+ resetColorsBtn.addEventListener('click', () => {
+   elTheme.value = 'dusk';
++  syncThemeGallerySelection('dusk');
+   elTopBarCustom.checked = false;
+   elTabActiveCustom.checked = false;
+   elTabInactiveCustom.checked = false;
+@@ -500,7 +502,10 @@
+     wallpaperStatus.textContent = ok
+         ? `Обои применены (палитра: ${pal.primary}, ${pal.accent}).`
+         : 'Не удалось сохранить обои (лимит 16 МБ).';
+-    if (ok) elTheme.value = 'wallpaper';
++    if (ok) {
++      elTheme.value = 'wallpaper';
++      syncThemeGallerySelection('wallpaper');
++    }
+   };
+   reader.readAsDataURL(file);
+ });
+@@ -517,7 +522,10 @@
+ 
+ clearWallpaperBtn.addEventListener('click', async () => {
+   const {ok} = await handler.clearPersonalWallpaper();
+-  if (ok && elTheme.value === 'wallpaper') elTheme.value = 'dusk';
++  if (ok && elTheme.value === 'wallpaper') {
++    elTheme.value = 'dusk';
++    syncThemeGallerySelection('dusk');
++  }
+   wallpaperStatus.textContent = ok ? 'Обои удалены.' : '';
+ });
+ 
+@@ -592,6 +600,61 @@
+   updateStatus.textContent = message;
+ });
+ 
++const themeGalleryEl = document.querySelector<HTMLElement>('#theme-gallery');
++const themePresets: Array<{id: string; label: string; bg: string}> = [
++  {id: 'dusk', label: 'Сумерки', bg: 'linear-gradient(135deg, #2d2647, #b96d89)'},
++  {id: 'tide', label: 'Прилив', bg: 'linear-gradient(135deg, #08374e, #0d7389)'},
++  {id: 'apricot', label: 'Абрикос', bg: 'linear-gradient(135deg, #9d4e36, #e69d7e)'},
++  {id: 'graphite', label: 'Графит', bg: 'linear-gradient(135deg, #151c29, #44536a)'},
++  {id: 'aurora', label: 'Сев. сияние', bg: 'linear-gradient(135deg, #164e48, #34d399, #8b5cf6)'},
++  {id: 'midnight', label: 'Полночь', bg: 'linear-gradient(135deg, #0b132b, #3b82f6)'},
++  {id: 'sakura', label: 'Сакура', bg: 'linear-gradient(135deg, #6b2944, #f9a8d4)'},
++  {id: 'emerald', label: 'Изумруд', bg: 'linear-gradient(135deg, #0d3320, #22c55e)'},
++  {id: 'amber', label: 'Янтарь', bg: 'linear-gradient(135deg, #784212, #f59e0b)'},
++  {id: 'ocean', label: 'Океан', bg: 'linear-gradient(135deg, #0c2647, #0284c7)'},
++  {id: 'lavender', label: 'Лаванда', bg: 'linear-gradient(135deg, #3b2466, #c084fc)'},
++  {id: 'crimson', label: 'Кармин', bg: 'linear-gradient(135deg, #4c0519, #e11d48)'},
++  {id: 'nordic', label: 'Нордик', bg: 'linear-gradient(135deg, #1e293b, #64748b)'},
++  {id: 'sunset', label: 'Закат', bg: 'linear-gradient(135deg, #7c2d12, #fb923c, #c084fc)'},
++  {id: 'forest', label: 'Хвойный лес', bg: 'linear-gradient(135deg, #142918, #4ade80)'},
++  {id: 'cyber', label: 'Неон', bg: 'linear-gradient(135deg, #06b6d4, #6366f1, #a855f7)'},
++  {id: 'sand', label: 'Песок', bg: 'linear-gradient(135deg, #5c4b37, #c2a783)'},
++  {id: 'plum', label: 'Слива', bg: 'linear-gradient(135deg, #3b0764, #d946ef)'},
++  {id: 'ice', label: 'Лёд', bg: 'linear-gradient(135deg, #0c4a6e, #38bdf8)'},
++  {id: 'mint', label: 'Мята', bg: 'linear-gradient(135deg, #115e59, #2dd4bf)'},
++  {id: 'wallpaper', label: 'Свои обои', bg: 'linear-gradient(135deg, #3a3a3c, #8e8e93)'},
++];
++
++function syncThemeGallerySelection(activeId: string): void {
++  if (!themeGalleryEl) return;
++  for (const btn of themeGalleryEl.querySelectorAll<HTMLButtonElement>('.theme-swatch')) {
++    btn.setAttribute('aria-selected', String(btn.dataset['theme'] === activeId));
++  }
++}
++
++if (themeGalleryEl) {
++  for (const preset of themePresets) {
++    const btn = document.createElement('button');
++    btn.type = 'button';
++    btn.className = 'theme-swatch';
++    btn.role = 'option';
++    btn.dataset['theme'] = preset.id;
++    btn.setAttribute('aria-selected', String(elTheme.value === preset.id));
++    const preview = document.createElement('span');
++    preview.className = 'theme-swatch-preview';
++    preview.style.background = preset.bg;
++    const label = document.createElement('span');
++    label.textContent = preset.label;
++    btn.append(preview, label);
++    btn.addEventListener('click', () => {
++      elTheme.value = preset.id;
++      syncThemeGallerySelection(preset.id);
++    });
++    themeGalleryEl.append(btn);
++  }
++  elTheme.addEventListener('change', () => syncThemeGallerySelection(elTheme.value));
++}
++
+ async function init(): Promise<void> {
+   void refreshDetectedProfiles();
+   void refreshLocalUpdate();

@@ -1,0 +1,865 @@
+--- a/chrome/browser/resources/component_extension_resources.grd
++++ b/chrome/browser/resources/component_extension_resources.grd
+@@ -33,6 +33,8 @@
+         <include name="IDR_HRENOVIUM_SITES_OPTIONS_CSS" file="hrenovium_sites/options.css" type="BINDATA" />
+         <include name="IDR_HRENOVIUM_SITES_IMPORT_JS" file="hrenovium_sites/import.js" type="BINDATA" />
+         <include name="IDR_HRENOVIUM_SITES_IMPORT_HTML" file="hrenovium_sites/import.html" type="BINDATA" />
++        <include name="IDR_HRENOVIUM_SITES_POPUP_JS" file="hrenovium_sites/popup.js" type="BINDATA" />
++        <include name="IDR_HRENOVIUM_SITES_POPUP_HTML" file="hrenovium_sites/popup.html" type="BINDATA" />
+         <include name="IDR_HRENOVIUM_SITES_MANIFEST_JSON" file="hrenovium_sites/manifest.json" type="BINDATA" />
+       </if>
+ 
+--- a/chrome/browser/resources/hrenovium_sites/manifest.json
++++ b/chrome/browser/resources/hrenovium_sites/manifest.json
+@@ -6,8 +6,14 @@
+   "permissions": [
+     "storage",
+     "bookmarks",
+-    "declarativeNetRequest"
++    "declarativeNetRequest",
++    "contentSettings",
++    "tabs"
+   ],
++  "action": {
++    "default_popup": "popup.html",
++    "default_title": "Щит приватности сайта · hrenovium"
++  },
+   "host_permissions": [
+     "http://*/*",
+     "https://*/*"
+--- a/chrome/browser/resources/hrenovium_sites/worker.js
++++ b/chrome/browser/resources/hrenovium_sites/worker.js
+@@ -1,26 +1,86 @@
+ const blockedHosts = [
+-  'doubleclick.net', 'googlesyndication.com', 'google-analytics.com',
++  'doubleclick.net', 'googlesyndication.com', 'googleadservices.com',
++  'googletagmanager.com', 'google-analytics.com', 'analytics.google.com',
++  'adservice.google.com', 'pagead2.googlesyndication.com',
++  'mc.yandex.ru', 'an.yandex.ru', 'adfox.ru', 'appmetrica.yandex.ru',
++  'top-fwz10.mail.ru', 'counter.yadro.ru', 'counter.rambler.ru',
++  'tns-counter.ru', 'adriver.ru', 'adhigh.net', 'betweendigital.com',
+   'scorecardresearch.com', 'adsrvr.org', 'adnxs.com', 'criteo.com', 'criteo.net',
+   'rubiconproject.com', 'openx.net', 'pubmatic.com', 'ads.pubmatic.com',
++  'casalemedia.com', 'quantserve.com', 'amazon-adsystem.com',
++  'taboola.com', 'outbrain.com', 'mgid.com', 'moatads.com',
++  'adform.net', 'advertising.com', 'demdex.net', 'krxd.net', 'rlcdn.com',
++  'bluekai.com', 'exelator.com', 'mathtag.com', 'mediamath.com',
++  'sharethrough.com', 'triplelift.com', 'indexww.com', '33across.com',
++  'bidswitch.net', 'smaato.net', 'lijit.com', 'yieldmo.com',
++  'hotjar.com', 'mixpanel.com', 'amplitude.com', 'segment.io', 'segment.com',
++  'chartbeat.com', 'newrelic.com', 'bam.nr-data.net', 'sentry.io',
++  'connect.facebook.net', 'pixel.facebook.com', 'bat.bing.com',
+ ];
+-const rule = {
+-  id: 1, priority: 1, action: {type: 'block'},
+-  condition: {requestDomains: blockedHosts, domainType: 'thirdParty',
+-    resourceTypes: ['sub_frame', 'stylesheet', 'script', 'image', 'font', 'object',
+-      'xmlhttprequest', 'ping', 'media', 'websocket', 'other']},
++const resourceTypes = [
++  'sub_frame', 'stylesheet', 'script', 'image', 'font', 'object',
++  'xmlhttprequest', 'ping', 'media', 'websocket', 'other',
++];
++const blockRule = {
++  id: 1,
++  priority: 1,
++  action: {type: 'block'},
++  condition: {
++    requestDomains: blockedHosts,
++    domainType: 'thirdParty',
++    resourceTypes,
++  },
+ };
++
++function normalizeHosts(list) {
++  const out = [];
++  for (const item of Array.isArray(list) ? list : []) {
++    const clean = String(item || '').trim().toLowerCase();
++    if (clean && !/[:\/@?#\\]/.test(clean)) {
++      out.push(clean);
++    }
++  }
++  return [...new Set(out)];
++}
++
+ let updates = Promise.resolve();
+ function updateFilter() {
+   updates = updates.catch(console.error).then(async () => {
+-    const {blockAds} = await chrome.storage.local.get({blockAds: true});
++    const {blockAds, adExceptSites} = await chrome.storage.local.get({
++      blockAds: true,
++      adExceptSites: [],
++    });
++    const addRules = [];
++    if (blockAds) {
++      addRules.push(blockRule);
++      const allowHosts = normalizeHosts(adExceptSites);
++      if (allowHosts.length > 0) {
++        addRules.push({
++          id: 2,
++          priority: 2,
++          action: {type: 'allow'},
++          condition: {
++            requestDomains: blockedHosts,
++            initiatorDomains: allowHosts,
++            domainType: 'thirdParty',
++            resourceTypes,
++          },
++        });
++      }
++    }
+     await chrome.declarativeNetRequest.updateDynamicRules({
+-      removeRuleIds: [rule.id], addRules: blockAds ? [rule] : [],
++      removeRuleIds: [1, 2],
++      addRules,
+     });
+   });
+   return updates;
+ }
++
+ chrome.runtime.onInstalled.addListener(updateFilter);
+ chrome.runtime.onStartup.addListener(updateFilter);
+ chrome.storage.onChanged.addListener((changes, area) => {
+-  if (area === 'local' && changes.blockAds) updateFilter();
++  if (area === 'local' && (changes.blockAds || changes.adExceptSites)) {
++    updateFilter();
++  }
+ });
++
+--- a/chrome/browser/resources/hrenovium_sites/content.js
++++ b/chrome/browser/resources/hrenovium_sites/content.js
+@@ -10,6 +10,11 @@
+     '#onetrust-banner-sdk #onetrust-reject-all-handler',
+     '#CybotCookiebotDialog #CybotCookiebotDialogBodyButtonDecline',
+     '#didomi-host #didomi-notice-disagree-button',
++    '#usercentrics-root [data-testid="uc-deny-all-button"]',
++    '#qc-cmp2-ui button[mode="secondary"]',
++    '.fc-consent-root .fc-cta-do-not-consent',
++    '.cky-consent-container .cky-btn-reject',
++    '#tarteaucitronAllDenied2',
+   ];
+ 
+   function rejectRecognizedBanner() {
+--- a/chrome/browser/resources/hrenovium_sites/options.html
++++ b/chrome/browser/resources/hrenovium_sites/options.html
+@@ -7,8 +7,10 @@
+ <form>
+ <section><h2>Приватность сайтов</h2>
+ <label><input id="blockAds" type="checkbox"> Блокировать известные рекламные и отслеживающие домены</label>
++<label for="adExceptSites">Исключения блокировщика рекламы и трекеров</label>
++<textarea id="adExceptSites" rows="3" placeholder="Один домен в строке" spellcheck="false"></textarea>
+ <label><input id="rejectConsent" type="checkbox"> Отклонять необязательные cookies в распознанных баннерах</label>
+-<label for="exceptSites">Сайты с ручным выбором cookies</label>
++<label for="exceptSites">Сайты без автоотказа в баннерах cookies</label>
+ <textarea id="exceptSites" rows="3" placeholder="Один домен в строке" spellcheck="false"></textarea>
+ </section><section><h2>Скорость видео</h2>
+ <label for="slower">Замедлить на 0,05×</label><select id="slower"></select>
+--- a/chrome/browser/resources/hrenovium_sites/options.js
++++ b/chrome/browser/resources/hrenovium_sites/options.js
+@@ -1,5 +1,5 @@
+ const el = id => document.getElementById(id);
+-const defaults = {slower: 'KeyS', faster: 'KeyD', exceptSites: [], blockAds: true, rejectConsent: true};
++const defaults = {slower: 'KeyS', faster: 'KeyD', exceptSites: [], adExceptSites: [], blockAds: true, rejectConsent: true};
+ async function init() {
+   const state = await chrome.storage.local.get(defaults);
+   for (const id of ['slower', 'faster']) {
+@@ -7,21 +7,28 @@
+     el(id).value = state[id];
+   }
+   for (const id of ['blockAds', 'rejectConsent']) el(id).checked = state[id];
+-  el('exceptSites').value = state.exceptSites.join('\n');
++  el('adExceptSites').value = (state.adExceptSites || []).join('\n');
++  el('exceptSites').value = (state.exceptSites || []).join('\n');
+ }
+ document.querySelector('form').addEventListener('submit', async e => {
+   e.preventDefault();
+   const status = document.querySelector('output');
+   const slower = el('slower').value, faster = el('faster').value;
+   if (slower === faster) { status.value = 'Выберите две разные клавиши.'; return; }
+-  const exceptSites = [];
+-  for (const item of el('exceptSites').value.trim().split(/\s+/).filter(Boolean)) {
+-    try {
+-      if (/[:/@?#\\]/.test(item)) throw Error();
+-      exceptSites.push(new URL('https://' + item).hostname);
+-    } catch { status.value = 'Введите только доменное имя сайта.'; return; }
++  function parseDomainLines(raw) {
++    const hosts = [];
++    for (const item of raw.trim().split(/\s+/).filter(Boolean)) {
++      if (/[:/@?#\\]/.test(item)) return null;
++      hosts.push(new URL('https://' + item).hostname);
++    }
++    return [...new Set(hosts)];
+   }
+-  await chrome.storage.local.set({slower, faster, exceptSites: [...new Set(exceptSites)],
++  const exceptSites = parseDomainLines(el('exceptSites').value);
++  const adExceptSites = parseDomainLines(el('adExceptSites').value);
++  if (!exceptSites || !adExceptSites) {
++    status.value = 'Введите только доменное имя сайта.'; return;
++  }
++  await chrome.storage.local.set({slower, faster, exceptSites, adExceptSites,
+     blockAds: el('blockAds').checked, rejectConsent: el('rejectConsent').checked});
+   status.value = 'Сохранено в этом профиле.';
+ });
+--- a/chrome/browser/ui/views/toolbar/toolbar_view.h
++++ b/chrome/browser/ui/views/toolbar/toolbar_view.h
+@@ -369,6 +369,7 @@
+ 
+   void UpdatePersonalToolbarButtonVisibility();
+   void UpdatePersonalPinTopBarButtonIcon();
++  void OnPersonalShieldButtonPressed();
+   void OnPersonalSidePanelButtonPressed();
+   void OnPersonalDownloadsButtonPressed();
+   void OnPersonalPinTopBarButtonPressed();
+@@ -495,6 +496,7 @@
+   BooleanPrefMember personal_show_app_menu_button_;
+   BooleanPrefMember personal_top_bar_pinned_;
+ 
++  raw_ptr<ToolbarButton> personal_shield_button_ = nullptr;
+   raw_ptr<ToolbarButton> personal_side_panel_button_ = nullptr;
+   raw_ptr<ToolbarButton> personal_downloads_button_ = nullptr;
+   raw_ptr<ToolbarButton> personal_pin_top_bar_button_ = nullptr;
+--- a/chrome/browser/ui/views/toolbar/toolbar_view.cc
++++ b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+@@ -18,6 +18,7 @@
+ #include "base/metrics/user_metrics.h"
+ #include "base/metrics/user_metrics_action.h"
+ #include "base/notimplemented.h"
++#include "base/strings/escape.h"
+ #include "base/strings/utf_string_conversions.h"
+ #include "base/trace_event/trace_event.h"
+ #include "build/build_config.h"
+@@ -77,7 +78,13 @@
+ #include "chrome/browser/ui/views/contextual_tasks/contextual_tasks_close_tab_button.h"
+ #include "chrome/browser/ui/views/contextual_tasks/contextual_tasks_ephemeral_button_controller.h"
+ #include "chrome/browser/ui/views/contextual_tasks/contextual_tasks_ephemeral_button_utils.h"
++#include "chrome/browser/extensions/extension_view_host.h"
++#include "chrome/browser/extensions/extension_view_host_factory.h"
+ #include "chrome/browser/ui/views/extensions/extension_popup.h"
++#include "components/vector_icons/vector_icons.h"
++#include "extensions/browser/extension_registry.h"
++#include "extensions/common/extension.h"
++#include "url/origin.h"
+ #include "chrome/browser/ui/views/extensions/extensions_container_views.h"
+ #include "chrome/browser/ui/views/extensions/extensions_toolbar_button.h"
+ #include "chrome/browser/ui/views/extensions/extensions_toolbar_coordinator.h"
+@@ -484,6 +491,16 @@
+   } else {
+     location_bar_ = toolbar_webview_->GetLocationBar();
+   }
++  {
++    auto shield_btn = std::make_unique<ToolbarButton>(base::BindRepeating(
++        &ToolbarView::OnPersonalShieldButtonPressed,
++        base::Unretained(this)));
++    shield_btn->SetVectorIcon(vector_icons::kShieldIcon);
++    const std::u16string shield_label = u"Щит приватности сайта";
++    shield_btn->SetTooltipText(shield_label);
++    shield_btn->GetViewAccessibility().SetName(shield_label);
++    personal_shield_button_ = AddChildView(std::move(shield_btn));
++  }
+ 
+   bool is_glic_left_of_profile =
+       features::kGlicToolbarButtonLocationParam.Get() ==
+@@ -2271,6 +2288,43 @@
+   }
+ }
+ 
++void ToolbarView::OnPersonalShieldButtonPressed() {
++  if (!personal_shield_button_ || !browser_ || !browser_->GetProfile()) {
++    return;
++  }
++  auto* registry = extensions::ExtensionRegistry::Get(browser_->GetProfile());
++  const extensions::Extension* ext =
++      registry ? registry->enabled_extensions().GetByID(
++                     "ndhjhjmpgogamhnpmmbofookpjppfdln")
++               : nullptr;
++  if (!ext) {
++    return;
++  }
++  std::string host;
++  std::string origin;
++  if (content::WebContents* wc = GetWebContents()) {
++    GURL url = wc->GetLastCommittedURL();
++    if (!url.is_valid() || url.is_empty()) {
++      url = wc->GetVisibleURL();
++    }
++    if (url.SchemeIsHTTPOrHTTPS()) {
++      host = std::string(url.GetHost());
++      origin = url::Origin::Create(url).Serialize();
++    }
++  }
++  GURL popup_url = ext->ResolveExtensionURL(
++      "popup.html?host=" + base::EscapeQueryParamValue(host, true) +
++      "&origin=" + base::EscapeQueryParamValue(origin, true));
++  if (auto host_view = extensions::ExtensionViewHostFactory::CreatePopupHost(
++          *ext, popup_url, browser_)) {
++    ExtensionPopup::ShowPopup(
++        browser_, std::move(host_view),
++        views::BubbleAnchor(personal_shield_button_.get()),
++        views::BubbleBorder::TOP_RIGHT, PopupShowAction::kShow,
++        base::DoNothing());
++  }
++}
++
+ void ToolbarView::OnPersonalPinTopBarButtonPressed() {
+   browser_view_->TogglePersonalTopBarPinned();
+ }
+--- a/chrome/browser/ui/views/toolbar/BUILD.gn
++++ b/chrome/browser/ui/views/toolbar/BUILD.gn
+@@ -363,6 +363,7 @@
+     "//components/zoom",
+     "//content/public/browser",
+     "//extensions/browser/api/feedback_private",
++    "//extensions/browser",
+     "//extensions/common",
+     "//media",
+     "//media/capture/mojom:video_capture",
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn
+@@ -54,6 +54,8 @@
+     "//chrome/browser/ui/webui/cr_components/most_visited",
+     "//chrome/browser/ui/webui/page_not_available_for_guest",
+     "//chrome/common",
++    "//chrome/browser/content_settings",
++    "//components/content_settings/core/browser",
+     "//components/favicon_base",
+     "//components/prefs",
+     "//components/search",
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
+@@ -65,6 +65,8 @@
+   string top_bar_color;
+   string tab_active_color;
+   string tab_inactive_color;
++  bool strict_cookies;
++  array<string> trusted_cookie_domains;
+   PersonalToolbarVisibility toolbar;
+   PersonalShortcuts shortcuts;
+ };
+@@ -100,6 +102,10 @@
+       => (PersonalSettingsState updated);
+   ValidatePersonalShortcut(string shortcut, string role)
+       => (ShortcutValidationResult result);
++  AddTrustedCookieDomain(string domain)
++      => (PersonalSettingsState updated);
++  RemoveTrustedCookieDomain(string domain)
++      => (PersonalSettingsState updated);
+ };
+ 
+ // WebUI-side handler for requests from the browser.
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
+@@ -68,6 +68,12 @@
+       const std::string& shortcut,
+       const std::string& role,
+       ValidatePersonalShortcutCallback callback) override;
++  void AddTrustedCookieDomain(
++      const std::string& domain,
++      AddTrustedCookieDomainCallback callback) override;
++  void RemoveTrustedCookieDomain(
++      const std::string& domain,
++      RemoveTrustedCookieDomainCallback callback) override;
+ 
+  private:
+ #if BUILDFLAG(IS_WIN)
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+@@ -3,6 +3,17 @@
+ // found in the LICENSE file.
+ 
+ #include "chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h"
++
++#include <set>
++
++#include "base/strings/string_util.h"
++#include "chrome/browser/content_settings/host_content_settings_map_factory.h"
++#include "components/content_settings/core/browser/cookie_settings.h"
++#include "components/content_settings/core/browser/host_content_settings_map.h"
++#include "components/content_settings/core/common/content_settings.h"
++#include "components/content_settings/core/common/content_settings_pattern.h"
++#include "components/content_settings/core/common/content_settings_types.h"
++#include "components/content_settings/core/common/pref_names.h"
+ 
+ #include <algorithm>
+ #include <utility>
+@@ -256,7 +267,31 @@
+ 
+ namespace {
+ 
++std::string NormalizeCookieDomain(const std::string& raw) {
++  std::string trimmed(base::TrimWhitespaceASCII(raw, base::TRIM_ALL));
++  if (trimmed.empty()) {
++    return std::string();
++  }
++  if (trimmed.find("://") != std::string::npos) {
++    GURL parsed(trimmed);
++    if (!parsed.is_valid() || parsed.GetHost().empty()) {
++      return std::string();
++    }
++    return base::ToLowerASCII(std::string(parsed.GetHost()));
++  }
++  if (base::StartsWith(trimmed, "[*.]", base::CompareCase::SENSITIVE)) {
++    trimmed = trimmed.substr(4);
++  }
++  GURL parsed("https://" + trimmed);
++  if (!parsed.is_valid() || parsed.GetHost().empty() ||
++      trimmed.find_first_of("/*?#@\\") != std::string::npos) {
++    return std::string();
++  }
++  return base::ToLowerASCII(std::string(parsed.GetHost()));
++}
++
+ new_tab_page_third_party::mojom::PersonalSettingsStatePtr BuildSettingsState(
++    Profile* profile,
+     PrefService* prefs) {
+   auto state = new_tab_page_third_party::mojom::PersonalSettingsState::New();
+   state->toolbar =
+@@ -285,6 +320,34 @@
+   state->tab_active_color = prefs->GetString(prefs::kPersonalTabActiveColor);
+   state->tab_inactive_color =
+       prefs->GetString(prefs::kPersonalTabInactiveColor);
++  if (profile) {
++    if (HostContentSettingsMap* hcsm =
++            HostContentSettingsMapFactory::GetForProfile(profile)) {
++      state->strict_cookies =
++          hcsm->GetDefaultContentSetting(ContentSettingsType::COOKIES) ==
++          CONTENT_SETTING_BLOCK;
++      std::set<std::string> domains;
++      for (const auto& entry :
++           hcsm->GetSettingsForOneType(ContentSettingsType::COOKIES)) {
++        if (entry.GetContentSetting() != CONTENT_SETTING_ALLOW) {
++          continue;
++        }
++        if (entry.source != content_settings::mojom::ProviderType::kPrefProvider &&
++            entry.source !=
++                content_settings::mojom::ProviderType::kCustomExtensionProvider) {
++          continue;
++        }
++        if (entry.primary_pattern == ContentSettingsPattern::Wildcard()) {
++          continue;
++        }
++        std::string host = entry.primary_pattern.GetHost();
++        if (!host.empty()) {
++          domains.insert(base::ToLowerASCII(host));
++        }
++      }
++      state->trusted_cookie_domains.assign(domains.begin(), domains.end());
++    }
++  }
+ 
+   state->toolbar->back = prefs->GetBoolean(prefs::kPersonalShowBackButton);
+   state->toolbar->forward = prefs->GetBoolean(prefs::kShowForwardButton);
+@@ -317,7 +380,7 @@
+ void NewTabPageThirdPartyHandler::GetPersonalSettings(
+     GetPersonalSettingsCallback callback) {
+   std::move(callback).Run(
+-      BuildSettingsState(profile_ ? profile_->GetPrefs() : nullptr));
++      BuildSettingsState(profile_, profile_ ? profile_->GetPrefs() : nullptr));
+ }
+ 
+ void NewTabPageThirdPartyHandler::SetPersonalSettings(
+@@ -362,6 +425,15 @@
+                      clean_hex(state->tab_active_color));
+     prefs->SetString(prefs::kPersonalTabInactiveColor,
+                      clean_hex(state->tab_inactive_color));
++    prefs->SetInteger(
++        prefs::kCookieControlsMode,
++        static_cast<int>(content_settings::CookieControlsMode::kBlockThirdParty));
++    if (HostContentSettingsMap* hcsm =
++            HostContentSettingsMapFactory::GetForProfile(profile_)) {
++      hcsm->SetDefaultContentSetting(
++          ContentSettingsType::COOKIES,
++          state->strict_cookies ? CONTENT_SETTING_BLOCK : CONTENT_SETTING_ALLOW);
++    }
+ 
+     if (state->toolbar) {
+       prefs->SetBoolean(prefs::kPersonalShowBackButton, state->toolbar->back);
+@@ -399,7 +471,51 @@
+       }
+     }
+   }
+-  std::move(callback).Run(BuildSettingsState(prefs));
++  std::move(callback).Run(BuildSettingsState(profile_, prefs));
++}
++
++void NewTabPageThirdPartyHandler::AddTrustedCookieDomain(
++    const std::string& domain,
++    AddTrustedCookieDomainCallback callback) {
++  const std::string host = NormalizeCookieDomain(domain);
++  if (!host.empty() && profile_) {
++    if (HostContentSettingsMap* hcsm =
++            HostContentSettingsMapFactory::GetForProfile(profile_)) {
++      ContentSettingsPattern pattern =
++          ContentSettingsPattern::FromString("[*.]" + host);
++      if (!pattern.IsValid()) {
++        pattern = ContentSettingsPattern::FromString(host);
++      }
++      if (pattern.IsValid()) {
++        hcsm->SetContentSettingCustomScope(
++            pattern, ContentSettingsPattern::Wildcard(),
++            ContentSettingsType::COOKIES, CONTENT_SETTING_ALLOW);
++      }
++    }
++  }
++  std::move(callback).Run(
++      BuildSettingsState(profile_, profile_ ? profile_->GetPrefs() : nullptr));
++}
++
++void NewTabPageThirdPartyHandler::RemoveTrustedCookieDomain(
++    const std::string& domain,
++    RemoveTrustedCookieDomainCallback callback) {
++  const std::string host = NormalizeCookieDomain(domain);
++  if (!host.empty() && profile_) {
++    if (HostContentSettingsMap* hcsm =
++            HostContentSettingsMapFactory::GetForProfile(profile_)) {
++      for (const auto& entry :
++           hcsm->GetSettingsForOneType(ContentSettingsType::COOKIES)) {
++        if (base::ToLowerASCII(entry.primary_pattern.GetHost()) == host) {
++          hcsm->SetContentSettingCustomScope(
++              entry.primary_pattern, entry.secondary_pattern,
++              ContentSettingsType::COOKIES, CONTENT_SETTING_DEFAULT);
++        }
++      }
++    }
++  }
++  std::move(callback).Run(
++      BuildSettingsState(profile_, profile_ ? profile_->GetPrefs() : nullptr));
+ }
+ 
+ void NewTabPageThirdPartyHandler::ValidatePersonalShortcut(
+@@ -476,6 +592,18 @@
+ void NewTabPageThirdPartyHandler::SetPersonalSettings(
+     new_tab_page_third_party::mojom::PersonalSettingsStatePtr state,
+     SetPersonalSettingsCallback callback) {
++  GetPersonalSettings(std::move(callback));
++}
++
++void NewTabPageThirdPartyHandler::AddTrustedCookieDomain(
++    const std::string& domain,
++    AddTrustedCookieDomainCallback callback) {
++  GetPersonalSettings(std::move(callback));
++}
++
++void NewTabPageThirdPartyHandler::RemoveTrustedCookieDomain(
++    const std::string& domain,
++    RemoveTrustedCookieDomainCallback callback) {
+   GetPersonalSettings(std::move(callback));
+ }
+ 
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
+@@ -139,9 +139,22 @@
+       </div>
+     </section>
+ 
+-    <section class="card">
+-      <h2>Приватность и видео</h2>
+-      <a href="chrome-extension://ndhjhjmpgogamhnpmmbofookpjppfdln/options.html" target="_blank">Настроить блокировку, баннеры cookies и скорость видео</a>
++    <section class="card" aria-labelledby="privacy-title">
++      <h2 id="privacy-title">Приватность, cookies и разрешения</h2>
++      <label class="toggle-row">
++        <span>Строгий режим cookies (блокировать все cookies, кроме доверенных доменов)</span>
++        <input id="pref-strict-cookies" type="checkbox">
++      </label>
++      <p class="hint">Сторонние отслеживающие cookies всегда заблокированы. Уведомления отключены по умолчанию; камера, микрофон и геолокация запрашиваются явно.</p>
++      <div class="shortcut-row">
++        <input id="cookie-domain-input" type="text" placeholder="Домен исключения (например, example.com)">
++        <button id="add-cookie-domain-btn" type="button">Добавить домен</button>
++      </div>
++      <div id="trusted-cookie-list" class="chip-list"></div>
++      <div class="inline-actions">
++        <a class="nav-link" href="chrome-extension://ndhjhjmpgogamhnpmmbofookpjppfdln/options.html" target="_blank">Блокировщик рекламы, баннеры и видео (S/D)</a>
++        <a class="nav-link" href="chrome://settings/content" target="_blank">Разрешения камеры, микрофона и гео</a>
++      </div>
+     </section>
+ 
+     <section class="card">
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+@@ -196,6 +196,28 @@
+   gap: 10px;
+ }
+ 
++.chip-list {
++  display: flex;
++  flex-wrap: wrap;
++  gap: 8px;
++}
++
++.domain-chip {
++  display: inline-flex;
++  align-items: center;
++  gap: 8px;
++  padding: 5px 10px;
++  border: 1px solid var(--line);
++  border-radius: 999px;
++  background: var(--background);
++  font-size: 13px;
++}
++
++.domain-chip button {
++  padding: 2px 7px;
++  font-size: 12px;
++}
++
+ .actions-bar {
+   display: flex;
+   justify-content: flex-end;
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+@@ -20,6 +20,10 @@
+ const elTabInactiveColor = document.querySelector<HTMLInputElement>('#color-tab-inactive')!;
+ const elTabInactiveCustom = document.querySelector<HTMLInputElement>('#color-tab-inactive-custom')!;
+ const resetColorsBtn = document.querySelector<HTMLButtonElement>('#reset-colors-btn')!;
++const elStrictCookies = document.querySelector<HTMLInputElement>('#pref-strict-cookies')!;
++const elCookieDomainInput = document.querySelector<HTMLInputElement>('#cookie-domain-input')!;
++const addCookieDomainBtn = document.querySelector<HTMLButtonElement>('#add-cookie-domain-btn')!;
++const trustedCookieList = document.querySelector<HTMLDivElement>('#trusted-cookie-list')!;
+ 
+ const btnCheckboxes = {
+   back: document.querySelector<HTMLInputElement>('#btn-back')!,
+@@ -68,6 +72,8 @@
+   elTabActiveColor.value = state.tabActiveColor || '#373449';
+   elTabInactiveCustom.checked = Boolean(state.tabInactiveColor);
+   elTabInactiveColor.value = state.tabInactiveColor || '#29263c';
++  elStrictCookies.checked = state.strictCookies;
++  renderTrustedCookieDomains(state.trustedCookieDomains || []);
+ 
+   btnCheckboxes.back.checked = state.toolbar.back;
+   btnCheckboxes.forward.checked = state.toolbar.forward;
+@@ -83,6 +89,32 @@
+   scInputs.carousel.input.value = state.shortcuts.carousel;
+   scInputs.sidePanel.input.value = state.shortcuts.sidePanel;
+   scInputs.splitView.input.value = state.shortcuts.splitView;
++}
++
++function renderTrustedCookieDomains(domains: string[]): void {
++  trustedCookieList.replaceChildren();
++  if (!domains.length) {
++    const empty = document.createElement('span');
++    empty.className = 'hint';
++    empty.textContent = 'Нет добавленных доверенных доменов';
++    trustedCookieList.appendChild(empty);
++    return;
++  }
++  for (const domain of domains) {
++    const chip = document.createElement('span');
++    chip.className = 'domain-chip';
++    const label = document.createElement('span');
++    label.textContent = domain;
++    const rm = document.createElement('button');
++    rm.type = 'button';
++    rm.textContent = 'Удалить';
++    rm.addEventListener('click', async () => {
++      const {updated} = await handler.removeTrustedCookieDomain(domain);
++      applyState(updated);
++    });
++    chip.append(label, rm);
++    trustedCookieList.appendChild(chip);
++  }
+ }
+ 
+ async function validateField(
+@@ -197,6 +229,8 @@
+     topBarColor: elTopBarCustom.checked ? elTopBarColor.value : '',
+     tabActiveColor: elTabActiveCustom.checked ? elTabActiveColor.value : '',
+     tabInactiveColor: elTabInactiveCustom.checked ? elTabInactiveColor.value : '',
++    strictCookies: elStrictCookies.checked,
++    trustedCookieDomains: [],
+     toolbar: {
+       back: btnCheckboxes.back.checked,
+       forward: btnCheckboxes.forward.checked,
+@@ -228,7 +262,7 @@
+ });
+ 
+ for (const cb of [
+-       elTopPinned, elSideOverlay, elCarouselBg, elTopBarCustom,
++       elTopPinned, elSideOverlay, elCarouselBg, elTopBarCustom, elStrictCookies,
+        elTabActiveCustom, elTabInactiveCustom, ...Object.values(btnCheckboxes),
+      ]) {
+   cb.addEventListener('change', () => {
+@@ -254,6 +288,14 @@
+   void saveAll();
+ });
+ 
++addCookieDomainBtn.addEventListener('click', async () => {
++  const domain = elCookieDomainInput.value.trim();
++  if (!domain) return;
++  const {updated} = await handler.addTrustedCookieDomain(domain);
++  elCookieDomainInput.value = '';
++  applyState(updated);
++});
++
+ async function init(): Promise<void> {
+   const {state} = await handler.getPersonalSettings();
+   applyState(state);
+diff --git a/chrome/browser/resources/hrenovium_sites/popup.html b/chrome/browser/resources/hrenovium_sites/popup.html
+new file mode 100644
+--- /dev/null
++++ b/chrome/browser/resources/hrenovium_sites/popup.html
+@@ -0,0 +1,55 @@
++<!doctype html>
++<html lang="ru">
++<head>
++  <meta charset="utf-8">
++  <title>Защита сайта · hrenovium</title>
++  <link rel="stylesheet" href="options.css">
++  <style>
++    main { max-width: 340px; min-width: 300px; margin: 12px; gap: 10px; }
++    h1 { font-size: 16px; margin: 0 0 2px; }
++    .host-pill {
++      display: inline-block;
++      padding: 4px 10px;
++      border-radius: 999px;
++      background: light-dark(#e5e2f3, #3c3952);
++      font-size: 13px;
++      font-weight: 600;
++      margin-bottom: 6px;
++      word-break: break-all;
++    }
++    section { padding: 10px 12px; display: grid; gap: 8px; }
++    label.switch { display: flex; gap: 8px; align-items: center; margin: 0; font-size: 13px; }
++    .links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
++    .links button { font-size: 12px; padding: 6px 10px; }
++    output { font-size: 12px; color: light-dark(#5342a9, #c9bbff); min-height: 1.2em; }
++  </style>
++</head>
++<body>
++  <main>
++    <div>
++      <h1>Щит приватности</h1>
++      <div id="site-host" class="host-pill">...</div>
++    </div>
++    <section id="site-controls">
++      <label class="switch">
++        <input id="site-ads" type="checkbox">
++        <span>Блокировать рекламу и трекеры на этом сайте</span>
++      </label>
++      <label class="switch">
++        <input id="site-consent" type="checkbox">
++        <span>Отклонять лишние cookies на баннерах</span>
++      </label>
++      <label class="switch">
++        <input id="site-cookies-allow" type="checkbox">
++        <span>Разрешить cookies для этого сайта (доверенный)</span>
++      </label>
++      <output id="status" aria-live="polite"></output>
++    </section>
++    <div class="links">
++      <button id="open-options" type="button">Реклама и видео</button>
++      <button id="open-privacy" type="button">Строгие cookies</button>
++    </div>
++  </main>
++  <script src="popup.js"></script>
++</body>
++</html>
+diff --git a/chrome/browser/resources/hrenovium_sites/popup.js b/chrome/browser/resources/hrenovium_sites/popup.js
+new file mode 100644
+--- /dev/null
++++ b/chrome/browser/resources/hrenovium_sites/popup.js
+@@ -0,0 +1,107 @@
++const el = id => document.getElementById(id);
++
++async function resolveTarget() {
++  const params = new URLSearchParams(location.search);
++  let host = (params.get('host') || '').trim().toLowerCase();
++  let origin = (params.get('origin') || '').trim();
++  if (!host) {
++    try {
++      const [tab] = await chrome.tabs.query({active: true, currentWindow: true});
++      if (tab && tab.url) {
++        const parsed = new URL(tab.url);
++        if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
++          host = parsed.hostname.toLowerCase();
++          origin = parsed.origin;
++        }
++      }
++    } catch {}
++  }
++  return {host, origin};
++}
++
++async function init() {
++  const {host, origin} = await resolveTarget();
++  const hostEl = el('site-host');
++  const adsEl = el('site-ads');
++  const consentEl = el('site-consent');
++  const cookiesEl = el('site-cookies-allow');
++  const statusEl = el('status');
++
++  if (!host) {
++    hostEl.textContent = 'Системная или локальная страница';
++    adsEl.disabled = true;
++    consentEl.disabled = true;
++    cookiesEl.disabled = true;
++  } else {
++    hostEl.textContent = host;
++    const state = await chrome.storage.local.get({
++      blockAds: true,
++      adExceptSites: [],
++      rejectConsent: true,
++      exceptSites: [],
++    });
++    const adExcept = Array.isArray(state.adExceptSites) ? state.adExceptSites : [];
++    const consentExcept = Array.isArray(state.exceptSites) ? state.exceptSites : [];
++    adsEl.checked = Boolean(state.blockAds) && !adExcept.includes(host);
++    consentEl.checked = Boolean(state.rejectConsent) && !consentExcept.includes(host);
++
++    if (origin && chrome.contentSettings && chrome.contentSettings.cookies) {
++      chrome.contentSettings.cookies.get({primaryUrl: origin + '/'}, details => {
++        if (!chrome.runtime.lastError && details) {
++          cookiesEl.checked = details.setting === 'allow';
++        }
++      });
++    } else {
++      cookiesEl.disabled = true;
++    }
++
++    adsEl.addEventListener('change', async () => {
++      const cur = await chrome.storage.local.get({blockAds: true, adExceptSites: []});
++      const set = new Set(Array.isArray(cur.adExceptSites) ? cur.adExceptSites : []);
++      if (adsEl.checked) {
++        set.delete(host);
++        await chrome.storage.local.set({blockAds: true, adExceptSites: [...set]});
++        statusEl.value = 'Блокировка включена для ' + host;
++      } else {
++        set.add(host);
++        await chrome.storage.local.set({adExceptSites: [...set]});
++        statusEl.value = 'Сайт добавлен в исключения: ' + host;
++      }
++    });
++
++    consentEl.addEventListener('change', async () => {
++      const cur = await chrome.storage.local.get({rejectConsent: true, exceptSites: []});
++      const set = new Set(Array.isArray(cur.exceptSites) ? cur.exceptSites : []);
++      if (consentEl.checked) {
++        set.delete(host);
++        await chrome.storage.local.set({rejectConsent: true, exceptSites: [...set]});
++        statusEl.value = 'Автоотказ от баннеров включён';
++      } else {
++        set.add(host);
++        await chrome.storage.local.set({exceptSites: [...set]});
++        statusEl.value = 'Автоотказ отключён для ' + host;
++      }
++    });
++
++    cookiesEl.addEventListener('change', () => {
++      if (!origin || !chrome.contentSettings?.cookies) return;
++      const pattern = origin.replace(/\/$/, '') + '/*';
++      chrome.contentSettings.cookies.set(
++          {primaryPattern: pattern, setting: cookiesEl.checked ? 'allow' : 'block'},
++          () => {
++            statusEl.value = cookiesEl.checked
++                ? 'Cookies разрешены для ' + host
++                : 'Cookies заблокированы для ' + host;
++          });
++    });
++  }
++
++  el('open-options').addEventListener('click', () => {
++    chrome.tabs.create({url: chrome.runtime.getURL('options.html')});
++  });
++  el('open-privacy').addEventListener('click', () => {
++    chrome.tabs.create({url: 'chrome://personal-settings#privacy-title'});
++  });
++}
++
++void init();

@@ -1,0 +1,2167 @@
+--- a/chrome/common/pref_names.h
++++ b/chrome/common/pref_names.h
+@@ -646,6 +646,14 @@
+     "personal_browser.colors.tab_active";
+ inline constexpr char kPersonalTabInactiveColor[] =
+     "personal_browser.colors.tab_inactive";
++inline constexpr char kPersonalNtpGridJson[] =
++    "personal_browser.ntp.grid_json";
++inline constexpr char kPersonalNtpShowGroups[] =
++    "personal_browser.ntp.show_groups";
++inline constexpr char kPersonalNtpSyncVersion[] =
++    "personal_browser.ntp.sync_version";
++inline constexpr char kPersonalImportTestRoot[] =
++    "personal_browser.import.test_root";
+ 
+ // An integer pref that records how many times a user hovers on a bookmark bar
+ // button.
+--- a/chrome/browser/ui/browser_ui_prefs.cc
++++ b/chrome/browser/ui/browser_ui_prefs.cc
+@@ -150,6 +150,10 @@
+   registry->RegisterStringPref(prefs::kPersonalTopBarColor, "");
+   registry->RegisterStringPref(prefs::kPersonalTabActiveColor, "");
+   registry->RegisterStringPref(prefs::kPersonalTabInactiveColor, "");
++  registry->RegisterStringPref(prefs::kPersonalNtpGridJson, "");
++  registry->RegisterBooleanPref(prefs::kPersonalNtpShowGroups, true);
++  registry->RegisterIntegerPref(prefs::kPersonalNtpSyncVersion, 0);
++  registry->RegisterStringPref(prefs::kPersonalImportTestRoot, "");
+   registry->RegisterInt64Pref(prefs::kBookmarkBarHoverCount, 0);
+   registry->RegisterInt64Pref(prefs::kBookmarkBarNavigationCount, 0);
+   registry->RegisterTimePref(prefs::kBookmarkBarPreviousInitialRenderOnNtpTime,
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn
+@@ -68,8 +68,31 @@
+   ]
+ 
+   if (is_win) {
++    sources += [
++      "personal_data_exchange.cc",
++      "personal_data_exchange.h",
++    ]
+     deps += [
+       "//chrome/app:command_ids",
++      "//chrome/browser/bookmarks",
++      "//chrome/browser/history",
++      "//chrome/browser/password_manager/factories",
++      "//chrome/browser/ui:browser_tabstrip",
++      "//chrome/browser/ui/browser_window",
++      "//chrome/browser/ui/browser_window:create_browser_window",
++      "//chrome/browser/ui/select_file_policy",
++      "//chrome/browser/ui/tabs:tab_group",
++      "//chrome/browser/ui/tabs:tab_strip",
++      "//components/bookmarks/browser",
++      "//components/bookmarks/common",
++      "//components/history/core/browser",
++      "//components/password_manager/core/browser",
++      "//components/password_manager/core/browser/password_store:password_store_interface",
++      "//components/tab_groups",
++      "//crypto",
++      "//sql",
++      "//third_party/boringssl",
++      "//ui/shell_dialogs",
+       "//chrome/browser/tab_group_sync:factories",
+       "//chrome/browser/ui:accelerator_table",
+       "//chrome/browser/ui/tabs/saved_tab_groups",
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
+@@ -78,6 +78,40 @@
+   string error;
+ };
+ 
++struct PersonalNtpState {
++  string grid_json;
++  bool show_groups;
++  int32 sync_version;
++};
++
++struct ImportProfileCandidate {
++  string id;
++  string browser_name;
++  string profile_name;
++  int32 bookmarks_count;
++  bool has_bookmarks;
++  bool has_passwords;
++  string source_path;
++};
++
++struct ImportResult {
++  bool ok;
++  int32 bookmarks_imported;
++  int32 folders_imported;
++  string message;
++};
++
++struct BackupResult {
++  bool ok;
++  string file_path;
++  int32 bookmarks_count;
++  int32 groups_count;
++  int32 tabs_count;
++  int32 history_count;
++  int32 passwords_count;
++  string message;
++};
++
+ // Used by the WebUI page to bootstrap bidirectional communication.
+ interface PageHandlerFactory {
+   // The WebUI page's |BrowserProxy| singleton calls this method when the page
+@@ -106,6 +140,21 @@
+       => (PersonalSettingsState updated);
+   RemoveTrustedCookieDomain(string domain)
+       => (PersonalSettingsState updated);
++  GetPersonalNtpState() => (PersonalNtpState state);
++  SavePersonalNtpState(string grid_json, bool show_groups) => (bool ok);
++  DetectImportProfiles() => (array<ImportProfileCandidate> profiles);
++  ImportFromDetectedProfile(string profile_id,
++                            bool import_bookmarks,
++                            bool import_settings)
++      => (ImportResult result);
++  CreateEncryptedBackup(string password,
++                        bool include_passwords,
++                        string optional_path)
++      => (BackupResult result);
++  RestoreEncryptedBackup(string password,
++                         bool restore_passwords,
++                         string optional_path)
++      => (BackupResult result);
+ };
+ 
+ // WebUI-side handler for requests from the browser.
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
+@@ -25,6 +25,7 @@
+ #include "content/public/browser/web_contents_observer.h"
+ #endif
+ 
++class PersonalDataExchange;
+ class Profile;
+ 
+ namespace content {
+@@ -74,6 +75,26 @@
+   void RemoveTrustedCookieDomain(
+       const std::string& domain,
+       RemoveTrustedCookieDomainCallback callback) override;
++  void GetPersonalNtpState(GetPersonalNtpStateCallback callback) override;
++  void SavePersonalNtpState(const std::string& grid_json,
++                            bool show_groups,
++                            SavePersonalNtpStateCallback callback) override;
++  void DetectImportProfiles(DetectImportProfilesCallback callback) override;
++  void ImportFromDetectedProfile(
++      const std::string& profile_id,
++      bool import_bookmarks,
++      bool import_settings,
++      ImportFromDetectedProfileCallback callback) override;
++  void CreateEncryptedBackup(
++      const std::string& password,
++      bool include_passwords,
++      const std::string& optional_path,
++      CreateEncryptedBackupCallback callback) override;
++  void RestoreEncryptedBackup(
++      const std::string& password,
++      bool restore_passwords,
++      const std::string& optional_path,
++      RestoreEncryptedBackupCallback callback) override;
+ 
+  private:
+ #if BUILDFLAG(IS_WIN)
+@@ -101,6 +122,7 @@
+ 
+ #if BUILDFLAG(IS_WIN)
+   std::unique_ptr<SavedGroupObserver> saved_group_observer_;
++  std::unique_ptr<PersonalDataExchange> data_exchange_;
+ #endif
+ 
+ #if BUILDFLAG(IS_ANDROID)
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+@@ -18,6 +18,7 @@
+ 
+ const storageKey = 'personal-new-tab.shortcuts.v1';
+ const groupVisibilityKey = 'personal-new-tab.show-groups';
++const syncVersionKey = 'personal-new-tab.sync-version.v1';
+ const groupColors = [
+   '#79838d', '#4285f4', '#ea4335', '#f9ab00', '#34a853',
+   '#d01884', '#a142f4', '#24a8a8', '#fa7b17',
+@@ -136,6 +137,7 @@
+   movingFrom = null;
+   gridStatus.textContent = '';
+   renderGrid();
++  void mirrorNtpStateToBrowser();
+   grid.children[focusIndex]?.querySelector<HTMLElement>('a, button')?.focus();
+   return true;
+ }
+@@ -468,6 +470,7 @@
+   movingFrom = null;
+   gridStatus.textContent = '';
+   renderGrid();
++  void mirrorNtpStateToBrowser();
+ });
+ window.addEventListener('focus', () => {
+   if (!pinDialog.open) {
+@@ -542,5 +545,32 @@
+ callbackRouter.onSavedGroupsChanged.addListener(() => {
+   void refreshGroups(true);
+ });
++async function mirrorNtpStateToBrowser(): Promise<void> {
++  try {
++    await handler.savePersonalNtpState(
++        localStorage.getItem(storageKey) || '[]', visibleGroups());
++  } catch {}
++}
++
++async function syncNtpStateFromBrowser(): Promise<void> {
++  try {
++    const {state} = await handler.getPersonalNtpState();
++    const localVer = Number(localStorage.getItem(syncVersionKey) || '0');
++    if ((state.syncVersion > localVer) ||
++        (!localStorage.getItem(storageKey) && state.gridJson)) {
++      if (state.gridJson) {
++        localStorage.setItem(storageKey, state.gridJson);
++      }
++      localStorage.setItem(groupVisibilityKey, String(state.showGroups));
++      localStorage.setItem(syncVersionKey, String(state.syncVersion));
++      syncGroupSwitch();
++      renderGrid();
++    } else {
++      await mirrorNtpStateToBrowser();
++    }
++  } catch {}
++}
++
+ renderGrid();
+ void refreshGroups();
++void syncNtpStateFromBrowser();
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+@@ -14,6 +14,9 @@
+ #include "components/content_settings/core/common/content_settings_pattern.h"
+ #include "components/content_settings/core/common/content_settings_types.h"
+ #include "components/content_settings/core/common/pref_names.h"
++#if BUILDFLAG(IS_WIN)
++#include "chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.h"
++#endif
+ 
+ #include <algorithm>
+ #include <utility>
+@@ -572,6 +575,81 @@
+   }
+   std::move(callback).Run(std::move(result));
+ }
++
++void NewTabPageThirdPartyHandler::GetPersonalNtpState(
++    GetPersonalNtpStateCallback callback) {
++  auto state = new_tab_page_third_party::mojom::PersonalNtpState::New();
++  state->show_groups = true;
++  if (PrefService* prefs = profile_ ? profile_->GetPrefs() : nullptr) {
++    state->grid_json = prefs->GetString(prefs::kPersonalNtpGridJson);
++    state->show_groups = prefs->GetBoolean(prefs::kPersonalNtpShowGroups);
++    state->sync_version = prefs->GetInteger(prefs::kPersonalNtpSyncVersion);
++  }
++  std::move(callback).Run(std::move(state));
++}
++
++void NewTabPageThirdPartyHandler::SavePersonalNtpState(
++    const std::string& grid_json,
++    bool show_groups,
++    SavePersonalNtpStateCallback callback) {
++  if (PrefService* prefs = profile_ ? profile_->GetPrefs() : nullptr) {
++    if (grid_json.size() <= 512 * 1024) {
++      prefs->SetString(prefs::kPersonalNtpGridJson, grid_json);
++    }
++    prefs->SetBoolean(prefs::kPersonalNtpShowGroups, show_groups);
++    std::move(callback).Run(true);
++    return;
++  }
++  std::move(callback).Run(false);
++}
++
++void NewTabPageThirdPartyHandler::DetectImportProfiles(
++    DetectImportProfilesCallback callback) {
++  if (!data_exchange_) {
++    data_exchange_ =
++        std::make_unique<PersonalDataExchange>(profile_, web_contents_);
++  }
++  data_exchange_->DetectProfiles(std::move(callback));
++}
++
++void NewTabPageThirdPartyHandler::ImportFromDetectedProfile(
++    const std::string& profile_id,
++    bool import_bookmarks,
++    bool import_settings,
++    ImportFromDetectedProfileCallback callback) {
++  if (!data_exchange_) {
++    data_exchange_ =
++        std::make_unique<PersonalDataExchange>(profile_, web_contents_);
++  }
++  data_exchange_->ImportFromProfile(profile_id, import_bookmarks,
++                                    import_settings, std::move(callback));
++}
++
++void NewTabPageThirdPartyHandler::CreateEncryptedBackup(
++    const std::string& password,
++    bool include_passwords,
++    const std::string& optional_path,
++    CreateEncryptedBackupCallback callback) {
++  if (!data_exchange_) {
++    data_exchange_ =
++        std::make_unique<PersonalDataExchange>(profile_, web_contents_);
++  }
++  data_exchange_->CreateEncryptedBackup(
++      password, include_passwords, optional_path, std::move(callback));
++}
++
++void NewTabPageThirdPartyHandler::RestoreEncryptedBackup(
++    const std::string& password,
++    bool restore_passwords,
++    const std::string& optional_path,
++    RestoreEncryptedBackupCallback callback) {
++  if (!data_exchange_) {
++    data_exchange_ =
++        std::make_unique<PersonalDataExchange>(profile_, web_contents_);
++  }
++  data_exchange_->RestoreEncryptedBackup(
++      password, restore_passwords, optional_path, std::move(callback));
++}
+ #else
+ void NewTabPageThirdPartyHandler::CloseSavedGroup(
+     const std::string& id,
+@@ -615,6 +693,55 @@
+       new_tab_page_third_party::mojom::ShortcutValidationResult::New();
+   result->valid = true;
+   std::move(callback).Run(std::move(result));
++}
++
++void NewTabPageThirdPartyHandler::GetPersonalNtpState(
++    GetPersonalNtpStateCallback callback) {
++  auto state = new_tab_page_third_party::mojom::PersonalNtpState::New();
++  state->show_groups = true;
++  std::move(callback).Run(std::move(state));
++}
++
++void NewTabPageThirdPartyHandler::SavePersonalNtpState(
++    const std::string& grid_json,
++    bool show_groups,
++    SavePersonalNtpStateCallback callback) {
++  std::move(callback).Run(false);
++}
++
++void NewTabPageThirdPartyHandler::DetectImportProfiles(
++    DetectImportProfilesCallback callback) {
++  std::move(callback).Run({});
++}
++
++void NewTabPageThirdPartyHandler::ImportFromDetectedProfile(
++    const std::string& profile_id,
++    bool import_bookmarks,
++    bool import_settings,
++    ImportFromDetectedProfileCallback callback) {
++  auto res = new_tab_page_third_party::mojom::ImportResult::New();
++  res->ok = false;
++  std::move(callback).Run(std::move(res));
++}
++
++void NewTabPageThirdPartyHandler::CreateEncryptedBackup(
++    const std::string& password,
++    bool include_passwords,
++    const std::string& optional_path,
++    CreateEncryptedBackupCallback callback) {
++  auto res = new_tab_page_third_party::mojom::BackupResult::New();
++  res->ok = false;
++  std::move(callback).Run(std::move(res));
++}
++
++void NewTabPageThirdPartyHandler::RestoreEncryptedBackup(
++    const std::string& password,
++    bool restore_passwords,
++    const std::string& optional_path,
++    RestoreEncryptedBackupCallback callback) {
++  auto res = new_tab_page_third_party::mojom::BackupResult::New();
++  res->ok = false;
++  std::move(callback).Run(std::move(res));
+ }
+ #endif
+ 
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
+@@ -157,9 +157,43 @@
+       </div>
+     </section>
+ 
+-    <section class="card">
+-      <h2>Перенос данных</h2>
+-      <a href="chrome-extension://ndhjhjmpgogamhnpmmbofookpjppfdln/import.html" target="_blank">Перенести закладки и пароли из другого браузера</a>
++    <section class="card" aria-labelledby="import-title">
++      <h2 id="import-title">Пошаговый импорт данных</h2>
++      <p class="hint">Автоопределение локальных профилей Яндекс Браузера, Firefox, Chrome и Edge без взлома системной защиты.</p>
++      <div class="inline-actions">
++        <button id="detect-profiles-btn" type="button">Найти профили браузеров</button>
++        <select id="import-profile-select"></select>
++      </div>
++      <div class="toolbar-toggles">
++        <label class="toggle-chip"><input id="import-opt-bookmarks" type="checkbox" checked><span>Закладки с папками</span></label>
++        <label class="toggle-chip"><input id="import-opt-settings" type="checkbox" checked><span>Поддерживаемые настройки интерфейса</span></label>
++      </div>
++      <div class="inline-actions">
++        <button id="run-import-btn" type="button" class="primary">Импортировать выбранный профиль</button>
++        <a class="nav-link" href="chrome-extension://ndhjhjmpgogamhnpmmbofookpjppfdln/import.html" target="_blank">Мастер HTML-импорта вручную</a>
++        <a class="nav-link" href="chrome://password-manager/settings" target="_blank">Безопасный импорт паролей (CSV)</a>
++      </div>
++      <p id="import-status" class="shortcut-msg" role="status"></p>
++    </section>
++
++    <section class="card" aria-labelledby="backup-title">
++      <h2 id="backup-title">Зашифрованная резервная копия профиля</h2>
++      <p class="hint">Локальный файл <code>.hrenbak</code> (PBKDF2-SHA256 + AES-256-GCM): закладки, группы вкладок, сетка стартовой страницы, настройки, приватность, история, открытые окна/вкладки и пароли (по согласию).</p>
++      <div class="field-grid">
++        <label class="number-field">
++          <span>Пароль шифрования (минимум 4 символа)</span>
++          <input id="backup-password" type="password" autocomplete="new-password" placeholder="Введите пароль">
++        </label>
++        <label class="toggle-chip">
++          <input id="backup-with-passwords" type="checkbox">
++          <span>Включить сохранённые пароли (защищено паролем копии)</span>
++        </label>
++      </div>
++      <div class="inline-actions">
++        <button id="create-backup-btn" type="button" class="primary">Сохранить резервную копию...</button>
++        <button id="restore-backup-btn" type="button">Восстановить из файла...</button>
++      </div>
++      <p id="backup-status" class="shortcut-msg" role="status"></p>
+     </section>
+ 
+     <div class="actions-bar">
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+@@ -24,6 +24,17 @@
+ const elCookieDomainInput = document.querySelector<HTMLInputElement>('#cookie-domain-input')!;
+ const addCookieDomainBtn = document.querySelector<HTMLButtonElement>('#add-cookie-domain-btn')!;
+ const trustedCookieList = document.querySelector<HTMLDivElement>('#trusted-cookie-list')!;
++const detectProfilesBtn = document.querySelector<HTMLButtonElement>('#detect-profiles-btn')!;
++const importProfileSelect = document.querySelector<HTMLSelectElement>('#import-profile-select')!;
++const importOptBookmarks = document.querySelector<HTMLInputElement>('#import-opt-bookmarks')!;
++const importOptSettings = document.querySelector<HTMLInputElement>('#import-opt-settings')!;
++const runImportBtn = document.querySelector<HTMLButtonElement>('#run-import-btn')!;
++const importStatus = document.querySelector<HTMLParagraphElement>('#import-status')!;
++const backupPasswordInput = document.querySelector<HTMLInputElement>('#backup-password')!;
++const backupWithPasswords = document.querySelector<HTMLInputElement>('#backup-with-passwords')!;
++const createBackupBtn = document.querySelector<HTMLButtonElement>('#create-backup-btn')!;
++const restoreBackupBtn = document.querySelector<HTMLButtonElement>('#restore-backup-btn')!;
++const backupStatus = document.querySelector<HTMLParagraphElement>('#backup-status')!;
+ 
+ const btnCheckboxes = {
+   back: document.querySelector<HTMLInputElement>('#btn-back')!,
+@@ -296,7 +307,64 @@
+   applyState(updated);
+ });
+ 
++async function refreshDetectedProfiles(): Promise<void> {
++  importProfileSelect.replaceChildren();
++  const {profiles} = await handler.detectImportProfiles();
++  if (!profiles.length) {
++    importProfileSelect.add(new Option('Профили не найдены (доступен ручной HTML-импорт)', ''));
++    runImportBtn.disabled = true;
++    return;
++  }
++  runImportBtn.disabled = false;
++  for (const p of profiles) {
++    const pwHint = p.hasPasswords ? ', пароли (CSV)' : '';
++    const label = `${p.browserName} · ${p.profileName} (закладок: ${p.bookmarksCount}${pwHint})`;
++    importProfileSelect.add(new Option(label, p.id));
++  }
++}
++
++detectProfilesBtn.addEventListener('click', () => {
++  importStatus.textContent = 'Поиск профилей...';
++  void refreshDetectedProfiles().then(() => {
++    importStatus.textContent = 'Список профилей обновлён.';
++  });
++});
++
++runImportBtn.addEventListener('click', async () => {
++  const id = importProfileSelect.value;
++  if (!id) return;
++  importStatus.className = 'shortcut-msg';
++  importStatus.textContent = 'Импорт данных...';
++  const {result} = await handler.importFromDetectedProfile(
++      id, importOptBookmarks.checked, importOptSettings.checked);
++  importStatus.className = result.ok ? 'shortcut-msg ok' : 'shortcut-msg err';
++  importStatus.textContent = result.message;
++});
++
++createBackupBtn.addEventListener('click', async () => {
++  backupStatus.className = 'shortcut-msg';
++  backupStatus.textContent = 'Создание зашифрованной копии...';
++  const {result} = await handler.createEncryptedBackup(
++      backupPasswordInput.value, backupWithPasswords.checked, '');
++  backupStatus.className = result.ok ? 'shortcut-msg ok' : 'shortcut-msg err';
++  backupStatus.textContent = result.message;
++});
++
++restoreBackupBtn.addEventListener('click', async () => {
++  backupStatus.className = 'shortcut-msg';
++  backupStatus.textContent = 'Проверка и восстановление копии...';
++  const {result} = await handler.restoreEncryptedBackup(
++      backupPasswordInput.value, backupWithPasswords.checked, '');
++  backupStatus.className = result.ok ? 'shortcut-msg ok' : 'shortcut-msg err';
++  backupStatus.textContent = result.message;
++  if (result.ok) {
++    const {state} = await handler.getPersonalSettings();
++    applyState(state);
++  }
++});
++
+ async function init(): Promise<void> {
++  void refreshDetectedProfiles();
+   const {state} = await handler.getPersonalSettings();
+   applyState(state);
+   for (const entry of Object.values(scInputs)) {
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.h b/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.h
+new file mode 100644
+--- /dev/null
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.h
+@@ -0,0 +1,95 @@
++#ifndef CHROME_BROWSER_UI_WEBUI_NEW_TAB_PAGE_THIRD_PARTY_PERSONAL_DATA_EXCHANGE_H_
++#define CHROME_BROWSER_UI_WEBUI_NEW_TAB_PAGE_THIRD_PARTY_PERSONAL_DATA_EXCHANGE_H_
++
++#include <memory>
++#include <string>
++#include <vector>
++
++#include "base/files/file_path.h"
++#include "base/functional/callback.h"
++#include "base/memory/raw_ptr.h"
++#include "base/memory/weak_ptr.h"
++#include "base/task/cancelable_task_tracker.h"
++#include "chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom.h"
++#include "ui/shell_dialogs/select_file_dialog.h"
++
++class Profile;
++
++namespace content {
++class WebContents;
++}
++
++class PersonalDataExchange : public ui::SelectFileDialog::Listener {
++ public:
++  PersonalDataExchange(Profile* profile, content::WebContents* web_contents);
++  PersonalDataExchange(const PersonalDataExchange&) = delete;
++  PersonalDataExchange& operator=(const PersonalDataExchange&) = delete;
++  ~PersonalDataExchange() override;
++
++  using DetectCallback = base::OnceCallback<void(
++      std::vector<new_tab_page_third_party::mojom::ImportProfileCandidatePtr>)>;
++  using ImportCallback = base::OnceCallback<void(
++      new_tab_page_third_party::mojom::ImportResultPtr)>;
++  using BackupCallback = base::OnceCallback<void(
++      new_tab_page_third_party::mojom::BackupResultPtr)>;
++
++  void DetectProfiles(DetectCallback callback);
++  void ImportFromProfile(const std::string& profile_id,
++                         bool import_bookmarks,
++                         bool import_settings,
++                         ImportCallback callback);
++  void CreateEncryptedBackup(const std::string& password,
++                             bool include_passwords,
++                             const std::string& optional_path,
++                             BackupCallback callback);
++  struct DetectedSource {
++    std::string id;
++    std::string kind;  // "chromium" or "firefox"
++    std::string browser_name;
++    std::string profile_name;
++    int bookmarks_count = 0;
++    bool has_bookmarks = false;
++    bool has_passwords = false;
++    base::FilePath source_path;
++  };
++
++  void RestoreEncryptedBackup(const std::string& password,
++                              bool restore_passwords,
++                              const std::string& optional_path,
++                              BackupCallback callback);
++
++ private:
++
++  struct PendingDialogRequest {
++    enum class Mode { kNone, kSaveBackup, kRestoreBackup };
++    Mode mode = Mode::kNone;
++    std::string password;
++    bool handle_passwords = false;
++    BackupCallback callback;
++  };
++
++  // ui::SelectFileDialog::Listener:
++  void FileSelected(const ui::SelectedFileInfo& file, int index) override;
++  void FileSelectionCanceled() override;
++
++  void OnProfilesDetected(DetectCallback callback,
++                          std::vector<DetectedSource> sources);
++  void StartBackupToPath(const base::FilePath& path,
++                         const std::string& password,
++                         bool include_passwords,
++                         BackupCallback callback);
++  void StartRestoreFromPath(const base::FilePath& path,
++                            const std::string& password,
++                            bool restore_passwords,
++                            BackupCallback callback);
++
++  raw_ptr<Profile> profile_;
++  raw_ptr<content::WebContents> web_contents_;
++  std::vector<DetectedSource> detected_sources_;
++  scoped_refptr<ui::SelectFileDialog> select_file_dialog_;
++  PendingDialogRequest pending_dialog_;
++  base::CancelableTaskTracker task_tracker_;
++  base::WeakPtrFactory<PersonalDataExchange> weak_factory_{this};
++};
++
++#endif  // CHROME_BROWSER_UI_WEBUI_NEW_TAB_PAGE_THIRD_PARTY_PERSONAL_DATA_EXCHANGE_H_
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.cc b/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.cc
+new file mode 100644
+--- /dev/null
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.cc
+@@ -0,0 +1,1545 @@
++#include "chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.h"
++
++#include <algorithm>
++#include <cstdint>
++#include <map>
++#include <memory>
++#include <optional>
++#include <set>
++#include <string>
++#include <utility>
++#include <vector>
++
++#include "base/base64.h"
++#include "base/base_paths.h"
++#include "base/files/file_enumerator.h"
++#include "base/files/file_util.h"
++#include "base/files/scoped_temp_dir.h"
++#include "base/functional/bind.h"
++#include "base/json/json_reader.h"
++#include "base/json/json_writer.h"
++#include "base/path_service.h"
++#include "base/strings/string_number_conversions.h"
++#include "base/strings/string_util.h"
++#include "base/strings/utf_string_conversions.h"
++#include "base/task/thread_pool.h"
++#include "base/time/time.h"
++#include "base/uuid.h"
++#include "base/values.h"
++#include "chrome/browser/browser_process.h"
++#include "chrome/browser/bookmarks/bookmark_model_factory.h"
++#include "chrome/browser/content_settings/host_content_settings_map_factory.h"
++#include "chrome/browser/history/history_service_factory.h"
++#include "chrome/browser/password_manager/factories/profile_password_store_factory.h"
++#include "chrome/browser/profiles/profile.h"
++#include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
++#include "chrome/browser/ui/browser_tabstrip.h"
++#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
++#include "chrome/browser/ui/browser_window/public/create_browser_window.h"
++#include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
++#include "chrome/browser/ui/select_file_policy/chrome_select_file_policy.h"
++#include "chrome/browser/ui/tabs/tab_group_model.h"
++#include "chrome/browser/ui/tabs/tab_strip_model.h"
++#include "components/tabs/public/tab_group.h"
++#include "chrome/common/pref_names.h"
++#include "components/bookmarks/browser/bookmark_model.h"
++#include "components/bookmarks/browser/bookmark_node.h"
++#include "components/bookmarks/common/bookmark_metrics.h"
++#include "components/content_settings/core/browser/cookie_settings.h"
++#include "components/content_settings/core/browser/host_content_settings_map.h"
++#include "components/content_settings/core/common/content_settings.h"
++#include "components/content_settings/core/common/content_settings_pattern.h"
++#include "components/content_settings/core/common/content_settings_types.h"
++#include "components/content_settings/core/common/pref_names.h"
++#include "components/history/core/browser/history_service.h"
++#include "components/history/core/browser/history_types.h"
++#include "components/password_manager/core/browser/password_store/password_store_consumer.h"
++#include "components/password_manager/core/browser/password_store/password_store_interface.h"
++#include "components/password_manager/core/browser/password_store/stored_credential.h"
++#include "components/password_manager/core/browser/password_string.h"
++#include "components/performance_manager/public/user_tuning/prefs.h"
++#include "components/prefs/pref_service.h"
++#include "components/saved_tab_groups/public/saved_tab_group.h"
++#include "components/saved_tab_groups/public/saved_tab_group_tab.h"
++#include "components/saved_tab_groups/public/tab_group_sync_service.h"
++#include "components/tab_groups/tab_group_color.h"
++#include "components/tab_groups/tab_group_id.h"
++#include "components/tab_groups/tab_group_visual_data.h"
++#include "content/public/browser/web_contents.h"
++#include "crypto/aead.h"
++#include "crypto/random.h"
++#include "sql/database.h"
++#include "sql/statement.h"
++#include "third_party/boringssl/src/include/openssl/digest.h"
++#include "third_party/boringssl/src/include/openssl/evp.h"
++#include "ui/shell_dialogs/selected_file_info.h"
++#include "url/gurl.h"
++
++namespace {
++
++constexpr std::string_view kBackupMagic = "HRENBAK1";
++constexpr uint32_t kPbkdf2Iterations = 210000;
++constexpr size_t kAes256KeyBytes = 32;
++constexpr size_t kSaltBytes = 16;
++constexpr size_t kNonceBytes = 12;
++
++struct BookmarkEntry {
++  bool is_folder = false;
++  std::string title;
++  std::string url;
++  std::vector<BookmarkEntry> children;
++};
++
++int CountChromiumBookmarkNodes(const base::DictValue& node) {
++  const std::string* type = node.FindString("type");
++  if (type && *type == "url") {
++    return node.FindString("url") ? 1 : 0;
++  }
++  int sum = 0;
++  if (const base::ListValue* children = node.FindList("children")) {
++    for (const base::Value& child : *children) {
++      if (child.is_dict()) {
++        sum += CountChromiumBookmarkNodes(child.GetDict());
++      }
++    }
++  }
++  return sum;
++}
++
++void ParseChromiumBookmarkNode(const base::DictValue& node,
++                               std::vector<BookmarkEntry>* out) {
++  const std::string* type = node.FindString("type");
++  const std::string* name = node.FindString("name");
++  std::string title = name ? *name : std::string();
++  if (type && *type == "url") {
++    const std::string* url = node.FindString("url");
++    if (url && !url->empty()) {
++      BookmarkEntry entry;
++      entry.is_folder = false;
++      entry.title = std::move(title);
++      entry.url = *url;
++      out->push_back(std::move(entry));
++    }
++    return;
++  }
++  BookmarkEntry folder;
++  folder.is_folder = true;
++  folder.title = std::move(title);
++  if (const base::ListValue* children = node.FindList("children")) {
++    for (const base::Value& child : *children) {
++      if (child.is_dict()) {
++        ParseChromiumBookmarkNode(child.GetDict(), &folder.children);
++      }
++    }
++  }
++  if (!folder.children.empty() || !folder.title.empty()) {
++    out->push_back(std::move(folder));
++  }
++}
++
++void InsertEntriesIntoModel(bookmarks::BookmarkModel* model,
++                            const bookmarks::BookmarkNode* parent,
++                            const std::vector<BookmarkEntry>& entries,
++                            int* links_added,
++                            int* folders_added) {
++  for (const auto& entry : entries) {
++    if (entry.is_folder) {
++      const bookmarks::BookmarkNode* folder = model->AddFolder(
++          parent, parent->children().size(), base::UTF8ToUTF16(entry.title));
++      if (folder) {
++        ++(*folders_added);
++        InsertEntriesIntoModel(model, folder, entry.children, links_added,
++                               folders_added);
++      }
++    } else {
++      GURL url(entry.url);
++      if (url.is_valid()) {
++        if (model->AddURL(parent, parent->children().size(),
++                          base::UTF8ToUTF16(entry.title), url)) {
++          ++(*links_added);
++        }
++      }
++    }
++  }
++}
++
++struct DetectScanSpec {
++  const char* browser_name;
++  base::FilePath user_data_dir;
++};
++
++int CountFirefoxPlacesBookmarks(const base::FilePath& sqlite_path) {
++  base::ScopedTempDir tmp;
++  if (!tmp.CreateUniqueTempDir()) {
++    return 0;
++  }
++  base::FilePath copy = tmp.GetPath().Append(FILE_PATH_LITERAL("places.sqlite"));
++  if (!base::CopyFile(sqlite_path, copy)) {
++    return 0;
++  }
++  sql::Database db(sql::Database::Tag("FirefoxImporter"));
++  if (!db.Open(copy)) {
++    return 0;
++  }
++  sql::Statement s(db.GetUniqueStatement(
++      "SELECT COUNT(*) FROM moz_bookmarks b "
++      "JOIN moz_places h ON b.fk = h.id WHERE b.type = 1"));
++  if (s.is_valid() && s.Step()) {
++    return s.ColumnInt(0);
++  }
++  return 0;
++}
++
++std::vector<PersonalDataExchange::DetectedSource> DetectProfilesOnWorker(
++    const base::FilePath& test_root) {
++  std::vector<PersonalDataExchange::DetectedSource> results;
++  std::vector<DetectScanSpec> chromium_specs;
++  base::FilePath firefox_profiles_dir;
++
++  if (!test_root.empty()) {
++    chromium_specs.push_back(
++        {"Chrome", test_root.Append(FILE_PATH_LITERAL("Chrome\\User Data"))});
++    chromium_specs.push_back(
++        {"Edge", test_root.Append(FILE_PATH_LITERAL("Edge\\User Data"))});
++    chromium_specs.push_back(
++        {"Яндекс Браузер",
++         test_root.Append(FILE_PATH_LITERAL("Yandex\\YandexBrowser\\User Data"))});
++    firefox_profiles_dir =
++        test_root.Append(FILE_PATH_LITERAL("Firefox\\Profiles"));
++  } else {
++    base::FilePath local_app_data;
++    base::FilePath roaming_app_data;
++    if (base::PathService::Get(base::DIR_LOCAL_APP_DATA, &local_app_data)) {
++      chromium_specs.push_back(
++          {"Chrome", local_app_data.Append(
++                         FILE_PATH_LITERAL("Google\\Chrome\\User Data"))});
++      chromium_specs.push_back(
++          {"Edge", local_app_data.Append(
++                       FILE_PATH_LITERAL("Microsoft\\Edge\\User Data"))});
++      chromium_specs.push_back(
++          {"Яндекс Браузер",
++           local_app_data.Append(
++               FILE_PATH_LITERAL("Yandex\\YandexBrowser\\User Data"))});
++    }
++    if (base::PathService::Get(base::DIR_ROAMING_APP_DATA, &roaming_app_data)) {
++      firefox_profiles_dir =
++          roaming_app_data.Append(FILE_PATH_LITERAL("Mozilla\\Firefox\\Profiles"));
++    }
++  }
++
++  int next_id = 1;
++  for (const auto& spec : chromium_specs) {
++    if (!base::DirectoryExists(spec.user_data_dir)) {
++      continue;
++    }
++    std::vector<base::FilePath> profile_dirs;
++    base::FileEnumerator e(spec.user_data_dir, /*recursive=*/false,
++                           base::FileEnumerator::DIRECTORIES);
++    for (base::FilePath sub = e.Next(); !sub.empty(); sub = e.Next()) {
++      std::string name = sub.BaseName().AsUTF8Unsafe();
++      if (name == "Default" ||
++          base::StartsWith(name, "Profile ", base::CompareCase::INSENSITIVE_ASCII) ||
++          base::PathExists(sub.Append(FILE_PATH_LITERAL("Bookmarks")))) {
++        profile_dirs.push_back(sub);
++      }
++    }
++    std::sort(profile_dirs.begin(), profile_dirs.end());
++    for (const auto& pdir : profile_dirs) {
++      base::FilePath bookmarks_file =
++          pdir.Append(FILE_PATH_LITERAL("Bookmarks"));
++      bool has_bookmarks = base::PathExists(bookmarks_file);
++      bool has_passwords =
++          base::PathExists(pdir.Append(FILE_PATH_LITERAL("Login Data")));
++      if (!has_bookmarks && !has_passwords) {
++        continue;
++      }
++      int count = 0;
++      if (has_bookmarks) {
++        std::string json_raw;
++        if (base::ReadFileToStringWithMaxSize(bookmarks_file, &json_raw,
++                                             16 * 1024 * 1024)) {
++          if (std::optional<base::DictValue> parsed =
++                  base::JSONReader::ReadDict(json_raw, base::JSON_PARSE_RFC)) {
++            if (const base::DictValue* roots = parsed->FindDict("roots")) {
++              if (const base::DictValue* bar =
++                      roots->FindDict("bookmark_bar")) {
++                count += CountChromiumBookmarkNodes(*bar);
++              }
++              if (const base::DictValue* other = roots->FindDict("other")) {
++                count += CountChromiumBookmarkNodes(*other);
++              }
++            }
++          }
++        }
++      }
++      std::string profile_name = pdir.BaseName().AsUTF8Unsafe();
++      base::FilePath prefs_file = pdir.Append(FILE_PATH_LITERAL("Preferences"));
++      std::string prefs_raw;
++      if (base::PathExists(prefs_file) &&
++          base::ReadFileToStringWithMaxSize(prefs_file, &prefs_raw,
++                                           8 * 1024 * 1024)) {
++        if (std::optional<base::DictValue> parsed =
++                base::JSONReader::ReadDict(prefs_raw, base::JSON_PARSE_RFC)) {
++          if (const std::string* pname =
++                  parsed->FindStringByDottedPath("profile.name")) {
++            if (!pname->empty()) {
++              profile_name = *pname;
++            }
++          }
++        }
++      }
++      PersonalDataExchange::DetectedSource src;
++      src.id = "src-" + base::NumberToString(next_id++);
++      src.kind = "chromium";
++      src.browser_name = spec.browser_name;
++      src.profile_name = profile_name;
++      src.bookmarks_count = count;
++      src.has_bookmarks = has_bookmarks && count > 0;
++      src.has_passwords = has_passwords;
++      src.source_path = pdir;
++      results.push_back(std::move(src));
++    }
++  }
++
++  if (!firefox_profiles_dir.empty() &&
++      base::DirectoryExists(firefox_profiles_dir)) {
++    base::FileEnumerator e(firefox_profiles_dir, /*recursive=*/false,
++                           base::FileEnumerator::DIRECTORIES);
++    for (base::FilePath sub = e.Next(); !sub.empty(); sub = e.Next()) {
++      base::FilePath places = sub.Append(FILE_PATH_LITERAL("places.sqlite"));
++      bool has_places = base::PathExists(places);
++      bool has_logins =
++          base::PathExists(sub.Append(FILE_PATH_LITERAL("logins.json")));
++      if (!has_places && !has_logins) {
++        continue;
++      }
++      int count = has_places ? CountFirefoxPlacesBookmarks(places) : 0;
++      PersonalDataExchange::DetectedSource src;
++      src.id = "src-" + base::NumberToString(next_id++);
++      src.kind = "firefox";
++      src.browser_name = "Firefox";
++      src.profile_name = sub.BaseName().AsUTF8Unsafe();
++      src.bookmarks_count = count;
++      src.has_bookmarks = count > 0;
++      src.has_passwords = has_logins;
++      src.source_path = sub;
++      results.push_back(std::move(src));
++    }
++  }
++
++  return results;
++}
++
++struct LoadedImportData {
++  bool ok = false;
++  std::string error;
++  std::vector<BookmarkEntry> entries;
++  std::optional<bool> show_home_button;
++  std::optional<bool> show_forward_button;
++};
++
++LoadedImportData LoadChromiumImportData(const base::FilePath& profile_dir,
++                                        bool read_bookmarks,
++                                        bool read_settings) {
++  LoadedImportData out;
++  out.ok = true;
++  if (read_bookmarks) {
++    base::FilePath bm_path = profile_dir.Append(FILE_PATH_LITERAL("Bookmarks"));
++    std::string raw;
++    if (!base::ReadFileToStringWithMaxSize(bm_path, &raw, 32 * 1024 * 1024)) {
++      out.ok = false;
++      out.error = "Не удалось прочитать файл закладок.";
++      return out;
++    }
++    std::optional<base::DictValue> dict =
++        base::JSONReader::ReadDict(raw, base::JSON_PARSE_RFC);
++    if (!dict) {
++      out.ok = false;
++      out.error = "Файл закладок повреждён.";
++      return out;
++    }
++    if (const base::DictValue* roots = dict->FindDict("roots")) {
++      if (const base::DictValue* bar = roots->FindDict("bookmark_bar")) {
++        if (const base::ListValue* children = bar->FindList("children")) {
++          for (const base::Value& c : *children) {
++            if (c.is_dict()) {
++              ParseChromiumBookmarkNode(c.GetDict(), &out.entries);
++            }
++          }
++        }
++      }
++      if (const base::DictValue* other = roots->FindDict("other")) {
++        ParseChromiumBookmarkNode(*other, &out.entries);
++      }
++    }
++  }
++  if (read_settings) {
++    base::FilePath prefs_path =
++        profile_dir.Append(FILE_PATH_LITERAL("Preferences"));
++    std::string raw;
++    if (base::PathExists(prefs_path) &&
++        base::ReadFileToStringWithMaxSize(prefs_path, &raw, 8 * 1024 * 1024)) {
++      if (std::optional<base::DictValue> dict =
++              base::JSONReader::ReadDict(raw, base::JSON_PARSE_RFC)) {
++        out.show_home_button =
++            dict->FindBoolByDottedPath("browser.show_home_button");
++        out.show_forward_button =
++            dict->FindBoolByDottedPath("browser.show_forward_button");
++      }
++    }
++  }
++  return out;
++}
++
++void ReadFirefoxFolderRecursive(sql::Database* db,
++                                int64_t folder_id,
++                                std::vector<BookmarkEntry>* out) {
++  sql::Statement s(db->GetUniqueStatement(
++      "SELECT b.id, b.type, h.url, COALESCE(b.title, h.title, '') "
++      "FROM moz_bookmarks b "
++      "LEFT JOIN moz_places h ON b.fk = h.id "
++      "WHERE b.type IN (1, 2) AND b.parent = ? "
++      "ORDER BY b.position"));
++  if (!s.is_valid()) {
++    return;
++  }
++  s.BindInt64(0, folder_id);
++  while (s.Step()) {
++    int64_t id = s.ColumnInt64(0);
++    int type = s.ColumnInt(1);
++    std::string url = s.ColumnString(2);
++    std::string title = s.ColumnString(3);
++    if (type == 2) {
++      BookmarkEntry folder;
++      folder.is_folder = true;
++      folder.title = title;
++      ReadFirefoxFolderRecursive(db, id, &folder.children);
++      if (!folder.children.empty()) {
++        out->push_back(std::move(folder));
++      }
++    } else if (type == 1 && !url.empty()) {
++      BookmarkEntry entry;
++      entry.is_folder = false;
++      entry.title = title;
++      entry.url = url;
++      out->push_back(std::move(entry));
++    }
++  }
++}
++
++LoadedImportData LoadFirefoxImportData(const base::FilePath& profile_dir,
++                                       bool read_bookmarks) {
++  LoadedImportData out;
++  out.ok = true;
++  if (!read_bookmarks) {
++    return out;
++  }
++  base::ScopedTempDir tmp;
++  if (!tmp.CreateUniqueTempDir()) {
++    out.ok = false;
++    out.error = "Не удалось создать временную папку.";
++    return out;
++  }
++  base::FilePath src = profile_dir.Append(FILE_PATH_LITERAL("places.sqlite"));
++  base::FilePath dst = tmp.GetPath().Append(FILE_PATH_LITERAL("places.sqlite"));
++  if (!base::CopyFile(src, dst)) {
++    out.ok = false;
++    out.error = "Не удалось прочитать places.sqlite (проверьте права доступа).";
++    return out;
++  }
++  sql::Database db(sql::Database::Tag("FirefoxImporter"));
++  if (!db.Open(dst)) {
++    out.ok = false;
++    out.error = "База закладок Firefox не открывается.";
++    return out;
++  }
++  sql::Statement roots(db.GetUniqueStatement(
++      "SELECT id FROM moz_bookmarks WHERE type = 2 AND "
++      "guid IN ('toolbar_____', 'menu________', 'unfiled_____') ORDER BY id"));
++  if (roots.is_valid()) {
++    while (roots.Step()) {
++      ReadFirefoxFolderRecursive(&db, roots.ColumnInt64(0), &out.entries);
++    }
++  }
++  return out;
++}
++
++bool DeriveBackupKey(const std::string& password,
++                     base::span<const uint8_t> salt,
++                     std::vector<uint8_t>* out_key) {
++  out_key->assign(kAes256KeyBytes, 0);
++  return PKCS5_PBKDF2_HMAC(password.data(), password.size(), salt.data(),
++                           salt.size(), kPbkdf2Iterations, EVP_sha256(),
++                           out_key->size(), out_key->data()) == 1;
++}
++
++struct WriteBackupWorkerResult {
++  bool ok = false;
++  std::string message;
++};
++
++WriteBackupWorkerResult EncryptAndWriteBackupOnWorker(
++    const base::FilePath& path,
++    const std::string& password,
++    const std::string& payload_json) {
++  WriteBackupWorkerResult res;
++  std::vector<uint8_t> salt = crypto::RandBytesAsVector(kSaltBytes);
++  std::vector<uint8_t> nonce = crypto::RandBytesAsVector(kNonceBytes);
++  std::vector<uint8_t> key;
++  if (!DeriveBackupKey(password, salt, &key)) {
++    res.message = "Не удалось сформировать ключ шифрования.";
++    return res;
++  }
++  crypto::Aead aead(crypto::Aead::AES_256_GCM, key);
++  std::vector<uint8_t> ciphertext = aead.Seal(
++      base::as_byte_span(payload_json), nonce, base::as_byte_span(kBackupMagic));
++  base::DictValue envelope;
++  envelope.Set("format", kBackupMagic);
++  envelope.Set("kdf", "pbkdf2-sha256");
++  envelope.Set("iterations", int(kPbkdf2Iterations));
++  envelope.Set("salt_b64", base::Base64Encode(salt));
++  envelope.Set("nonce_b64", base::Base64Encode(nonce));
++  envelope.Set("ciphertext_b64", base::Base64Encode(ciphertext));
++  std::optional<std::string> json = base::WriteJson(envelope);
++  if (!json || !base::WriteFile(path, *json)) {
++    res.message = "Не удалось записать файл резервной копии.";
++    return res;
++  }
++  res.ok = true;
++  return res;
++}
++
++struct ReadBackupWorkerResult {
++  bool ok = false;
++  std::string message;
++  base::DictValue payload;
++};
++
++ReadBackupWorkerResult ReadAndDecryptBackupOnWorker(const base::FilePath& path,
++                                                    const std::string& password) {
++  ReadBackupWorkerResult res;
++  std::string raw;
++  if (!base::ReadFileToStringWithMaxSize(path, &raw, 64 * 1024 * 1024)) {
++    res.message = "Не удалось прочитать файл резервной копии.";
++    return res;
++  }
++  std::optional<base::DictValue> env =
++      base::JSONReader::ReadDict(raw, base::JSON_PARSE_RFC);
++  if (!env) {
++    res.message = "Неверный формат файла резервной копии.";
++    return res;
++  }
++  const std::string* format = env->FindString("format");
++  const std::string* salt_b64 = env->FindString("salt_b64");
++  const std::string* nonce_b64 = env->FindString("nonce_b64");
++  const std::string* ct_b64 = env->FindString("ciphertext_b64");
++  if (!format || *format != kBackupMagic || !salt_b64 || !nonce_b64 ||
++      !ct_b64) {
++    res.message = "Файл не является резервной копией hrenovium.";
++    return res;
++  }
++  auto salt = base::Base64Decode(*salt_b64);
++  auto nonce = base::Base64Decode(*nonce_b64);
++  auto ciphertext = base::Base64Decode(*ct_b64);
++  if (!salt || !nonce || !ciphertext || nonce->size() != kNonceBytes) {
++    res.message = "Повреждённый криптографический заголовок копии.";
++    return res;
++  }
++  std::vector<uint8_t> key;
++  if (!DeriveBackupKey(password, *salt, &key)) {
++    res.message = "Ошибка расчёта ключа.";
++    return res;
++  }
++  crypto::Aead aead(crypto::Aead::AES_256_GCM, key);
++  std::optional<std::vector<uint8_t>> plaintext = aead.Open(
++      *ciphertext, *nonce, base::as_byte_span(kBackupMagic));
++  if (!plaintext) {
++    res.message = "Неверный пароль или файл копии был изменён.";
++    return res;
++  }
++  std::string plain_str(reinterpret_cast<const char*>(plaintext->data()),
++                        plaintext->size());
++  std::optional<base::DictValue> parsed =
++      base::JSONReader::ReadDict(plain_str, base::JSON_PARSE_RFC);
++  if (!parsed) {
++    res.message = "Содержимое резервной копии повреждено.";
++    return res;
++  }
++  res.ok = true;
++  res.payload = std::move(*parsed);
++  return res;
++}
++
++base::ListValue SerializeBookmarkChildren(
++    const bookmarks::BookmarkNode* parent,
++    int* total_links) {
++  base::ListValue list;
++  if (!parent) {
++    return list;
++  }
++  for (const auto& child : parent->children()) {
++    base::DictValue item;
++    item.Set("title", base::UTF16ToUTF8(child->GetTitle()));
++    if (child->is_folder()) {
++      item.Set("type", "folder");
++      item.Set("children", SerializeBookmarkChildren(child.get(), total_links));
++    } else {
++      item.Set("type", "url");
++      item.Set("url", child->url().spec());
++      ++(*total_links);
++    }
++    list.Append(std::move(item));
++  }
++  return list;
++}
++
++void RestoreBookmarkList(bookmarks::BookmarkModel* model,
++                         const bookmarks::BookmarkNode* parent,
++                         const base::ListValue& list,
++                         int* restored_links) {
++  if (!model || !parent) {
++    return;
++  }
++  for (const base::Value& val : list) {
++    if (!val.is_dict()) {
++      continue;
++    }
++    const base::DictValue& item = val.GetDict();
++    const std::string* type = item.FindString("type");
++    const std::string* title_str = item.FindString("title");
++    std::u16string title =
++        base::UTF8ToUTF16(title_str ? *title_str : std::string());
++    if (type && *type == "folder") {
++      const bookmarks::BookmarkNode* existing_folder = nullptr;
++      for (const auto& child : parent->children()) {
++        if (child->is_folder() && child->GetTitle() == title) {
++          existing_folder = child.get();
++          break;
++        }
++      }
++      if (!existing_folder) {
++        existing_folder =
++            model->AddFolder(parent, parent->children().size(), title);
++      }
++      if (const base::ListValue* sub = item.FindList("children")) {
++        RestoreBookmarkList(model, existing_folder, *sub, restored_links);
++      }
++    } else {
++      const std::string* url_str = item.FindString("url");
++      if (!url_str) {
++        continue;
++      }
++      GURL url(*url_str);
++      if (!url.is_valid()) {
++        continue;
++      }
++      bool exists = false;
++      for (const auto& child : parent->children()) {
++        if (child->is_url() && child->url() == url) {
++          exists = true;
++          break;
++        }
++      }
++      if (!exists && model->AddURL(parent, parent->children().size(), title, url)) {
++        ++(*restored_links);
++      }
++    }
++  }
++}
++
++class OneShotPasswordReader : public password_manager::PasswordStoreConsumer {
++ public:
++  using ResultCallback =
++      base::OnceCallback<void(base::ListValue, int count)>;
++
++  OneShotPasswordReader(scoped_refptr<password_manager::PasswordStoreInterface> store,
++                        ResultCallback callback)
++      : callback_(std::move(callback)) {
++    if (!store) {
++      std::move(callback_).Run(base::ListValue(), 0);
++      delete this;
++      return;
++    }
++    store->GetAllLogins(weak_factory_.GetWeakPtr());
++  }
++
++  void OnGetPasswordStoreResultsOrErrorFrom(
++      password_manager::PasswordStoreInterface* store,
++      base::expected<std::vector<password_manager::StoredCredential>,
++                     password_manager::PasswordStoreBackendError>
++          results_or_error) override {
++    base::ListValue out;
++    int count = 0;
++    if (results_or_error.has_value()) {
++      for (const auto& cred : *results_or_error) {
++        if (cred.blocked_by_user || cred.signon_realm.empty()) {
++          continue;
++        }
++        base::DictValue d;
++        d.Set("signon_realm", cred.signon_realm);
++        d.Set("url", cred.url.spec());
++        d.Set("action", cred.action.spec());
++        d.Set("username", base::UTF16ToUTF8(cred.username_value));
++        d.Set("password", base::UTF16ToUTF8(cred.password_value.value()));
++        d.Set("username_element", base::UTF16ToUTF8(cred.username_element));
++        d.Set("password_element", base::UTF16ToUTF8(cred.password_element));
++        d.Set("date_created_us",
++              base::NumberToString(cred.date_created.ToDeltaSinceWindowsEpoch()
++                                       .InMicroseconds()));
++        out.Append(std::move(d));
++        ++count;
++      }
++    }
++    auto cb = std::move(callback_);
++    delete this;
++    std::move(cb).Run(std::move(out), count);
++  }
++
++ private:
++  ~OneShotPasswordReader() override = default;
++  ResultCallback callback_;
++  base::WeakPtrFactory<OneShotPasswordReader> weak_factory_{this};
++};
++
++}  // namespace
++
++PersonalDataExchange::PersonalDataExchange(Profile* profile,
++                                           content::WebContents* web_contents)
++    : profile_(profile), web_contents_(web_contents) {}
++
++PersonalDataExchange::~PersonalDataExchange() {
++  if (select_file_dialog_) {
++    select_file_dialog_->ListenerDestroyed();
++  }
++}
++
++void PersonalDataExchange::DetectProfiles(DetectCallback callback) {
++  base::FilePath test_root;
++  if (profile_ && profile_->GetPrefs()) {
++    std::string raw =
++        profile_->GetPrefs()->GetString(prefs::kPersonalImportTestRoot);
++    if (!raw.empty()) {
++      test_root = base::FilePath::FromUTF8Unsafe(raw);
++    }
++  }
++  base::ThreadPool::PostTaskAndReplyWithResult(
++      FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
++      base::BindOnce(&DetectProfilesOnWorker, test_root),
++      base::BindOnce(&PersonalDataExchange::OnProfilesDetected,
++                     weak_factory_.GetWeakPtr(), std::move(callback)));
++}
++
++void PersonalDataExchange::OnProfilesDetected(
++    DetectCallback callback,
++    std::vector<DetectedSource> sources) {
++  detected_sources_ = std::move(sources);
++  std::vector<new_tab_page_third_party::mojom::ImportProfileCandidatePtr> out;
++  for (const auto& s : detected_sources_) {
++    auto item = new_tab_page_third_party::mojom::ImportProfileCandidate::New();
++    item->id = s.id;
++    item->browser_name = s.browser_name;
++    item->profile_name = s.profile_name;
++    item->bookmarks_count = s.bookmarks_count;
++    item->has_bookmarks = s.has_bookmarks;
++    item->has_passwords = s.has_passwords;
++    item->source_path = s.source_path.AsUTF8Unsafe();
++    out.push_back(std::move(item));
++  }
++  std::move(callback).Run(std::move(out));
++}
++
++void PersonalDataExchange::ImportFromProfile(const std::string& profile_id,
++                                             bool import_bookmarks,
++                                             bool import_settings,
++                                             ImportCallback callback) {
++  auto it = std::find_if(
++      detected_sources_.begin(), detected_sources_.end(),
++      [&](const DetectedSource& s) { return s.id == profile_id; });
++  if (it == detected_sources_.end()) {
++    auto res = new_tab_page_third_party::mojom::ImportResult::New();
++    res->ok = false;
++    res->message = "Выбранный профиль не найден. Обновите список.";
++    std::move(callback).Run(std::move(res));
++    return;
++  }
++  DetectedSource source = *it;
++  auto worker =
++      source.kind == "firefox"
++          ? base::BindOnce(&LoadFirefoxImportData, source.source_path,
++                           import_bookmarks)
++          : base::BindOnce(&LoadChromiumImportData, source.source_path,
++                           import_bookmarks, import_settings);
++
++  base::ThreadPool::PostTaskAndReplyWithResult(
++      FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
++      std::move(worker),
++      base::BindOnce(
++          [](base::WeakPtr<PersonalDataExchange> self, DetectedSource src,
++             bool do_bookmarks, bool do_settings, ImportCallback cb,
++             LoadedImportData data) {
++            auto res = new_tab_page_third_party::mojom::ImportResult::New();
++            if (!self || !self->profile_) {
++              res->ok = false;
++              res->message = "Профиль недоступен.";
++              std::move(cb).Run(std::move(res));
++              return;
++            }
++            if (!data.ok) {
++              res->ok = false;
++              res->message = data.error;
++              std::move(cb).Run(std::move(res));
++              return;
++            }
++            int links = 0;
++            int folders = 0;
++            if (do_bookmarks && !data.entries.empty()) {
++              bookmarks::BookmarkModel* model =
++                  BookmarkModelFactory::GetForBrowserContext(self->profile_);
++              if (!model || !model->loaded() || !model->bookmark_bar_node()) {
++                res->ok = false;
++                res->message = "Модель закладок ещё загружается, повторите через секунду.";
++                std::move(cb).Run(std::move(res));
++                return;
++              }
++              std::u16string root_title = base::UTF8ToUTF16(
++                  "Импорт · " + src.browser_name + " (" + src.profile_name + ")");
++              const bookmarks::BookmarkNode* root_folder = model->AddFolder(
++                  model->bookmark_bar_node(),
++                  model->bookmark_bar_node()->children().size(), root_title);
++              if (root_folder) {
++                ++folders;
++                InsertEntriesIntoModel(model, root_folder, data.entries, &links,
++                                       &folders);
++              }
++            }
++            if (do_settings && self->profile_->GetPrefs()) {
++              PrefService* prefs = self->profile_->GetPrefs();
++              if (data.show_home_button.has_value()) {
++                prefs->SetBoolean(prefs::kShowHomeButton,
++                                  *data.show_home_button);
++              }
++              if (data.show_forward_button.has_value()) {
++                prefs->SetBoolean(prefs::kShowForwardButton,
++                                  *data.show_forward_button);
++              }
++            }
++            res->ok = true;
++            res->bookmarks_imported = links;
++            res->folders_imported = folders;
++            res->message = "Перенесено закладок: " + base::NumberToString(links) +
++                           ", папок: " + base::NumberToString(folders) + ".";
++            std::move(cb).Run(std::move(res));
++          },
++          weak_factory_.GetWeakPtr(), source, import_bookmarks, import_settings,
++          std::move(callback)));
++}
++
++void PersonalDataExchange::CreateEncryptedBackup(const std::string& password,
++                                                 bool include_passwords,
++                                                 const std::string& optional_path,
++                                                 BackupCallback callback) {
++  if (password.size() < 4) {
++    auto res = new_tab_page_third_party::mojom::BackupResult::New();
++    res->ok = false;
++    res->message = "Задайте пароль длиной не менее 4 символов.";
++    std::move(callback).Run(std::move(res));
++    return;
++  }
++  if (!optional_path.empty()) {
++    StartBackupToPath(base::FilePath::FromUTF8Unsafe(optional_path), password,
++                      include_passwords, std::move(callback));
++    return;
++  }
++  if (pending_dialog_.mode != PendingDialogRequest::Mode::kNone) {
++    auto res = new_tab_page_third_party::mojom::BackupResult::New();
++    res->ok = false;
++    res->message = "Диалог выбора файла уже открыт.";
++    std::move(callback).Run(std::move(res));
++    return;
++  }
++  pending_dialog_ = {PendingDialogRequest::Mode::kSaveBackup, password,
++                     include_passwords, std::move(callback)};
++  select_file_dialog_ = ui::SelectFileDialog::Create(
++      this, std::make_unique<ChromeSelectFilePolicy>(web_contents_));
++  ui::SelectFileDialog::FileTypeInfo file_types;
++  file_types.extensions = {{FILE_PATH_LITERAL("hrenbak")}};
++  file_types.extension_description_overrides = {
++      u"Зашифрованная копия hrenovium (.hrenbak)"};
++  select_file_dialog_->SelectFile(
++      ui::SelectFileDialog::SELECT_SAVEAS_FILE, u"Сохранить резервную копию",
++      base::FilePath(FILE_PATH_LITERAL("hrenovium-backup.hrenbak")), &file_types,
++      1, FILE_PATH_LITERAL("hrenbak"),
++      web_contents_ ? web_contents_->GetTopLevelNativeWindow()
++                    : gfx::NativeWindow());
++}
++
++void PersonalDataExchange::RestoreEncryptedBackup(
++    const std::string& password,
++    bool restore_passwords,
++    const std::string& optional_path,
++    BackupCallback callback) {
++  if (password.empty()) {
++    auto res = new_tab_page_third_party::mojom::BackupResult::New();
++    res->ok = false;
++    res->message = "Введите пароль резервной копии.";
++    std::move(callback).Run(std::move(res));
++    return;
++  }
++  if (!optional_path.empty()) {
++    StartRestoreFromPath(base::FilePath::FromUTF8Unsafe(optional_path),
++                         password, restore_passwords, std::move(callback));
++    return;
++  }
++  if (pending_dialog_.mode != PendingDialogRequest::Mode::kNone) {
++    auto res = new_tab_page_third_party::mojom::BackupResult::New();
++    res->ok = false;
++    res->message = "Диалог выбора файла уже открыт.";
++    std::move(callback).Run(std::move(res));
++    return;
++  }
++  pending_dialog_ = {PendingDialogRequest::Mode::kRestoreBackup, password,
++                     restore_passwords, std::move(callback)};
++  select_file_dialog_ = ui::SelectFileDialog::Create(
++      this, std::make_unique<ChromeSelectFilePolicy>(web_contents_));
++  ui::SelectFileDialog::FileTypeInfo file_types;
++  file_types.extensions = {{FILE_PATH_LITERAL("hrenbak")}};
++  file_types.extension_description_overrides = {
++      u"Зашифрованная копия hrenovium (.hrenbak)"};
++  select_file_dialog_->SelectFile(
++      ui::SelectFileDialog::SELECT_OPEN_FILE, u"Выбрать файл резервной копии",
++      base::FilePath(), &file_types, 1, FILE_PATH_LITERAL("hrenbak"),
++      web_contents_ ? web_contents_->GetTopLevelNativeWindow()
++                    : gfx::NativeWindow());
++}
++
++void PersonalDataExchange::FileSelected(const ui::SelectedFileInfo& file,
++                                        int index) {
++  PendingDialogRequest req = std::move(pending_dialog_);
++  pending_dialog_.mode = PendingDialogRequest::Mode::kNone;
++  base::FilePath chosen =
++      file.local_path.empty() ? file.file_path : file.local_path;
++  if (req.mode == PendingDialogRequest::Mode::kSaveBackup) {
++    StartBackupToPath(chosen, req.password, req.handle_passwords,
++                      std::move(req.callback));
++  } else if (req.mode == PendingDialogRequest::Mode::kRestoreBackup) {
++    StartRestoreFromPath(chosen, req.password, req.handle_passwords,
++                         std::move(req.callback));
++  }
++}
++
++void PersonalDataExchange::FileSelectionCanceled() {
++  PendingDialogRequest req = std::move(pending_dialog_);
++  pending_dialog_.mode = PendingDialogRequest::Mode::kNone;
++  if (req.callback) {
++    auto res = new_tab_page_third_party::mojom::BackupResult::New();
++    res->ok = false;
++    res->message = "Выбор файла отменён.";
++    std::move(req.callback).Run(std::move(res));
++  }
++}
++
++void PersonalDataExchange::StartBackupToPath(const base::FilePath& path,
++                                             const std::string& password,
++                                             bool include_passwords,
++                                             BackupCallback callback) {
++  auto payload = std::make_shared<base::DictValue>();
++  auto stats =
++      std::make_shared<new_tab_page_third_party::mojom::BackupResult>();
++  stats->file_path = path.AsUTF8Unsafe();
++
++  // 1. Bookmarks
++  base::DictValue bm_dict;
++  if (bookmarks::BookmarkModel* bm =
++          BookmarkModelFactory::GetForBrowserContext(profile_);
++      bm && bm->loaded()) {
++    int bm_count = 0;
++    bm_dict.Set("bookmark_bar",
++                SerializeBookmarkChildren(bm->bookmark_bar_node(), &bm_count));
++    bm_dict.Set("other",
++                SerializeBookmarkChildren(bm->other_node(), &bm_count));
++    stats->bookmarks_count = bm_count;
++  }
++  payload->Set("bookmarks", std::move(bm_dict));
++
++  // 2. Saved Tab Groups
++  base::ListValue groups_list;
++  if (auto* sync_service =
++          tab_groups::TabGroupSyncServiceFactory::GetForProfile(profile_)) {
++    for (const auto& group : sync_service->GetAllGroups()) {
++      base::DictValue g;
++      g.Set("guid", group.saved_guid().AsLowercaseString());
++      g.Set("title", base::UTF16ToUTF8(group.title()));
++      g.Set("color", static_cast<int>(group.color()));
++      base::ListValue tabs;
++      for (const auto& tab : group.saved_tabs()) {
++        base::DictValue t;
++        t.Set("url", tab.url().spec());
++        t.Set("title", base::UTF16ToUTF8(tab.title()));
++        tabs.Append(std::move(t));
++      }
++      g.Set("tabs", std::move(tabs));
++      groups_list.Append(std::move(g));
++      ++stats->groups_count;
++    }
++  }
++  payload->Set("saved_groups", std::move(groups_list));
++
++  // 3. Open Windows & Tabs
++  base::ListValue windows_list;
++  if (auto* collection = ProfileBrowserCollection::GetForProfile(profile_)) {
++    collection->ForEach([&](BrowserWindowInterface* bwi) {
++      if (bwi->GetType() != BrowserWindowInterface::TYPE_NORMAL ||
++          !bwi->GetTabStripModel()) {
++        return true;
++      }
++      TabStripModel* tsm = bwi->GetTabStripModel();
++      base::DictValue win;
++      win.Set("active_index", tsm->active_index());
++      base::ListValue tabs;
++      for (int i = 0; i < tsm->count(); ++i) {
++        content::WebContents* wc = tsm->GetWebContentsAt(i);
++        if (!wc) {
++          continue;
++        }
++        GURL url = wc->GetLastCommittedURL();
++        if (!url.is_valid() || url.is_empty()) {
++          url = wc->GetVisibleURL();
++        }
++        if (!url.is_valid()) {
++          continue;
++        }
++        base::DictValue tab_dict;
++        tab_dict.Set("url", url.spec());
++        tab_dict.Set("title", base::UTF16ToUTF8(wc->GetTitle()));
++        tab_dict.Set("pinned", tsm->IsTabPinned(i));
++        if (auto gid = tsm->GetTabGroupForTab(i)) {
++          tab_dict.Set("group_key", gid->ToString());
++          if (tsm->group_model()) {
++            if (TabGroup* tg = tsm->group_model()->GetTabGroup(*gid)) {
++              const auto* vd = tg->visual_data();
++              tab_dict.Set("group_title", base::UTF16ToUTF8(vd->title()));
++              tab_dict.Set("group_color", static_cast<int>(vd->color()));
++            }
++          }
++        }
++        tabs.Append(std::move(tab_dict));
++        ++stats->tabs_count;
++      }
++      if (!tabs.empty()) {
++        win.Set("tabs", std::move(tabs));
++        windows_list.Append(std::move(win));
++      }
++      return true;
++    });
++  }
++  payload->Set("open_windows", std::move(windows_list));
++
++  // 4. NTP + Prefs + Privacy
++  PrefService* prefs = profile_->GetPrefs();
++  base::DictValue ntp_dict;
++  if (prefs) {
++    ntp_dict.Set("grid_json", prefs->GetString(prefs::kPersonalNtpGridJson));
++    ntp_dict.Set("show_groups", prefs->GetBoolean(prefs::kPersonalNtpShowGroups));
++  }
++  payload->Set("ntp", std::move(ntp_dict));
++
++  base::DictValue settings_dict;
++  if (prefs) {
++    settings_dict.Set("top_bar_pinned",
++                      prefs->GetBoolean(prefs::kPersonalTopBarPinned));
++    settings_dict.Set("side_panel_overlay",
++                      prefs->GetBoolean(prefs::kPersonalSidePanelOverlay));
++    settings_dict.Set("tab_normal_width",
++                      prefs->GetInteger(prefs::kPersonalTabNormalWidth));
++    settings_dict.Set("tab_min_width",
++                      prefs->GetInteger(prefs::kPersonalTabMinWidth));
++    settings_dict.Set(
++        "discard_minutes",
++        int(performance_manager::user_tuning::prefs::
++                GetCurrentMemorySaverModeTimeBeforeDiscard(
++                    g_browser_process->local_state())
++                    .InMinutes()));
++    settings_dict.Set("carousel_background",
++                      prefs->GetString(prefs::kPersonalCarouselBackground));
++    settings_dict.Set("top_bar_color",
++                      prefs->GetString(prefs::kPersonalTopBarColor));
++    settings_dict.Set("tab_active_color",
++                      prefs->GetString(prefs::kPersonalTabActiveColor));
++    settings_dict.Set("tab_inactive_color",
++                      prefs->GetString(prefs::kPersonalTabInactiveColor));
++    settings_dict.Set("shortcut_carousel",
++                      prefs->GetString(prefs::kPersonalShortcutCarousel));
++    settings_dict.Set("shortcut_side_panel",
++                      prefs->GetString(prefs::kPersonalShortcutSidePanel));
++    settings_dict.Set("shortcut_split_view",
++                      prefs->GetString(prefs::kPersonalShortcutSplitView));
++    settings_dict.Set("btn_back",
++                      prefs->GetBoolean(prefs::kPersonalShowBackButton));
++    settings_dict.Set("btn_forward", prefs->GetBoolean(prefs::kShowForwardButton));
++    settings_dict.Set("btn_reload",
++                      prefs->GetBoolean(prefs::kPersonalShowReloadButton));
++    settings_dict.Set("btn_home", prefs->GetBoolean(prefs::kShowHomeButton));
++    settings_dict.Set("btn_split",
++                      prefs->GetBoolean(prefs::kPersonalShowSplitTabsButton));
++    settings_dict.Set("btn_extensions",
++                      prefs->GetBoolean(prefs::kPersonalShowExtensionsButton));
++    settings_dict.Set("btn_downloads",
++                      prefs->GetBoolean(prefs::kPersonalShowDownloadsButton));
++    settings_dict.Set("btn_side_panel",
++                      prefs->GetBoolean(prefs::kPersonalShowSidePanelButton));
++    settings_dict.Set("btn_pin_top_bar",
++                      prefs->GetBoolean(prefs::kPersonalShowPinTopBarButton));
++    settings_dict.Set("btn_app_menu",
++                      prefs->GetBoolean(prefs::kPersonalShowAppMenuButton));
++  }
++  payload->Set("settings", std::move(settings_dict));
++
++  base::DictValue privacy_dict;
++  if (HostContentSettingsMap* hcsm =
++          HostContentSettingsMapFactory::GetForProfile(profile_)) {
++    privacy_dict.Set(
++        "strict_cookies",
++        hcsm->GetDefaultContentSetting(ContentSettingsType::COOKIES) ==
++            CONTENT_SETTING_BLOCK);
++    base::ListValue domains;
++    for (const auto& entry :
++         hcsm->GetSettingsForOneType(ContentSettingsType::COOKIES)) {
++      if (entry.GetContentSetting() == CONTENT_SETTING_ALLOW &&
++          entry.primary_pattern != ContentSettingsPattern::Wildcard() &&
++          !entry.primary_pattern.GetHost().empty()) {
++        domains.Append(entry.primary_pattern.GetHost());
++      }
++    }
++    privacy_dict.Set("trusted_domains", std::move(domains));
++  }
++  payload->Set("privacy", std::move(privacy_dict));
++
++  auto finalize_backup = base::BindOnce(
++      [](base::WeakPtr<PersonalDataExchange> self, base::FilePath target_path,
++         std::string pass, std::shared_ptr<base::DictValue> root_payload,
++         std::shared_ptr<new_tab_page_third_party::mojom::BackupResult> st,
++         BackupCallback cb) {
++        std::optional<std::string> json_str = base::WriteJson(*root_payload);
++        if (!json_str) {
++          st->ok = false;
++          st->message = "Ошибка сериализации копии.";
++          std::move(cb).Run(st->Clone());
++          return;
++        }
++        base::ThreadPool::PostTaskAndReplyWithResult(
++            FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
++            base::BindOnce(&EncryptAndWriteBackupOnWorker, target_path, pass,
++                           *json_str),
++            base::BindOnce(
++                [](std::shared_ptr<new_tab_page_third_party::mojom::BackupResult> s,
++                   BackupCallback done_cb, WriteBackupWorkerResult wr) {
++                  s->ok = wr.ok;
++                  s->message =
++                      wr.ok
++                          ? ("Резервная копия сохранена: закладок " +
++                             base::NumberToString(s->bookmarks_count) +
++                             ", групп " + base::NumberToString(s->groups_count) +
++                             ", вкладок " + base::NumberToString(s->tabs_count) +
++                             ", истории " + base::NumberToString(s->history_count) +
++                             ", паролей " +
++                             base::NumberToString(s->passwords_count) + ".")
++                          : wr.message;
++                  std::move(done_cb).Run(s->Clone());
++                },
++                st, std::move(cb)));
++      },
++      weak_factory_.GetWeakPtr(), path, password, payload, stats,
++      std::move(callback));
++
++  auto after_history = base::BindOnce(
++      [](base::WeakPtr<PersonalDataExchange> self, bool with_passwords,
++         std::shared_ptr<base::DictValue> root_payload,
++         std::shared_ptr<new_tab_page_third_party::mojom::BackupResult> st,
++         base::OnceClosure next_step) {
++        if (!with_passwords || !self || !self->profile_) {
++          std::move(next_step).Run();
++          return;
++        }
++        auto store = ProfilePasswordStoreFactory::GetForProfile(
++            self->profile_, ServiceAccessType::EXPLICIT_ACCESS);
++        new OneShotPasswordReader(
++            store, base::BindOnce(
++                       [](std::shared_ptr<base::DictValue> p,
++                          std::shared_ptr<new_tab_page_third_party::mojom::BackupResult> s,
++                          base::OnceClosure done, base::ListValue list,
++                          int pw_count) {
++                         p->Set("passwords", std::move(list));
++                         s->passwords_count = pw_count;
++                         std::move(done).Run();
++                       },
++                       root_payload, st, std::move(next_step)));
++      },
++      weak_factory_.GetWeakPtr(), include_passwords, payload, stats,
++      std::move(finalize_backup));
++
++  if (history::HistoryService* hs = HistoryServiceFactory::GetForProfile(
++          profile_, ServiceAccessType::EXPLICIT_ACCESS)) {
++    history::QueryOptions opts;
++    opts.max_count = 2000;
++    hs->QueryHistory(
++        std::u16string(), opts,
++        base::BindOnce(
++            [](std::shared_ptr<base::DictValue> p,
++               std::shared_ptr<new_tab_page_third_party::mojom::BackupResult> s,
++               base::OnceClosure done, history::QueryResults results) {
++              base::ListValue list;
++              for (const auto& r : results) {
++                base::DictValue item;
++                item.Set("url", r.url().spec());
++                item.Set("title", base::UTF16ToUTF8(r.title()));
++                item.Set("time_us",
++                         base::NumberToString(r.last_visit()
++                                                  .ToDeltaSinceWindowsEpoch()
++                                                  .InMicroseconds()));
++                list.Append(std::move(item));
++                ++s->history_count;
++              }
++              p->Set("history", std::move(list));
++              std::move(done).Run();
++            },
++            payload, stats, std::move(after_history)),
++        &task_tracker_);
++  } else {
++    payload->Set("history", base::ListValue());
++    std::move(after_history).Run();
++  }
++}
++
++void PersonalDataExchange::StartRestoreFromPath(const base::FilePath& path,
++                                                const std::string& password,
++                                                bool restore_passwords,
++                                                BackupCallback callback) {
++  base::ThreadPool::PostTaskAndReplyWithResult(
++      FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
++      base::BindOnce(&ReadAndDecryptBackupOnWorker, path, password),
++      base::BindOnce(
++          [](base::WeakPtr<PersonalDataExchange> self, base::FilePath src_path,
++             bool with_passwords, BackupCallback cb,
++             ReadBackupWorkerResult decoded) {
++            auto res = new_tab_page_third_party::mojom::BackupResult::New();
++            res->file_path = src_path.AsUTF8Unsafe();
++            if (!self || !self->profile_) {
++              res->ok = false;
++              res->message = "Профиль недоступен.";
++              std::move(cb).Run(std::move(res));
++              return;
++            }
++            if (!decoded.ok) {
++              res->ok = false;
++              res->message = decoded.message;
++              std::move(cb).Run(std::move(res));
++              return;
++            }
++            const base::DictValue& payload = decoded.payload;
++
++            // 1. Settings & NTP
++            if (PrefService* prefs = self->profile_->GetPrefs()) {
++              if (const base::DictValue* s = payload.FindDict("settings")) {
++                auto copy_bool = [&](const char* k, const char* pref) {
++                  if (auto b = s->FindBool(k)) {
++                    prefs->SetBoolean(pref, *b);
++                  }
++                };
++                auto copy_int = [&](const char* k, const char* pref) {
++                  if (auto v = s->FindInt(k)) {
++                    prefs->SetInteger(pref, *v);
++                  }
++                };
++                auto copy_str = [&](const char* k, const char* pref) {
++                  if (const std::string* v = s->FindString(k)) {
++                    prefs->SetString(pref, *v);
++                  }
++                };
++                copy_bool("top_bar_pinned", prefs::kPersonalTopBarPinned);
++                copy_bool("side_panel_overlay", prefs::kPersonalSidePanelOverlay);
++                copy_int("tab_normal_width", prefs::kPersonalTabNormalWidth);
++                copy_int("tab_min_width", prefs::kPersonalTabMinWidth);
++                if (auto d = s->FindInt("discard_minutes")) {
++                  g_browser_process->local_state()->SetInteger(
++                      performance_manager::user_tuning::prefs::
++                          kMemorySaverModeTimeBeforeDiscardInMinutes,
++                      std::clamp(*d, 1, 1440));
++                }
++                copy_str("carousel_background", prefs::kPersonalCarouselBackground);
++                copy_str("top_bar_color", prefs::kPersonalTopBarColor);
++                copy_str("tab_active_color", prefs::kPersonalTabActiveColor);
++                copy_str("tab_inactive_color", prefs::kPersonalTabInactiveColor);
++                copy_str("shortcut_carousel", prefs::kPersonalShortcutCarousel);
++                copy_str("shortcut_side_panel", prefs::kPersonalShortcutSidePanel);
++                copy_str("shortcut_split_view", prefs::kPersonalShortcutSplitView);
++                copy_bool("btn_back", prefs::kPersonalShowBackButton);
++                copy_bool("btn_forward", prefs::kShowForwardButton);
++                copy_bool("btn_reload", prefs::kPersonalShowReloadButton);
++                copy_bool("btn_home", prefs::kShowHomeButton);
++                copy_bool("btn_split", prefs::kPersonalShowSplitTabsButton);
++                copy_bool("btn_extensions", prefs::kPersonalShowExtensionsButton);
++                copy_bool("btn_downloads", prefs::kPersonalShowDownloadsButton);
++                copy_bool("btn_side_panel", prefs::kPersonalShowSidePanelButton);
++                copy_bool("btn_pin_top_bar", prefs::kPersonalShowPinTopBarButton);
++                copy_bool("btn_app_menu", prefs::kPersonalShowAppMenuButton);
++              }
++              if (const base::DictValue* ntp = payload.FindDict("ntp")) {
++                if (const std::string* gj = ntp->FindString("grid_json")) {
++                  prefs->SetString(prefs::kPersonalNtpGridJson, *gj);
++                }
++                if (auto sg = ntp->FindBool("show_groups")) {
++                  prefs->SetBoolean(prefs::kPersonalNtpShowGroups, *sg);
++                }
++                prefs->SetInteger(
++                    prefs::kPersonalNtpSyncVersion,
++                    prefs->GetInteger(prefs::kPersonalNtpSyncVersion) + 1);
++              }
++            }
++
++            // 2. Privacy
++            if (const base::DictValue* priv = payload.FindDict("privacy")) {
++              if (HostContentSettingsMap* hcsm =
++                      HostContentSettingsMapFactory::GetForProfile(
++                          self->profile_)) {
++                if (auto strict = priv->FindBool("strict_cookies")) {
++                  hcsm->SetDefaultContentSetting(
++                      ContentSettingsType::COOKIES,
++                      *strict ? CONTENT_SETTING_BLOCK : CONTENT_SETTING_ALLOW);
++                }
++                if (const base::ListValue* doms =
++                        priv->FindList("trusted_domains")) {
++                  for (const base::Value& d : *doms) {
++                    if (!d.is_string()) continue;
++                    ContentSettingsPattern pat =
++                        ContentSettingsPattern::FromString("[*.]" + d.GetString());
++                    if (!pat.IsValid()) {
++                      pat = ContentSettingsPattern::FromString(d.GetString());
++                    }
++                    if (pat.IsValid()) {
++                      hcsm->SetContentSettingCustomScope(
++                          pat, ContentSettingsPattern::Wildcard(),
++                          ContentSettingsType::COOKIES, CONTENT_SETTING_ALLOW);
++                    }
++                  }
++                }
++              }
++            }
++
++            // 3. Bookmarks
++            if (const base::DictValue* bm_dict = payload.FindDict("bookmarks")) {
++              if (bookmarks::BookmarkModel* bm =
++                      BookmarkModelFactory::GetForBrowserContext(self->profile_);
++                  bm && bm->loaded()) {
++                if (const base::ListValue* bar = bm_dict->FindList("bookmark_bar")) {
++                  RestoreBookmarkList(bm, bm->bookmark_bar_node(), *bar,
++                                      &res->bookmarks_count);
++                }
++                if (const base::ListValue* other = bm_dict->FindList("other")) {
++                  RestoreBookmarkList(bm, bm->other_node(), *other,
++                                      &res->bookmarks_count);
++                }
++              }
++            }
++
++            // 4. Saved Tab Groups
++            if (const base::ListValue* groups =
++                    payload.FindList("saved_groups")) {
++              if (auto* sync_service =
++                      tab_groups::TabGroupSyncServiceFactory::GetForProfile(
++                          self->profile_)) {
++                std::set<std::string> existing_guids;
++                for (const auto& eg : sync_service->GetAllGroups()) {
++                  existing_guids.insert(eg.saved_guid().AsLowercaseString());
++                }
++                for (const base::Value& gv : *groups) {
++                  if (!gv.is_dict()) continue;
++                  const base::DictValue& g = gv.GetDict();
++                  const std::string* guid_str = g.FindString("guid");
++                  base::Uuid guid = guid_str
++                                        ? base::Uuid::ParseCaseInsensitive(*guid_str)
++                                        : base::Uuid::GenerateRandomV4();
++                  if (!guid.is_valid()) {
++                    guid = base::Uuid::GenerateRandomV4();
++                  }
++                  if (existing_guids.contains(guid.AsLowercaseString())) {
++                    continue;
++                  }
++                  std::u16string title = base::UTF8ToUTF16(
++                      g.FindString("title") ? *g.FindString("title")
++                                            : std::string());
++                  int cid = std::clamp(
++                      g.FindInt("color").value_or(0), 0,
++                      static_cast<int>(tab_groups::TabGroupColorId::kOrange));
++                  std::vector<tab_groups::SavedTabGroupTab> tabs;
++                  if (const base::ListValue* tlist = g.FindList("tabs")) {
++                    size_t pos = 0;
++                    for (const base::Value& tv : *tlist) {
++                      if (!tv.is_dict()) continue;
++                      const std::string* u = tv.GetDict().FindString("url");
++                      if (!u) continue;
++                      GURL gurl(*u);
++                      if (!gurl.is_valid()) continue;
++                      const std::string* tt = tv.GetDict().FindString("title");
++                      tabs.emplace_back(
++                          gurl, base::UTF8ToUTF16(tt ? *tt : std::string()),
++                          guid, pos++);
++                    }
++                  }
++                  tab_groups::SavedTabGroup group(
++                      title, static_cast<tab_groups::TabGroupColorId>(cid),
++                      tabs, std::nullopt, guid);
++                  sync_service->AddGroup(std::move(group));
++                  ++res->groups_count;
++                }
++              }
++            }
++
++            // 5. History
++            if (const base::ListValue* hist = payload.FindList("history")) {
++              if (history::HistoryService* hs =
++                      HistoryServiceFactory::GetForProfile(
++                          self->profile_, ServiceAccessType::EXPLICIT_ACCESS)) {
++                for (const base::Value& hv : *hist) {
++                  if (!hv.is_dict()) continue;
++                  const std::string* u = hv.GetDict().FindString("url");
++                  if (!u) continue;
++                  GURL url(*u);
++                  if (!url.is_valid()) continue;
++                  int64_t time_us = 0;
++                  if (const std::string* ts = hv.GetDict().FindString("time_us")) {
++                    base::StringToInt64(*ts, &time_us);
++                  }
++                  base::Time t =
++                      time_us > 0
++                          ? base::Time::FromDeltaSinceWindowsEpoch(
++                                base::Microseconds(time_us))
++                          : base::Time::Now();
++                  hs->AddPage(url, t, history::SOURCE_BROWSED);
++                  if (const std::string* ttl = hv.GetDict().FindString("title")) {
++                    if (!ttl->empty()) {
++                      hs->SetPageTitle(url, base::UTF8ToUTF16(*ttl));
++                    }
++                  }
++                  ++res->history_count;
++                }
++              }
++            }
++
++            // 6. Open Windows & Tabs
++            if (const base::ListValue* wins =
++                    payload.FindList("open_windows")) {
++              for (const base::Value& wv : *wins) {
++                if (!wv.is_dict()) continue;
++                const base::ListValue* tlist = wv.GetDict().FindList("tabs");
++                if (!tlist || tlist->empty()) continue;
++                BrowserWindowInterface* new_win = CreateBrowserWindow(
++                    BrowserWindowCreateParams(self->profile_, true));
++                if (!new_win || !new_win->GetTabStripModel()) continue;
++                TabStripModel* tsm = new_win->GetTabStripModel();
++                std::map<std::string, std::vector<int>> group_indices;
++                std::map<std::string, std::pair<std::u16string, int>> group_meta;
++                int inserted = 0;
++                for (const base::Value& tv : *tlist) {
++                  if (!tv.is_dict()) continue;
++                  const std::string* u = tv.GetDict().FindString("url");
++                  if (!u) continue;
++                  GURL url(*u);
++                  if (!url.is_valid()) continue;
++                  bool pinned = tv.GetDict().FindBool("pinned").value_or(false);
++                  if (chrome::AddAndReturnTabAt(new_win, url, -1, false,
++                                                std::nullopt, pinned)) {
++                    int idx = tsm->count() - 1;
++                    if (const std::string* gk =
++                            tv.GetDict().FindString("group_key");
++                        gk && !gk->empty() && !pinned) {
++                      group_indices[*gk].push_back(idx);
++                      if (!group_meta.contains(*gk)) {
++                        const std::string* gt =
++                            tv.GetDict().FindString("group_title");
++                        int gc = tv.GetDict().FindInt("group_color").value_or(0);
++                        group_meta[*gk] = {
++                            base::UTF8ToUTF16(gt ? *gt : std::string()), gc};
++                      }
++                    }
++                    ++res->tabs_count;
++                    ++inserted;
++                  }
++                }
++                for (const auto& [gk, indices] : group_indices) {
++                  if (indices.empty()) continue;
++                  tab_groups::TabGroupId gid = tsm->AddToNewGroup(indices);
++                  auto meta_it = group_meta.find(gk);
++                  if (meta_it != group_meta.end()) {
++                    int cid = std::clamp(
++                        meta_it->second.second, 0,
++                        static_cast<int>(tab_groups::TabGroupColorId::kOrange));
++                    tsm->ChangeTabGroupVisuals(
++                        gid,
++                        tab_groups::TabGroupVisualData(
++                            meta_it->second.first,
++                            static_cast<tab_groups::TabGroupColorId>(cid)));
++                  }
++                }
++                int active = wv.GetDict().FindInt("active_index").value_or(0);
++                if (inserted > 0 && active >= 0 && active < tsm->count()) {
++                  tsm->ActivateTabAt(active);
++                }
++              }
++            }
++
++            // 7. Passwords (re-encrypted cleanly by PasswordStore/DPAPI)
++            if (with_passwords) {
++              if (const base::ListValue* pws = payload.FindList("passwords")) {
++                if (auto store = ProfilePasswordStoreFactory::GetForProfile(
++                        self->profile_, ServiceAccessType::EXPLICIT_ACCESS)) {
++                  for (const base::Value& pv : *pws) {
++                    if (!pv.is_dict()) continue;
++                    const auto& d = pv.GetDict();
++                    const std::string* realm = d.FindString("signon_realm");
++                    const std::string* u = d.FindString("url");
++                    const std::string* user = d.FindString("username");
++                    const std::string* pass = d.FindString("password");
++                    if (!realm || !u || !pass) continue;
++                    GURL gurl(*u);
++                    if (!gurl.is_valid()) continue;
++                    password_manager::StoredCredential cred;
++                    cred.signon_realm = *realm;
++                    cred.url = gurl;
++                    if (const std::string* act = d.FindString("action")) {
++                      GURL ga(*act);
++                      if (ga.is_valid()) cred.action = ga;
++                    }
++                    cred.username_value =
++                        base::UTF8ToUTF16(user ? *user : std::string());
++                    cred.password_value =
++                        password_manager::PasswordString(base::UTF8ToUTF16(*pass));
++                    if (const std::string* ue = d.FindString("username_element")) {
++                      cred.username_element = base::UTF8ToUTF16(*ue);
++                    }
++                    if (const std::string* pe = d.FindString("password_element")) {
++                      cred.password_element = base::UTF8ToUTF16(*pe);
++                    }
++                    cred.scheme = password_manager::PasswordForm::Scheme::kHtml;
++                    cred.type = password_manager::PasswordForm::Type::kFormSubmission;
++                    cred.in_store = password_manager::PasswordForm::Store::kProfileStore;
++                    cred.date_created = base::Time::Now();
++                    store->AddLogin(std::move(cred));
++                    ++res->passwords_count;
++                  }
++                }
++              }
++            }
++
++            res->ok = true;
++            res->message = "Копия восстановлена: закладок " +
++                           base::NumberToString(res->bookmarks_count) +
++                           ", групп " + base::NumberToString(res->groups_count) +
++                           ", вкладок " + base::NumberToString(res->tabs_count) +
++                           ", истории " + base::NumberToString(res->history_count) +
++                           ", паролей " +
++                           base::NumberToString(res->passwords_count) + ".";
++            std::move(cb).Run(std::move(res));
++          },
++          weak_factory_.GetWeakPtr(), path, restore_passwords,
++          std::move(callback)));
++}

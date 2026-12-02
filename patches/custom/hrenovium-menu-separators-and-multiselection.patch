@@ -1,0 +1,67 @@
+diff --git a/chrome/browser/ui/views/toolbar/app_menu.cc b/chrome/browser/ui/views/toolbar/app_menu.cc
+--- a/chrome/browser/ui/views/toolbar/app_menu.cc
++++ b/chrome/browser/ui/views/toolbar/app_menu.cc
+@@ -1532,6 +1532,9 @@
+                             : size_t{0};
+     MenuItemView* item =
+         AddMenuItem(parent, menu_index, model, i, model->GetTypeAt(i));
++    if (!item) {
++      continue;
++    }
+ 
+     if (model->GetTypeAt(i) == MenuModel::TYPE_SUBMENU) {
+       PopulateMenu(item, model->GetSubmenuModelAt(i));
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+@@ -651,7 +651,7 @@
+   grid-template-columns: auto minmax(0, 1fr);
+   align-content: center;
+   justify-content: stretch;
+-  min-block-size: 62px;
++  min-block-size: 68px;
+   gap: 11px;
+   padding: 8px 11px;
+ }
+diff --git a/chrome/browser/ui/tabs/tab_menu_model.cc b/chrome/browser/ui/tabs/tab_menu_model.cc
+--- a/chrome/browser/ui/tabs/tab_menu_model.cc
++++ b/chrome/browser/ui/tabs/tab_menu_model.cc
+@@ -394,7 +394,7 @@
+                 ui::kColorMenuIcon, kTabMenuIconSize));
+       }
+       const int add_to_split_index = GetItemCount() - 1;
+-      SetEnabledAt(add_to_split_index, num_tabs == 1 || num_tabs == 2);
++      SetEnabledAt(add_to_split_index, num_tabs >= 1 && num_tabs <= 4);
+       SetElementIdentifierAt(add_to_split_index, kSplitTabsMenuItem);
+     }
+   } else {
+diff --git a/chrome/browser/ui/tabs/tab_strip_model.cc b/chrome/browser/ui/tabs/tab_strip_model.cc
+--- a/chrome/browser/ui/tabs/tab_strip_model.cc
++++ b/chrome/browser/ui/tabs/tab_strip_model.cc
+@@ -3428,15 +3428,17 @@
+                                selection_model_.size());
+ 
+   std::vector<int> indices = GetIndicesForCommand(context_index);
+-  // There are three cases for adding to a split.
+-  // 1. Selecting an inactive tab and making it a split with the active.
+-  // 2. Selecting active and inactive tab and creating a split
+-  // 3. Splitting the active tab with itself.
+-  // Remove the active tab from the indices first since splitting is done
+-  // with the active tab. Case 3 is a special zero split case that creates a
+-  // new split tab and is inferred by the delegate.
+-  std::erase_if(indices,
+-                [this](int tab_index) { return tab_index == active_index(); });
++  if (indices.size() > 4 ||
++      (indices.size() > 2 && std::ranges::any_of(indices, [this](int index) {
++         return GetSplitForTab(index).has_value();
++       }))) {
++    return;
++  }
++  // With a single tab or a pair the existing command uses the active tab
++  // as its pivot. Three or four selected tabs are already a complete split.
++  if (indices.size() <= 2) {
++    std::erase(indices, active_index());
++  }
+ 
+   // This callback results in creating a split. It is either sent to the
+   // deletion dialog that owns it and is responsible for calling it or if no

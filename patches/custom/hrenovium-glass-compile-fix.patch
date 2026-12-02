@@ -1,0 +1,73 @@
+diff --git a/chrome/browser/ui/views/frame/browser_view.cc b/chrome/browser/ui/views/frame/browser_view.cc
+index d48a0fc..9581eca 100644
+--- a/chrome/browser/ui/views/frame/browser_view.cc
++++ b/chrome/browser/ui/views/frame/browser_view.cc
+@@ -75,6 +75,7 @@
+ #include "chrome/browser/signin/chrome_signin_helper.h"
+ #include "chrome/browser/sync/sync_service_factory.h"
+ #include "chrome/browser/themes/theme_properties.h"
++#include "chrome/browser/themes/custom_theme_supplier.h"
+ #include "chrome/browser/themes/theme_service.h"
+ #include "chrome/browser/themes/theme_service_factory.h"
+ #include "chrome/browser/translate/chrome_translate_client.h"
+@@ -6635,13 +6636,16 @@ void BrowserView::UpdatePersonalTopBarLayerOrder() {
+     }
+ #if BUILDFLAG(IS_WIN)
+     if (GetWidget()) {
+-      const auto key = GetWidget()->GetColorProviderKey();
++      auto* theme_service = ThemeServiceFactory::GetForProfile(GetProfile());
++      const auto* native_theme = GetNativeTheme();
+       const bool glass =
+-          ThemeServiceFactory::GetForProfile(GetProfile())->AllowsPersonalGlass(
+-              key.custom_theme) &&
+-          !key.user_color &&
+-          key.contrast_mode == ui::ColorProviderKey::ContrastMode::kNormal &&
+-          key.forced_colors == ui::ColorProviderKey::ForcedColors::kNone;
++          theme_service && native_theme &&
++          theme_service->AllowsPersonalGlass(theme_service->GetThemeSupplier()) &&
++          !theme_service->GetUserColor() &&
++          native_theme->preferred_contrast() ==
++              ui::NativeTheme::PreferredContrast::kNoPreference &&
++          native_theme->forced_colors() ==
++              ui::ColorProviderKey::ForcedColors::kNone;
+       top_container_->layer()->SetBackgroundBlur(glass ? 12.0f : 0.0f);
+     }
+ #endif
+diff --git a/chrome/browser/ui/views/frame/custom_corners_background.cc b/chrome/browser/ui/views/frame/custom_corners_background.cc
+index 2b45558..497b6ad 100644
+--- a/chrome/browser/ui/views/frame/custom_corners_background.cc
++++ b/chrome/browser/ui/views/frame/custom_corners_background.cc
+@@ -14,6 +14,7 @@
+ #include "chrome/browser/ui/color/chrome_color_provider_utils.h"
+ #include "chrome/browser/ui/color/chrome_color_id.h"
+ #include "chrome/browser/ui/layout_constants.h"
++#include "chrome/browser/themes/custom_theme_supplier.h"
+ #include "chrome/browser/themes/theme_service.h"
+ #include "chrome/browser/themes/theme_service_factory.h"
+ #include "chrome/browser/ui/view_ids.h"
+@@ -410,14 +411,19 @@ void CustomCornersBackground::Paint(gfx::Canvas* canvas,
+   // Draw solid rect/rrect background:
+   CornerRadii radii;
+ #if BUILDFLAG(IS_WIN)
+-  const auto key = view_->GetWidget()->GetColorProviderKey();
+   auto* browser_view = BrowserView::GetBrowserViewForNativeWindow(
+       view_->GetWidget()->GetNativeWindow());
+-  if (view_->GetID() == VIEW_ID_TOOLBAR && browser_view &&
+-      ThemeServiceFactory::GetForProfile(browser_view->GetProfile())
+-          ->AllowsPersonalGlass(key.custom_theme) && !key.user_color &&
+-      key.contrast_mode == ui::ColorProviderKey::ContrastMode::kNormal &&
+-      key.forced_colors == ui::ColorProviderKey::ForcedColors::kNone) {
++  auto* theme_service = browser_view
++      ? ThemeServiceFactory::GetForProfile(browser_view->GetProfile())
++      : nullptr;
++  const auto* native_theme = view_->GetNativeTheme();
++  if (view_->GetID() == VIEW_ID_TOOLBAR && theme_service && native_theme &&
++      theme_service->AllowsPersonalGlass(theme_service->GetThemeSupplier()) &&
++      !theme_service->GetUserColor() &&
++      native_theme->preferred_contrast() ==
++          ui::NativeTheme::PreferredContrast::kNoPreference &&
++      native_theme->forced_colors() ==
++          ui::ColorProviderKey::ForcedColors::kNone) {
+     const auto* colors = view_->GetColorProvider();
+     const bool overlay = !browser_view->IsPersonalTopBarPinned() &&
+         !browser_view->IsFullscreen() && !browser_view->ShouldDrawVerticalTabStrip();

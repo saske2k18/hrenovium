@@ -1,0 +1,294 @@
+--- a/chrome/browser/resources/extensions/extensions.html
++++ b/chrome/browser/resources/extensions/extensions.html
+@@ -42,6 +42,9 @@
+       background: var(--color-webui-page-background);
+     }
+   </style>
++<if expr="is_win">
++  <link rel="stylesheet" href="chrome://resources/css/hrenovium_surfaces.css">
++</if>
+   <script type="module" src="extensions.js"></script>
+ </head>
+ <body>
+--- a/chrome/browser/resources/hrenovium_sites/manifest.json
++++ b/chrome/browser/resources/hrenovium_sites/manifest.json
+@@ -1,7 +1,7 @@
+ {
+   "manifest_version": 3,
+   "version": "1.0",
+-  "name": "hrenovium · Сайты и видео",
++  "name": "HrenOvium · Сайты и видео",
+   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvKXH/jipAdpcBnmi2wYQWQWohdRG8973ofXP1OA04kXN7qUshDqkn+FHvsRmBnB2DRrDJ7o1LQdRwqWOSQmtZa7WZrpdUi31pNZPLm9Bqxsw5NL51vyeEFQk5+P26fjMroeFXYFpx7XdrAqOdG4zKgvyz9vI5uYPZRm/iHb7JH7XduGzWdL3t/CXYyt1SMSrN8EIakYcPpqrCcTaJ5NSj3g6/wz3LEXt/prOPqR3KCi0UnGX1H6m5y7rF5sEOfws3TAwVwBUb6gOLaJPFEhObpQ+pl9v3yARVuJNAmNnC1Eka8x5M+TufYUbugbXLtsVmyBEmXRmlA+bo5yo1UnJ5QIDAQAB",
+   "permissions": [
+     "storage",
+@@ -13,7 +13,7 @@
+   ],
+   "action": {
+     "default_popup": "popup.html",
+-    "default_title": "Щит приватности сайта · hrenovium"
++    "default_title": "Щит приватности сайта · HrenOvium"
+   },
+   "host_permissions": [
+     "http://*/*",
+--- a/chrome/browser/resources/hrenovium_sites/options.css
++++ b/chrome/browser/resources/hrenovium_sites/options.css
+@@ -1,18 +1,15 @@
+ :root {
+   color-scheme: light dark;
+-  font: 15px/1.45 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+-  --dusk-bg: light-dark(
+-    linear-gradient(145deg, #f3eef9 0%, #ebe3f5 48%, #e4dbf0 100%),
+-    linear-gradient(145deg, #1a1626 0%, #241f35 50%, #171422 100%)
+-  );
+-  --dusk-card: light-dark(rgba(255, 253, 255, 0.72), rgba(42, 38, 58, 0.68));
+-  --dusk-border: light-dark(rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0.14));
+-  --dusk-rim: light-dark(rgba(104, 82, 152, 0.16), rgba(255, 255, 255, 0.10));
+-  --dusk-ink: light-dark(#241f33, #f3efff);
+-  --dusk-muted: light-dark(#5f5677, #bfb7d9);
+-  --dusk-accent: light-dark(#6d4cd1, #b196ff);
+-  --dusk-accent-soft: light-dark(rgba(109, 76, 209, 0.14), rgba(177, 150, 255, 0.18));
+-  --dusk-input: light-dark(rgba(255, 255, 255, 0.78), rgba(26, 23, 38, 0.72));
++  font: 14px/1.45 -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
++  --dusk-bg: light-dark(#f5f5f7, #1c1c1e);
++  --dusk-card: light-dark(#ffffff, #2c2c2e);
++  --dusk-border: light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.1));
++  --dusk-rim: light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.12));
++  --dusk-ink: light-dark(#1d1d1f, #f5f5f7);
++  --dusk-muted: light-dark(#6e6e73, #98989d);
++  --dusk-accent: light-dark(#0071e3, #0a84ff);
++  --dusk-accent-soft: light-dark(rgba(0, 113, 227, 0.12), rgba(10, 132, 255, 0.2));
++  --dusk-input: light-dark(#fbfbfd, #3a3a3c);
+ }
+ * { box-sizing: border-box; }
+ body {
+--- a/chrome/browser/resources/password_manager/password_manager.html
++++ b/chrome/browser/resources/password_manager/password_manager.html
+@@ -35,6 +35,9 @@
+       background: var(--color-webui-page-background);
+     }
+   </style>
++<if expr="is_win">
++  <link rel="stylesheet" href="chrome://resources/css/hrenovium_surfaces.css">
++</if>
+ </head>
+ 
+ <body class="loading">
+--- a/chrome/browser/resources/side_panel/bookmarks/power_bookmarks.html
++++ b/chrome/browser/resources/side_panel/bookmarks/power_bookmarks.html
+@@ -21,6 +21,9 @@
+       background: var(--color-side-panel-content-background);
+     }
+   </style>
++<if expr="is_win">
++  <link rel="stylesheet" href="chrome://resources/css/hrenovium_surfaces.css">
++</if>
+ </head>
+ <body>
+   <power-bookmarks-app></power-bookmarks-app>
+--- a/chrome/browser/resources/side_panel/reading_list/reading_list.html
++++ b/chrome/browser/resources/side_panel/reading_list/reading_list.html
+@@ -13,6 +13,9 @@
+       overflow: hidden;
+     }
+   </style>
++<if expr="is_win">
++  <link rel="stylesheet" href="chrome://resources/css/hrenovium_surfaces.css">
++</if>
+ </head>
+ <body>
+   <reading-list-app></reading-list-app>
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.cc
+@@ -786,7 +786,7 @@
+   const std::string* ct_b64 = env->FindString("ciphertext_b64");
+   if (!format || *format != kBackupMagic || !salt_b64 || !nonce_b64 ||
+       !ct_b64) {
+-    res.message = "Файл не является резервной копией hrenovium.";
++    res.message = "Файл не является резервной копией HrenOvium.";
+     return res;
+   }
+   auto salt = base::Base64Decode(*salt_b64);
+@@ -1433,7 +1433,7 @@
+   ui::SelectFileDialog::FileTypeInfo file_types;
+   file_types.extensions = {{FILE_PATH_LITERAL("hrenbak")}};
+   file_types.extension_description_overrides = {
+-      u"Зашифрованная копия hrenovium (.hrenbak)"};
++      u"Зашифрованная копия HrenOvium (.hrenbak)"};
+   select_file_dialog_->SelectFile(
+       ui::SelectFileDialog::SELECT_SAVEAS_FILE, u"Сохранить резервную копию",
+       base::FilePath(FILE_PATH_LITERAL("hrenovium-backup.hrenbak")), &file_types,
+@@ -1473,7 +1473,7 @@
+   ui::SelectFileDialog::FileTypeInfo file_types;
+   file_types.extensions = {{FILE_PATH_LITERAL("hrenbak")}};
+   file_types.extension_description_overrides = {
+-      u"Зашифрованная копия hrenovium (.hrenbak)"};
++      u"Зашифрованная копия HrenOvium (.hrenbak)"};
+   select_file_dialog_->SelectFile(
+       ui::SelectFileDialog::SELECT_OPEN_FILE, u"Выбрать файл резервной копии",
+       base::FilePath(), &file_types, 1, FILE_PATH_LITERAL("hrenbak"),
+--- a/components/webui/flags/resources/flags.html
++++ b/components/webui/flags/resources/flags.html
+@@ -23,6 +23,9 @@
+     margin: 0;
+   }
+ </style>
++<if expr="is_win">
++  <link rel="stylesheet" href="chrome://resources/css/hrenovium_surfaces.css">
++</if>
+ </head>
+ <body>
+   <script src="app.js" type="module"></script>
+--- a/components/webui/version/resources/about_version.css
++++ b/components/webui/version/resources/about_version.css
+@@ -3,23 +3,27 @@
+  * found in the LICENSE file. */
+ 
+ html {
+-  --google-grey-200-rgb: 232, 234, 237;
+-  --google-grey-200: rgb(var(--google-grey-200-rgb));
+-  --google-grey-900-rgb: 32, 33, 36;
+-  --google-grey-900: rgb(var(--google-grey-900-rgb));
+-  --primary-color: var(--google-grey-900);
+-  --active-background-color: rgba(var(--google-grey-900-rgb), .16);
+-  --hover-background-color: rgba(var(--google-grey-900-rgb), .1);
+-  --background-color: white;
++  --primary-color: var(--hrenovium-ink, #1d1d1f);
++  --active-background-color: var(--hrenovium-selection, rgba(0, 113, 227, 0.16));
++  --hover-background-color: var(--hrenovium-hover, rgba(0, 0, 0, 0.05));
++  --background-color: var(--hrenovium-canvas, #f5f5f7);
+   background: var(--background-color);
++}
++
++.hrenovium-brand-mark {
++  font-size: 22px;
++  font-weight: 700;
++  letter-spacing: -0.025em;
++  color: var(--primary-color);
++  margin-bottom: 4px;
+ }
+ 
+ @media (prefers-color-scheme: dark) {
+   html {
+-    --primary-color: var(--google-grey-200);
+-    --active-background-color: rgba(var(--google-grey-200-rgb), .16);
+-    --hover-background-color: rgba(var(--google-grey-200-rgb), .1);
+-    --background-color: var(--google-grey-900);
++    --primary-color: var(--hrenovium-ink, #f5f5f7);
++    --active-background-color: var(--hrenovium-selection, rgba(10, 132, 255, 0.24));
++    --hover-background-color: var(--hrenovium-hover, rgba(255, 255, 255, 0.08));
++    --background-color: var(--hrenovium-canvas, #1c1c1e);
+     background: var(--background-color);
+   }
+ }
+--- a/components/webui/version/resources/about_version.html
++++ b/components/webui/version/resources/about_version.html
+@@ -19,6 +19,9 @@
+     <meta name="viewport" content="width=device-width">
+ </if>
+     <link rel="stylesheet" href="chrome://version/about_version.css">
++<if expr="is_win">
++    <link rel="stylesheet" href="chrome://resources/css/hrenovium_surfaces.css">
++</if>
+ <if expr="is_android or is_ios">
+     <link rel="stylesheet" href="about_version_mobile.css">
+ </if>
+@@ -29,7 +32,10 @@
+   <body>
+     <div id="outer">
+       <div id="logo">
+-<if expr="not is_android and not is_ios">
++<if expr="is_win">
++        <div class="hrenovium-brand-mark">HrenOvium</div>
++</if>
++<if expr="not is_win and not is_android and not is_ios">
+         <!-- Version for themes. -->
+         <picture>
+           <source srcset="chrome://theme/IDR_PRODUCT_LOGO_WHITE,
+--- a/ui/webui/resources/css/hrenovium_surfaces.css
++++ b/ui/webui/resources/css/hrenovium_surfaces.css
+@@ -6,57 +6,57 @@
+  * high-contrast palette and error/permission colors in charge. */
+ @media (forced-colors: none) {
+   html:root {
+-    --hrenovium-ink: light-dark(#32253c, #f8effb);
+-    --hrenovium-muted: light-dark(#66576e, #c8b7d2);
+-    --hrenovium-accent: light-dark(#643c92, #ead4ff);
+-    --hrenovium-canvas: light-dark(#f3ecf2, #1b1721);
+-    --hrenovium-rose: light-dark(#f6dbe0, #402835);
+-    --hrenovium-violet: light-dark(#e9dbf5, #302641);
+-    --hrenovium-glass: light-dark(#fffbffbf, #302737e0);
+-    --hrenovium-card: light-dark(#fffbffec, #2a2433f2);
+-    --hrenovium-sidebar: light-dark(#f8eff8de, #292131e8);
+-    --hrenovium-control: light-dark(#ede2f0, #211b2a);
+-    --hrenovium-hover: light-dark(#8763a225, #d8b8ff24);
+-    --hrenovium-selection: light-dark(#e6d5f3, #4a355d);
+-    --hrenovium-line: light-dark(#77538c39, #e2c6fc33);
+-    --hrenovium-shadow: light-dark(#512d641a, #08050f60);
+-    --hrenovium-rim: light-dark(#fff9, #ffffff17);
+-    --hrenovium-edge-inset: clamp(6px, 1.6vw, 22px);
++    --hrenovium-ink: light-dark(#1d1d1f, #f5f5f7);
++    --hrenovium-muted: light-dark(#6e6e73, #98989d);
++    --hrenovium-accent: light-dark(#0071e3, #0a84ff);
++    --hrenovium-canvas: light-dark(#f5f5f7, #1c1c1e);
++    --hrenovium-glass: light-dark(rgba(245, 245, 247, 0.74), rgba(34, 34, 38, 0.78));
++    --hrenovium-card: light-dark(#ffffff, #2c2c2e);
++    --hrenovium-sidebar: light-dark(rgba(255, 255, 255, 0.84), rgba(44, 44, 46, 0.86));
++    --hrenovium-control: light-dark(#e8e8ed, #3a3a3c);
++    --hrenovium-hover: light-dark(rgba(0, 0, 0, 0.045), rgba(255, 255, 255, 0.08));
++    --hrenovium-selection: light-dark(rgba(0, 113, 227, 0.14), rgba(10, 132, 255, 0.24));
++    --hrenovium-line: light-dark(rgba(0, 0, 0, 0.07), rgba(255, 255, 255, 0.09));
++    --hrenovium-shadow: light-dark(rgba(0, 0, 0, 0.06), rgba(0, 0, 0, 0.34));
++    --hrenovium-rim: light-dark(rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0.08));
++    --hrenovium-edge-inset: clamp(8px, 1.8vw, 22px);
+     --hrenovium-glass-shadow: inset 0 1px var(--hrenovium-rim),
+-        0 6px 26px var(--hrenovium-shadow);
+-    --hrenovium-card-shadow: inset 0 0 0 1px var(--hrenovium-line),
+-        0 4px 16px var(--hrenovium-shadow);
++        0 4px 20px var(--hrenovium-shadow);
++    --hrenovium-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.04),
++        0 8px 24px var(--hrenovium-shadow);
+ 
+     --cr-card-background-color: var(--hrenovium-card);
+-    --cr-card-border-radius: 20px;
++    --cr-card-border-radius: 18px;
+     --cr-card-shadow: var(--hrenovium-card-shadow);
+     --cr-focus-outline-color: var(--hrenovium-accent);
+     --cr-primary-text-color: var(--hrenovium-ink);
+     --cr-secondary-text-color: var(--hrenovium-muted);
+     --cr-hover-background-color: var(--hrenovium-hover);
++    --cr-checked-color: var(--hrenovium-accent);
++    --cr-link-color: var(--hrenovium-accent);
+     --cr-toolbar-search-field-background: var(--hrenovium-control);
+     --cr-toolbar-search-field-input-text-color: var(--hrenovium-ink);
+     --color-toolbar-search-field-background-hover: var(--hrenovium-hover);
+     --color-toolbar-search-field-text-color: var(--hrenovium-ink);
++    --color-webui-page-background: var(--hrenovium-canvas);
++    --color-side-panel-content-background: var(--hrenovium-canvas);
++    --md-background-color: var(--hrenovium-canvas);
+ 
+-    background:
+-        radial-gradient(ellipse at 2% 5%, var(--hrenovium-rose), transparent 64%),
+-        radial-gradient(ellipse at 95% 0%, var(--hrenovium-violet), transparent 62%),
+-        var(--hrenovium-canvas);
++    background: var(--hrenovium-canvas);
+     color: var(--hrenovium-ink);
+   }
+ 
+   html:root body {
+     background-color: transparent;
+-    font-family: 'Segoe UI Variable', 'Segoe UI', sans-serif;
++    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable', 'Segoe UI', sans-serif;
+   }
+ 
+   /* Keep the same palette when the user requests less translucency. */
+   @media (prefers-reduced-transparency: reduce) {
+     html:root {
+-      --hrenovium-glass: light-dark(#fcf7fc, #302737);
+-      --hrenovium-card: light-dark(#fffbff, #2a2433);
+-      --hrenovium-sidebar: light-dark(#f8eff8, #292131);
++      --hrenovium-glass: light-dark(#f5f5f7, #242426);
++      --hrenovium-card: light-dark(#ffffff, #2c2c2e);
++      --hrenovium-sidebar: light-dark(#ffffff, #2c2c2e);
+       --hrenovium-backdrop: none;
+     }
+   }

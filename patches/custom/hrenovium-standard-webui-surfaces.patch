@@ -1,0 +1,386 @@
+--- a/ui/webui/resources/css/BUILD.gn
++++ b/ui/webui/resources/css/BUILD.gn
+@@ -36,6 +36,10 @@
+     in_files += [ "roboto.css" ]
+   }
+ 
++  if (is_win) {
++    in_files += [ "hrenovium_surfaces.css" ]
++  }
++
+   if (include_polymer || is_desktop_android) {
+     in_files += [ "md_colors.css" ]
+   }
+--- a/chrome/browser/resources/settings/settings.html
++++ b/chrome/browser/resources/settings/settings.html
+@@ -40,6 +40,9 @@
+     }
+ </if>
+   </style>
++<if expr="is_win">
++  <link rel="stylesheet" href="chrome://resources/css/hrenovium_surfaces.css">
++</if>
+ </head>
+ <body>
+   <link rel="stylesheet" href="chrome://resources/css/text_defaults_md.css">
+--- a/chrome/browser/resources/history/history.html
++++ b/chrome/browser/resources/history/history.html
+@@ -62,6 +62,9 @@
+       text-align: center;
+     }
+   </style>
++<if expr="is_win">
++  <link rel="stylesheet" href="chrome://resources/css/hrenovium_surfaces.css">
++</if>
+ </head>
+ <body class="loading">
+   <history-app id="history-app"></history-app>
+--- a/chrome/browser/resources/downloads/downloads.html
++++ b/chrome/browser/resources/downloads/downloads.html
+@@ -33,6 +33,9 @@
+       background: var(--color-webui-page-background);
+     }
+   </style>
++<if expr="is_win">
++  <link rel="stylesheet" href="chrome://resources/css/hrenovium_surfaces.css">
++</if>
+ </head>
+ <body>
+   <downloads-manager></downloads-manager>
+--- a/chrome/browser/resources/bookmarks/bookmarks.html
++++ b/chrome/browser/resources/bookmarks/bookmarks.html
+@@ -30,6 +30,9 @@
+       background: var(--color-webui-page-background);
+     }
+   </style>
++<if expr="is_win">
++  <link rel="stylesheet" href="chrome://resources/css/hrenovium_surfaces.css">
++</if>
+ </head>
+ <body>
+   <bookmarks-app></bookmarks-app>
+--- /dev/null
++++ b/ui/webui/resources/css/hrenovium_surfaces.css
+@@ -0,0 +1,63 @@
++/* Copyright 2026 The Chromium Authors
++ * Use of this source code is governed by a BSD-style license that can be
++ * found in the LICENSE file. */
++
++/* Loaded by the four HrenOvium desktop library pages. Keep the platform's
++ * high-contrast palette and error/permission colors in charge. */
++@media (forced-colors: none) {
++  html:root {
++    --hrenovium-ink: light-dark(#32253c, #f8effb);
++    --hrenovium-muted: light-dark(#66576e, #c8b7d2);
++    --hrenovium-accent: light-dark(#643c92, #ead4ff);
++    --hrenovium-canvas: light-dark(#f3ecf2, #1b1721);
++    --hrenovium-rose: light-dark(#f6dbe0, #402835);
++    --hrenovium-violet: light-dark(#e9dbf5, #302641);
++    --hrenovium-glass: light-dark(#fffbffbf, #302737e0);
++    --hrenovium-card: light-dark(#fffbffec, #2a2433f2);
++    --hrenovium-sidebar: light-dark(#f8eff8de, #292131e8);
++    --hrenovium-control: light-dark(#ede2f0, #211b2a);
++    --hrenovium-hover: light-dark(#8763a225, #d8b8ff24);
++    --hrenovium-selection: light-dark(#e6d5f3, #4a355d);
++    --hrenovium-line: light-dark(#77538c39, #e2c6fc33);
++    --hrenovium-shadow: light-dark(#512d641a, #08050f60);
++    --hrenovium-rim: light-dark(#fff9, #ffffff17);
++    --hrenovium-edge-inset: clamp(6px, 1.6vw, 22px);
++    --hrenovium-glass-shadow: inset 0 1px var(--hrenovium-rim),
++        0 6px 26px var(--hrenovium-shadow);
++    --hrenovium-card-shadow: inset 0 0 0 1px var(--hrenovium-line),
++        0 4px 16px var(--hrenovium-shadow);
++
++    --cr-card-background-color: var(--hrenovium-card);
++    --cr-card-border-radius: 20px;
++    --cr-card-shadow: var(--hrenovium-card-shadow);
++    --cr-focus-outline-color: var(--hrenovium-accent);
++    --cr-primary-text-color: var(--hrenovium-ink);
++    --cr-secondary-text-color: var(--hrenovium-muted);
++    --cr-hover-background-color: var(--hrenovium-hover);
++    --cr-toolbar-search-field-background: var(--hrenovium-control);
++    --cr-toolbar-search-field-input-text-color: var(--hrenovium-ink);
++    --color-toolbar-search-field-background-hover: var(--hrenovium-hover);
++    --color-toolbar-search-field-text-color: var(--hrenovium-ink);
++
++    background:
++        radial-gradient(ellipse at 2% 5%, var(--hrenovium-rose), transparent 64%),
++        radial-gradient(ellipse at 95% 0%, var(--hrenovium-violet), transparent 62%),
++        var(--hrenovium-canvas);
++    color: var(--hrenovium-ink);
++  }
++
++  html:root body {
++    background-color: transparent;
++    font-family: 'Segoe UI Variable', 'Segoe UI', sans-serif;
++  }
++
++  /* Keep the same palette when the user requests less translucency. */
++  @media (prefers-reduced-transparency: reduce) {
++    html:root {
++      --hrenovium-glass: light-dark(#fcf7fc, #302737);
++      --hrenovium-card: light-dark(#fffbff, #2a2433);
++      --hrenovium-sidebar: light-dark(#f8eff8, #292131);
++      --hrenovium-backdrop: none;
++    }
++  }
++}
+--- a/chrome/browser/resources/settings/settings_ui/settings_ui.css
++++ b/chrome/browser/resources/settings/settings_ui/settings_ui.css
+@@ -111,3 +111,32 @@
+     padding: 0 3px;
+   }
+ }
++
++<if expr="is_win">
++@media (forced-colors: none) {
++  cr-toolbar {
++    backdrop-filter: var(--hrenovium-backdrop, blur(18px) saturate(115%));
++    background: var(--hrenovium-glass);
++    border: 1px solid var(--hrenovium-line);
++    border-radius: 19px;
++    box-shadow: var(--hrenovium-glass-shadow);
++    color: var(--hrenovium-ink);
++    margin: 8px var(--hrenovium-edge-inset) 4px;
++    min-height: 52px;
++  }
++
++  #left settings-menu {
++    background: var(--hrenovium-sidebar);
++    border: 1px solid var(--hrenovium-line);
++    border-radius: 18px;
++    box-shadow: var(--hrenovium-card-shadow);
++    margin-block: 12px;
++    margin-inline-start: var(--hrenovium-edge-inset);
++    max-height: calc(100% - 24px);
++  }
++
++  #main {
++    padding-block-start: 4px;
++  }
++}
++</if>
+--- a/chrome/browser/resources/settings/settings_menu/settings_menu.css
++++ b/chrome/browser/resources/settings/settings_menu/settings_menu.css
+@@ -103,3 +103,21 @@
+   transition-delay: 0ms;
+   opacity: 0;
+ }
++
++<if expr="is_win">
++@media (forced-colors: none) {
++  #menu {
++    color: var(--hrenovium-ink);
++    padding-block: 6px;
++  }
++
++  :host-context([settings-refresh-2026]) .cr-nav-menu-item {
++    --cr-nav-menu-item-background-color-selected: var(--hrenovium-selection);
++    --cr-nav-menu-item-color: var(--hrenovium-ink);
++    --cr-nav-menu-item-color-selected: var(--hrenovium-ink);
++    --cr-nav-menu-item-icon-color: var(--hrenovium-muted);
++    --cr-nav-menu-item-icon-color-selected: var(--hrenovium-accent);
++    border-radius: 12px;
++  }
++}
++</if>
+--- a/chrome/browser/resources/settings/settings_shared_lit.css
++++ b/chrome/browser/resources/settings/settings_shared_lit.css
+@@ -404,3 +404,21 @@
+ .flex {
+   flex: 1;
+ }
++
++<if expr="is_win">
++@media (forced-colors: none) {
++  :host-context([settings-refresh-2026]) {
++    --color-settings-section-background: var(--hrenovium-card);
++    --cr-active-background-color: var(--hrenovium-selection);
++    --cr-hover-background-color: var(--hrenovium-hover);
++    --cr-card-border-radius: 20px;
++
++    .cr-row,
++    cr-link-row,
++    .settings-box,
++    settings-toggle-button {
++      border-radius: 11px;
++    }
++  }
++}
++</if>
+--- a/chrome/browser/resources/history/app.css
++++ b/chrome/browser/resources/history/app.css
+@@ -126,3 +126,31 @@
+ cr-history-embeddings {
+   margin-block-end: var(--card-padding-between);
+ }
++
++<if expr="is_win">
++@media (forced-colors: none) {
++  #toolbar {
++    backdrop-filter: var(--hrenovium-backdrop, blur(18px) saturate(115%));
++    background: var(--hrenovium-glass);
++    border: 1px solid var(--hrenovium-line);
++    border-radius: 19px;
++    box-shadow: var(--hrenovium-glass-shadow);
++    color: var(--hrenovium-ink);
++    margin: 8px var(--hrenovium-edge-inset) 4px;
++    min-height: 52px;
++  }
++
++  #contentSideBar {
++    background: var(--hrenovium-sidebar);
++    border: 1px solid var(--hrenovium-line);
++    border-radius: 18px;
++    box-shadow: var(--hrenovium-card-shadow);
++    margin-block: 12px;
++    margin-inline-start: var(--hrenovium-edge-inset);
++  }
++
++  #content {
++    padding-block-start: 4px;
++  }
++}
++</if>
+--- a/chrome/browser/resources/history/history_item.css
++++ b/chrome/browser/resources/history/history_item.css
+@@ -369,3 +369,12 @@
+   display: block;
+   position: fixed;
+ }
++
++<if expr="is_win">
++@media (forced-colors: none) {
++  #background {
++    background-color: var(--hrenovium-card, var(--cr-card-background-color));
++    box-shadow: var(--hrenovium-card-shadow, var(--cr-card-shadow));
++  }
++}
++</if>
+--- a/chrome/browser/resources/bookmarks/app.css
++++ b/chrome/browser/resources/bookmarks/app.css
+@@ -91,3 +91,42 @@
+ .cr-scrollable-top-shadow {
+   position-anchor: --main-container;
+ }
++
++<if expr="is_win">
++@media (forced-colors: none) {
++  bookmarks-toolbar {
++    backdrop-filter: var(--hrenovium-backdrop, blur(18px) saturate(115%));
++    background: var(--hrenovium-glass);
++    border: 1px solid var(--hrenovium-line);
++    border-radius: 19px;
++    box-shadow: var(--hrenovium-glass-shadow);
++    color: var(--hrenovium-ink);
++    margin: 8px var(--hrenovium-edge-inset) 4px;
++    min-height: 52px;
++  }
++
++  #sidebar {
++    background: var(--hrenovium-sidebar);
++    border: 1px solid var(--hrenovium-line);
++    border-radius: 18px;
++    box-shadow: var(--hrenovium-card-shadow);
++    margin-block: 12px;
++    margin-inline-start: var(--hrenovium-edge-inset);
++    box-sizing: border-box;
++  }
++
++  bookmarks-list {
++    min-width: 0;
++  }
++}
++</if>
++
++<if expr="is_win">
++@media (width <= 680px) {
++  :host {
++    --min-sidebar-width: clamp(106px, 32vw, 215px);
++    --card-padding-side: clamp(10px, 3vw, 20px);
++    --splitter-width: 10px;
++  }
++}
++</if>
+--- a/chrome/browser/resources/bookmarks/list.css
++++ b/chrome/browser/resources/bookmarks/list.css
+@@ -50,3 +50,11 @@
+ [role='row']:focus-within {
+   z-index: 1;
+ }
++
++<if expr="is_win">
++@media (forced-colors: none) {
++  .card {
++    min-width: 0;
++  }
++}
++</if>
+--- a/chrome/browser/resources/bookmarks/folder_node.css
++++ b/chrome/browser/resources/bookmarks/folder_node.css
+@@ -132,3 +132,16 @@
+     outline: var(--cr-focus-outline-hcm) !important;
+   }
+ }
++
++<if expr="is_win">
++@media (forced-colors: none) {
++  :host-context([webui-refresh-2026]) {
++    --color-nav-menu-item-background-selected: var(--hrenovium-selection);
++    --color-nav-menu-item-selected: var(--hrenovium-accent);
++  }
++
++  .cr-nav-menu-item {
++    border-radius: 12px;
++  }
++}
++</if>
+--- a/chrome/browser/resources/downloads/manager.css
++++ b/chrome/browser/resources/downloads/manager.css
+@@ -114,3 +114,31 @@
+    * is clickable. */
+   z-index: 1;
+ }
++
++<if expr="is_win">
++@media (forced-colors: none) {
++  #toolbar {
++    backdrop-filter: var(--hrenovium-backdrop, blur(18px) saturate(115%));
++    background: var(--hrenovium-glass);
++    border: 1px solid var(--hrenovium-line);
++    border-radius: 19px;
++    box-shadow: var(--hrenovium-glass-shadow);
++    color: var(--hrenovium-ink);
++    margin: 8px var(--hrenovium-edge-inset) 4px;
++    min-height: 52px;
++  }
++
++  #no-downloads {
++    color: var(--hrenovium-muted);
++  }
++}
++</if>
++
++<if expr="is_win">
++downloads-item,
++#downloadsList,
++cr-toast-manager {
++  --downloads-card-margin: clamp(10px, 3vw, 24px);
++  --downloads-card-width: min(748px, calc(100% - 2 * var(--downloads-card-margin)));
++}
++</if>
+--- a/chrome/browser/resources/downloads/item.css
++++ b/chrome/browser/resources/downloads/item.css
+@@ -365,3 +365,12 @@
+     -webkit-mask-image: url(images/incognito_marker.svg);
+   }
+ }
++
++<if expr="is_win">
++@media (forced-colors: none) {
++  #content.is-active {
++    background-color: var(--hrenovium-card, var(--cr-card-background-color));
++    box-shadow: var(--hrenovium-card-shadow, var(--cr-card-shadow));
++  }
++}
++</if>

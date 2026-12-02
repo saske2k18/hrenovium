@@ -1,0 +1,1140 @@
+--- a/chrome/app/chrome_command_ids.h
++++ b/chrome/app/chrome_command_ids.h
+@@ -560,6 +560,15 @@
+ #define IDC_CONTENT_CONTEXT_ASK_GOOGLE_ABOUT_THIS_PAGE 54034
+ #define IDC_ASK_GOOGLE_ABOUT_THIS_PAGE 54035
+ 
++// Personal browser Stage 2 commands
++#define IDC_PERSONAL_TOGGLE_SPLIT_VIEW 54040
++#define IDC_PERSONAL_TOGGLE_SIDE_PANEL 54041
++#define IDC_PERSONAL_TOGGLE_TAB_CAROUSEL 54042
++#define IDC_PERSONAL_TOGGLE_TOP_BAR_PIN 54043
++#define IDC_PERSONAL_OPEN_SETTINGS 54044
++#define IDC_PERSONAL_SHOW_DOWNLOADS_SIDE_PANEL 54045
++#define IDC_PERSONAL_SHOW_SAVED_GROUPS_SIDE_PANEL 54046
++
+ 
+ // NOTE: The last valid command value is 57343 (0xDFFF)
+ // See http://msdn.m1cr050ft.qjz9zk/en-us/library/t2zechd4(VS.71).aspx
+--- a/chrome/browser/ui/actions/chrome_action_id.h
++++ b/chrome/browser/ui/actions/chrome_action_id.h
+@@ -353,7 +353,9 @@
+   E(kActionSidePanelShowSideSearch) \
+   E(kActionSidePanelShowMerchantTrust) \
+   E(kActionSidePanelShowTabsFromOtherDevices, \
+-    IDC_SHOW_TABS_FROM_OTHER_DEVICES_SIDE_PANEL)
++    IDC_SHOW_TABS_FROM_OTHER_DEVICES_SIDE_PANEL) \
++  E(kActionSidePanelShowDownloads, IDC_PERSONAL_SHOW_DOWNLOADS_SIDE_PANEL) \
++  E(kActionSidePanelShowSavedGroups, IDC_PERSONAL_SHOW_SAVED_GROUPS_SIDE_PANEL)
+ 
+ #define TOOLBAR_PINNABLE_ACTION_IDS \
+   E(kActionHome, IDC_HOME) \
+--- a/chrome/browser/ui/browser_actions.cc
++++ b/chrome/browser/ui/browser_actions.cc
+@@ -538,6 +538,33 @@
+             .Build());
+   }
+ 
++  root_action_item_->AddChild(
++      actions::ActionItem::Builder(
++          CreateToggleSidePanelActionCallback(
++              SidePanelEntryKey(SidePanelEntryId::kDownloads), bwi))
++          .SetActionId(kActionSidePanelShowDownloads)
++          .SetText(u"Загрузки")
++          .SetTooltipText(u"Загрузки")
++          .SetImage(ui::ImageModel::FromVectorIcon(kDownloadIcon, ui::kColorIcon))
++          .SetProperty(actions::kActionItemPinnableKey,
++                       std::underlying_type_t<actions::ActionPinnableState>(
++                           actions::ActionPinnableState::kNotPinnable))
++          .Build());
++
++  root_action_item_->AddChild(
++      actions::ActionItem::Builder(
++          CreateToggleSidePanelActionCallback(
++              SidePanelEntryKey(SidePanelEntryId::kSavedGroups), bwi))
++          .SetActionId(kActionSidePanelShowSavedGroups)
++          .SetText(u"Сохранённые группы")
++          .SetTooltipText(u"Сохранённые группы")
++          .SetImage(ui::ImageModel::FromVectorIcon(kTabGroupOldIcon,
++                                                   ui::kColorIcon))
++          .SetProperty(actions::kActionItemPinnableKey,
++                       std::underlying_type_t<actions::ActionPinnableState>(
++                           actions::ActionPinnableState::kNotPinnable))
++          .Build());
++
+   ui::Accelerator reading_mode_accelerator;
+   std::u16string reading_mode_shortcut;
+   if (GetAcceleratorForCommandId(IDC_SHOW_READING_MODE_KEYBOARD,
+--- a/chrome/browser/ui/browser_command_controller.cc
++++ b/chrome/browser/ui/browser_command_controller.cc
+@@ -1305,6 +1305,35 @@
+       SidePanelUI::From(browser_)->Show(SidePanelEntryId::kBookmarks,
+                                         SidePanelOpenTrigger::kAppMenu);
+       break;
++    case IDC_SHOW_HISTORY_SIDE_PANEL:
++      SidePanelUI::From(browser_)->Show(SidePanelEntryId::kHistory,
++                                        SidePanelOpenTrigger::kAppMenu);
++      break;
++    case IDC_PERSONAL_SHOW_DOWNLOADS_SIDE_PANEL:
++      SidePanelUI::From(browser_)->Show(SidePanelEntryId::kDownloads,
++                                        SidePanelOpenTrigger::kAppMenu);
++      break;
++    case IDC_PERSONAL_SHOW_SAVED_GROUPS_SIDE_PANEL:
++      SidePanelUI::From(browser_)->Show(SidePanelEntryId::kSavedGroups,
++                                        SidePanelOpenTrigger::kAppMenu);
++      break;
++    case IDC_PERSONAL_TOGGLE_SPLIT_VIEW:
++      ToggleSplitView(browser_);
++      break;
++    case IDC_PERSONAL_TOGGLE_SIDE_PANEL:
++      TogglePersonalSidePanel(browser_);
++      break;
++    case IDC_PERSONAL_TOGGLE_TOP_BAR_PIN:
++      if (PrefService* prefs = profile()->GetPrefs()) {
++        prefs->SetBoolean(prefs::kPersonalTopBarPinned,
++                          !prefs->GetBoolean(prefs::kPersonalTopBarPinned));
++      }
++      break;
++    case IDC_PERSONAL_OPEN_SETTINGS:
++      ShowSingletonTabOverwritingNTP(browser_, GURL("chrome://personal-settings"));
++      break;
++    case IDC_PERSONAL_TOGGLE_TAB_CAROUSEL:
++      break;
+     case IDC_SHOW_APP_MENU:
+       base::RecordAction(base::UserMetricsAction("Accel_Show_App_Menu"));
+       ShowAppMenu(browser_);
+@@ -2105,6 +2134,16 @@
+   }
+ 
+   command_updater_->UpdateCommandEnabled(IDC_SHOW_BOOKMARK_SIDE_PANEL, true);
++  command_updater_->UpdateCommandEnabled(IDC_SHOW_HISTORY_SIDE_PANEL, true);
++  command_updater_->UpdateCommandEnabled(IDC_PERSONAL_SHOW_DOWNLOADS_SIDE_PANEL,
++                                         true);
++  command_updater_->UpdateCommandEnabled(
++      IDC_PERSONAL_SHOW_SAVED_GROUPS_SIDE_PANEL, true);
++  command_updater_->UpdateCommandEnabled(IDC_PERSONAL_TOGGLE_SPLIT_VIEW, true);
++  command_updater_->UpdateCommandEnabled(IDC_PERSONAL_TOGGLE_SIDE_PANEL, true);
++  command_updater_->UpdateCommandEnabled(IDC_PERSONAL_TOGGLE_TOP_BAR_PIN, true);
++  command_updater_->UpdateCommandEnabled(IDC_PERSONAL_OPEN_SETTINGS, true);
++  command_updater_->UpdateCommandEnabled(IDC_PERSONAL_TOGGLE_TAB_CAROUSEL, true);
+ 
+   if (browser_->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL) {
+     // Reading list commands.
+--- a/chrome/browser/ui/browser_commands.cc
++++ b/chrome/browser/ui/browser_commands.cc
+@@ -105,7 +105,9 @@
+ #include "chrome/browser/ui/sharing_hub/screenshot/screenshot_captured_bubble_controller.h"
+ #include "chrome/browser/ui/sharing_hub/sharing_hub_bubble_controller.h"
+ #include "chrome/browser/ui/side_panel/side_panel_entry.h"
++#include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
+ #include "chrome/browser/ui/side_panel/side_panel_entry_key.h"
++#include "chrome/browser/ui/side_panel/side_panel_enums.h"
+ #include "chrome/browser/ui/side_panel/side_panel_ui.h"
+ #include "chrome/browser/ui/startup/startup_tab.h"
+ #include "chrome/browser/ui/status_bubble.h"
+@@ -1844,6 +1846,28 @@
+   browser->GetTabStripModel()->CloseAllTabsInGroup(group_id.value());
+ }
+ 
++void ToggleSplitView(BrowserWindowInterface* browser) {
++  TabStripModel* const tab_strip_model = browser->GetTabStripModel();
++  tabs::TabInterface* const active_tab = tab_strip_model->GetActiveTab();
++  if (active_tab && active_tab->IsSplit()) {
++    tab_strip_model->RemoveSplit(active_tab->GetSplit().value());
++  } else {
++    NewSplitTab(browser, split_tabs::SplitTabLayout::kSideBySide,
++                split_tabs::SplitTabCreatedSource::kKeyboardShortcut);
++  }
++}
++
++void TogglePersonalSidePanel(BrowserWindowInterface* browser) {
++  if (SidePanelUI* side_panel_ui = SidePanelUI::From(browser)) {
++    if (side_panel_ui->IsSidePanelShowing()) {
++      side_panel_ui->Close();
++    } else {
++      side_panel_ui->Show(SidePanelEntryId::kBookmarks,
++                          SidePanelOpenTrigger::kAppMenu);
++    }
++  }
++}
++
+ void FocusNextTabGroup(BrowserWindowInterface* browser) {
+   TabStripModel* tab_strip_model = browser->GetTabStripModel();
+   if (!tab_strip_model->SupportsTabGroups()) {
+--- a/chrome/browser/ui/browser_commands.h
++++ b/chrome/browser/ui/browser_commands.h
+@@ -223,6 +223,8 @@
+ void CreateNewTabGroup(BrowserWindowInterface* browser);
+ // Closes the entire tab group the active tab is in.
+ void CloseTabGroup(BrowserWindowInterface* browser);
++void ToggleSplitView(BrowserWindowInterface* browser);
++void TogglePersonalSidePanel(BrowserWindowInterface* browser);
+ // Finds the next tab group that isn't the current one in the tab strip and
+ // activates the first tab in the group.
+ void FocusNextTabGroup(BrowserWindowInterface* browser);
+--- a/chrome/browser/ui/browser_window/internal/browser_window_features.cc
++++ b/chrome/browser/ui/browser_window/internal/browser_window_features.cc
+@@ -152,6 +152,7 @@
+ #include "chrome/browser/ui/views/side_panel/comments/comments_side_panel_coordinator.h"
+ #include "chrome/browser/ui/views/side_panel/history/history_side_panel_coordinator.h"
+ #include "chrome/browser/ui/views/side_panel/history_clusters/history_clusters_side_panel_coordinator.h"
++#include "chrome/browser/ui/views/side_panel/personal/personal_side_panel_coordinators.h"
+ #include "chrome/browser/ui/views/side_panel/reading_list/reading_list_side_panel_coordinator.h"
+ #include "chrome/browser/ui/views/side_panel/side_panel_coordinator.h"
+ #include "chrome/browser/ui/views/side_panel/tabs_from_other_devices/tabs_from_other_devices_side_panel_coordinator.h"
+@@ -898,6 +899,13 @@
+       GetUserDataFactory().CreateInstance<BookmarksSidePanelCoordinator>(
+           *browser, browser->GetUnownedUserDataHost(), *side_panel_registry_);
+ 
++  downloads_side_panel_coordinator_ =
++      GetUserDataFactory().CreateInstance<DownloadsSidePanelCoordinator>(
++          *browser, browser, *side_panel_registry_);
++  saved_groups_side_panel_coordinator_ =
++      GetUserDataFactory().CreateInstance<SavedGroupsSidePanelCoordinator>(
++          *browser, browser, *side_panel_registry_);
++
+   // TODO(webium): Consider supporting additional side panels beyond reading
+   // list and bookmarks.
+   if (!webui_browser::IsWebUIBrowserEnabled()) {
+@@ -1199,6 +1207,8 @@
+   skills_ui_window_controller_.reset();
+   tabs_from_other_devices_side_panel_coordinator_.reset();
+   reading_list_side_panel_coordinator_.reset();
++  saved_groups_side_panel_coordinator_.reset();
++  downloads_side_panel_coordinator_.reset();
+   history_side_panel_coordinator_.reset();
+   history_clusters_side_panel_coordinator_.reset();
+   comments_side_panel_coordinator_.reset();
+--- a/chrome/browser/ui/browser_window/public/browser_window_features.h
++++ b/chrome/browser/ui/browser_window/public/browser_window_features.h
+@@ -73,6 +73,7 @@
+ class DataSharingBubbleController;
+ class DesktopBrowserWindowCapabilities;
+ class DevtoolsUIController;
++class DownloadsSidePanelCoordinator;
+ class EmbedderBrowserWindowFeatures;
+ class ExclusiveAccessManager;
+ class ExtensionInstalledWatcher;
+@@ -93,6 +94,7 @@
+ class OrganizerPanelController;
+ class ReadingListSidePanelCoordinator;
+ class RecentActivityBubbleCoordinator;
++class SavedGroupsSidePanelCoordinator;
+ class ScrimViewController;
+ class SearchboxContextData;
+ class SessionServiceBrowserHelper;
+@@ -394,6 +396,10 @@
+   std::unique_ptr<HistoryClustersSidePanelCoordinator>
+       history_clusters_side_panel_coordinator_;
+   std::unique_ptr<HistorySidePanelCoordinator> history_side_panel_coordinator_;
++  std::unique_ptr<DownloadsSidePanelCoordinator>
++      downloads_side_panel_coordinator_;
++  std::unique_ptr<SavedGroupsSidePanelCoordinator>
++      saved_groups_side_panel_coordinator_;
+   std::unique_ptr<IncognitoClearBrowsingDataDialogCoordinator>
+       incognito_clear_browsing_data_dialog_coordinator_;
+   std::unique_ptr<InitialWebUIManager> initial_web_ui_manager_;
+--- a/chrome/browser/ui/side_panel/side_panel_entry_id.h
++++ b/chrome/browser/ui/side_panel/side_panel_entry_id.h
+@@ -22,6 +22,8 @@
+   V(kBookmarks, kActionSidePanelShowBookmarks, "Bookmarks")                   \
+   V(kHistoryClusters, kActionSidePanelShowHistoryCluster, "HistoryClusters")  \
+   V(kHistory, kActionSidePanelShowHistory, "History")                         \
++  V(kDownloads, kActionSidePanelShowDownloads, "Downloads")                   \
++  V(kSavedGroups, kActionSidePanelShowSavedGroups, "SavedGroups")             \
+   V(kReadAnything, kActionSidePanelShowReadAnything, "ReadAnything")          \
+   V(kFeed, kActionSidePanelShowFeed, "Feed")                                  \
+   V(kWebView, std::nullopt, "WebView")                                        \
+--- a/chrome/browser/ui/ui_features.cc
++++ b/chrome/browser/ui/ui_features.cc
+@@ -376,7 +376,7 @@
+   return base::FeatureList::IsEnabled(kPageActionsElevatedToolbar);
+ }
+ 
+-BASE_FEATURE(kByDateHistoryInSidePanel, base::FEATURE_DISABLED_BY_DEFAULT);
++BASE_FEATURE(kByDateHistoryInSidePanel, base::FEATURE_ENABLED_BY_DEFAULT);
+ 
+ BASE_FEATURE(kTabsFromOtherDevicesSidePanel, base::FEATURE_DISABLED_BY_DEFAULT);
+ 
+--- a/chrome/browser/ui/views/frame/browser_view.cc
++++ b/chrome/browser/ui/views/frame/browser_view.cc
+@@ -6424,6 +6424,14 @@
+       horizontal_tab_strip_region_view_->parent() == this;
+ 
+   if (auto_hide) {
++    if (IsPersonalSidePanelOverlay() && side_panel_ &&
++        side_panel_->parent() == this && multi_contents_view_ &&
++        multi_contents_view_->parent() == this) {
++      size_t content_idx = GetIndexOf(multi_contents_view_).value_or(0);
++      if (GetIndexOf(side_panel_).value_or(0) < content_idx) {
++        ReorderChildView(side_panel_, content_idx);
++      }
++    }
+     if (!top_container_->layer()) {
+       top_container_->SetPaintToLayer();
+       top_container_->layer()->SetFillsBoundsOpaquely(false);
+@@ -6451,6 +6459,14 @@
+     if (top_container_insertion_index_.has_value() &&
+         top_container_->parent() == this) {
+       ReorderChildView(top_container_, *top_container_insertion_index_);
++    }
++    if (IsPersonalSidePanelOverlay() && side_panel_ &&
++        side_panel_->parent() == this && multi_contents_view_ &&
++        multi_contents_view_->parent() == this) {
++      size_t content_idx = GetIndexOf(multi_contents_view_).value_or(0);
++      if (GetIndexOf(side_panel_).value_or(0) < content_idx) {
++        ReorderChildView(side_panel_, content_idx);
++      }
+     }
+   }
+ }
+--- a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
++++ b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
+@@ -280,6 +280,7 @@
+   SeparatorInfo info;
+ 
+   const bool has_side_panel = layout_data_->horizontal_layout.has_side_panel();
++  const bool overlay_side_panel = delegate().IsPersonalSidePanelOverlay();
+   const bool is_force_to_top =
+       has_side_panel &&
+       layout_data_->horizontal_layout.force_top_container_to_top;
+@@ -290,6 +291,14 @@
+   switch (layout_data_->window_state) {
+     case WindowState::kNormal:
+     case WindowState::kMaximized: {
++      if (overlay_side_panel) {
++        info.shadow_box = false;
++        info.multi_contents_separator = !has_infobar;
++        info.top_container_separator = has_infobar;
++        info.side_panel_top_padding = false;
++        info.adjust_for_missing_separator = false;
++        break;
++      }
+       // In content-height mode, split view outline serves as shadow box.
+       info.shadow_box =
+           has_side_panel && (has_infobar || !is_split_view || !is_force_to_top);
+@@ -303,17 +312,19 @@
+     }
+     case WindowState::kFullscreen:
+       // In fullscreen, split view outline serves as shadow box.
+-      info.shadow_box = has_side_panel && (has_infobar || !is_split_view);
++      info.shadow_box =
++          !overlay_side_panel && has_side_panel && (has_infobar || !is_split_view);
+       // Mac and ChromeOS display separators on their slide-in top containers.
+       // However, if top container elements are not visible (for example,
+       // because they are offscreen), the separator is not shown.
+       info.top_container_separator =
+           delegate().IsToolbarVisible() || delegate().IsBookmarkBarVisible();
+-      info.side_panel_top_padding = true;
++      info.side_panel_top_padding = !overlay_side_panel;
+       break;
+     case WindowState::kFullscreenWithToolbar:
+       // In fullscreen, split view outline serves as shadow box.
+-      info.shadow_box = has_side_panel && (has_infobar || !is_split_view);
++      info.shadow_box =
++          !overlay_side_panel && has_side_panel && (has_infobar || !is_split_view);
+       info.top_container_separator = !info.shadow_box && would_have_separator;
+       info.adjust_for_missing_separator =
+           info.shadow_box && would_have_separator;
+@@ -539,7 +550,13 @@
+ 
+     // Add additional padding.
+     layout.side_panel_padding =
+-        GetLayoutConstant(LayoutConstant::kSidePanelInset);
++        delegate().IsPersonalSidePanelOverlay()
++            ? 0
++            : GetLayoutConstant(LayoutConstant::kSidePanelInset);
++
++    if (delegate().IsPersonalSidePanelOverlay()) {
++      layout.force_top_container_to_top = true;
++    }
+ 
+     // See if the toolbar-height side panel can fit next to the toolbar. If not,
+     // it is forced into content height.
+@@ -568,12 +585,16 @@
+ 
+   // Start with the minimum values for each element.
+   layout.vertical_tab_strip_width = min_vertical_tab_strip_width;
+-  layout.side_panel_width = min_side_panel_width;
++  layout.side_panel_width = delegate().IsPersonalSidePanelOverlay()
++                                ? preferred_side_panel_width
++                                : min_side_panel_width;
+ 
+   // Determine how much space is left to allocate.
+   int remaining = params.visual_client_area.width() - layout.min_content_width -
+                   layout.side_panel_padding - min_vertical_tab_strip_width -
+-                  min_side_panel_width;
++                  (delegate().IsPersonalSidePanelOverlay()
++                       ? 0
++                       : min_side_panel_width);
+ 
+   // Keep the width of the tabstrip stable when possible; allocate as much space
+   // as possible to it (up to its maximum).
+@@ -587,7 +608,7 @@
+ 
+   // Side panels won't both be fully present at the same time, so allocate the
+   // rest of the remainder to both.
+-  if (remaining > 0) {
++  if (remaining > 0 && !delegate().IsPersonalSidePanelOverlay()) {
+     const int toolbar_height_flex_amount =
+         std::min(remaining, preferred_side_panel_width - min_side_panel_width);
+     layout.side_panel_width += toolbar_height_flex_amount;
+@@ -1116,7 +1137,9 @@
+     } else {
+       main_background_bounds = params.visual_client_area;
+     }
+-    const bool main_background_visibility = horizontal_layout.has_side_panel();
++    const bool main_background_visibility =
++        horizontal_layout.has_side_panel() &&
++        !delegate().IsPersonalSidePanelOverlay();
+     main_background_layout =
+         &layout.AddChild(views().main_background_region, main_background_bounds,
+                          main_background_visibility);
+@@ -1133,7 +1156,8 @@
+     const SidePanel* const side_panel = views().side_panel;
+     side_panel_leading = side_panel->IsRightAligned() == base::i18n::IsRTL();
+ 
+-    if (side_panel_reveal_amount < 1.0) {
++    if (!delegate().IsPersonalSidePanelOverlay() &&
++        side_panel_reveal_amount < 1.0) {
+       clip_content_for_animation = true;
+       side_panel_is_animating = true;
+     }
+@@ -1148,7 +1172,8 @@
+     // content separator and some units of the toolbar by default, which is not
+     // needed for the side panel.
+     const int top = params.visual_client_area.y() +
+-                    (layout_data_->separator_info.side_panel_top_padding
++                    (!delegate().IsPersonalSidePanelOverlay() &&
++                             layout_data_->separator_info.side_panel_top_padding
+                          ? horizontal_layout.side_panel_padding
+                          : 0);
+     gfx::Rect side_panel_bounds(
+@@ -1159,7 +1184,8 @@
+     layout.AddChild(views().side_panel, side_panel_bounds);
+ 
+     // Lay out the animating contents.
+-    if (IsParentedToAndVisible(views().side_panel_animation_content,
++    if (!delegate().IsPersonalSidePanelOverlay() &&
++        IsParentedToAndVisible(views().side_panel_animation_content,
+                                views().browser_view)) {
+       gfx::Rect side_panel_final_bounds(
+           side_panel_leading ? params.visual_client_area.x()
+@@ -1173,10 +1199,12 @@
+                       side_panel_animation_content_bounds);
+     }
+ 
+-    params.InsetHorizontal(visible_width, side_panel_leading);
+-    if (side_panel_reveal_amount == 1.0) {
+-      InsetHorizontal(unclipped_contents_region, visible_width,
+-                      side_panel_leading);
++    if (!delegate().IsPersonalSidePanelOverlay()) {
++      params.InsetHorizontal(visible_width, side_panel_leading);
++      if (side_panel_reveal_amount == 1.0) {
++        InsetHorizontal(unclipped_contents_region, visible_width,
++                        side_panel_leading);
++      }
+     }
+   }
+ 
+@@ -1269,10 +1297,10 @@
+         layout_data_->window_state == WindowState::kFullscreen ||
+         infobar_visible;
+     const bool include_leading_inset =
+-        separator_info.shadow_box ||
++        separator_info.shadow_box || delegate().IsPersonalSidePanelOverlay() ||
+         !(horizontal_layout.has_side_panel() && side_panel_leading);
+     const bool include_trailing_inset =
+-        separator_info.shadow_box ||
++        separator_info.shadow_box || delegate().IsPersonalSidePanelOverlay() ||
+         !(horizontal_layout.has_side_panel() && !side_panel_leading);
+     const int default_inset = MultiContentsView::kSplitViewContentInset;
+     const int panel_side_inset =
+@@ -1290,11 +1318,12 @@
+   // bounds. This is to make optimizations during animations e.g. avoid
+   // repositioning status bubble.
+   const bool is_origin_changing =
+-      (side_panel_is_animating && !views().side_panel->IsRightAligned()) ||
++      (!delegate().IsPersonalSidePanelOverlay() && side_panel_is_animating &&
++       !views().side_panel->IsRightAligned()) ||
+       (vertical_tab_strip_animation.is_expanding_or_collapsing() &&
+        !base::i18n::IsRTL());
+   views().multi_contents_view->SetIsAnimatingContent(
+-      side_panel_is_animating ||
++      (!delegate().IsPersonalSidePanelOverlay() && side_panel_is_animating) ||
+           vertical_tab_strip_animation.is_expanding_or_collapsing(),
+       is_origin_changing);
+ 
+--- a/chrome/browser/ui/views/side_panel/BUILD.gn
++++ b/chrome/browser/ui/views/side_panel/BUILD.gn
+@@ -25,6 +25,8 @@
+     "history_clusters/history_clusters_side_panel_coordinator.h",
+     "history_clusters/history_clusters_tab_helper.cc",
+     "history_clusters/history_clusters_tab_helper.h",
++    "personal/personal_side_panel_coordinators.cc",
++    "personal/personal_side_panel_coordinators.h",
+     "reading_list/read_later_side_panel_web_view.cc",
+     "reading_list/read_later_side_panel_web_view.h",
+     "reading_list/reading_list_side_panel_coordinator.cc",
+--- a/chrome/browser/ui/views/side_panel/side_panel.cc
++++ b/chrome/browser/ui/views/side_panel/side_panel.cc
+@@ -54,6 +54,7 @@
+ #include "ui/gfx/geometry/skia_conversions.h"
+ #include "ui/gfx/scoped_canvas.h"
+ #include "ui/views/accessibility/view_accessibility.h"
++#include "ui/views/background.h"
+ #include "ui/views/border.h"
+ #include "ui/views/controls/separator.h"
+ #include "ui/views/controls/webview/webview.h"
+@@ -311,6 +312,11 @@
+       prefs::kSidePanelAlignmentOverrides,
+       base::BindRepeating(&SidePanel::UpdateHorizontalAlignment,
+                           base::Unretained(this), std::nullopt));
++  pref_change_registrar_.Add(
++      prefs::kPersonalSidePanelOverlay,
++      base::BindRepeating(&SidePanel::UpdatePersonalOverlayVisuals,
++                          base::Unretained(this)));
++  UpdatePersonalOverlayVisuals();
+ 
+   animation_subscription_ =
+       BrowserAnimationController::From(browser_view_->browser())
+@@ -699,7 +705,26 @@
+   horizontal_alignment_ =
+       GetHorizontalAlignment(browser_view_->GetProfile()->GetPrefs(), entry_id);
+ 
++  UpdatePersonalOverlayVisuals();
+   InvalidateLayout();
++}
++
++void SidePanel::UpdatePersonalOverlayVisuals() {
++  if (!browser_view_) {
++    return;
++  }
++  if (browser_view_->IsPersonalSidePanelOverlay()) {
++    if (!layer()) {
++      SetPaintToLayer();
++      layer()->SetFillsBoundsOpaquely(false);
++    }
++    SetBackground(views::CreateSolidBackground(kColorSidePanelBackground));
++  } else {
++    SetBackground(nullptr);
++    if (layer()) {
++      DestroyLayer();
++    }
++  }
+ }
+ 
+ BEGIN_METADATA(SidePanel)
+--- a/chrome/browser/ui/views/side_panel/side_panel.h
++++ b/chrome/browser/ui/views/side_panel/side_panel.h
+@@ -136,6 +136,7 @@
+ 
+   bool ShouldShowAnimation() const;
+   void AnnounceResize();
++  void UpdatePersonalOverlayVisuals();
+ 
+   // views::View:
+   void OnBoundsChanged(const gfx::Rect& previous_bounds) override;
+--- a/chrome/browser/ui/views/side_panel/side_panel_header.cc
++++ b/chrome/browser/ui/views/side_panel/side_panel_header.cc
+@@ -15,6 +15,7 @@
+ #include "ui/views/controls/button/toggle_button.h"
+ #include "ui/views/controls/image_view.h"
+ #include "ui/views/controls/label.h"
++#include "ui/views/layout/box_layout.h"
+ #include "ui/views/layout/flex_layout.h"
+ #include "ui/views/layout/flex_layout_types.h"
+ #include "ui/views/layout/layout_types.h"
+@@ -31,7 +32,12 @@
+     : side_panel_header_delegate_(std::move(side_panel_header_delegate)) {
+   SetPaintToLayer();
+   layer()->SetFillsBoundsOpaquely(false);
+-  auto* const layout = SetLayoutManager(std::make_unique<views::FlexLayout>());
++  SetLayoutManager(std::make_unique<views::BoxLayout>(
++      views::BoxLayout::Orientation::kVertical, gfx::Insets(), 4));
++
++  auto* const title_row = AddChildView(std::make_unique<views::View>());
++  auto* const layout =
++      title_row->SetLayoutManager(std::make_unique<views::FlexLayout>());
+ 
+   const int header_interior_margin =
+       ChromeLayoutProvider::Get()->GetDistanceMetric(
+@@ -48,7 +54,7 @@
+   auto panel_icon = side_panel_header_delegate_->CreatePanelIcon();
+   panel_icon->SetProperty(views::kMarginsKey,
+                           gfx::Insets().set_left(header_interior_margin * 2));
+-  panel_icon_ = AddChildView(std::move(panel_icon));
++  panel_icon_ = title_row->AddChildView(std::move(panel_icon));
+ 
+   auto panel_title = side_panel_header_delegate_->CreatePanelTitle();
+   panel_title->SetProperty(views::kMarginsKey,
+@@ -59,13 +65,13 @@
+                                views::MinimumFlexSizeRule::kScaleToZero,
+                                views::MaximumFlexSizeRule::kUnbounded)
+           .WithAlignment(views::LayoutAlignment::kStart));
+-  panel_title_ = AddChildView(std::move(panel_title));
++  panel_title_ = title_row->AddChildView(std::move(panel_title));
+ 
+   auto pin_button = side_panel_header_delegate_->CreatePinButton();
+   pin_button->SetProperty(
+       views::kFlexBehaviorKey,
+       views::FlexSpecification().WithAlignment(views::LayoutAlignment::kEnd));
+-  header_pin_button_ = AddChildView(std::move(pin_button));
++  header_pin_button_ = title_row->AddChildView(std::move(pin_button));
+ 
+   auto create_open_new_tab_button =
+       side_panel_header_delegate_->CreateOpenNewTabButton();
+@@ -73,26 +79,30 @@
+       views::kFlexBehaviorKey,
+       views::FlexSpecification().WithAlignment(views::LayoutAlignment::kEnd));
+   header_open_in_new_tab_button_ =
+-      AddChildView(std::move(create_open_new_tab_button));
++      title_row->AddChildView(std::move(create_open_new_tab_button));
+ 
+   auto more_info_button = side_panel_header_delegate_->CreateMoreInfoButton();
+   more_info_button->SetProperty(
+       views::kFlexBehaviorKey,
+       views::FlexSpecification().WithAlignment(views::LayoutAlignment::kEnd));
+-  header_more_info_button_ = AddChildView(std::move(more_info_button));
++  header_more_info_button_ =
++      title_row->AddChildView(std::move(more_info_button));
+ 
+   auto close_button = side_panel_header_delegate_->CreateCloseButton();
+   close_button->SetProperty(
+       views::kFlexBehaviorKey,
+       views::FlexSpecification().WithAlignment(views::LayoutAlignment::kEnd));
+-  AddChildView(std::move(close_button));
++  title_row->AddChildView(std::move(close_button));
++
++  if (auto switcher_row =
++          side_panel_header_delegate_->CreatePersonalSwitcherRow()) {
++    AddChildView(std::move(switcher_row));
++  }
+ }
+ 
+ SidePanelHeader::~SidePanelHeader() = default;
+ 
+ void SidePanelHeader::Layout(PassKey) {
+-  LayoutSuperclass<views::View>(this);
+-
+   // The side panel header should draw on top of its parent's border.
+   gfx::Rect contents_bounds = parent()->GetContentsBounds();
+ 
+@@ -101,6 +111,7 @@
+       contents_bounds.width(), GetPreferredSize().height());
+ 
+   SetBoundsRect(header_bounds);
++  LayoutSuperclass<views::View>(this);
+ }
+ 
+ BEGIN_METADATA(SidePanelHeader)
+--- a/chrome/browser/ui/views/side_panel/side_panel_header.h
++++ b/chrome/browser/ui/views/side_panel/side_panel_header.h
+@@ -32,6 +32,9 @@
+     virtual std::unique_ptr<views::ImageButton> CreateOpenNewTabButton() = 0;
+     virtual std::unique_ptr<views::ImageButton> CreateMoreInfoButton() = 0;
+     virtual std::unique_ptr<views::ImageButton> CreateCloseButton() = 0;
++    virtual std::unique_ptr<views::View> CreatePersonalSwitcherRow() {
++      return nullptr;
++    }
+   };
+ 
+   explicit SidePanelHeader(
+--- a/chrome/browser/ui/views/side_panel/side_panel_header_controller.cc
++++ b/chrome/browser/ui/views/side_panel/side_panel_header_controller.cc
+@@ -4,6 +4,7 @@
+ 
+ #include "chrome/browser/ui/views/side_panel/side_panel_header_controller.h"
+ 
++#include <array>
+ #include <memory>
+ #include <string_view>
+ 
+@@ -21,6 +22,7 @@
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+ #include "chrome/browser/ui/color/chrome_color_id.h"
+ #include "chrome/browser/ui/side_panel/side_panel_entry.h"
++#include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
+ #include "chrome/browser/ui/side_panel/side_panel_entry_key.h"
+ #include "chrome/browser/ui/side_panel/side_panel_metrics.h"
+ #include "chrome/browser/ui/side_panel/side_panel_ui.h"
+@@ -43,11 +45,13 @@
+ #include "ui/views/accessibility/view_accessibility.h"
+ #include "ui/views/controls/button/image_button.h"
+ #include "ui/views/controls/button/image_button_factory.h"
++#include "ui/views/controls/button/md_text_button.h"
+ #include "ui/views/controls/button/menu_button_controller.h"
+ #include "ui/views/controls/highlight_path_generator.h"
+ #include "ui/views/controls/image_view.h"
+ #include "ui/views/controls/label.h"
+ #include "ui/views/controls/menu/menu_runner.h"
++#include "ui/views/layout/box_layout.h"
+ #include "ui/views/style/typography.h"
+ #include "ui/views/vector_icons.h"
+ #include "ui/views/view_class_properties.h"
+@@ -243,6 +247,54 @@
+   button->SetFocusBehavior(views::View::FocusBehavior::ALWAYS);
+   close_button_ = button.get();
+   return button;
++}
++
++std::unique_ptr<views::View>
++SidePanelHeaderController::CreatePersonalSwitcherRow() {
++  auto row = std::make_unique<views::View>();
++  auto* layout = row->SetLayoutManager(std::make_unique<views::BoxLayout>(
++      views::BoxLayout::Orientation::kHorizontal, gfx::Insets::TLBR(0, 8, 6, 8),
++      4));
++
++  struct TabSpec {
++    SidePanelEntryId id;
++    const char16_t* label;
++  };
++  constexpr std::array<TabSpec, 4> kTabs = {{
++      {SidePanelEntryId::kBookmarks, u"Закладки"},
++      {SidePanelEntryId::kHistory, u"История"},
++      {SidePanelEntryId::kDownloads, u"Загрузки"},
++      {SidePanelEntryId::kSavedGroups, u"Группы"},
++  }};
++
++  const SidePanelEntryId active_id =
++      side_panel_entry_ ? side_panel_entry_->key().id()
++                        : SidePanelEntryId::kBookmarks;
++
++  for (const auto& tab : kTabs) {
++    auto btn = std::make_unique<views::MdTextButton>(
++        base::BindRepeating(
++            [](BrowserWindowInterface* browser, SidePanelEntryId id) {
++              if (SidePanelUI* side_panel_ui = SidePanelUI::From(browser)) {
++                side_panel_ui->Show(id, SidePanelOpenTrigger::kComboboxSelected,
++                                    /*suppress_animations=*/true);
++              }
++            },
++            &browser_.get(), tab.id),
++        tab.label);
++    const bool is_active =
++        (tab.id == active_id) ||
++        (tab.id == SidePanelEntryId::kHistory &&
++         active_id == SidePanelEntryId::kHistoryClusters);
++    btn->SetStyle(is_active ? ui::ButtonStyle::kTonal
++                            : ui::ButtonStyle::kText);
++    btn->SetCustomPadding(gfx::Insets::VH(4, 6));
++    btn->SetCornerRadius(6);
++    btn->SetFocusBehavior(views::View::FocusBehavior::ALWAYS);
++    auto* added = row->AddChildView(std::move(btn));
++    layout->SetFlexForView(added, 1);
++  }
++  return row;
+ }
+ 
+ void SidePanelHeaderController::OnPinStateChanged() {
+--- a/chrome/browser/ui/views/side_panel/side_panel_header_controller.h
++++ b/chrome/browser/ui/views/side_panel/side_panel_header_controller.h
+@@ -55,6 +55,7 @@
+   std::unique_ptr<views::ImageButton> CreateOpenNewTabButton() override;
+   std::unique_ptr<views::ImageButton> CreateMoreInfoButton() override;
+   std::unique_ptr<views::ImageButton> CreateCloseButton() override;
++  std::unique_ptr<views::View> CreatePersonalSwitcherRow() override;
+ 
+   // SidePanelToolbarPinningController::Observer:
+   void OnPinStateChanged() override;
+--- a/chrome/browser/ui/views/toolbar/toolbar_view.cc
++++ b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+@@ -2265,7 +2265,10 @@
+ }
+ 
+ void ToolbarView::OnPersonalDownloadsButtonPressed() {
+-  chrome::ExecuteCommand(browser_, IDC_SHOW_DOWNLOADS);
++  if (SidePanelUI* side_panel_ui = SidePanelUI::From(browser_)) {
++    side_panel_ui->Toggle(SidePanelEntryKey(SidePanelEntryId::kDownloads),
++                          SidePanelOpenTrigger::kToolbarButton);
++  }
+ }
+ 
+ void ToolbarView::OnPersonalPinTopBarButtonPressed() {
+--- /dev/null
++++ b/chrome/browser/ui/views/side_panel/personal/personal_side_panel_coordinators.cc
+@@ -0,0 +1,314 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "chrome/browser/ui/views/side_panel/personal/personal_side_panel_coordinators.h"
++
++#include <algorithm>
++#include <string>
++#include <vector>
++
++#include "base/functional/bind.h"
++#include "base/functional/callback.h"
++#include "base/memory/raw_ptr.h"
++#include "base/scoped_observation.h"
++#include "base/strings/string_number_conversions.h"
++#include "base/strings/utf_string_conversions.h"
++#include "base/uuid.h"
++#include "chrome/browser/profiles/profile.h"
++#include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
++#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
++#include "chrome/browser/ui/color/chrome_color_id.h"
++#include "chrome/browser/ui/side_panel/side_panel_entry.h"
++#include "chrome/browser/ui/side_panel/side_panel_registry.h"
++#include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_utils.h"
++#include "chrome/browser/ui/tabs/tab_group_theme.h"
++#include "chrome/common/webui_url_constants.h"
++#include "components/saved_tab_groups/public/saved_tab_group.h"
++#include "components/saved_tab_groups/public/tab_group_sync_service.h"
++#include "components/saved_tab_groups/public/types.h"
++#include "ui/base/metadata/metadata_header_macros.h"
++#include "ui/base/metadata/metadata_impl_macros.h"
++#include "ui/gfx/geometry/insets.h"
++#include "ui/gfx/geometry/size.h"
++#include "ui/views/accessibility/view_accessibility.h"
++#include "ui/views/background.h"
++#include "ui/views/border.h"
++#include "ui/views/controls/button/md_text_button.h"
++#include "ui/views/controls/label.h"
++#include "ui/views/controls/scroll_view.h"
++#include "ui/views/controls/webview/webview.h"
++#include "ui/views/layout/box_layout.h"
++#include "ui/views/layout/fill_layout.h"
++#include "ui/views/layout/flex_layout.h"
++#include "ui/views/layout/flex_layout_types.h"
++#include "ui/views/style/typography.h"
++#include "ui/views/view.h"
++#include "ui/views/view_class_properties.h"
++#include "url/gurl.h"
++
++namespace {
++
++class SavedGroupsPanelView : public views::View,
++                             public tab_groups::TabGroupSyncService::Observer {
++  METADATA_HEADER(SavedGroupsPanelView, views::View)
++
++ public:
++  explicit SavedGroupsPanelView(BrowserWindowInterface* browser)
++      : browser_(browser),
++        service_(tab_groups::TabGroupSyncServiceFactory::GetForProfile(
++            browser->GetProfile())) {
++    SetLayoutManager(std::make_unique<views::FillLayout>());
++
++    auto* scroll_view = AddChildView(std::make_unique<views::ScrollView>());
++    scroll_view->SetHorizontalScrollBarMode(
++        views::ScrollView::ScrollBarMode::kDisabled);
++
++    auto contents = std::make_unique<views::View>();
++    contents->SetLayoutManager(std::make_unique<views::BoxLayout>(
++        views::BoxLayout::Orientation::kVertical, gfx::Insets(12), 10));
++    contents_container_ = scroll_view->SetContents(std::move(contents));
++
++    if (service_) {
++      service_observation_.Observe(service_);
++    }
++    RebuildList();
++  }
++
++  ~SavedGroupsPanelView() override = default;
++
++  // tab_groups::TabGroupSyncService::Observer:
++  void OnInitialized() override { RebuildList(); }
++  void OnWillBeDestroyed() override {
++    service_observation_.Reset();
++    service_ = nullptr;
++    RebuildList();
++  }
++  void OnTabGroupAdded(const tab_groups::SavedTabGroup& group,
++                       tab_groups::TriggerSource source) override {
++    RebuildList();
++  }
++  void OnTabGroupUpdated(const tab_groups::SavedTabGroup& group,
++                         tab_groups::TriggerSource source) override {
++    RebuildList();
++  }
++  void OnTabGroupRemoved(const tab_groups::LocalTabGroupID& local_id,
++                         tab_groups::TriggerSource source) override {
++    RebuildList();
++  }
++  void OnTabGroupRemoved(const base::Uuid& sync_id,
++                         tab_groups::TriggerSource source) override {
++    RebuildList();
++  }
++  void OnTabGroupLocalIdChanged(
++      const base::Uuid& sync_id,
++      const std::optional<tab_groups::LocalTabGroupID>& local_id) override {
++    RebuildList();
++  }
++  void OnTabGroupsReordered(tab_groups::TriggerSource source) override {
++    RebuildList();
++  }
++
++ private:
++  void RebuildList() {
++    if (!contents_container_) {
++      return;
++    }
++    contents_container_->RemoveAllChildViews();
++
++    if (!service_) {
++      auto* empty_label =
++          contents_container_->AddChildView(std::make_unique<views::Label>(
++              u"Сохранённые группы недоступны в этом профиле.",
++              views::style::CONTEXT_LABEL, views::style::STYLE_SECONDARY));
++      empty_label->SetMultiLine(true);
++      empty_label->SetHorizontalAlignment(gfx::ALIGN_LEFT);
++      return;
++    }
++
++    std::vector<tab_groups::SavedTabGroup> groups = service_->GetAllGroups();
++    if (groups.empty()) {
++      auto* empty_label =
++          contents_container_->AddChildView(std::make_unique<views::Label>(
++              u"Пока нет сохранённых групп вкладок. Создайте группу на "
++              u"панели вкладок, и она появится здесь.",
++              views::style::CONTEXT_LABEL, views::style::STYLE_SECONDARY));
++      empty_label->SetMultiLine(true);
++      empty_label->SetHorizontalAlignment(gfx::ALIGN_LEFT);
++      return;
++    }
++
++    for (const tab_groups::SavedTabGroup& group : groups) {
++      AddGroupCard(group);
++    }
++  }
++
++  void AddGroupCard(const tab_groups::SavedTabGroup& group) {
++    auto* card = contents_container_->AddChildView(std::make_unique<views::View>());
++    card->SetLayoutManager(std::make_unique<views::BoxLayout>(
++        views::BoxLayout::Orientation::kVertical, gfx::Insets(10), 6));
++    card->SetBackground(views::CreateRoundedRectBackground(
++        kColorSidePanelCardBackground, 10));
++
++    auto* header_row = card->AddChildView(std::make_unique<views::View>());
++    auto* header_layout =
++        header_row->SetLayoutManager(std::make_unique<views::FlexLayout>());
++    header_layout->SetOrientation(views::LayoutOrientation::kHorizontal);
++    header_layout->SetCrossAxisAlignment(views::LayoutAlignment::kCenter);
++
++    auto* swatch = header_row->AddChildView(std::make_unique<views::View>());
++    swatch->SetPreferredSize(gfx::Size(12, 12));
++    swatch->SetBackground(views::CreateRoundedRectBackground(
++        GetTabGroupDialogColorId(group.color()), 6));
++    swatch->SetProperty(views::kMarginsKey, gfx::Insets::TLBR(0, 0, 0, 8));
++
++    const std::u16string title_text =
++        group.title().empty() ? u"Без названия" : group.title();
++    auto* title_label = header_row->AddChildView(std::make_unique<views::Label>(
++        title_text, views::style::CONTEXT_LABEL, views::style::STYLE_BODY_3_EMPHASIS));
++    title_label->SetHorizontalAlignment(gfx::ALIGN_LEFT);
++    title_label->SetProperty(
++        views::kFlexBehaviorKey,
++        views::FlexSpecification(views::MinimumFlexSizeRule::kScaleToZero,
++                                 views::MaximumFlexSizeRule::kUnbounded));
++
++    const std::u16string count_text =
++        base::NumberToString16(group.saved_tabs().size()) + u" вкл.";
++    auto* count_label = header_row->AddChildView(std::make_unique<views::Label>(
++        count_text, views::style::CONTEXT_LABEL, views::style::STYLE_CAPTION));
++    count_label->SetEnabledColor(kColorSidePanelEntryTitle);
++    count_label->SetProperty(views::kMarginsKey, gfx::Insets::TLBR(0, 6, 0, 0));
++
++    auto* actions_row = card->AddChildView(std::make_unique<views::View>());
++    actions_row->SetLayoutManager(std::make_unique<views::BoxLayout>(
++        views::BoxLayout::Orientation::kHorizontal, gfx::Insets(), 6));
++
++    const base::Uuid saved_guid = group.saved_guid();
++    const bool is_open = group.local_group_id().has_value();
++
++    auto* open_btn = actions_row->AddChildView(std::make_unique<views::MdTextButton>(
++        base::BindRepeating(&SavedGroupsPanelView::OnOpenGroup,
++                            base::Unretained(this), saved_guid),
++        is_open ? u"Перейти" : u"Открыть группу"));
++    open_btn->SetStyle(ui::ButtonStyle::kTonal);
++    open_btn->SetCustomPadding(gfx::Insets::VH(4, 10));
++    open_btn->SetCornerRadius(6);
++
++    if (is_open) {
++      const tab_groups::LocalTabGroupID local_id = *group.local_group_id();
++      auto* close_btn = actions_row->AddChildView(
++          std::make_unique<views::MdTextButton>(
++              base::BindRepeating(&SavedGroupsPanelView::OnCloseGroup,
++                                  base::Unretained(this), local_id),
++              u"Закрыть (сохранить)"));
++      close_btn->SetStyle(ui::ButtonStyle::kText);
++      close_btn->SetCustomPadding(gfx::Insets::VH(4, 8));
++      close_btn->SetCornerRadius(6);
++    }
++
++    constexpr size_t kMaxTabsPreview = 4;
++    const size_t preview_count =
++        std::min(kMaxTabsPreview, group.saved_tabs().size());
++    for (size_t i = 0; i < preview_count; ++i) {
++      const auto& tab = group.saved_tabs()[i];
++      std::u16string tab_title = tab.title();
++      if (tab_title.empty()) {
++        tab_title = base::UTF8ToUTF16(tab.url().spec());
++      }
++      auto* tab_label = card->AddChildView(std::make_unique<views::Label>(
++          u"• " + tab_title, views::style::CONTEXT_LABEL,
++          views::style::STYLE_SECONDARY));
++      tab_label->SetHorizontalAlignment(gfx::ALIGN_LEFT);
++    }
++  }
++
++  void OnOpenGroup(const base::Uuid& saved_guid) {
++    if (!service_) {
++      return;
++    }
++    tab_groups::SavedTabGroupUtils::OpenSavedTabGroup(
++        browser_, saved_guid, tab_groups::OpeningSource::kOpenedFromRevisitUi,
++        service_);
++  }
++
++  void OnCloseGroup(const tab_groups::LocalTabGroupID& local_id) {
++    tab_groups::SavedTabGroupUtils::RemoveGroupFromTabstrip(nullptr, local_id);
++  }
++
++  const raw_ptr<BrowserWindowInterface> browser_;
++  raw_ptr<tab_groups::TabGroupSyncService> service_ = nullptr;
++  raw_ptr<views::View> contents_container_ = nullptr;
++  base::ScopedObservation<tab_groups::TabGroupSyncService,
++                          tab_groups::TabGroupSyncService::Observer>
++      service_observation_{this};
++};
++
++BEGIN_METADATA(SavedGroupsPanelView)
++END_METADATA
++
++}  // namespace
++
++DEFINE_USER_DATA(DownloadsSidePanelCoordinator);
++
++DownloadsSidePanelCoordinator::DownloadsSidePanelCoordinator(
++    BrowserWindowInterface* browser,
++    SidePanelRegistry& global_registry)
++    : browser_(browser),
++      scoped_unowned_user_data_(browser->GetUnownedUserDataHost(), *this) {
++  global_registry.Register(std::make_unique<SidePanelEntry>(
++      SidePanelEntry::Key(SidePanelEntry::Id::kDownloads),
++      base::BindRepeating(&DownloadsSidePanelCoordinator::CreateDownloadsView,
++                          base::Unretained(this)),
++      base::BindRepeating([]() { return GURL(chrome::kChromeUIDownloadsURL); }),
++      base::NullCallback(), base::NullCallback()));
++}
++
++DownloadsSidePanelCoordinator::~DownloadsSidePanelCoordinator() = default;
++
++// static
++DownloadsSidePanelCoordinator* DownloadsSidePanelCoordinator::From(
++    BrowserWindowInterface* browser) {
++  return browser
++             ? DownloadsSidePanelCoordinator::Get(browser->GetUnownedUserDataHost())
++             : nullptr;
++}
++
++std::unique_ptr<views::View> DownloadsSidePanelCoordinator::CreateDownloadsView(
++    SidePanelEntryScope& scope) {
++  auto web_view =
++      std::make_unique<views::WebView>(browser_->GetProfile());
++  web_view->LoadInitialURL(GURL(chrome::kChromeUIDownloadsURL));
++  web_view->SetAcceleratorHandling(
++      views::WebContentsAcceleratorHandling::kEnabled);
++  return web_view;
++}
++
++DEFINE_USER_DATA(SavedGroupsSidePanelCoordinator);
++
++SavedGroupsSidePanelCoordinator::SavedGroupsSidePanelCoordinator(
++    BrowserWindowInterface* browser,
++    SidePanelRegistry& global_registry)
++    : browser_(browser),
++      scoped_unowned_user_data_(browser->GetUnownedUserDataHost(), *this) {
++  global_registry.Register(std::make_unique<SidePanelEntry>(
++      SidePanelEntry::Key(SidePanelEntry::Id::kSavedGroups),
++      base::BindRepeating(&SavedGroupsSidePanelCoordinator::CreateSavedGroupsView,
++                          base::Unretained(this)),
++      base::NullCallback()));
++}
++
++SavedGroupsSidePanelCoordinator::~SavedGroupsSidePanelCoordinator() = default;
++
++// static
++SavedGroupsSidePanelCoordinator* SavedGroupsSidePanelCoordinator::From(
++    BrowserWindowInterface* browser) {
++  return browser ? SavedGroupsSidePanelCoordinator::Get(
++                       browser->GetUnownedUserDataHost())
++                 : nullptr;
++}
++
++std::unique_ptr<views::View>
++SavedGroupsSidePanelCoordinator::CreateSavedGroupsView(
++    SidePanelEntryScope& scope) {
++  return std::make_unique<SavedGroupsPanelView>(browser_);
++}
+--- /dev/null
++++ b/chrome/browser/ui/views/side_panel/personal/personal_side_panel_coordinators.h
+@@ -0,0 +1,67 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef CHROME_BROWSER_UI_VIEWS_SIDE_PANEL_PERSONAL_PERSONAL_SIDE_PANEL_COORDINATORS_H_
++#define CHROME_BROWSER_UI_VIEWS_SIDE_PANEL_PERSONAL_PERSONAL_SIDE_PANEL_COORDINATORS_H_
++
++#include <memory>
++
++#include "base/memory/raw_ptr.h"
++#include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
++
++class BrowserWindowInterface;
++class SidePanelEntryScope;
++class SidePanelRegistry;
++
++namespace ui {
++class UnownedUserDataHost;
++}  // namespace ui
++
++namespace views {
++class View;
++}  // namespace views
++
++class DownloadsSidePanelCoordinator {
++ public:
++  explicit DownloadsSidePanelCoordinator(BrowserWindowInterface* browser,
++                                         SidePanelRegistry& global_registry);
++  DownloadsSidePanelCoordinator(const DownloadsSidePanelCoordinator&) = delete;
++  DownloadsSidePanelCoordinator& operator=(
++      const DownloadsSidePanelCoordinator&) = delete;
++  ~DownloadsSidePanelCoordinator();
++
++  DECLARE_USER_DATA(DownloadsSidePanelCoordinator);
++  static DownloadsSidePanelCoordinator* From(BrowserWindowInterface* browser);
++
++ private:
++  std::unique_ptr<views::View> CreateDownloadsView(SidePanelEntryScope& scope);
++
++  const raw_ptr<BrowserWindowInterface> browser_;
++  ui::ScopedUnownedUserData<DownloadsSidePanelCoordinator>
++      scoped_unowned_user_data_;
++};
++
++class SavedGroupsSidePanelCoordinator {
++ public:
++  explicit SavedGroupsSidePanelCoordinator(BrowserWindowInterface* browser,
++                                           SidePanelRegistry& global_registry);
++  SavedGroupsSidePanelCoordinator(const SavedGroupsSidePanelCoordinator&) =
++      delete;
++  SavedGroupsSidePanelCoordinator& operator=(
++      const SavedGroupsSidePanelCoordinator&) = delete;
++  ~SavedGroupsSidePanelCoordinator();
++
++  DECLARE_USER_DATA(SavedGroupsSidePanelCoordinator);
++  static SavedGroupsSidePanelCoordinator* From(BrowserWindowInterface* browser);
++
++ private:
++  std::unique_ptr<views::View> CreateSavedGroupsView(
++      SidePanelEntryScope& scope);
++
++  const raw_ptr<BrowserWindowInterface> browser_;
++  ui::ScopedUnownedUserData<SavedGroupsSidePanelCoordinator>
++      scoped_unowned_user_data_;
++};
++
++#endif  // CHROME_BROWSER_UI_VIEWS_SIDE_PANEL_PERSONAL_PERSONAL_SIDE_PANEL_COORDINATORS_H_

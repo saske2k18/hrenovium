@@ -1,0 +1,256 @@
+--- a/chrome/browser/themes/BUILD.gn
++++ b/chrome/browser/themes/BUILD.gn
+@@ -34,6 +34,7 @@
+     "//chrome/browser/search/background",
+     "//chrome/browser/ui/browser_window",
+     "//chrome/browser/ui/color:color_headers",
++    "//chrome/browser/ui/color:hrenovium_popup_colors",
+     "//chrome/browser/ui/webui/cr_components/theme_color_picker",
+     "//chrome/common",
+     "//components/infobars/content",
+--- a/chrome/browser/themes/theme_service.cc
++++ b/chrome/browser/themes/theme_service.cc
+@@ -50,6 +50,7 @@
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+ #include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
+ #include "chrome/browser/ui/color/chrome_color_id.h"
++#include "chrome/browser/ui/color/hrenovium_popup_colors.h"
+ #include "chrome/common/buildflags.h"
+ #include "chrome/common/chrome_constants.h"
+ #include "chrome/common/chrome_switches.h"
+@@ -283,6 +284,20 @@
+       mixer[kColorToolbarContentAreaSeparator] =
+           ui::AlphaBlend(ui::kColorSysOnSurface, kColorToolbar, 0x22);
+     }
++#if BUILDFLAG(IS_WIN)
++    if (!base_supplier_ && !key.user_color && !key.app_controller) {
++      const SkColor fallback_accent =
++          dark_mode ? SkColorSetRGB(0xb8, 0x9b, 0xeb)
++                    : SkColorSetRGB(0x82, 0x57, 0xa2);
++      const SkColor tone = top_bar.value_or(fallback_accent);
++      const SkColor accent = wallpaper_accent_.value_or(tone);
++      const SkColor surface = color_utils::AlphaBlend(
++          tone, dark_mode ? SkColorSetRGB(0x21, 0x20, 0x28)
++                          : SkColorSetRGB(0xf9, 0xf7, 0xfb),
++          dark_mode ? 0.36f : 0.28f);
++      AddHrenOviumPopupColors(mixer, surface, accent, dark_mode);
++    }
++#endif
+     if (tab_active.has_value()) {
+       const SkColor fg = color_utils::IsDark(*tab_active)
+                              ? SK_ColorWHITE
+--- a/chrome/browser/ui/color/BUILD.gn
++++ b/chrome/browser/ui/color/BUILD.gn
+@@ -13,6 +13,16 @@
+   public_deps = [
+     "//components/color:color_headers",
+     "//ui/color:color_headers",
++  ]
++}
++
++source_set("hrenovium_popup_colors") {
++  public = [ "hrenovium_popup_colors.h" ]
++  sources = [ "hrenovium_popup_colors.cc" ]
++  public_deps = [ "//skia" ]
++  deps = [
++    "//ui/color",
++    "//ui/gfx:color_utils",
+   ]
+ }
+ 
+@@ -78,6 +88,7 @@
+   if (is_win) {
+     sources += [ "win/native_chrome_color_mixer_win.cc" ]
+     deps += [
++      ":hrenovium_popup_colors",
+       "//chrome/browser/win",
+       "//ui/base",
+       "//ui/color:accent_color_observer",
+--- a/chrome/browser/ui/color/win/native_chrome_color_mixer_win.cc
++++ b/chrome/browser/ui/color/win/native_chrome_color_mixer_win.cc
+@@ -14,6 +14,7 @@
+ #include "base/win/windows_version.h"
+ #include "chrome/browser/themes/theme_properties.h"
+ #include "chrome/browser/ui/color/chrome_color_id.h"
++#include "chrome/browser/ui/color/hrenovium_popup_colors.h"
+ #include "chrome/grit/theme_resources.h"
+ #include "ui/base/ui_base_features.h"
+ #include "ui/color/color_id.h"
+@@ -294,20 +295,7 @@
+     const SkColor surface = color_utils::AlphaBlend(
+         tinted_accent, dusk_surface,
+         static_cast<SkAlpha>(dark_mode ? 0x16 : 0x12));
+-    const SkColor border =
+-        dark_mode
+-            ? SkColorSetARGB(0x42, 0xff, 0xff, 0xff)
+-            : SkColorSetA(
+-                  color_utils::AlphaBlend(tinted_accent,
+-                                          SkColorSetRGB(0x3a, 0x30, 0x4d),
+-                                          static_cast<SkAlpha>(0x40)),
+-                  0x38);
+-    mixer[ui::kColorMenuBackground] = {surface};
+-    mixer[ui::kColorDialogBackground] = {surface};
+-    mixer[ui::kColorBubbleBackground] = {surface};
+-    mixer[ui::kColorBubbleBorder] = {border};
+-    mixer[ui::kColorMenuItemBackgroundSelected] =
+-        ui::AlphaBlend(tinted_accent, surface, dark_mode ? 0x48 : 0x2e);
++    AddHrenOviumPopupColors(mixer, surface, tinted_accent, dark_mode);
+   }
+ }
+ 
+--- a/chrome/browser/ui/views/BUILD.gn
++++ b/chrome/browser/ui/views/BUILD.gn
+@@ -205,6 +205,7 @@
+     "//chrome/browser/ui/views/location_bar",
+     "//components/omnibox/browser",
+     "//components/omnibox/common",
++    "//ui/native_theme",
+   ]
+ }
+ 
+--- a/chrome/browser/ui/views/chrome_layout_provider.cc
++++ b/chrome/browser/ui/views/chrome_layout_provider.cc
+@@ -13,6 +13,7 @@
+ #include "components/omnibox/common/omnibox_features.h"
+ #include "ui/base/pointer/touch_ui_controller.h"
+ #include "ui/gfx/shadow_value.h"
++#include "ui/native_theme/native_theme.h"
+ #include "ui/views/layout/layout_provider.h"
+ 
+ namespace {
+@@ -48,14 +49,33 @@
+ gfx::Insets ChromeLayoutProvider::GetInsetsMetric(int metric) const {
+   CHECK_LT(metric, views::VIEWS_INSETS_MAX, base::NotFatalUntil::M162);
+   const bool touch_ui = ui::TouchUiController::Get()->touch_ui();
++#if BUILDFLAG(IS_WIN)
++  const bool hrenovium_insets =
++      ui::NativeTheme::GetInstanceForNativeUi()->forced_colors() ==
++      ui::ColorProviderKey::ForcedColors::kNone;
++#endif
+   switch (metric) {
+     case views::INSETS_DIALOG:
+-    case views::INSETS_DIALOG_SUBSECTION: {
++#if BUILDFLAG(IS_WIN)
++      if (hrenovium_insets) {
++        return gfx::Insets::VH(22, 24);
++      }
++#endif
+       return gfx::Insets::VH(20, 20);
+-    }
+-    case views::INSETS_DIALOG_FOOTNOTE: {
++    case views::INSETS_DIALOG_SUBSECTION:
++#if BUILDFLAG(IS_WIN)
++      if (hrenovium_insets) {
++        return gfx::Insets::VH(18, 24);
++      }
++#endif
++      return gfx::Insets::VH(20, 20);
++    case views::INSETS_DIALOG_FOOTNOTE:
++#if BUILDFLAG(IS_WIN)
++      if (hrenovium_insets) {
++        return gfx::Insets::TLBR(12, 24, 18, 24);
++      }
++#endif
+       return gfx::Insets::TLBR(10, 20, 15, 20);
+-    }
+     case views::INSETS_CHECKBOX_RADIO_BUTTON: {
+       gfx::Insets insets = LayoutProvider::GetInsetsMetric(metric);
+       // Checkboxes and radio buttons should be aligned flush to the left edge.
+--- a/ui/views/controls/menu/menu_config_win.cc
++++ b/ui/views/controls/menu/menu_config_win.cc
+@@ -25,8 +25,22 @@
+   separator_upper_height = 5;
+   separator_lower_height = 7;
+ 
+-  item_corner_radius = 8;
+-  rounded_menu_vertical_border_size = 6;
++  HIGHCONTRASTW high_contrast = {sizeof(high_contrast)};
++  const bool high_contrast_active =
++      ::SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(high_contrast),
++                             &high_contrast, 0) &&
++      (high_contrast.dwFlags & HCF_HIGHCONTRASTON);
++  if (!high_contrast_active) {
++    item_vertical_margin = 8;
++    item_horizontal_border_padding = 16;
++    between_item_vertical_padding = 2;
++    separator_horizontal_border_padding = 12;
++    item_corner_radius = 9;
++    rounded_menu_vertical_border_size = 8;
++  } else {
++    item_corner_radius = 8;
++    rounded_menu_vertical_border_size = 6;
++  }
+   use_bubble_border = corner_radius > 0;
+ }
+ 
+--- /dev/null
++++ b/chrome/browser/ui/color/hrenovium_popup_colors.cc
+@@ -0,0 +1,45 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "chrome/browser/ui/color/hrenovium_popup_colors.h"
++
++#include "ui/color/color_id.h"
++#include "ui/color/color_mixer.h"
++#include "ui/color/color_recipe.h"
++#include "ui/gfx/color_utils.h"
++
++void AddHrenOviumPopupColors(ui::ColorMixer& mixer,
++                           SkColor surface,
++                           SkColor accent,
++                           bool dark) {
++  const SkColor ink = dark ? SkColorSetRGB(0xf5, 0xf0, 0xff)
++                           : SkColorSetRGB(0x24, 0x1d, 0x2d);
++  const SkColor emphasis = color_utils::AlphaBlend(accent, ink, 0.6f);
++  const SkColor selection =
++      color_utils::AlphaBlend(emphasis, surface, dark ? 0.34f : 0.23f);
++  const SkColor footer =
++      color_utils::AlphaBlend(emphasis, surface, dark ? 0.16f : 0.09f);
++  const SkColor border =
++      color_utils::AlphaBlend(emphasis, surface, dark ? 0.48f : 0.32f);
++  const SkColor separator =
++      color_utils::AlphaBlend(ink, surface, dark ? 0.22f : 0.16f);
++  const SkColor secondary = color_utils::AlphaBlend(ink, surface, 0.8f);
++
++  mixer[ui::kColorMenuBackground] = {surface};
++  mixer[ui::kColorMenuBorder] = {border};
++  mixer[ui::kColorMenuSeparator] = {separator};
++  mixer[ui::kColorMenuSelectionBackground] = {selection};
++  mixer[ui::kColorMenuItemBackgroundSelected] = {selection};
++  mixer[ui::kColorMenuItemBackgroundHighlighted] = {selection};
++  mixer[ui::kColorMenuItemForeground] = {ink};
++  mixer[ui::kColorMenuItemForegroundSelected] = {ink};
++  mixer[ui::kColorMenuItemForegroundSecondary] = {secondary};
++  mixer[ui::kColorMenuIcon] = {secondary};
++  mixer[ui::kColorDialogBackground] = {surface};
++  mixer[ui::kColorDialogForeground] = {ink};
++  mixer[ui::kColorBubbleBackground] = {surface};
++  mixer[ui::kColorBubbleBorder] = {border};
++  mixer[ui::kColorBubbleFooterBackground] = {footer};
++  mixer[ui::kColorBubbleFooterBorder] = {separator};
++}
+--- /dev/null
++++ b/chrome/browser/ui/color/hrenovium_popup_colors.h
+@@ -0,0 +1,20 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef CHROME_BROWSER_UI_COLOR_HRENOVIUM_POPUP_COLORS_H_
++#define CHROME_BROWSER_UI_COLOR_HRENOVIUM_POPUP_COLORS_H_
++
++#include "third_party/skia/include/core/SkColor.h"
++
++namespace ui {
++class ColorMixer;
++}
++
++// Applies HrenOvium's popup palette. Call only when normal colors are active.
++void AddHrenOviumPopupColors(ui::ColorMixer& mixer,
++                           SkColor surface,
++                           SkColor accent,
++                           bool dark);
++
++#endif  // CHROME_BROWSER_UI_COLOR_HRENOVIUM_POPUP_COLORS_H_

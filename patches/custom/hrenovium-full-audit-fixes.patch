@@ -1,0 +1,390 @@
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+@@ -732,7 +732,6 @@
+     pageUrl: url,
+     size: '64',
+     scaleFactor: String(window.devicePixelRatio || 1) + 'x',
+-    showFallbackMonogram: '',
+   });
+   const baseSrc = 'chrome://favicon2/?' + params.toString();
+   icon.alt = '';
+diff --git a/chrome/browser/sessions/session_restore.cc b/chrome/browser/sessions/session_restore.cc
+--- a/chrome/browser/sessions/session_restore.cc
++++ b/chrome/browser/sessions/session_restore.cc
+@@ -1129,9 +1129,8 @@
+             browser->GetTabStripModel()->GetIndexOfTab(tab));
+       }
+ 
+-      // The number of supported split tabs is 2. Do not attempt to restore
+-      // more than this to future proof it.
+-      if (tab_contents_list.size() == 2) {
++      // Restore split tabs up to the supported multi-pane limit (4 panes).
++      if (tab_contents_list.size() >= 2 && tab_contents_list.size() <= 4) {
+         browser->GetTabStripModel()->RestoreSplit(
+             split_id, tab_index_list, split_tabs::SplitTabVisualData());
+       }
+diff --git a/chrome/browser/ui/browser_ui_prefs.cc b/chrome/browser/ui/browser_ui_prefs.cc
+--- a/chrome/browser/ui/browser_ui_prefs.cc
++++ b/chrome/browser/ui/browser_ui_prefs.cc
+@@ -160,7 +160,7 @@
+   registry->RegisterStringPref(prefs::kPersonalShortcutCommandPalette,
+                                "Ctrl+Shift+K");
+   registry->RegisterBooleanPref(prefs::kPersonalConfirmWindowClose, false);
+-  registry->RegisterBooleanPref(prefs::kPersonalQuietPermissions, false);
++  registry->RegisterBooleanPref(prefs::kPersonalQuietPermissions, true);
+   registry->RegisterBooleanPref(prefs::kPersonalWallpaperEnabled, false);
+   registry->RegisterIntegerPref(prefs::kPersonalWallpaperVersion, 0);
+   registry->RegisterIntegerPref(prefs::kPersonalWallpaperDim, 28);
+diff --git a/chrome/browser/ui/views/frame/browser_view.cc b/chrome/browser/ui/views/frame/browser_view.cc
+--- a/chrome/browser/ui/views/frame/browser_view.cc
++++ b/chrome/browser/ui/views/frame/browser_view.cc
+@@ -6569,10 +6569,12 @@
+     return;
+   }
+ 
++  const bool maximized = GetWidget() && GetWidget()->IsMaximized();
++  const int collapsed_trigger_bottom = maximized ? 22 : 16;
+   const bool inside_hot_zone =
+       personal_top_bar_revealed_
+           ? (pt.y() >= -8 && pt.y() <= std::max(revealed_bottom + 14, 24))
+-          : (pt.y() >= -4 && pt.y() <= 16);
++          : (pt.y() >= -4 && pt.y() <= collapsed_trigger_bottom);
+ 
+   if (inside_hot_zone) {
+     personal_top_bar_hide_timer_.Stop();
+diff --git a/chrome/browser/ui/views/frame/multi_contents_view.cc b/chrome/browser/ui/views/frame/multi_contents_view.cc
+--- a/chrome/browser/ui/views/frame/multi_contents_view.cc
++++ b/chrome/browser/ui/views/frame/multi_contents_view.cc
+@@ -364,18 +364,39 @@
+ }
+ 
+ void MultiContentsView::SwapContentsInSplitView() {
+-  // Reorder the child views so that focus order will be consistent with
+-  // contents_container_views_.
+-  ContentsContainerView* start_view = contents_container_views_[0];
+-  ContentsContainerView* end_view = contents_container_views_[1];
+-  size_t start_view_child_index = GetIndexOf(start_view).value();
+-  size_t end_view_child_index = GetIndexOf(end_view).value();
+-  ReorderChildView(start_view, end_view_child_index);
+-  ReorderChildView(end_view, start_view_child_index);
+-
+-  std::swap(contents_container_views_[0], contents_container_views_[1]);
+-
+-  active_index_ = active_index_ == 0 ? 1 : 0;
++  int visible_count = 0;
++  for (const auto& container : contents_container_views_) {
++    if (container->GetVisible()) {
++      ++visible_count;
++    } else {
++      break;
++    }
++  }
++  if (visible_count < 2) {
++    return;
++  }
++
++  // Reorder child views cleanly while reversing all visible split panes so
++  // focus and TabStripModel order match for 2-, 3-, and 4-pane splits.
++  for (int l = 0, r = visible_count - 1; l < r; ++l, --r) {
++    ContentsContainerView* left_view = contents_container_views_[l];
++    ContentsContainerView* right_view = contents_container_views_[r];
++    size_t left_child_index = GetIndexOf(left_view).value();
++    size_t right_child_index = GetIndexOf(right_view).value();
++    ReorderChildView(left_view, right_child_index);
++    ReorderChildView(right_view, left_child_index);
++    std::swap(contents_container_views_[l], contents_container_views_[r]);
++  }
++
++  active_index_ = std::clamp(visible_count - 1 - active_index_, 0,
++                             visible_count - 1);
++  for (int i = 0; i < kMaxSplitTabs; ++i) {
++    contents_container_views_[i]
++        ->contents_view()
++        ->set_is_primary_web_contents_for_window(i == active_index_);
++  }
++  UpdateContentsBorderAndOverlay();
++  InvalidateLayout();
+ }
+ 
+ void MultiContentsView::SetActiveIndex(int index) {
+diff --git a/chrome/browser/ui/views/frame/personal_tab_carousel.cc b/chrome/browser/ui/views/frame/personal_tab_carousel.cc
+--- a/chrome/browser/ui/views/frame/personal_tab_carousel.cc
++++ b/chrome/browser/ui/views/frame/personal_tab_carousel.cc
+@@ -292,7 +292,9 @@
+     if (!event.IsOnlyLeftMouseButton()) {
+       return true;
+     }
+-    for (int index : PaintOrderIndices()) {
++    const std::vector<int> paint_order = PaintOrderIndices();
++    for (auto it = paint_order.rbegin(); it != paint_order.rend(); ++it) {
++      const int index = *it;
+       if (CardBoundsForIndex(index).Contains(event.location())) {
+         selected_ = index;
+         Close(true);
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+@@ -328,7 +328,8 @@
+           node->url().has_username() || node->url().has_password()) {
+         continue;
+       }
+-      if (!IsInsideImportedFolder(node->parent())) {
++      if (!PersonalDataExchange::IsMarkedImportedBookmarkNode(*node) &&
++          !IsInsideImportedFolder(node->parent())) {
+         continue;
+       }
+       if (!seen.insert(node->url().spec()).second) {
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.cc b/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.cc
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.cc
+@@ -221,8 +221,10 @@
+     } else {
+       GURL url(entry.url);
+       if (url.is_valid()) {
+-        if (model->AddURL(parent, parent->children().size(),
+-                          base::UTF8ToUTF16(entry.title), url)) {
++        if (const bookmarks::BookmarkNode* added = model->AddURL(
++                parent, parent->children().size(),
++                base::UTF8ToUTF16(entry.title), url)) {
++          model->SetNodeMetaInfo(added, kImportedBookmarkFolderKey, "1");
+           ++(*links_added);
+         }
+       }
+@@ -869,6 +871,9 @@
+     } else {
+       item.Set("type", "url");
+       item.Set("url", child->url().spec());
++      if (PersonalDataExchange::IsMarkedImportedBookmarkNode(*child)) {
++        item.Set("imported", true);
++      }
+       ++(*total_links);
+     }
+     list.Append(std::move(item));
+@@ -965,15 +970,23 @@
+       if (!url.is_valid()) {
+         continue;
+       }
+-      bool exists = false;
++      const bookmarks::BookmarkNode* existing_url = nullptr;
+       for (const auto& child : parent->children()) {
+         if (child->is_url() && child->url() == url) {
+-          exists = true;
++          existing_url = child.get();
+           break;
+         }
+       }
+-      if (!exists && model->AddURL(parent, parent->children().size(), title, url)) {
+-        ++(*restored_links);
++      const bookmarks::BookmarkNode* target_url = existing_url;
++      if (!target_url) {
++        target_url =
++            model->AddURL(parent, parent->children().size(), title, url);
++        if (target_url) {
++          ++(*restored_links);
++        }
++      }
++      if (target_url && item.FindBool("imported").value_or(false)) {
++        model->SetNodeMetaInfo(target_url, kImportedBookmarkFolderKey, "1");
+       }
+     }
+   }
+@@ -1074,6 +1087,14 @@
+     const bookmarks::BookmarkNode& node) {
+   std::string value;
+   return node.is_folder() &&
++         node.GetMetaInfo(kImportedBookmarkFolderKey, &value) &&
++         value == "1";
++}
++
++bool PersonalDataExchange::IsMarkedImportedBookmarkNode(
++    const bookmarks::BookmarkNode& node) {
++  std::string value;
++  return (node.is_folder() || node.is_url()) &&
+          node.GetMetaInfo(kImportedBookmarkFolderKey, &value) &&
+          value == "1";
+ }
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.h b/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.h
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.h
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.h
+@@ -38,6 +38,8 @@
+       new_tab_page_third_party::mojom::BackupResultPtr)>;
+ 
+   static bool IsMarkedImportedBookmarkFolder(
++      const bookmarks::BookmarkNode& node);
++  static bool IsMarkedImportedBookmarkNode(
+       const bookmarks::BookmarkNode& node);
+ 
+   void DetectProfiles(DetectCallback callback);
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
+@@ -287,11 +287,20 @@
+       L";$old=Get-Process -Id " + base::ASCIIToWide(base::NumberToString(base::GetCurrentProcId())) +
+       L" -ErrorAction SilentlyContinue;"
+       L"if($old -and $old.Path -eq $browser -and !$old.WaitForExit(90000)){exit 2};"
++      L"$deadline=[DateTime]::UtcNow.AddSeconds(90);"
++      L"while([DateTime]::UtcNow -lt $deadline){"
++      L" $alive=@(Get-Process -ErrorAction SilentlyContinue | Where-Object { try { $_.Path -eq $browser } catch { $false } });"
++      L" if($alive.Count -eq 0){break};"
++      L" Start-Sleep -Milliseconds 150"
++      L"};"
++      L"if(@(Get-Process -ErrorAction SilentlyContinue | Where-Object { try { $_.Path -eq $browser } catch { $false } }).Count -gt 0){exit 2};"
+       L"try {"
+       L" if((Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash -ne $sha){throw 'SHA-256'};"
+       L" $setup=Start-Process -FilePath $installer -PassThru -Wait";
+   if (system_install) {
+-    script += L" -ArgumentList '--system-level' -Verb RunAs";
++    script += L" -ArgumentList @('--system-level','--personal-updater') -Verb RunAs";
++  } else {
++    script += L" -ArgumentList '--personal-updater'";
+   }
+   script +=
+       L"; if($setup.ExitCode -ne 0){throw ('Setup: '+$setup.ExitCode)};"
+diff --git a/chrome/installer/mini_installer/configuration.cc b/chrome/installer/mini_installer/configuration.cc
+--- a/chrome/installer/mini_installer/configuration.cc
++++ b/chrome/installer/mini_installer/configuration.cc
+@@ -60,6 +60,7 @@
+   command_line_ = nullptr;
+   argument_count_ = 0;
+   is_system_level_ = false;
++  is_personal_updater_ = false;
+   has_invalid_switch_ = false;
+   should_delete_extracted_files_ = true;
+ }
+@@ -76,6 +77,8 @@
+   for (int i = 1; i < argument_count_; ++i) {
+     if (0 == ::lstrcmpi(UNSAFE_TODO(args_[i]), L"--system-level")) {
+       is_system_level_ = true;
++    } else if (0 == ::lstrcmpi(UNSAFE_TODO(args_[i]), L"--personal-updater")) {
++      is_personal_updater_ = true;
+     }
+ #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+     else if (0 == ::lstrcmpi(UNSAFE_TODO(args_[i]), L"--chrome-beta")) {
+diff --git a/chrome/installer/mini_installer/configuration.h b/chrome/installer/mini_installer/configuration.h
+--- a/chrome/installer/mini_installer/configuration.h
++++ b/chrome/installer/mini_installer/configuration.h
+@@ -36,6 +36,9 @@
+   // GoogleUpdateIsMachine=1 is set in the process's environment.
+   bool is_system_level() const { return is_system_level_; }
+ 
++  // Returns true if --personal-updater is on the command line.
++  bool is_personal_updater() const { return is_personal_updater_; }
++
+   // Returns true if any invalid switch is found on the command line.
+   bool has_invalid_switch() const { return has_invalid_switch_; }
+ 
+@@ -54,6 +57,7 @@
+   const wchar_t* command_line_;
+   int argument_count_;
+   bool is_system_level_;
++  bool is_personal_updater_;
+   bool has_invalid_switch_;
+   bool should_delete_extracted_files_;
+ 
+diff --git a/chrome/installer/mini_installer/installer_ui.cc b/chrome/installer/mini_installer/installer_ui.cc
+--- a/chrome/installer/mini_installer/installer_ui.cc
++++ b/chrome/installer/mini_installer/installer_ui.cc
+@@ -34,7 +34,9 @@
+ 
+ constexpr UINT kMsgStageChanged = WM_APP + 1;
+ constexpr UINT_PTR kAnimTimerId = 1;
++constexpr UINT_PTR kAutoCloseTimerId = 2;
+ constexpr UINT kAnimIntervalMs = 40;
++constexpr UINT kAutoCloseDelayMs = 350;
+ 
+ constexpr int kIdPrimary = IDOK;
+ constexpr int kIdCancel = IDCANCEL;
+@@ -119,6 +121,7 @@
+   int activity_tick = 0;
+   DWORD exit_code = 0;
+   bool can_close = true;
++  bool updater_mode = false;
+ 
+   // Taskbar progress COM state (dynamically loaded ole32.dll).
+   HMODULE ole32 = nullptr;
+@@ -612,13 +615,16 @@
+       state->active_step = 4;
+       state->can_close = true;
+       UpdateClosePermissions(state->hwnd, true);
+-      if (state->btn_left) {
++      if (!state->updater_mode && state->btn_left) {
+         ::ShowWindow(state->btn_left, SW_SHOW);
+         ::EnableWindow(state->btn_left, TRUE);
+       }
+       if (state->btn_right) {
+         ::EnableWindow(state->btn_right, TRUE);
+         ::SetFocus(state->btn_right);
++      }
++      if (state->updater_mode && state->hwnd) {
++        ::SetTimer(state->hwnd, kAutoCloseTimerId, kAutoCloseDelayMs, nullptr);
+       }
+       break;
+     case InstallerProgress::Stage::kFailed:
+@@ -979,6 +985,10 @@
+           !state->can_close) {
+         state->activity_tick = (state->activity_tick + 1) % 80;
+         ::InvalidateRect(hwnd, nullptr, FALSE);
++      } else if (wparam == kAutoCloseTimerId &&
++                 state->mode == WizardMode::kProgress && state->can_close) {
++        ::KillTimer(hwnd, kAutoCloseTimerId);
++        ::DestroyWindow(hwnd);
+       }
+       return 0;
+ 
+@@ -1205,8 +1215,10 @@
+                        kTitle, MB_OKCANCEL | MB_ICONQUESTION) == IDOK;
+ }
+ 
+-InstallerProgress::InstallerProgress(HMODULE module, bool interactive)
+-    : module_(module), interactive_(interactive) {
++InstallerProgress::InstallerProgress(HMODULE module,
++                                     bool interactive,
++                                     bool updater_mode)
++    : module_(module), interactive_(interactive), updater_mode_(updater_mode) {
+   if (interactive_) {
+     ready_event_ = ::CreateEventW(nullptr, TRUE, FALSE, nullptr);
+     thread_ = ::CreateThread(nullptr, 0, &InstallerProgress::ShowOnDialogThread,
+@@ -1280,6 +1292,7 @@
+   WizardState state = {};
+   state.module = progress.module_;
+   state.mode = WizardMode::kProgress;
++  state.updater_mode = progress.updater_mode_;
+ 
+   HWND hwnd = CreateCenteredWizardWindow(progress.module_, &state);
+   if (!hwnd) {
+diff --git a/chrome/installer/mini_installer/installer_ui.h b/chrome/installer/mini_installer/installer_ui.h
+--- a/chrome/installer/mini_installer/installer_ui.h
++++ b/chrome/installer/mini_installer/installer_ui.h
+@@ -26,7 +26,9 @@
+     kFailed,
+   };
+ 
+-  InstallerProgress(HMODULE module, bool interactive);
++  InstallerProgress(HMODULE module,
++                    bool interactive,
++                    bool updater_mode = false);
+   ~InstallerProgress();
+   InstallerProgress(const InstallerProgress&) = delete;
+   InstallerProgress& operator=(const InstallerProgress&) = delete;
+@@ -39,6 +41,7 @@
+ 
+   HMODULE module_;
+   bool interactive_;
++  bool updater_mode_;
+   HANDLE thread_ = nullptr;
+   HANDLE ready_event_ = nullptr;
+   HWND hwnd_ = nullptr;
+diff --git a/chrome/installer/mini_installer/mini_installer.cc b/chrome/installer/mini_installer/mini_installer.cc
+--- a/chrome/installer/mini_installer/mini_installer.cc
++++ b/chrome/installer/mini_installer/mini_installer.cc
+@@ -727,7 +727,8 @@
+   if (interactive && !ConfirmInteractiveInstallation(module)) {
+     return ProcessExitResult(ERROR_CANCELLED);
+   }
+-  InstallerProgress progress(module, interactive);
++  const bool updater_ui = configuration.is_personal_updater();
++  InstallerProgress progress(module, interactive || updater_ui, updater_ui);
+ 
+   // First get a path where we can extract payload
+   PathString base_path;

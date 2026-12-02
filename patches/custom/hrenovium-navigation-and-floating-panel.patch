@@ -1,0 +1,889 @@
+--- a/chrome/browser/ui/browser_command_controller.cc
++++ b/chrome/browser/ui/browser_command_controller.cc
+@@ -2160,7 +2160,8 @@
+   }
+ 
+   command_updater_->UpdateCommandEnabled(IDC_SHOW_BOOKMARK_SIDE_PANEL, true);
+-  command_updater_->UpdateCommandEnabled(IDC_SHOW_HISTORY_SIDE_PANEL, true);
++  command_updater_->UpdateCommandEnabled(IDC_SHOW_HISTORY_SIDE_PANEL,
++                                         profile()->IsRegularProfile());
+   command_updater_->UpdateCommandEnabled(IDC_PERSONAL_SHOW_DOWNLOADS_SIDE_PANEL,
+                                          true);
+   command_updater_->UpdateCommandEnabled(
+--- a/chrome/browser/ui/browser_window/internal/browser_window_features.cc
++++ b/chrome/browser/ui/browser_window/internal/browser_window_features.cc
+@@ -915,15 +915,17 @@
+               *browser, browser);
+     }
+ 
+-    if (HistorySidePanelCoordinator::IsSupported()) {
+-      history_side_panel_coordinator_ =
+-          GetUserDataFactory().CreateInstance<HistorySidePanelCoordinator>(
+-              *browser, browser);
+-    } else {
+-      history_clusters_side_panel_coordinator_ =
+-          GetUserDataFactory()
+-              .CreateInstance<HistoryClustersSidePanelCoordinator>(
+-                  *browser, browser, profile);
++    if (profile->IsRegularProfile()) {
++      if (HistorySidePanelCoordinator::IsSupported()) {
++        history_side_panel_coordinator_ =
++            GetUserDataFactory().CreateInstance<HistorySidePanelCoordinator>(
++                *browser, browser);
++      } else {
++        history_clusters_side_panel_coordinator_ =
++            GetUserDataFactory()
++                .CreateInstance<HistoryClustersSidePanelCoordinator>(
++                    *browser, browser, profile);
++      }
+     }
+     if (TabsFromOtherDevicesSidePanelCoordinator::IsSupported(profile)) {
+       tabs_from_other_devices_side_panel_coordinator_ =
+--- a/chrome/browser/ui/views/side_panel/history/history_side_panel_coordinator.cc
++++ b/chrome/browser/ui/views/side_panel/history/history_side_panel_coordinator.cc
+@@ -86,10 +86,7 @@
+           /*esc_closes_ui=*/false));
+ }
+ 
+-void HistorySidePanelCoordinator::OnHistoryClustersPreferenceChanged() {
+-  // TODO(mfacey): crbug.com/399683127 Hide or show history clusters based on
+-  // pref val.
+-}
++void HistorySidePanelCoordinator::OnHistoryClustersPreferenceChanged() {}
+ 
+ bool HistorySidePanelCoordinator::Show(const std::string& query) {
+   SidePanelUI* side_panel_ui = SidePanelUI::From(browser_);
+@@ -97,6 +94,9 @@
+     return false;
+   }
+ 
++  if (!query.empty()) {
++    initial_query_ = query;
++  }
+   side_panel_ui->Show(SidePanelEntry::Id::kHistory);
+ 
+   return true;
+--- a/chrome/browser/ui/views/frame/layout/browser_view_layout_delegate.h
++++ b/chrome/browser/ui/views/frame/layout/browser_view_layout_delegate.h
+@@ -74,6 +74,7 @@
+   // Personal browser layout state (non-pure defaults keep test mocks intact).
+   virtual bool IsPersonalTopBarPinned() const { return true; }
+   virtual bool IsPersonalTopBarRevealed() const { return true; }
++  virtual double GetPersonalTopBarShownRatio() const { return 1.0; }
+   virtual bool IsPersonalSidePanelOverlay() const { return false; }
+ };
+ 
+--- a/chrome/browser/ui/views/frame/layout/browser_view_layout_delegate_impl.h
++++ b/chrome/browser/ui/views/frame/layout/browser_view_layout_delegate_impl.h
+@@ -56,6 +56,7 @@
+   int GetRestoredWindowCornerRadius() const override;
+   bool IsPersonalTopBarPinned() const override;
+   bool IsPersonalTopBarRevealed() const override;
++  double GetPersonalTopBarShownRatio() const override;
+   bool IsPersonalSidePanelOverlay() const override;
+ 
+  protected:
+--- a/chrome/browser/ui/views/frame/layout/browser_view_layout_delegate_impl.cc
++++ b/chrome/browser/ui/views/frame/layout/browser_view_layout_delegate_impl.cc
+@@ -328,6 +328,10 @@
+   return browser_view_->IsPersonalTopBarRevealed();
+ }
+ 
++double BrowserViewLayoutDelegateImpl::GetPersonalTopBarShownRatio() const {
++  return browser_view_->GetPersonalTopBarShownRatio();
++}
++
+ bool BrowserViewLayoutDelegateImpl::IsPersonalSidePanelOverlay() const {
+   return browser_view_->IsPersonalSidePanelOverlay();
+ }
+--- a/chrome/browser/ui/views/frame/browser_view.h
++++ b/chrome/browser/ui/views/frame/browser_view.h
+@@ -576,6 +576,7 @@
+   bool IsLocationBarVisible() const override;
+   bool IsPersonalTopBarPinned() const;
+   bool IsPersonalTopBarRevealed() const;
++  double GetPersonalTopBarShownRatio() const;
+   bool IsPersonalSidePanelOverlay() const;
+   void TogglePersonalTopBarPinned();
+   void RevealPersonalTopBarForFocus();
+@@ -1414,16 +1415,21 @@
+ 
+   base::CallbackListSubscription zoom_changed_subscription_;
+ 
++  class PersonalTopBarAnimator;
++  friend class PersonalTopBarAnimator;
+   class PersonalTopBarEventObserver;
+   friend class PersonalTopBarEventObserver;
+   void UpdatePersonalTopBarPrefs();
+   void HandlePersonalTopBarPointerEvent(const gfx::Point& root_location,
+                                         bool exited_widget);
+   void OnPersonalTopBarHideTimer();
++  void OnPersonalTopBarAnimationProgressed();
+   bool HasOpenPopupOrBubbleForTopBar() const;
++  void UpdatePersonalTopBarAccessibility();
+   void UpdatePersonalTopBarState();
+   void UpdatePersonalTopBarLayerOrder();
+ 
++  std::unique_ptr<PersonalTopBarAnimator> personal_top_bar_animator_;
+   std::unique_ptr<PersonalTopBarEventObserver> personal_top_bar_event_observer_;
+   std::unique_ptr<views::EventMonitor> personal_top_bar_event_monitor_;
+   base::OneShotTimer personal_top_bar_hide_timer_;
+--- a/chrome/browser/ui/views/frame/browser_view.cc
++++ b/chrome/browser/ui/views/frame/browser_view.cc
+@@ -349,7 +349,11 @@
+ #include "ui/display/screen.h"
+ #include "ui/display/types/display_constants.h"
+ #include "ui/events/event_utils.h"
++#include "ui/gfx/animation/animation.h"
++#include "ui/gfx/animation/animation_delegate.h"
+ #include "ui/gfx/animation/animation_runner.h"
++#include "ui/gfx/animation/slide_animation.h"
++#include "ui/gfx/animation/tween.h"
+ #include "ui/gfx/canvas.h"
+ #include "ui/gfx/color_utils.h"
+ #include "ui/gfx/geometry/outsets.h"
+@@ -907,6 +911,48 @@
+ };
+ #endif
+ 
++class BrowserView::PersonalTopBarAnimator : public gfx::AnimationDelegate {
++ public:
++  PersonalTopBarAnimator(BrowserView* browser_view, bool initial_revealed)
++      : browser_view_(browser_view) {
++    animation_.SetSlideDuration(base::Milliseconds(500));
++    animation_.SetTweenType(gfx::Tween::LINEAR);
++    animation_.Reset(initial_revealed ? 1.0 : 0.0);
++  }
++  ~PersonalTopBarAnimator() override = default;
++
++  void SetRevealed(bool revealed, bool animate) {
++    if (!animate || !gfx::Animation::ShouldRenderRichAnimation()) {
++      animation_.Reset(revealed ? 1.0 : 0.0);
++      return;
++    }
++    if (revealed) {
++      animation_.Show();
++    } else {
++      animation_.Hide();
++    }
++  }
++
++  double GetShownRatio() const {
++    return std::clamp(
++        gfx::Tween::CalculateValue(gfx::Tween::ACCEL_45_DECEL_88,
++                                   animation_.GetCurrentValue()),
++        0.0, 1.0);
++  }
++
++  void AnimationProgressed(const gfx::Animation* animation) override {
++    browser_view_->OnPersonalTopBarAnimationProgressed();
++  }
++
++  void AnimationEnded(const gfx::Animation* animation) override {
++    browser_view_->OnPersonalTopBarAnimationProgressed();
++  }
++
++ private:
++  const raw_ptr<BrowserView> browser_view_;
++  gfx::SlideAnimation animation_{this};
++};
++
+ class BrowserView::PersonalTopBarEventObserver : public ui::EventObserver {
+  public:
+   explicit PersonalTopBarEventObserver(BrowserView* browser_view)
+@@ -1194,6 +1240,9 @@
+   auto* const animation_controller = BrowserAnimationController::From(browser_);
+   CHECK(animation_controller);
+   animation_controller->set_browser_view(this);
++
++  personal_top_bar_animator_ = std::make_unique<PersonalTopBarAnimator>(
++      this, personal_top_bar_revealed_);
+ }
+ 
+ BrowserView::~BrowserView() {
+@@ -1216,6 +1265,8 @@
+   // Stop the animation timer explicitly here to avoid running it in a nested
+   // message loop, which may run by Browser destructor.
+   loading_animation_timer_.Stop();
++  personal_top_bar_hide_timer_.Stop();
++  personal_top_bar_animator_.reset();
+ 
+   // Reset autofill bubble handler to make sure it does not out-live toolbar,
+   // since it is responsible for showing autofill related bubbles from toolbar's
+@@ -1458,7 +1509,8 @@
+   }
+ 
+   if (!ShouldDrawVerticalTabStrip() && !IsPersonalTopBarPinned() &&
+-      !IsPersonalTopBarRevealed()) {
++      !IsPersonalTopBarRevealed() &&
++      GetPersonalTopBarShownRatio() <= 0.0) {
+     return false;
+   }
+ 
+@@ -6380,6 +6432,14 @@
+   return IsPersonalTopBarPinned() || personal_top_bar_revealed_;
+ }
+ 
++double BrowserView::GetPersonalTopBarShownRatio() const {
++  if (IsPersonalTopBarPinned() || ShouldDrawVerticalTabStrip() ||
++      IsFullscreen() || !personal_top_bar_animator_) {
++    return 1.0;
++  }
++  return personal_top_bar_animator_->GetShownRatio();
++}
++
+ bool BrowserView::IsPersonalSidePanelOverlay() const {
+   if (!GetIsNormalType() || !browser_->GetProfile() ||
+       !browser_->GetProfile()->GetPrefs()) {
+@@ -6431,8 +6491,11 @@
+   views::View::ConvertPointFromWidget(this, &pt);
+ 
+   const int revealed_bottom = std::max(
+-      top_container_ ? top_container_->bounds().bottom() : 0,
+-      horizontal_tab_strip_region_view_
++      top_container_ && top_container_->GetVisible()
++          ? top_container_->bounds().bottom()
++          : 0,
++      horizontal_tab_strip_region_view_ &&
++              horizontal_tab_strip_region_view_->GetVisible()
+           ? horizontal_tab_strip_region_view_->bounds().bottom()
+           : 0);
+ 
+@@ -6448,7 +6511,7 @@
+ 
+   const bool inside_hot_zone =
+       personal_top_bar_revealed_
+-          ? (pt.y() >= -8 && pt.y() <= revealed_bottom + 14)
++          ? (pt.y() >= -8 && pt.y() <= std::max(revealed_bottom + 14, 24))
+           : (pt.y() >= -4 && pt.y() <= 16);
+ 
+   if (inside_hot_zone) {
+@@ -6469,6 +6532,31 @@
+ void BrowserView::OnPersonalTopBarHideTimer() {
+   personal_top_bar_mouse_hot_ = false;
+   UpdatePersonalTopBarState();
++}
++
++void BrowserView::OnPersonalTopBarAnimationProgressed() {
++  if (suppress_layout_for_teardown_) {
++    return;
++  }
++  UpdatePersonalTopBarAccessibility();
++  if (GetFrameView()) {
++    GetFrameView()->InvalidateLayout();
++  }
++  InvalidateLayout();
++}
++
++void BrowserView::UpdatePersonalTopBarAccessibility() {
++  const bool bar_visible =
++      IsPersonalTopBarPinned() || ShouldDrawVerticalTabStrip() ||
++      IsFullscreen() || IsPersonalTopBarRevealed() ||
++      GetPersonalTopBarShownRatio() > 0.0;
++  if (top_container_) {
++    top_container_->GetViewAccessibility().SetIsInvisible(!bar_visible);
++  }
++  if (horizontal_tab_strip_region_view_) {
++    horizontal_tab_strip_region_view_->GetViewAccessibility().SetIsInvisible(
++        !bar_visible);
++  }
+ }
+ 
+ bool BrowserView::HasOpenPopupOrBubbleForTopBar() const {
+@@ -6504,12 +6592,23 @@
+   personal_top_bar_focus_hot_ =
+       focus_in_top_ui || personal_top_bar_focus_pending_;
+ 
+-  const bool next_revealed = IsPersonalTopBarPinned() ||
++  const bool fixed_visible = IsPersonalTopBarPinned() ||
++                             ShouldDrawVerticalTabStrip() ||
++                             IsFullscreen();
++  const bool next_revealed = fixed_visible ||
+                              personal_top_bar_mouse_hot_ ||
+                              personal_top_bar_focus_hot_ ||
+                              HasOpenPopupOrBubbleForTopBar();
++  if (fixed_visible && personal_top_bar_animator_) {
++    personal_top_bar_animator_->SetRevealed(true, /*animate=*/false);
++  }
+   if (next_revealed != personal_top_bar_revealed_) {
+     personal_top_bar_revealed_ = next_revealed;
++    if (personal_top_bar_animator_) {
++      personal_top_bar_animator_->SetRevealed(
++          personal_top_bar_revealed_, /*animate=*/!fixed_visible);
++    }
++    UpdatePersonalTopBarAccessibility();
+     UpdatePersonalTopBarLayerOrder();
+     if (GetFrameView()) {
+       GetFrameView()->InvalidateLayout();
+@@ -6530,27 +6629,21 @@
+       horizontal_tab_strip_region_view_->parent() == this;
+ 
+   if (auto_hide) {
+-    if (IsPersonalSidePanelOverlay() && side_panel_ &&
+-        side_panel_->parent() == this && multi_contents_view_ &&
+-        multi_contents_view_->parent() == this) {
+-      size_t content_idx = GetIndexOf(multi_contents_view_).value_or(0);
+-      if (GetIndexOf(side_panel_).value_or(0) < content_idx) {
+-        ReorderChildView(side_panel_, content_idx);
+-      }
+-    }
+     if (!top_container_->layer()) {
+       top_container_->SetPaintToLayer();
+       top_container_->layer()->SetFillsBoundsOpaquely(false);
+     }
+ #if BUILDFLAG(IS_WIN)
+-    const auto key = GetWidget()->GetColorProviderKey();
+-    const bool glass =
+-        ThemeServiceFactory::GetForProfile(GetProfile())->AllowsPersonalGlass(
+-            key.custom_theme) &&
+-        !key.user_color &&
+-        key.contrast_mode == ui::ColorProviderKey::ContrastMode::kNormal &&
+-        key.forced_colors == ui::ColorProviderKey::ForcedColors::kNone;
+-    top_container_->layer()->SetBackgroundBlur(glass ? 12.0f : 0.0f);
++    if (GetWidget()) {
++      const auto key = GetWidget()->GetColorProviderKey();
++      const bool glass =
++          ThemeServiceFactory::GetForProfile(GetProfile())->AllowsPersonalGlass(
++              key.custom_theme) &&
++          !key.user_color &&
++          key.contrast_mode == ui::ColorProviderKey::ContrastMode::kNormal &&
++          key.forced_colors == ui::ColorProviderKey::ForcedColors::kNone;
++      top_container_->layer()->SetBackgroundBlur(glass ? 12.0f : 0.0f);
++    }
+ #endif
+     if (!horizontal_tab_strip_region_view_->layer()) {
+       horizontal_tab_strip_region_view_->SetPaintToLayer();
+@@ -6560,8 +6653,14 @@
+       horizontal_tab_strip_region_view_->SetBackground(
+           views::CreateSolidBackground(ui::kColorFrameActive));
+     }
+-    ReorderChildView(top_container_, children().size() - 1);
+-    ReorderChildView(horizontal_tab_strip_region_view_, children().size() - 1);
++    if (horizontal_tab_strip_region_insertion_index_.has_value()) {
++      ReorderChildView(top_container_,
++                       std::min(*horizontal_tab_strip_region_insertion_index_,
++                                children().size() - 1));
++      ReorderChildView(horizontal_tab_strip_region_view_,
++                       std::min(*horizontal_tab_strip_region_insertion_index_,
++                                children().size() - 1));
++    }
+   } else {
+     horizontal_tab_strip_region_view_->SetBackground(nullptr);
+     if (horizontal_tab_strip_region_view_->layer() &&
+@@ -6576,13 +6675,23 @@
+         top_container_->parent() == this) {
+       ReorderChildView(top_container_, *top_container_insertion_index_);
+     }
+-    if (IsPersonalSidePanelOverlay() && side_panel_ &&
+-        side_panel_->parent() == this && multi_contents_view_ &&
+-        multi_contents_view_->parent() == this) {
+-      size_t content_idx = GetIndexOf(multi_contents_view_).value_or(0);
+-      if (GetIndexOf(side_panel_).value_or(0) < content_idx) {
+-        ReorderChildView(side_panel_, content_idx);
+-      }
++    if (horizontal_tab_strip_region_insertion_index_.has_value() &&
++        horizontal_tab_strip_region_view_->parent() == this) {
++      ReorderChildView(horizontal_tab_strip_region_view_,
++                       *horizontal_tab_strip_region_insertion_index_);
++    }
++  }
++
++  if (IsPersonalSidePanelOverlay() && side_panel_ &&
++      side_panel_->parent() == this && multi_contents_view_ &&
++      multi_contents_view_->parent() == this) {
++    const size_t min_idx = std::max({
++        GetIndexOf(multi_contents_view_).value_or(0),
++        GetIndexOf(top_container_).value_or(0),
++        GetIndexOf(horizontal_tab_strip_region_view_).value_or(0),
++    });
++    if (GetIndexOf(side_panel_).value_or(0) < min_idx) {
++      ReorderChildView(side_panel_, min_idx);
+     }
+   }
+ }
+--- a/chrome/browser/ui/views/frame/browser_frame_view_win.cc
++++ b/chrome/browser/ui/views/frame/browser_frame_view_win.cc
+@@ -170,7 +170,7 @@
+   if (!GetBrowserView()->IsPersonalTopBarPinned() &&
+       !GetBrowserView()->ShouldDrawVerticalTabStrip() &&
+       GetBrowserView()->ShouldDrawTabStrip()) {
+-    // The horizontal strip overlays the client, even when it is revealed.
++    // BrowserViewTabbedLayoutImpl animates the top bar and page top directly.
+     return 0;
+   }
+   if (GetBrowserView()->GetTabStripVisible()) {
+@@ -310,6 +310,7 @@
+       browser_widget()->widget_delegate()->CanResize());
+ 
+   if (!GetBrowserView()->IsPersonalTopBarRevealed() &&
++      GetBrowserView()->GetPersonalTopBarShownRatio() <= 0.0 &&
+       !GetBrowserView()->ShouldDrawVerticalTabStrip() &&
+       GetBrowserView()->ShouldDrawTabStrip()) {
+     // Only the native resize handle survives when the caption is hidden.
+@@ -765,7 +766,8 @@
+                                 GetBrowserView()->ShouldDrawTabStrip();
+   caption_button_container_->SetVisible(
+       !hide_window_buttons &&
+-      (!personal_overlay || GetBrowserView()->IsPersonalTopBarRevealed()) &&
++      (!personal_overlay || GetBrowserView()->IsPersonalTopBarRevealed() ||
++       GetBrowserView()->GetPersonalTopBarShownRatio() > 0.0) &&
+       (!browser_widget()->IsFullscreen() ||
+        GetBrowserView()->IsWindowControlsOverlayEnabled()));
+ 
+--- a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
++++ b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
+@@ -554,7 +554,9 @@
+             ? 0
+             : GetLayoutConstant(LayoutConstant::kSidePanelInset);
+ 
+-    if (delegate().IsPersonalSidePanelOverlay()) {
++    if (delegate().IsPersonalSidePanelOverlay() ||
++        (layout_data_->tab_strip_type == TabStripType::kHorizontal &&
++         !delegate().IsPersonalTopBarPinned())) {
+       layout.force_top_container_to_top = true;
+     }
+ 
+@@ -898,10 +900,16 @@
+   const bool auto_hide_top_bar =
+       layout_data_->tab_strip_type == TabStripType::kHorizontal &&
+       !delegate().IsPersonalTopBarPinned();
++  const double top_bar_shown_ratio =
++      auto_hide_top_bar ? delegate().GetPersonalTopBarShownRatio() : 1.0;
++  const bool show_auto_hide_top_bar =
++      !auto_hide_top_bar || delegate().IsPersonalTopBarRevealed() ||
++      top_bar_shown_ratio > 0.0;
+   BrowserLayoutParams top_overlay_params = params;
+   bool overlay_needs_exclusion = needs_exclusion;
+ 
+   // Lay out horizontal tab strip region if present.
++  ProposedLayout* horizontal_tab_strip_layout = nullptr;
+   if (IsParentedTo(views().horizontal_tab_strip_region_view,
+                    views().browser_view)) {
+     gfx::Rect tabstrip_bounds;
+@@ -921,9 +929,10 @@
+     }
+     const bool show_tabstrip =
+         layout_data_->tab_strip_type == TabStripType::kHorizontal &&
+-        (!auto_hide_top_bar || delegate().IsPersonalTopBarRevealed());
+-    layout.AddChild(views().horizontal_tab_strip_region_view, tabstrip_bounds,
+-                    show_tabstrip);
++        show_auto_hide_top_bar;
++    horizontal_tab_strip_layout = &layout.AddChild(
++        views().horizontal_tab_strip_region_view, tabstrip_bounds,
++        show_tabstrip);
+   }
+ 
+   // This will be the area next to the vertical tab strip (if present) that will
+@@ -1087,8 +1096,7 @@
+       IsParentedTo(views().top_container, views().browser_view)) {
+     auto& top_container_layout =
+         layout.AddChild(views().top_container, gfx::Rect(),
+-                        !auto_hide_top_bar ||
+-                            delegate().IsPersonalTopBarRevealed());
++                        show_auto_hide_top_bar);
+ 
+     const BrowserLayoutParams& target_params =
+         auto_hide_top_bar ? top_overlay_params : params;
+@@ -1103,7 +1111,24 @@
+         top_container_layout, top_container_params, target_exclusion);
+     top_container_layout.bounds = GetTopContainerBoundsInParent(
+         top_container_local_bounds, target_params);
+-    if (!auto_hide_top_bar) {
++    if (auto_hide_top_bar) {
++      const int original_top = params.visual_client_area.y();
++      const int combined_bottom = std::max(
++          horizontal_tab_strip_layout
++              ? horizontal_tab_strip_layout->bounds.bottom()
++              : original_top,
++          top_container_layout.bounds.bottom());
++      const int combined_height = std::max(0, combined_bottom - original_top);
++      const int revealed_height =
++          base::ClampRound(top_bar_shown_ratio * combined_height);
++      const int slide_offset = revealed_height - combined_height;
++      top_container_layout.bounds.Offset(0, slide_offset);
++      if (horizontal_tab_strip_layout) {
++        horizontal_tab_strip_layout->bounds.Offset(0, slide_offset);
++      }
++      params.SetTop(original_top + revealed_height);
++      needs_exclusion = false;
++    } else {
+       params.SetTop(top_container_layout.bounds.bottom());
+     }
+ 
+@@ -1163,24 +1188,31 @@
+     }
+ 
+     // Not all of the width may be visible on the screen.
++    const bool overlay_side_panel = delegate().IsPersonalSidePanelOverlay();
++    constexpr int kOverlayMargin = 12;
++    const int margin = overlay_side_panel ? kOverlayMargin : 0;
+     const int target_width = horizontal_layout.side_panel_width;
+     const int visible_width =
+-        base::ClampFloor(target_width * side_panel_reveal_amount);
++        base::ClampFloor((target_width + margin) * side_panel_reveal_amount);
+ 
+     // Add `container_inset_padding` to the top of the side panel to separate it
+     // from the horizontal tab strip. SidePanel draws the top on top of the top
+     // content separator and some units of the toolbar by default, which is not
+     // needed for the side panel.
+-    const int top = params.visual_client_area.y() +
+-                    (!delegate().IsPersonalSidePanelOverlay() &&
+-                             layout_data_->separator_info.side_panel_top_padding
+-                         ? horizontal_layout.side_panel_padding
+-                         : 0);
++    const int top =
++        params.visual_client_area.y() +
++        (overlay_side_panel
++             ? kOverlayMargin
++             : (layout_data_->separator_info.side_panel_top_padding
++                    ? horizontal_layout.side_panel_padding
++                    : 0));
++    const int bottom =
++        std::max(top, params.visual_client_area.bottom() - margin);
+     gfx::Rect side_panel_bounds(
+         side_panel_leading
+             ? params.visual_client_area.x() - (target_width - visible_width)
+             : params.visual_client_area.right() - visible_width,
+-        top, target_width, params.visual_client_area.bottom() - top);
++        top, target_width, bottom - top);
+     layout.AddChild(views().side_panel, side_panel_bounds);
+ 
+     // Lay out the animating contents.
+@@ -1239,8 +1271,7 @@
+       IsParentedTo(views().top_container, views().browser_view)) {
+     auto& top_container_layout =
+         layout.AddChild(views().top_container, gfx::Rect(),
+-                        !auto_hide_top_bar ||
+-                            delegate().IsPersonalTopBarRevealed());
++                        show_auto_hide_top_bar);
+     const BrowserLayoutParams& target_params =
+         auto_hide_top_bar ? top_overlay_params : params;
+     const bool target_exclusion =
+@@ -1960,7 +1991,8 @@
+ 
+   const bool floating_top_container =
+       !delegate().IsPersonalTopBarPinned() &&
+-      delegate().IsPersonalTopBarRevealed() &&
++      (delegate().IsPersonalTopBarRevealed() ||
++       delegate().GetPersonalTopBarShownRatio() > 0.0) &&
+       layout_data_->tab_strip_type == TabStripType::kHorizontal &&
+       !is_fullscreen(layout_data_->window_state);
+   top_container_background->SetVisible(floating_top_container);
+@@ -2021,6 +2053,32 @@
+     } else {
+       anim_content->ClipBounds(gfx::Rect());
+     }
++  }
++
++  const auto clip_to_browser_top = [](views::View* view) {
++    if (!view || !view->layer()) {
++      return;
++    }
++    if (view->GetVisible() && view->y() < 0) {
++      const int clipped_height = std::max(0, view->height() + view->y());
++      if (clipped_height <= 0) {
++        view->layer()->SetOpacity(0.0f);
++        view->layer()->SetClipRect(gfx::Rect());
++      } else {
++        view->layer()->SetOpacity(1.0f);
++        view->layer()->SetClipRect(
++            gfx::Rect(0, -view->y(), view->width(), clipped_height));
++      }
++    } else {
++      view->layer()->SetOpacity(1.0f);
++      view->layer()->SetClipRect(gfx::Rect());
++    }
++  };
++  if (!delegate().IsPersonalTopBarPinned() &&
++      layout_data_->tab_strip_type == TabStripType::kHorizontal &&
++      !is_fullscreen(layout_data_->window_state)) {
++    clip_to_browser_top(views().top_container);
++    clip_to_browser_top(views().horizontal_tab_strip_region_view);
+   }
+ 
+   // Clip the side panel so it doesn't run off the edge of the browser or into
+--- a/chrome/browser/ui/views/side_panel/side_panel.h
++++ b/chrome/browser/ui/views/side_panel/side_panel.h
+@@ -136,10 +136,13 @@
+ 
+   bool ShouldShowAnimation() const;
+   void AnnounceResize();
++  gfx::Insets GetPanelBorderInsets() const;
++  void UpdatePanelBorder();
+   void UpdatePersonalOverlayVisuals();
+ 
+   // views::View:
+   void OnBoundsChanged(const gfx::Rect& previous_bounds) override;
++  void OnThemeChanged() override;
+ 
+   void OnAnimationProgressed(const BrowserAnimationController* controller,
+                              BrowserAnimationUpdate status);
+--- a/chrome/browser/ui/views/side_panel/side_panel.cc
++++ b/chrome/browser/ui/views/side_panel/side_panel.cc
+@@ -45,6 +45,7 @@
+ #include "ui/color/color_provider.h"
+ #include "ui/compositor/layer.h"
+ #include "ui/gfx/color_palette.h"
++#include "ui/gfx/color_utils.h"
+ #include "ui/gfx/geometry/dip_util.h"
+ #include "ui/gfx/geometry/insets_conversions.h"
+ #include "ui/gfx/geometry/rect.h"
+@@ -80,17 +81,9 @@
+ // This is how many units of the toolbar are essentially expected to be
+ // background.
+ constexpr int kOverlapFromToolbar = 4;
+-
+-// We want the border to visually look like GetBorderThickness() units on all
+-// sides except the top. On the top side, background is drawn on top of the
+-// top-content separator and some units of background inside the toolbar (or
+-// bookmarks bar) itself. Subtract both of those to not get visually-excessive
+-// padding.
+-gfx::Insets GetBorderInsets() {
+-  int border_thickness = GetBorderThickness();
+-  return gfx::Insets::TLBR(-kOverlapFromToolbar, border_thickness,
+-                           border_thickness, border_thickness);
+-}
++constexpr int kOverlayCardRadius = 18;
++constexpr int kOverlaySideBottomPadding = 12;
++constexpr int kOverlayHeaderTopPadding = 8;
+ 
+ SidePanel::HorizontalAlignment GetHorizontalAlignment(
+     PrefService* pref_service,
+@@ -376,7 +369,7 @@
+     SetPanelWidth(width_from_pref.value());
+   } else {
+     SetPanelWidth(side_panel_ui->GetCurrentEntryDefaultContentWidth() +
+-                  GetBorderInsets().width());
++                  GetPanelBorderInsets().width());
+   }
+ }
+ 
+@@ -386,9 +379,9 @@
+ 
+ gfx::Size SidePanel::GetMinimumSize() const {
+   const int min_height = 0;
+-  return gfx::Size(
+-      SidePanelEntry::kSidePanelDefaultContentWidth + GetBorderInsets().width(),
+-      min_height);
++  return gfx::Size(SidePanelEntry::kSidePanelDefaultContentWidth +
++                       GetPanelBorderInsets().width(),
++                   min_height);
+ }
+ 
+ bool SidePanel::IsClosing() {
+@@ -419,36 +412,40 @@
+   header_view_ = view.get();
+   AddChildView(std::move(view));
+   header_view_->InsertAfterInFocusList(resize_area_);
+-  header_view_->DeprecatedLayoutImmediately();
+-  // Update the border so that the insets include space for the header to be
+-  // placed on top of the border area.
+-  int top_inset = header_view_->height() - GetBorderInsets().top();
+-  SetBorder(views::CreateEmptyBorder(GetBorderInsets() +
+-                                     gfx::Insets::TLBR(top_inset, 0, 0, 0)));
++  UpdatePanelBorder();
+ }
+ 
+ void SidePanel::RemoveHeaderView() {
+-  SetBorder(views::CreateEmptyBorder(GetBorderInsets().set_top(0)));
+   if (header_view_) {
+     auto header_view = RemoveChildViewT(header_view_);
+     header_view_ = nullptr;
+   }
++  UpdatePanelBorder();
+ }
+ 
+ gfx::Size SidePanel::GetContentSizeUpperBound() const {
+   const int side_panel_width = width() > 0 ? width() : GetMinimumSize().width();
+   const int side_panel_height =
+       height() > 0 ? height() : browser_view_->height();
+-
+-  return gfx::Size(std::max(0, side_panel_width - GetBorderInsets().width()),
+-                   std::max(0, side_panel_height - GetBorderInsets().height()));
++  const gfx::Insets border_insets = GetPanelBorderInsets();
++
++  return gfx::Size(std::max(0, side_panel_width - border_insets.width()),
++                   std::max(0, side_panel_height - border_insets.height()));
+ }
+ 
+ void SidePanel::OnBoundsChanged(const gfx::Rect& previous_bounds) {
++  if (header_view_ && previous_bounds.width() != width()) {
++    header_view_->DeprecatedLayoutImmediately();
++  }
+   if (previous_bounds.width() != width() && keyboard_resized_) {
+     keyboard_resized_ = false;
+     AnnounceResize();
+   }
++}
++
++void SidePanel::OnThemeChanged() {
++  AccessiblePaneView::OnThemeChanged();
++  UpdatePersonalOverlayVisuals();
+ }
+ 
+ double SidePanel::GetAnimationValue() const {
+@@ -546,7 +543,7 @@
+       return;
+     }
+ 
+-    int side_panel_contents_width = width() - GetBorderInsets().width();
++    int side_panel_contents_width = width() - GetPanelBorderInsets().width();
+     int browser_window_width = browser_view_->width();
+     SidePanelMetrics::RecordSidePanelResizeMetrics(
+         id.value(), side_panel_contents_width, browser_window_width);
+@@ -709,6 +706,47 @@
+   InvalidateLayout();
+ }
+ 
++gfx::Insets SidePanel::GetPanelBorderInsets() const {
++  if (browser_view_ && browser_view_->IsPersonalSidePanelOverlay()) {
++    return gfx::Insets::TLBR(kOverlayHeaderTopPadding,
++                             kOverlaySideBottomPadding,
++                             kOverlaySideBottomPadding,
++                             kOverlaySideBottomPadding);
++  }
++  const int border_thickness = GetBorderThickness();
++  return gfx::Insets::TLBR(-kOverlapFromToolbar, border_thickness,
++                           border_thickness, border_thickness);
++}
++
++void SidePanel::UpdatePanelBorder() {
++  const bool is_overlay =
++      browser_view_ && browser_view_->IsPersonalSidePanelOverlay();
++  const gfx::Insets base_insets = GetPanelBorderInsets();
++  int top_inset = is_overlay ? kOverlaySideBottomPadding : 0;
++  if (header_view_) {
++    header_view_->DeprecatedLayoutImmediately();
++    const int header_height = header_view_->GetPreferredSize().height();
++    top_inset = is_overlay ? (header_height + kOverlayHeaderTopPadding)
++                           : header_height;
++  }
++  const gfx::Insets full_insets = gfx::Insets::TLBR(
++      top_inset, base_insets.left(), base_insets.bottom(),
++      base_insets.right());
++  if (is_overlay) {
++    const ui::ColorProvider* cp = GetColorProvider();
++    const SkColor bg = cp ? cp->GetColor(kColorSidePanelBackground)
++                          : SkColorSetRGB(245, 245, 247);
++    const SkColor rim_color =
++        SkColorSetA(SK_ColorWHITE, color_utils::IsDark(bg) ? 46 : 140);
++    SetBorder(views::CreatePaddedBorder(
++        views::CreateRoundedRectBorder(
++            1, static_cast<float>(kOverlayCardRadius), rim_color),
++        full_insets - gfx::Insets(1)));
++  } else {
++    SetBorder(views::CreateEmptyBorder(full_insets));
++  }
++}
++
+ void SidePanel::UpdatePersonalOverlayVisuals() {
+   if (!browser_view_) {
+     return;
+@@ -718,13 +756,22 @@
+       SetPaintToLayer();
+       layer()->SetFillsBoundsOpaquely(false);
+     }
+-    SetBackground(views::CreateSolidBackground(kColorSidePanelBackground));
++    layer()->SetRoundedCornerRadius(
++        gfx::RoundedCornersF(static_cast<float>(kOverlayCardRadius)));
++    layer()->SetIsFastRoundedCorner(true);
++    layer()->SetBackgroundBlur(22.0f);
++    const ui::ColorProvider* cp = GetColorProvider();
++    const SkColor bg = cp ? cp->GetColor(kColorSidePanelBackground)
++                          : SkColorSetRGB(245, 245, 247);
++    SetBackground(views::CreateRoundedRectBackground(
++        SkColorSetA(bg, 232), static_cast<float>(kOverlayCardRadius)));
+   } else {
+     SetBackground(nullptr);
+     if (layer()) {
+       DestroyLayer();
+     }
+   }
++  UpdatePanelBorder();
+ }
+ 
+ BEGIN_METADATA(SidePanel)
+--- a/chrome/browser/ui/views/side_panel/side_panel_header.cc
++++ b/chrome/browser/ui/views/side_panel/side_panel_header.cc
+@@ -106,9 +106,10 @@
+   // The side panel header should draw on top of its parent's border.
+   gfx::Rect contents_bounds = parent()->GetContentsBounds();
+ 
++  const int header_height = GetPreferredSize().height();
+   gfx::Rect header_bounds = gfx::Rect(
+-      contents_bounds.x(), contents_bounds.y() - GetPreferredSize().height(),
+-      contents_bounds.width(), GetPreferredSize().height());
++      contents_bounds.x(), std::max(0, contents_bounds.y() - header_height),
++      contents_bounds.width(), header_height);
+ 
+   SetBoundsRect(header_bounds);
+   LayoutSuperclass<views::View>(this);
+--- a/chrome/browser/ui/views/side_panel/side_panel_header_controller.cc
++++ b/chrome/browser/ui/views/side_panel/side_panel_header_controller.cc
+@@ -25,6 +25,7 @@
+ #include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
+ #include "chrome/browser/ui/side_panel/side_panel_entry_key.h"
+ #include "chrome/browser/ui/side_panel/side_panel_metrics.h"
++#include "chrome/browser/ui/side_panel/side_panel_registry.h"
+ #include "chrome/browser/ui/side_panel/side_panel_ui.h"
+ #include "chrome/browser/ui/side_panel/side_panel_util.h"
+ #include "chrome/browser/ui/user_education/browser_user_education_interface.h"
+@@ -253,8 +254,8 @@
+ SidePanelHeaderController::CreatePersonalSwitcherRow() {
+   auto row = std::make_unique<views::View>();
+   auto* layout = row->SetLayoutManager(std::make_unique<views::BoxLayout>(
+-      views::BoxLayout::Orientation::kHorizontal, gfx::Insets::TLBR(0, 8, 6, 8),
+-      4));
++      views::BoxLayout::Orientation::kHorizontal,
++      gfx::Insets::TLBR(4, 14, 10, 14), 6));
+ 
+   struct TabSpec {
+     SidePanelEntryId id;
+@@ -267,11 +268,26 @@
+       {SidePanelEntryId::kSavedGroups, u"Группы"},
+   }};
+ 
++  const bool is_regular =
++      browser_->GetProfile() && browser_->GetProfile()->IsRegularProfile();
++  SidePanelRegistry* registry =
++      SidePanelRegistry::From(&browser_.get());
+   const SidePanelEntryId active_id =
+       side_panel_entry_ ? side_panel_entry_->key().id()
+                         : SidePanelEntryId::kBookmarks;
+ 
+   for (const auto& tab : kTabs) {
++    if (!is_regular && tab.id == SidePanelEntryId::kHistory) {
++      continue;
++    }
++    SidePanelEntryId target_id = tab.id;
++    if (target_id == SidePanelEntryId::kHistory && registry &&
++        !registry->GetEntryForKey(
++            SidePanelEntry::Key(SidePanelEntryId::kHistory)) &&
++        registry->GetEntryForKey(
++            SidePanelEntry::Key(SidePanelEntryId::kHistoryClusters))) {
++      target_id = SidePanelEntryId::kHistoryClusters;
++    }
+     auto btn = std::make_unique<views::MdTextButton>(
+         base::BindRepeating(
+             [](BrowserWindowInterface* browser, SidePanelEntryId id) {
+@@ -280,16 +296,16 @@
+                                     /*suppress_animations=*/true);
+               }
+             },
+-            &browser_.get(), tab.id),
++            &browser_.get(), target_id),
+         tab.label);
+     const bool is_active =
+-        (tab.id == active_id) ||
++        (target_id == active_id) ||
+         (tab.id == SidePanelEntryId::kHistory &&
+          active_id == SidePanelEntryId::kHistoryClusters);
+     btn->SetStyle(is_active ? ui::ButtonStyle::kTonal
+                             : ui::ButtonStyle::kText);
+-    btn->SetCustomPadding(gfx::Insets::VH(4, 6));
+-    btn->SetCornerRadius(6);
++    btn->SetCustomPadding(gfx::Insets::VH(6, 8));
++    btn->SetCornerRadius(10);
+     btn->SetFocusBehavior(views::View::FocusBehavior::ALWAYS);
+     auto* added = row->AddChildView(std::move(btn));
+     layout->SetFlexForView(added, 1);

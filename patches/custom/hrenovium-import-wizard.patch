@@ -1,0 +1,135 @@
+--- a/chrome/browser/resources/component_extension_resources.grd
++++ b/chrome/browser/resources/component_extension_resources.grd
+@@ -31,6 +31,8 @@
+         <include name="IDR_HRENOVIUM_SITES_OPTIONS_JS" file="hrenovium_sites/options.js" type="BINDATA" />
+         <include name="IDR_HRENOVIUM_SITES_OPTIONS_HTML" file="hrenovium_sites/options.html" type="BINDATA" />
+         <include name="IDR_HRENOVIUM_SITES_OPTIONS_CSS" file="hrenovium_sites/options.css" type="BINDATA" />
++        <include name="IDR_HRENOVIUM_SITES_IMPORT_JS" file="hrenovium_sites/import.js" type="BINDATA" />
++        <include name="IDR_HRENOVIUM_SITES_IMPORT_HTML" file="hrenovium_sites/import.html" type="BINDATA" />
+         <include name="IDR_HRENOVIUM_SITES_MANIFEST_JSON" file="hrenovium_sites/manifest.json" type="BINDATA" />
+       </if>
+ 
+--- a/chrome/browser/resources/hrenovium_sites/manifest.json
++++ b/chrome/browser/resources/hrenovium_sites/manifest.json
+@@ -5,6 +5,7 @@
+   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvKXH/jipAdpcBnmi2wYQWQWohdRG8973ofXP1OA04kXN7qUshDqkn+FHvsRmBnB2DRrDJ7o1LQdRwqWOSQmtZa7WZrpdUi31pNZPLm9Bqxsw5NL51vyeEFQk5+P26fjMroeFXYFpx7XdrAqOdG4zKgvyz9vI5uYPZRm/iHb7JH7XduGzWdL3t/CXYyt1SMSrN8EIakYcPpqrCcTaJ5NSj3g6/wz3LEXt/prOPqR3KCi0UnGX1H6m5y7rF5sEOfws3TAwVwBUb6gOLaJPFEhObpQ+pl9v3yARVuJNAmNnC1Eka8x5M+TufYUbugbXLtsVmyBEmXRmlA+bo5yo1UnJ5QIDAQAB",
+   "permissions": [
+     "storage",
++    "bookmarks",
+     "declarativeNetRequest"
+   ],
+   "host_permissions": [
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
+@@ -107,6 +107,11 @@
+       <a href="chrome-extension://ndhjhjmpgogamhnpmmbofookpjppfdln/options.html" target="_blank">Настроить блокировку, баннеры cookies и скорость видео</a>
+     </section>
+ 
++    <section class="card">
++      <h2>Перенос данных</h2>
++      <a href="chrome-extension://ndhjhjmpgogamhnpmmbofookpjppfdln/import.html" target="_blank">Перенести закладки и пароли из другого браузера</a>
++    </section>
++
+     <div class="actions-bar">
+       <button id="save-btn" type="button" class="primary">Сохранить изменения</button>
+     </div>
+--- /dev/null
++++ b/chrome/browser/resources/hrenovium_sites/import.html
+@@ -0,0 +1,16 @@
++<!DOCTYPE html>
++<html lang="ru"><meta charset="utf-8"><title>Перенос данных · hrenovium</title>
++<link rel="stylesheet" href="options.css"><main><h1>Перенос данных</h1>
++<section><h2>Профиль источника</h2>
++<label for="source">Из какого браузера переносим данные?</label>
++<select id="source"><option>Яндекс Браузер</option><option>Firefox</option><option>Chrome</option><option>Edge</option></select>
++<p id="instructions"></p></section>
++<section><h2>Закладки с папками</h2>
++<p>Выберите HTML из нужного профиля. Закладки появятся в новой папке на панели закладок.</p>
++<input type="file" id="bookmarks" accept=".html,.htm,text/html"><button id="import" disabled>Перенести закладки</button>
++<p role="status" id="result"></p></section>
++<section id="password-step" hidden><h2>Сохранённые пароли</h2>
++<p>В том же профиле исходного браузера откройте его менеджер паролей и экспортируйте CSV с подтверждением владельца. В hrenovium выберите этот файл в менеджере паролей. Там появится число импортированных записей и список ошибок.</p>
++<a href="chrome://password-manager/settings?import=true" target="_blank">Открыть импорт паролей</a>
++<p>После проверки удалите незашифрованный CSV, если он больше не нужен.</p>
++</section></main><script src="import.js"></script></html>
+--- /dev/null
++++ b/chrome/browser/resources/hrenovium_sites/import.js
+@@ -0,0 +1,78 @@
++const el = id => document.getElementById(id);
++const hints = {
++  'Яндекс Браузер': 'Откройте нужный профиль в Яндекс Браузере. В диспетчере закладок выберите экспорт в HTML.',
++  Firefox: 'Откройте нужный профиль Firefox. В библиотеке закладок выберите «Импорт и резервные копии», затем экспорт закладок в HTML.',
++  Chrome: 'В переключателе профилей Chrome выберите источник. Откройте диспетчер закладок, его меню и экспорт закладок.',
++  Edge: 'В переключателе профилей Edge выберите источник. Откройте «Избранное», затем его меню и экспорт в HTML.',
++};
++function reset() {
++  el('instructions').textContent = hints[el('source').value];
++  el('result').textContent = '';
++  el('password-step').hidden = true;
++  el('import').disabled = !el('bookmarks').files.length;
++}
++el('source').onchange = () => { el('bookmarks').value = ''; reset(); };
++el('bookmarks').onchange = reset;
++reset();
++
++function parseList(dl) {
++  const result = [];
++  for (const dt of dl.children) {
++    if (dt.tagName !== 'DT') continue;
++    const heading = dt.querySelector(':scope > h3');
++    const link = dt.querySelector(':scope > a[href]');
++    if (heading) {
++      const child = dt.querySelector(':scope > dl') ||
++          (dt.nextElementSibling?.tagName === 'DL' && dt.nextElementSibling);
++      result.push({title: heading.textContent.trim(), children: child ? parseList(child) : []});
++    } else if (link) {
++      result.push({title: link.textContent.trim(), url: link.getAttribute('href')});
++    }
++  }
++  return result;
++}
++
++el('import').onclick = async () => {
++  const file = el('bookmarks').files[0];
++  if (!file) return;
++  for (const field of ['source','bookmarks','import']) el(field).disabled = true;
++  let createdRoot;
++  try {
++    // Template contents stay inert, including embedded images and scripts.
++    const template = document.createElement('template');
++    template.innerHTML = await file.text();
++    const dl = template.content.querySelector('dl');
++    if (!dl) throw Error('В файле нет дерева закладок HTML.');
++    const items = parseList(dl);
++    if (!items.length) throw Error('В файле нет папок или закладок.');
++    const [root] = await chrome.bookmarks.getTree();
++    const bar = root.children.find(node => node.folderType === 'bookmarks-bar' && !node.unmodifiable) ||
++        root.children.find(node => node.id === '1');
++    if (!bar) throw Error('Панель закладок недоступна.');
++    createdRoot = await chrome.bookmarks.create({parentId: bar.id, title: 'Из ' + el('source').value});
++    let links = 0, folders = 0;
++    async function populate(parentId, records) {
++      for (const record of records) {
++        const entry = {parentId, title: record.title};
++        if ('url' in record) entry.url = new URL(record.url).href;
++        const saved = await chrome.bookmarks.create(entry);
++        if (record.children) { folders++; await populate(saved.id, record.children); }
++        else links++;
++      }
++    }
++    await populate(createdRoot.id, items);
++    const [stored] = await chrome.bookmarks.getSubTree(createdRoot.id);
++    const count = node => node.url ? 1 : (node.children || []).reduce((sum, child) => sum + count(child), 0);
++    if (count(stored) !== links) throw Error('Количество сохранённых закладок не совпало.');
++    el('result').textContent = 'Перенесено закладок: ' + links + '. Папок: ' + folders + '.';
++    el('password-step').hidden = false;
++    createdRoot = null;
++  } catch (error) {
++    if (createdRoot) await chrome.bookmarks.removeTree(createdRoot.id);
++    el('result').textContent = 'Перенос прерван. ' + error.message;
++    el('import').disabled = false;
++  } finally {
++    el('source').disabled = false;
++    el('bookmarks').disabled = false;
++  }
++};

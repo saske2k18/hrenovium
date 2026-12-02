@@ -1,0 +1,282 @@
+--- a/chrome/browser/resources/component_extension_resources.grd
++++ b/chrome/browser/resources/component_extension_resources.grd
+@@ -24,6 +24,15 @@
+ 
+       <include name="IDR_GLIC_EXTENSION_MANIFEST" file="glic/extension/manifest.json" resource_path="glic_extension/manifest.json" type="BINDATA" />
+       <include name="IDR_GLIC_EXTENSION_BACKGROUND_JS" file="${root_gen_dir}/chrome/browser/resources/glic/extension/tsc/background.js" use_base_dir="false" resource_path="glic_extension/background.js" type="BINDATA" />
++
++      <if expr="is_win">
++        <include name="IDR_HRENOVIUM_SITES_CONTENT_JS" file="hrenovium_sites/content.js" type="BINDATA" />
++        <include name="IDR_HRENOVIUM_SITES_WORKER_JS" file="hrenovium_sites/worker.js" type="BINDATA" />
++        <include name="IDR_HRENOVIUM_SITES_OPTIONS_JS" file="hrenovium_sites/options.js" type="BINDATA" />
++        <include name="IDR_HRENOVIUM_SITES_OPTIONS_HTML" file="hrenovium_sites/options.html" type="BINDATA" />
++        <include name="IDR_HRENOVIUM_SITES_OPTIONS_CSS" file="hrenovium_sites/options.css" type="BINDATA" />
++        <include name="IDR_HRENOVIUM_SITES_MANIFEST_JSON" file="hrenovium_sites/manifest.json" type="BINDATA" />
++      </if>
+ 
+       <!-- Hangout Services extension, included in Google Chrome builds only. -->
+       <if expr="_google_chrome or enable_hangout_services_extension">
+--- a/chrome/browser/extensions/component_loader.cc
++++ b/chrome/browser/extensions/component_loader.cc
+@@ -759,6 +759,13 @@
+        command_line->HasSwitch(
+            ::switches::kDisableComponentExtensionsWithBackgroundPages));
+ 
++#if BUILDFLAG(IS_WIN)
++  if (!skip_session_components && !should_disable_background_extensions) {
++    Add(IDR_HRENOVIUM_SITES_MANIFEST_JSON,
++        base::FilePath(FILE_PATH_LITERAL("hrenovium_sites")));
++  }
++#endif
++
+ #if BUILDFLAG(ENABLE_HANGOUT_SERVICES_EXTENSION)
+   const bool enable_hangout_services_extension_for_testing =
+       command_line->HasSwitch(::switches::kTestType) &&
+--- a/chrome/browser/extensions/component_extensions_allowlist/allowlist.cc
++++ b/chrome/browser/extensions/component_extensions_allowlist/allowlist.cc
+@@ -40,6 +40,9 @@
+ 
+ bool IsComponentExtensionAllowlisted(const std::string& extension_id) {
+   constexpr auto kAllowed = base::MakeFixedFlatSet<std::string_view>({
++#if BUILDFLAG(IS_WIN)
++      "ndhjhjmpgogamhnpmmbofookpjppfdln",
++#endif
+       extension_misc::kAimEligibilityExtensionId,
+       extension_misc::kContextualTasksExtensionId,
+       extension_misc::kGlicExtensionId,
+@@ -99,6 +102,9 @@
+     case IDR_HANGOUT_SERVICES_MANIFEST_V2:
+     case IDR_HANGOUT_SERVICES_MANIFEST_V3:
+ #endif
++#if BUILDFLAG(IS_WIN)
++    case IDR_HRENOVIUM_SITES_MANIFEST_JSON:
++#endif
+     case IDR_AIM_ELIGIBILITY_EXTENSION_MANIFEST_JSON:
+     case IDR_CONTEXTUAL_TASKS_EXTENSION_MANIFEST_JSON:
+     case IDR_GLIC_EXTENSION_MANIFEST:
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
+@@ -102,6 +102,11 @@
+       </div>
+     </section>
+ 
++    <section class="card">
++      <h2>Приватность и видео</h2>
++      <a href="chrome-extension://ndhjhjmpgogamhnpmmbofookpjppfdln/options.html" target="_blank">Настроить блокировку, баннеры cookies и скорость видео</a>
++    </section>
++
+     <div class="actions-bar">
+       <button id="save-btn" type="button" class="primary">Сохранить изменения</button>
+     </div>
+--- /dev/null
++++ b/chrome/browser/resources/hrenovium_sites/content.js
+@@ -0,0 +1,83 @@
++(() => {
++  const defaults = { slower: 'KeyS', faster: 'KeyD', rejectConsent: true, exceptSites: [] };
++  let config;
++  let observer;
++  let scheduled = false;
++  let badge;
++  let expiry;
++  const rejected = new WeakSet();
++  const selectors = [
++    '#onetrust-banner-sdk #onetrust-reject-all-handler',
++    '#CybotCookiebotDialog #CybotCookiebotDialogBodyButtonDecline',
++    '#didomi-host #didomi-notice-disagree-button',
++  ];
++
++  function rejectRecognizedBanner() {
++    scheduled = false;
++    if (!observer) return;
++    for (const selector of selectors) {
++      const button = document.querySelector(selector);
++      if (!button || rejected.has(button) || button.disabled ||
++          !button.checkVisibility({checkOpacity: true, checkVisibilityCSS: true})) continue;
++      rejected.add(button);
++      button.click();
++    }
++  }
++
++  function configureConsent() {
++    observer?.disconnect();
++    observer = null;
++    if (window !== window.top || !config.rejectConsent ||
++        config.exceptSites.includes(location.hostname)) return;
++    observer = new MutationObserver(() => {
++      if (!scheduled) {
++        scheduled = true;
++        requestAnimationFrame(rejectRecognizedBanner);
++      }
++    });
++    observer.observe(document.documentElement, { childList: true, subtree: true,
++      attributes: true, attributeFilter: ['hidden', 'style', 'aria-hidden', 'class'] });
++    rejectRecognizedBanner();
++  }
++
++  function displayRate(video) {
++    clearTimeout(expiry);
++    badge?.remove();
++    badge = document.createElement('div');
++    badge.setAttribute('role', 'status');
++    badge.style.cssText = 'position:fixed;top:6vh;right:4vw;z-index:2147483647;pointer-events:none';
++    const pill = document.createElement('span');
++    pill.style.cssText = 'font:600 18px system-ui;color:white;background:#1d2030ed;padding:8px 14px;border-radius:20px';
++    pill.textContent = video.playbackRate.toFixed(2).replace('.', ',') + '×';
++    badge.attachShadow({mode: 'closed'}).append(pill);
++    (document.fullscreenElement || document.documentElement).append(badge);
++    expiry = setTimeout(() => badge.remove(), 1200);
++  }
++
++  addEventListener('keydown', event => {
++    if (!config || !event.isTrusted || event.isComposing || event.defaultPrevented ||
++        event.ctrlKey || event.altKey || event.metaKey || event.shiftKey ||
++        document.designMode === 'on' || event.composedPath().some(node =>
++          node instanceof HTMLElement && (node.isContentEditable ||
++            node.matches('input, textarea, select, [role="textbox"]')))) return;
++    if (event.code !== config.faster && event.code !== config.slower) return;
++    const videos = Array.from(document.querySelectorAll('video')).filter(v =>
++      v.getClientRects().length && v.checkVisibility({checkVisibilityCSS: true}));
++    const video = videos.find(v => !v.paused && !v.ended) || videos[0];
++    if (!video) return;
++    const step = event.code === config.faster ? 5 : -5;
++    video.playbackRate = Math.max(25, Math.min(400, Math.round(video.playbackRate * 100) + step)) / 100;
++    event.preventDefault();
++    event.stopImmediatePropagation();
++    displayRate(video);
++  }, true);
++
++  chrome.storage.onChanged.addListener((changes, area) => {
++    if (area !== 'local' || !config) return;
++    for (const key of Object.keys(defaults)) {
++      if (key in changes) config[key] = changes[key].newValue ?? defaults[key];
++    }
++    if ('rejectConsent' in changes || 'exceptSites' in changes) configureConsent();
++  });
++  chrome.storage.local.get(defaults).then(data => { config = data; configureConsent(); });
++})();
+--- /dev/null
++++ b/chrome/browser/resources/hrenovium_sites/worker.js
+@@ -0,0 +1,26 @@
++const blockedHosts = [
++  'doubleclick.net', 'googlesyndication.com', 'google-analytics.com',
++  'scorecardresearch.com', 'adsrvr.org', 'adnxs.com', 'criteo.com', 'criteo.net',
++  'rubiconproject.com', 'openx.net', 'pubmatic.com', 'ads.pubmatic.com',
++];
++const rule = {
++  id: 1, priority: 1, action: {type: 'block'},
++  condition: {requestDomains: blockedHosts, domainType: 'thirdParty',
++    resourceTypes: ['sub_frame', 'stylesheet', 'script', 'image', 'font', 'object',
++      'xmlhttprequest', 'ping', 'media', 'websocket', 'other']},
++};
++let updates = Promise.resolve();
++function updateFilter() {
++  updates = updates.catch(console.error).then(async () => {
++    const {blockAds} = await chrome.storage.local.get({blockAds: true});
++    await chrome.declarativeNetRequest.updateDynamicRules({
++      removeRuleIds: [rule.id], addRules: blockAds ? [rule] : [],
++    });
++  });
++  return updates;
++}
++chrome.runtime.onInstalled.addListener(updateFilter);
++chrome.runtime.onStartup.addListener(updateFilter);
++chrome.storage.onChanged.addListener((changes, area) => {
++  if (area === 'local' && changes.blockAds) updateFilter();
++});
+--- /dev/null
++++ b/chrome/browser/resources/hrenovium_sites/options.js
+@@ -0,0 +1,28 @@
++const el = id => document.getElementById(id);
++const defaults = {slower: 'KeyS', faster: 'KeyD', exceptSites: [], blockAds: true, rejectConsent: true};
++async function init() {
++  const state = await chrome.storage.local.get(defaults);
++  for (const id of ['slower', 'faster']) {
++    for (const letter of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') el(id).add(new Option(letter, 'Key' + letter));
++    el(id).value = state[id];
++  }
++  for (const id of ['blockAds', 'rejectConsent']) el(id).checked = state[id];
++  el('exceptSites').value = state.exceptSites.join('\n');
++}
++document.querySelector('form').addEventListener('submit', async e => {
++  e.preventDefault();
++  const status = document.querySelector('output');
++  const slower = el('slower').value, faster = el('faster').value;
++  if (slower === faster) { status.value = 'Выберите две разные клавиши.'; return; }
++  const exceptSites = [];
++  for (const item of el('exceptSites').value.trim().split(/\s+/).filter(Boolean)) {
++    try {
++      if (/[:/@?#\\]/.test(item)) throw Error();
++      exceptSites.push(new URL('https://' + item).hostname);
++    } catch { status.value = 'Введите только доменное имя сайта.'; return; }
++  }
++  await chrome.storage.local.set({slower, faster, exceptSites: [...new Set(exceptSites)],
++    blockAds: el('blockAds').checked, rejectConsent: el('rejectConsent').checked});
++  status.value = 'Сохранено в этом профиле.';
++});
++init();
+--- /dev/null
++++ b/chrome/browser/resources/hrenovium_sites/options.html
+@@ -0,0 +1,17 @@
++<!doctype html>
++<html lang="ru">
++<meta charset="utf-8"><meta name="viewport" content="width=device-width">
++<title>Сайты и видео · hrenovium</title>
++<link rel="stylesheet" href="options.css">
++<main><h1>Сайты и видео</h1>
++<form>
++<section><h2>Приватность сайтов</h2>
++<label><input id="blockAds" type="checkbox"> Блокировать известные рекламные и отслеживающие домены</label>
++<label><input id="rejectConsent" type="checkbox"> Отклонять необязательные cookies в распознанных баннерах</label>
++<label for="exceptSites">Сайты с ручным выбором cookies</label>
++<textarea id="exceptSites" rows="3" placeholder="Один домен в строке" spellcheck="false"></textarea>
++</section><section><h2>Скорость видео</h2>
++<label for="slower">Замедлить на 0,05×</label><select id="slower"></select>
++<label for="faster">Ускорить на 0,05×</label><select id="faster"></select>
++</section><button type="submit">Сохранить</button> <output aria-live="polite"></output>
++</form></main><script src="options.js"></script></html>
+--- /dev/null
++++ b/chrome/browser/resources/hrenovium_sites/options.css
+@@ -0,0 +1,9 @@
++:root { color-scheme: light dark; font: 16px system-ui; }
++body { margin: 0; background: light-dark(#f2f1f6, #1c1c26); color: light-dark(#262330, #f4f0ff); }
++main { max-width: 40rem; margin: auto; padding: 6vh 5vw; }
++section { border-radius: 20px; padding: 20px 24px; margin: 18px 0; background: light-dark(#fff, #302d3a); }
++h2 { font-size: 1.15rem; margin-top: 0; }
++label { display: block; margin: 14px 0 7px; }
++textarea, select, button { padding: 8px 12px; border-radius: 10px; font: inherit; }
++textarea { box-sizing: border-box; width: 100%; }
++button { cursor: pointer; }
+--- /dev/null
++++ b/chrome/browser/resources/hrenovium_sites/manifest.json
+@@ -0,0 +1,31 @@
++{
++  "manifest_version": 3,
++  "version": "1.0",
++  "name": "hrenovium · Сайты и видео",
++  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvKXH/jipAdpcBnmi2wYQWQWohdRG8973ofXP1OA04kXN7qUshDqkn+FHvsRmBnB2DRrDJ7o1LQdRwqWOSQmtZa7WZrpdUi31pNZPLm9Bqxsw5NL51vyeEFQk5+P26fjMroeFXYFpx7XdrAqOdG4zKgvyz9vI5uYPZRm/iHb7JH7XduGzWdL3t/CXYyt1SMSrN8EIakYcPpqrCcTaJ5NSj3g6/wz3LEXt/prOPqR3KCi0UnGX1H6m5y7rF5sEOfws3TAwVwBUb6gOLaJPFEhObpQ+pl9v3yARVuJNAmNnC1Eka8x5M+TufYUbugbXLtsVmyBEmXRmlA+bo5yo1UnJ5QIDAQAB",
++  "permissions": [
++    "storage",
++    "declarativeNetRequest"
++  ],
++  "host_permissions": [
++    "http://*/*",
++    "https://*/*"
++  ],
++  "options_page": "options.html",
++  "background": {
++    "service_worker": "worker.js"
++  },
++  "content_scripts": [
++    {
++      "matches": [
++        "http://*/*",
++        "https://*/*"
++      ],
++      "js": [
++        "content.js"
++      ],
++      "all_frames": true,
++      "run_at": "document_idle"
++    }
++  ]
++}

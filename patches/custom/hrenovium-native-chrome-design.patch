@@ -1,0 +1,303 @@
+--- a/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
++++ b/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
+@@ -11,8 +11,11 @@
+ #include "base/i18n/rtl.h"
+ #include "base/memory/raw_ptr.h"
+ #include "base/numerics/safe_conversions.h"
++#include "build/build_config.h"
+ #include "cc/paint/paint_flags.h"
+ #include "chrome/browser/themes/theme_properties.h"
++#include "chrome/browser/themes/theme_service.h"
++#include "chrome/browser/themes/theme_service_factory.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+ #include "chrome/browser/ui/color/chrome_color_id.h"
+ #include "chrome/browser/ui/layout_constants.h"
+@@ -36,6 +39,8 @@
+ #include "ui/gfx/geometry/insets.h"
+ #include "ui/gfx/geometry/skia_conversions.h"
+ #include "ui/gfx/scoped_canvas.h"
++#include "ui/gfx/skia_paint_util.h"
++#include "ui/native_theme/native_theme.h"
+ #include "ui/views/controls/separator.h"
+ #include "ui/views/widget/widget.h"
+ 
+@@ -372,9 +377,63 @@
+   if (active_tab_fill_id.has_value() || inactive_tab_fill_id.has_value()) {
+     PaintTabBackgroundWithImages(canvas, active_tab_fill_id,
+                                  inactive_tab_fill_id);
+-  } else {
++  } else if (!PaintPersonalTabCard(canvas)) {
+     PaintTabBackground(canvas, IsHoverAnimationActive(), std::nullopt);
+   }
++}
++
++bool HorizontalTabStyleViews::PaintPersonalTabCard(gfx::Canvas* canvas) const {
++#if BUILDFLAG(IS_WIN)
++  const views::View* view = delegate_->GetView();
++  const auto* native_theme = view->GetNativeTheme();
++  BrowserWindowInterface* browser = delegate_->GetBrowserWindowInterface();
++  auto* theme = browser
++                    ? ThemeServiceFactory::GetForProfile(browser->GetProfile())
++                    : nullptr;
++  // Preserve the original joined split/group states and their colour marks.
++  if (!theme || !theme->AllowsPersonalGlass(theme->GetThemeSupplier()) ||
++      theme->GetUserColor() || delegate_->IsSplit() || delegate_->GetGroup() ||
++      native_theme->preferred_contrast() !=
++          ui::NativeTheme::PreferredContrast::kNoPreference ||
++      native_theme->forced_colors() != ui::ColorProviderKey::ForcedColors::kNone) {
++    return false;
++  }
++
++  gfx::Rect card = view->GetLocalBounds();
++  card.Inset(gfx::Insets::VH(4, tab_style()->GetTabOverlap() / 2 + 2));
++  if (card.width() < 12 || card.height() < 12) {
++    return false;
++  }
++  constexpr int kRadius = 11;
++  const auto state = GetSelectionState();
++  const bool active = state == TabStyle::TabSelectionState::kActive;
++  const bool hovered = IsHoverAnimationActive();
++  const bool prominent = active || hovered ||
++                         state == TabStyle::TabSelectionState::kSelected;
++  const SkColor base = GetCurrentTabBackgroundColor(state, hovered);
++  const SkColor highlight =
++      gfx::Tween::ColorValueBetween(prominent ? 0.10 : 0.05, base, SK_ColorWHITE);
++  const SkColor shade =
++      gfx::Tween::ColorValueBetween(prominent ? 0.035 : 0.02, base, SK_ColorBLACK);
++  cc::PaintFlags paint;
++  paint.setAntiAlias(true);
++  paint.setShader(gfx::CreateGradientShader(
++      card.origin(), gfx::Point(card.x(), card.bottom()), highlight, shade));
++  canvas->DrawRoundRect(card, kRadius, paint);
++
++  paint.setShader(nullptr);
++  paint.setStyle(cc::PaintFlags::kStroke_Style);
++  paint.setStrokeWidth(1.0f);
++  paint.setColor(SkColorSetA(
++      gfx::Tween::ColorValueBetween(0.55, base, SK_ColorWHITE),
++      active ? 185 : (prominent ? 120 : 83)));
++  gfx::RectF rim(card);
++  rim.Inset(0.5f);
++  canvas->DrawRoundRect(rim, kRadius - 0.5f, paint);
++  return true;
++#else
++  return false;
++#endif
+ }
+ 
+ void HorizontalTabStyleViews::PaintTabBackgroundWithImages(
+--- a/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.h
++++ b/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.h
+@@ -106,6 +106,7 @@
+   float GetHoverOpacity() const;
+ 
+   // Painting helper functions:
++  bool PaintPersonalTabCard(gfx::Canvas* canvas) const;
+   void PaintTabBackground(gfx::Canvas* canvas,
+                           bool hovered,
+                           std::optional<int> fill_id) const;
+--- a/chrome/browser/ui/views/tabs/common/BUILD.gn
++++ b/chrome/browser/ui/views/tabs/common/BUILD.gn
+@@ -165,6 +165,7 @@
+     "//ui/gfx",
+     "//ui/gfx/animation",
+     "//ui/gfx/geometry",
++    "//ui/native_theme",
+     "//ui/views",
+   ]
+ 
+--- a/chrome/browser/ui/views/location_bar/location_bar_view.cc
++++ b/chrome/browser/ui/views/location_bar/location_bar_view.cc
+@@ -26,6 +26,7 @@
+ #include "chrome/browser/page_info/merchant_trust_service_factory.h"
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/search_engines/template_url_service_factory.h"
++#include "cc/paint/paint_flags.h"
+ #include "chrome/browser/themes/theme_service.h"
+ #include "chrome/browser/themes/theme_service_factory.h"
+ #include "chrome/browser/translate/chrome_translate_client.h"
+@@ -144,6 +145,7 @@
+ #include "ui/gfx/geometry/skia_conversions.h"
+ #include "ui/gfx/image/image.h"
+ #include "ui/gfx/paint_vector_icon.h"
++#include "ui/gfx/skia_paint_util.h"
+ #include "ui/gfx/text_utils.h"
+ #include "ui/gfx/vector_icon_types.h"
+ #include "ui/menus/simple_menu_model.h"
+@@ -174,6 +176,43 @@
+ #endif
+ 
+ namespace {
++
++#if BUILDFLAG(IS_WIN)
++class PersonalLocationBarBackground : public views::Background {
++ public:
++  PersonalLocationBarBackground(SkColor color, SkColor stroke, int radius)
++      : color_(color), stroke_(stroke), radius_(radius) {}
++
++  void Paint(gfx::Canvas* canvas, views::View* view) const override {
++    const gfx::Rect bounds = view->GetLocalBounds();
++    if (bounds.width() < 2 || bounds.height() < 2) {
++      return;
++    }
++    const SkColor highlight = SkColorSetA(
++        gfx::Tween::ColorValueBetween(0.14, color_, SK_ColorWHITE),
++        SkColorGetA(color_));
++    cc::PaintFlags paint;
++    paint.setAntiAlias(true);
++    paint.setShader(gfx::CreateGradientShader(
++        bounds.origin(), gfx::Point(bounds.x(), bounds.bottom()), highlight,
++        color_));
++    canvas->DrawRoundRect(bounds, radius_, paint);
++
++    paint.setShader(nullptr);
++    paint.setColor(stroke_);
++    paint.setStyle(cc::PaintFlags::kStroke_Style);
++    paint.setStrokeWidth(1.0f);
++    gfx::RectF rim(bounds);
++    rim.Inset(0.5f);
++    canvas->DrawRoundRect(rim, std::max(0.0f, radius_ - 0.5f), paint);
++  }
++
++ private:
++  const SkColor color_;
++  const SkColor stroke_;
++  const int radius_;
++};
++#endif
+ 
+ int IncrementalMinimumWidth(const views::View* view) {
+   return (view && view->GetVisible()) ? view->GetMinimumSize().width() : 0;
+@@ -1444,7 +1483,13 @@
+   const bool forced_colors =
+       GetNativeTheme()->forced_colors() !=
+       ui::ColorProviderKey::ForcedColors::kNone;
+-  const bool use_glass = !is_popup_mode_ && !high_contrast && !forced_colors;
++  auto* theme_service = ThemeServiceFactory::GetForProfile(GetProfile());
++  const bool use_glass =
++      !is_popup_mode_ && !forced_colors && theme_service &&
++      theme_service->AllowsPersonalGlass(theme_service->GetThemeSupplier()) &&
++      !theme_service->GetUserColor() &&
++      GetNativeTheme()->preferred_contrast() ==
++          ui::NativeTheme::PreferredContrast::kNoPreference;
+   if (use_glass) {
+     background_color_ = SkColorSetA(
+         background_color_, input_in_progress || is_caret_visible ? 242 : 206);
+@@ -1458,6 +1503,11 @@
+ 
+   if (is_popup_mode_) {
+     SetBackground(views::CreateSolidBackground(background_color_));
++#if BUILDFLAG(IS_WIN)
++  } else if (use_glass && !is_caret_visible && !input_in_progress) {
++    SetBackground(std::make_unique<PersonalLocationBarBackground>(
++        background_color_, border_color, GetBorderRadius()));
++#endif
+   } else {
+     SetBackground(CreateRoundRectBackground(
+         background_color_, border_color, size(),
+--- a/chrome/browser/ui/views/location_bar/BUILD.gn
++++ b/chrome/browser/ui/views/location_bar/BUILD.gn
+@@ -105,6 +105,7 @@
+     ]
+ 
+     deps += [
++      "//cc/paint",
+       "//chrome/app:generated_resources",
+       "//chrome/app/vector_icons",
+       "//chrome/browser:primitives",
+--- a/chrome/browser/ui/views/omnibox/rounded_omnibox_results_frame.cc
++++ b/chrome/browser/ui/views/omnibox/rounded_omnibox_results_frame.cc
+@@ -10,6 +10,7 @@
+ #include "base/functional/bind.h"
+ #include "base/memory/raw_ptr.h"
+ #include "build/build_config.h"
++#include "cc/paint/paint_flags.h"
+ #include "chrome/browser/themes/theme_service.h"
+ #include "chrome/browser/ui/color/chrome_color_id.h"
+ #include "chrome/browser/ui/layout_constants.h"
+@@ -24,9 +25,12 @@
+ #include "ui/base/metadata/metadata_header_macros.h"
+ #include "ui/base/metadata/metadata_impl_macros.h"
+ #include "ui/base/pointer/touch_ui_controller.h"
++#include "ui/color/color_id.h"
+ #include "ui/compositor/layer.h"
++#include "ui/gfx/animation/tween.h"
+ #include "ui/gfx/canvas.h"
+ #include "ui/gfx/geometry/rounded_corners_f.h"
++#include "ui/gfx/skia_paint_util.h"
+ #include "ui/native_theme/native_theme.h"
+ #include "ui/views/background.h"
+ #include "ui/views/bubble/bubble_border.h"
+@@ -60,12 +64,27 @@
+ class TranslucentResultsBackground : public views::Background {
+  public:
+   void Paint(gfx::Canvas* canvas, views::View* view) const override {
+-    SkColor color =
+-        view->GetColorProvider()->GetColor(kColorOmniboxResultsBackground);
+-    if (ShouldUseGlassResultsFrame(view->GetNativeTheme())) {
+-      color = SkColorSetA(color, 232);
+-    }
+-    canvas->DrawColor(color);
++    const auto* colors = view->GetColorProvider();
++    const SkColor surface = colors->GetColor(kColorOmniboxResultsBackground);
++    if (!ShouldUseGlassResultsFrame(view->GetNativeTheme())) {
++      canvas->DrawColor(surface);
++      return;
++    }
++    // Leave the layout and the cutout aligned with the typing field. The
++    // suggestion surface picks up the frame's hue with a softer lower edge.
++    const gfx::Rect bounds = view->GetLocalBounds();
++    if (bounds.IsEmpty()) {
++      return;
++    }
++    const SkColor tint = colors->GetColor(ui::kColorFrameActive);
++    const SkColor top = SkColorSetA(
++        gfx::Tween::ColorValueBetween(0.19, surface, tint), 248);
++    const SkColor bottom = SkColorSetA(surface, 234);
++    cc::PaintFlags paint;
++    paint.setShader(gfx::CreateGradientShader(
++        bounds.origin(), gfx::Point(bounds.right(), bounds.bottom()), top,
++        bottom));
++    canvas->DrawRect(bounds, paint);
+   }
+ };
+ 
+--- a/chrome/browser/ui/views/omnibox/BUILD.gn
++++ b/chrome/browser/ui/views/omnibox/BUILD.gn
+@@ -123,6 +123,7 @@
+ 
+   deps = [
+     ":omnibox",
++    "//cc/paint",
+     "//chrome/app:command_ids",
+     "//chrome/app/vector_icons",
+     "//chrome/browser:file_select_helper",
+@@ -182,6 +183,7 @@
+     "//extensions/common:common_constants",
+     "//ui/base:data_exchange",
+     "//ui/content_accelerators",
++    "//ui/gfx/animation",
+     "//ui/strings:ui_strings_grit",
+   ]
+ 
+--- a/chrome/browser/ui/views/frame/custom_corners_background.cc
++++ b/chrome/browser/ui/views/frame/custom_corners_background.cc
+@@ -438,8 +438,16 @@
+     canvas->DrawPath(path, paint);
+     gfx::ScopedCanvas glass(canvas);
+     canvas->ClipPath(path, true);
+-    canvas->DrawRect(gfx::RectF(0, 0, rect.width(), 1),
+-                     SkColorSetARGB(90, 255, 255, 255));
++    const int sheen_height = std::min(rect.height(), 9);
++    if (sheen_height > 0) {
++      cc::PaintFlags sheen;
++      sheen.setShader(gfx::CreateGradientShader(
++          gfx::Point(), gfx::Point(0, sheen_height),
++          SkColorSetARGB(68, 255, 255, 255), SK_ColorTRANSPARENT));
++      canvas->DrawRect(gfx::Rect(0, 0, rect.width(), sheen_height), sheen);
++      canvas->DrawRect(gfx::RectF(0, 0, rect.width(), 1),
++                       SkColorSetARGB(109, 255, 255, 255));
++    }
+   } else
+ #endif
+   {

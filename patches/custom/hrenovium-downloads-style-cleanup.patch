@@ -1,0 +1,29 @@
+--- a/chrome/browser/resources/downloads/manager.css
++++ b/chrome/browser/resources/downloads/manager.css
+@@ -39,8 +39,14 @@
+ downloads-item,
+ #downloadsList,
+ cr-toast-manager {
++  <if expr="is_win">
++  --downloads-card-margin: clamp(10px, 3vw, 24px);
++  --downloads-card-width: min(748px, calc(100% - 2 * var(--downloads-card-margin)));
++  </if>
++  <if expr="not is_win">
+   --downloads-card-margin: 24px;
+   --downloads-card-width: clamp(550px, 80%, 680px);
++  </if>
+   --cr-toast-max-width: var(--downloads-card-width);
+ }
+ 
+@@ -134,11 +140,3 @@
+ }
+ </if>
+ 
+-<if expr="is_win">
+-downloads-item,
+-#downloadsList,
+-cr-toast-manager {
+-  --downloads-card-margin: clamp(10px, 3vw, 24px);
+-  --downloads-card-width: min(748px, calc(100% - 2 * var(--downloads-card-margin)));
+-}
+-</if>

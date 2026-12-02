@@ -1,0 +1,302 @@
+--- a/chrome/browser/resources/new_tab_page_third_party/BUILD.gn
++++ b/chrome/browser/resources/new_tab_page_third_party/BUILD.gn
+@@ -14,6 +14,7 @@
+ 
+   if (is_win) {
+     static_files += [
++      "dusk.webp",
+       "personal_new_tab.css",
+       "personal_new_tab.html",
+       "personal_settings.css",
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+@@ -1,16 +1,18 @@
+ :root {
+   color-scheme: light dark;
+-  --background: light-dark(#edf1ed, #181e1d);
+-  --surface: light-dark(#f9fbf8, #252f2c);
+-  --ink: light-dark(#213330, #e2ede8);
+-  --muted: light-dark(#4d625c, #adc2b9);
+-  --line: light-dark(#b4c2bc, #4b6059);
+-  --accent: light-dark(#006955, #8fd6bd);
+-  --mark: light-dark(#d1ebe3, #284b47);
+-  --glow: light-dark(#efdacf, #423535);
++  --background: light-dark(#dcdceb, #242338);
++  --surface: light-dark(#f9f8ff, #323047);
++  --ink: light-dark(#201e35, #f6f4ff);
++  --muted: light-dark(#49465e, #d0cde2);
++  --line: light-dark(#9c97b5, #67627c);
++  --accent: light-dark(#50479b, #d6ceff);
++  --mark: light-dark(#e6e2fa, #39364b);
++  --glass: light-dark(#f9f7ffcc, #282539b8);
++  --rim: light-dark(#ffffffda, #fff6);
++  --wash: #ffffff14;
+   background: var(--background);
+   color: var(--ink);
+-  font: 15px/1.45 'Segoe UI', sans-serif;
++  font: 15px/1.45 'Segoe UI Variable', 'Segoe UI', sans-serif;
+ }
+ 
+ * { box-sizing: border-box; }
+@@ -18,13 +20,15 @@
+ body { margin: 0; }
+ 
+ main {
+-  display: flex;
+-  flex-direction: column;
+   min-height: 100dvh;
+   padding: clamp(12px, 2.5vmin, 32px);
+-  background:
+-      radial-gradient(ellipse at 5% 0%, var(--mark), transparent 62%),
+-      radial-gradient(ellipse at 100% 100%, var(--glow), transparent 68%);
++  display: flex;
++  flex-direction: column;
++  background-color: #494360;
++  background-image: linear-gradient(180deg, #19172e61, #201c3c24 45%, #1616314d),
++      url('dusk.webp');
++  background-size: cover;
++  background-position: center;
+ }
+ 
+ main section {
+@@ -43,15 +47,16 @@
+  outline-offset: 3px; }
+ 
+ #search {
+-  display: flex;
++  width: min(100%, 640px);
++  min-height: clamp(48px, 7vh, 62px);
+   align-self: center;
+-  width: min(100%, 780px);
+-  min-height: clamp(48px, 7vh, 64px);
+-  box-shadow: 0 6px 24px light-dark(#21333012, #0003);
++  display: flex;
+   align-items: center;
+-  border: 1px solid var(--line);
+-  border-radius: 16px;
+-  background: var(--surface);
++  border: 1px solid var(--rim);
++  border-radius: 100px;
++  background: var(--glass);
++  backdrop-filter: blur(26px) saturate(1.35);
++  box-shadow: inset 0 1px 0 #ffffff59, 0 8px 30px #17142f25;
+ }
+ 
+ #search:focus-within { border-color: var(--accent); }
+@@ -106,8 +111,11 @@
+   display: flex;
+   flex-wrap: wrap;
+   align-items: baseline;
+-  justify-content: space-between;
+-  gap: 4px 16px;
++  justify-content: flex-start;
++  color: white;
++  text-shadow: 0 1px 5px #121327;
++  gap: 8px 18px;
++  margin: clamp(12px, 2.5vh, 32px) 0 2px;
+ }
+ 
+ #show-groups {
+@@ -115,12 +123,12 @@
+ }
+ 
+ .slot.reserved {
+-  border-style: dashed;
++  border-color: transparent;
+   background: transparent;
+ }
+ 
+ .slot.group-slot {
+-  border-color: color-mix(in srgb, var(--group-color, var(--accent)) 55%, var(--line));
++  border-color: transparent;
+ }
+ 
+ .slot > .group-link {
+@@ -132,7 +140,7 @@
+ }
+ 
+ .site-mark.group-mark {
+-  border-inline-start: 5px solid var(--group-color, var(--accent));
++  background: linear-gradient(145deg, var(--group-color), color-mix(in srgb, var(--group-color) 60%, #292634));
+   box-shadow: 0 0 0 1px color-mix(in srgb, var(--group-color, var(--accent)) 35%, transparent);
+ }
+ 
+@@ -181,24 +189,18 @@
+   position: relative;
+   min-width: 0;
+   min-height: 0;
+-  border: 1px solid var(--line);
+-  border-radius: clamp(12px, 1.8vmin, 24px);
+-  background: color-mix(in srgb, var(--surface) 85%, transparent);
+-  box-shadow: inset 0 1px light-dark(#ffffffe0, #ffffff19),
+-      0 4px 18px light-dark(#19362e0d, #0002);
+-}
+-
+-.slot.empty {
+-  border-style: dashed;
+-  background: color-mix(in srgb, var(--surface) 38%, transparent);
+-  box-shadow: none;
+-}
++  border: 1px solid transparent;
++  border-radius: 24px;
++}
++
++
+ 
+ .slot.drop-target,
+  .slot.move-source { border: 2px solid var(--accent); }
+ 
+ .slot:hover,
+- .slot:focus-within { border-color: var(--accent); }
++ .slot:focus-within { border-color: var(--rim);
++ background: var(--wash); }
+ 
+ .slot > :first-child {
+   display: flex;
+@@ -217,18 +219,24 @@
+ }
+ 
+ .site-mark {
++  width: clamp(42px, 7.6vmin, 82px);
++  aspect-ratio: 1;
+   display: grid;
+   place-items: center;
+-  width: 36px;
+-  height: 36px;
+-  border-radius: 11px;
+-  color: var(--accent);
+-  background: var(--mark);
+-  font-size: 18px;
++  border-radius: 28%;
++  color: white;
++  background: linear-gradient(146deg, oklch(68% .14 var(--hue, 265)),
++      oklch(39% .18 var(--hue, 265)));
++  border: 1px solid #ffffff70;
++  box-shadow: inset 0 2px 3px #fff6, 0 5px 14px #20132f4d;
++  font-size: clamp(22px, 3.3vmin, 36px);
+   font-weight: 600;
+ }
+ 
+ .site-name {
++  color: white;
++  font-weight: 600;
++  text-shadow: 0 1px 3px #16122a, 0 1px 9px #16122ace;
+   width: 100%;
+   overflow: hidden;
+   text-overflow: ellipsis;
+@@ -236,8 +244,27 @@
+   text-align: center;
+ }
+ 
+-.add { color: var(--muted);
+- font-size: 26px; }
++.slot > .add {
++  display: grid;
++  place-items: center;
++  padding: 0;
++  gap: 0;
++}
++
++.add::before {
++  content: '';
++  box-sizing: border-box;
++  width: clamp(32px, 5.6vmin, 54px);
++  aspect-ratio: 1;
++  border: 1px solid #fff5;
++  border-radius: 50%;
++  color: white;
++  background:
++      linear-gradient(currentColor, currentColor) center / 14px 2px no-repeat,
++      linear-gradient(currentColor, currentColor) center / 2px 14px no-repeat,
++      #21203640;
++  box-shadow: inset 0 1px #ffffff30;
++}
+ 
+ .slot a[draggable='true'] { cursor: grab; }
+ 
+@@ -306,7 +333,7 @@
+ 
+ #personal-settings-link {
+   margin-left: auto;
+-  color: var(--accent);
++  color: white;
+   text-decoration: none;
+   font-size: 13px;
+   font-weight: 600;
+@@ -315,3 +342,17 @@
+ #personal-settings-link:hover {
+   text-decoration: underline;
+ }
++
++@media (prefers-reduced-transparency: reduce) {
++  #search { background: var(--surface); }
++}
++
++@media (forced-colors: active) {
++  .site-name,
++ #grid-heading,
++ #personal-settings-link,
++ .add::before { color: CanvasText; }
++  .slot,
++ .site-mark,
++ .add::before { border: 1px solid ButtonText; }
++}
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+@@ -184,7 +184,7 @@
+     }
+ 
+     if (!shortcut) {
+-      const add = button('+', 'Добавить ярлык, ячейка ' + (index + 1));
++      const add = button('', 'Добавить ярлык, ячейка ' + (index + 1));
+       add.className = 'add';
+       add.addEventListener('click', () => {
+         if (movingFrom !== null) {
+@@ -218,6 +218,12 @@
+       const anchor = document.createElement('a');
+       anchor.href = shortcut.url;
+       anchor.title = shortcut.url;
++      const host = new URL(shortcut.url).hostname;
++      let hue = 0;
++      for (const ch of host) {
++        hue = (hue * 31 + ch.charCodeAt(0)) % 360;
++      }
++      slot.style.setProperty('--hue', String(hue));
+       title = shortcut.name;
+       link = anchor;
+     }
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+@@ -1,14 +1,15 @@
+ :root {
+   color-scheme: light dark;
+-  --background: light-dark(#edf1ed, #181e1d);
+-  --surface: light-dark(#f9fbf8, #252f2c);
+-  --ink: light-dark(#213330, #e2ede8);
+-  --muted: light-dark(#4d625c, #adc2b9);
+-  --line: light-dark(#b4c2bc, #4b6059);
+-  --accent: light-dark(#006955, #8fd6bd);
++  --background: light-dark(#eae9f4, #202032);
++  --surface: light-dark(#fbfaffdb, #343347d9);
++  --ink: light-dark(#242139, #f4f2fc);
++  --muted: light-dark(#58536b, #c3bfd2);
++  --line: light-dark(#c5c2d7, #504e66);
++  --accent: light-dark(#5342a9, #c9bbff);
+   --warn: light-dark(#9a5b00, #f5b963);
+   --err: light-dark(#b3261e, #f2b8b5);
+-  background: var(--background);
++  accent-color: var(--accent);
++  background: radial-gradient(ellipse at 20% 0, light-dark(#dfd9f6, #34304c), transparent 70%), var(--background);
+   color: var(--ink);
+   font: 15px/1.45 'Segoe UI', sans-serif;
+ }
+@@ -56,7 +57,8 @@
+ .card {
+   background: var(--surface);
+   border: 1px solid var(--line);
+-  border-radius: 14px;
++  border-radius: 22px;
++  box-shadow: 0 9px 30px light-dark(#2820440b, #07061426);
+   padding: 18px 20px;
+   display: grid;
+   gap: 12px;

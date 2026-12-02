@@ -1,0 +1,341 @@
+diff --git a/chrome/browser/resources/hrenovium_sites/content.js b/chrome/browser/resources/hrenovium_sites/content.js
+--- a/chrome/browser/resources/hrenovium_sites/content.js
++++ b/chrome/browser/resources/hrenovium_sites/content.js
+@@ -40,12 +40,14 @@
+   function rejectRecognizedBanner() {
+     scheduled = false;
+     if (!observer) return;
+-    for (const selector of selectors) {
+-      const button = document.querySelector(selector);
+-      if (!button || rejected.has(button) || button.disabled ||
+-          !button.checkVisibility({checkOpacity: true, checkVisibilityCSS: true})) continue;
+-      rejected.add(button);
+-      button.click();
++    if (config.rejectConsent && !config.exceptSites.includes(host)) {
++      for (const selector of selectors) {
++        const button = document.querySelector(selector);
++        if (!button || rejected.has(button) || button.disabled ||
++            !button.checkVisibility({checkOpacity: true, checkVisibilityCSS: true})) continue;
++        rejected.add(button);
++        button.click();
++      }
+     }
+     if (config.blockAnnoyances && !config.exceptSites.includes(host)) {
+       let removed = false;
+diff --git a/chrome/browser/resources/hrenovium_sites/options.js b/chrome/browser/resources/hrenovium_sites/options.js
+--- a/chrome/browser/resources/hrenovium_sites/options.js
++++ b/chrome/browser/resources/hrenovium_sites/options.js
+@@ -55,7 +55,11 @@
+     const hosts = [];
+     for (const item of raw.trim().split(/\s+/).filter(Boolean)) {
+       if (/[:/@?#\\]/.test(item)) return null;
+-      hosts.push(new URL('https://' + item).hostname);
++      try {
++        hosts.push(new URL('https://' + item).hostname);
++      } catch {
++        return null;
++      }
+     }
+     return [...new Set(hosts)];
+   }
+diff --git a/chrome/browser/resources/hrenovium_sites/popup.js b/chrome/browser/resources/hrenovium_sites/popup.js
+--- a/chrome/browser/resources/hrenovium_sites/popup.js
++++ b/chrome/browser/resources/hrenovium_sites/popup.js
+@@ -118,11 +118,11 @@
+       if (!origin || !chrome.contentSettings?.cookies) return;
+       const pattern = origin.replace(/\/$/, '') + '/*';
+       chrome.contentSettings.cookies.set(
+-          {primaryPattern: pattern, setting: cookiesEl.checked ? 'allow' : 'block'},
++          {primaryPattern: pattern, setting: cookiesEl.checked ? 'allow' : 'session_only'},
+           () => {
+             statusEl.value = cookiesEl.checked
+                 ? 'Cookies разрешены для ' + host
+-                : 'Cookies заблокированы для ' + host;
++                : 'Cookies только для сессии на ' + host;
+           });
+     });
+ 
+diff --git a/chrome/browser/resources/hrenovium_sites/worker.js b/chrome/browser/resources/hrenovium_sites/worker.js
+--- a/chrome/browser/resources/hrenovium_sites/worker.js
++++ b/chrome/browser/resources/hrenovium_sites/worker.js
+@@ -180,7 +180,8 @@
+           priority: 1,
+           action: {type: 'block'},
+           condition: {
+-            urlFilter: '|https://www.youtube.com' + endpoint,
++            urlFilter: endpoint,
++            requestDomains: youtubeDomains,
+             initiatorDomains: youtubeDomains,
+             resourceTypes,
+             ...(allowHosts.length ? {excludedInitiatorDomains: allowHosts} : {}),
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+@@ -711,9 +711,7 @@
+     const localVer = Number(localStorage.getItem(syncVersionKey) || '0');
+     if ((state.syncVersion > localVer) ||
+         (!localStorage.getItem(storageKey) && state.gridJson)) {
+-      if (state.gridJson) {
+-        localStorage.setItem(storageKey, state.gridJson);
+-      }
++      localStorage.setItem(storageKey, state.gridJson || '[]');
+       localStorage.setItem(groupVisibilityKey, String(state.showGroups));
+       localStorage.setItem(syncVersionKey, String(state.syncVersion));
+       syncGroupSwitch();
+@@ -772,7 +770,7 @@
+     columns: Array<{label: string; sites: Array<{title: string; url: string}>}>) {
+   container.replaceChildren();
+   const urls: string[] = [];
+-  for (const col of columns.slice(0, 3)) {
++  for (const col of columns) {
+     const box = document.createElement('section');
+     box.className = 'overview-col';
+     const h = document.createElement('h3');
+diff --git a/chrome/browser/ui/tabs/tab_strip_model.cc b/chrome/browser/ui/tabs/tab_strip_model.cc
+--- a/chrome/browser/ui/tabs/tab_strip_model.cc
++++ b/chrome/browser/ui/tabs/tab_strip_model.cc
+@@ -5063,22 +5063,24 @@
+   std::optional<split_tabs::SplitTabId> remaining_split_id;
+   split_tabs::SplitTabVisualData remaining_split_visual_data;
+   std::vector<tabs::TabInterface*> remaining_split_tabs;
++  tabs::TabInterface* next_split_tab = nullptr;
+   if (removed_tab_is_split) {
+     const split_tabs::SplitTabId split_id = tab_to_remove->GetSplit().value();
+     split_tabs::SplitTabData* split_data = GetSplitData(split_id);
+     std::vector<tabs::TabInterface*> split_tabs = split_data->ListTabs();
+-    next_selected_index = GetIndexOfTab(split_tabs[0]);
++    for (tabs::TabInterface* t : split_tabs) {
++      if (t != tab_to_remove) {
++        if (!next_split_tab) {
++          next_split_tab = t;
++        }
++        if (split_tabs.size() > 2) {
++          remaining_split_tabs.push_back(t);
++        }
++      }
++    }
+     if (split_tabs.size() > 2) {
+       remaining_split_id = split_id;
+       remaining_split_visual_data = *split_data->visual_data();
+-      for (tabs::TabInterface* t : split_tabs) {
+-        if (t != tab_to_remove) {
+-          remaining_split_tabs.push_back(t);
+-        }
+-      }
+-      if (!remaining_split_tabs.empty()) {
+-        next_selected_index = GetIndexOfTab(remaining_split_tabs[0]);
+-      }
+     }
+     RemoveSplitImpl(split_id,
+                     SplitTabChange::SplitTabRemoveReason::kSplitTabRemoved);
+@@ -5093,21 +5095,6 @@
+   std::unique_ptr<tabs::TabModel> old_data =
+       base::WrapUnique(static_cast<tabs::TabModel*>(
+           contents_data_->RemoveTabAtIndexRecursive(index).release()));
+-  if (remaining_split_id.has_value() && remaining_split_tabs.size() >= 2) {
+-    std::vector<int> remaining_indices;
+-    remaining_indices.reserve(remaining_split_tabs.size());
+-    for (tabs::TabInterface* t : remaining_split_tabs) {
+-      const int idx = GetIndexOfTab(t);
+-      if (idx != kNoTab) {
+-        remaining_indices.push_back(idx);
+-      }
+-    }
+-    if (remaining_indices.size() >= 2) {
+-      std::ranges::sort(remaining_indices);
+-      RestoreSplit(*remaining_split_id, remaining_indices,
+-                   remaining_split_visual_data);
+-    }
+-  }
+   selection_model_.RemoveTabFromSelection(tab_to_remove);
+   selection_model_.InvalidateListSelectionModel(base::PassKey<TabStripModel>());
+ 
+@@ -5116,12 +5103,13 @@
+   } else {
+     if (tab_to_remove == old_active_tab) {
+       if (removed_tab_is_split) {
+-        // If the removed tab was part of a split, we should go to the first tab
+-        // in the split.
+-        tabs::TabInterface* next_selected_tab =
+-            next_selected_index.has_value()
+-                ? GetTabAtIndex(next_selected_index.value())
+-                : nullptr;
++        // If the removed tab was part of a split, go to the first remaining
++        // tab in the split (resolved after removal so the index is exact).
++        tabs::TabInterface* next_selected_tab = next_split_tab;
++        if (!next_selected_tab && next_selected_index.has_value() &&
++            next_selected_index.value() < count()) {
++          next_selected_tab = GetTabAtIndex(next_selected_index.value());
++        }
+         if (next_selected_tab) {
+           selection_model_.AddTabToSelection(next_selected_tab);
+           selection_model_.SetActiveTab(next_selected_tab);
+@@ -5142,6 +5130,22 @@
+     }
+   }
+ 
++  if (remaining_split_id.has_value() && remaining_split_tabs.size() >= 2) {
++    std::vector<int> remaining_indices;
++    remaining_indices.reserve(remaining_split_tabs.size());
++    for (tabs::TabInterface* t : remaining_split_tabs) {
++      const int idx = GetIndexOfTab(t);
++      if (idx != kNoTab) {
++        remaining_indices.push_back(idx);
++      }
++    }
++    if (remaining_indices.size() >= 2) {
++      std::ranges::sort(remaining_indices);
++      RestoreSplit(*remaining_split_id, remaining_indices,
++                   remaining_split_visual_data);
++    }
++  }
++
+   if (group_model_ && old_group) {
+     TabGroupStateChanged(index_before_any_removals, tab_to_remove, old_group,
+                          std::nullopt);
+diff --git a/chrome/browser/ui/views/frame/browser_view.cc b/chrome/browser/ui/views/frame/browser_view.cc
+--- a/chrome/browser/ui/views/frame/browser_view.cc
++++ b/chrome/browser/ui/views/frame/browser_view.cc
+@@ -4598,7 +4598,9 @@
+                                       ->ListTabs()[0];
+   const int first_split_tab_index =
+       browser_->GetTabStripModel()->GetIndexOfTab(first_tab);
+-  const int relative_active_position = active_index - first_split_tab_index;
++  const int relative_active_position = std::clamp(
++      active_index - first_split_tab_index, 0,
++      MultiContentsView::kMaxSplitTabs - 1);
+   multi_contents_view_->SetActiveIndex(relative_active_position);
+ 
+   // When active tab changes inside a split, it's generally due to focus change.
+@@ -4676,12 +4678,12 @@
+ 
+ std::vector<ContentsWebView*> BrowserView::GetAllVisibleContentsWebViews() {
+   std::vector<ContentsWebView*> contents_views;
+-  contents_views.push_back(multi_contents_view_->GetActiveContentsView());
+-  ContentsWebView* inactive_contents_view =
+-      multi_contents_view_->GetInactiveContentsView();
+-  if (multi_contents_view_->IsInSplitView()) {
+-    contents_views.push_back(inactive_contents_view);
+-  }
++  multi_contents_view_->ExecuteOnEachVisibleContentsView(
++      base::BindRepeating(
++          [](std::vector<ContentsWebView*>* out, ContentsWebView* view) {
++            out->push_back(view);
++          },
++          &contents_views));
+   return contents_views;
+ }
+ 
+diff --git a/chrome/browser/ui/views/frame/multi_contents_view.cc b/chrome/browser/ui/views/frame/multi_contents_view.cc
+--- a/chrome/browser/ui/views/frame/multi_contents_view.cc
++++ b/chrome/browser/ui/views/frame/multi_contents_view.cc
+@@ -379,8 +379,10 @@
+ }
+ 
+ void MultiContentsView::SetActiveIndex(int index) {
+-  CHECK(index >= 0 && index < kMaxSplitTabs);
+-  CHECK(contents_container_views_[index]->GetVisible());
++  if (index < 0 || index >= kMaxSplitTabs ||
++      !contents_container_views_[index]->GetVisible()) {
++    return;
++  }
+   active_index_ = index;
+   for (int i = 0; i < kMaxSplitTabs; ++i) {
+     contents_container_views_[i]
+@@ -509,12 +511,12 @@
+ void MultiContentsView::OnActorOverlayFocused(views::WebView* web_view) {
+   if (IsInSplitView() && GetWidget()->IsVisible()) {
+     for (auto& contents_container_view : contents_container_views_) {
+-      if (contents_container_view->actor_overlay_web_view() &&
++      if (contents_container_view->GetVisible() &&
++          contents_container_view->actor_overlay_web_view() &&
+           contents_container_view->actor_overlay_web_view() == web_view &&
+-          GetInactiveContentsView() ==
+-              contents_container_view->contents_view()) {
++          contents_container_view != GetActiveContentsContainerView()) {
+         return delegate_->WebContentsFocused(
+-            GetInactiveContentsView()->web_contents());
++            contents_container_view->contents_view()->web_contents());
+       }
+     }
+   }
+@@ -523,12 +525,12 @@
+ void MultiContentsView::OnNtpFooterFocused(views::WebView* web_view) {
+   if (IsInSplitView() && GetWidget()->IsVisible()) {
+     for (auto& contents_container_view : contents_container_views_) {
+-      if (contents_container_view->new_tab_footer_view() &&
++      if (contents_container_view->GetVisible() &&
++          contents_container_view->new_tab_footer_view() &&
+           contents_container_view->new_tab_footer_view() == web_view &&
+-          GetInactiveContentsView() ==
+-              contents_container_view->contents_view()) {
++          contents_container_view != GetActiveContentsContainerView()) {
+         return delegate_->WebContentsFocused(
+-            GetInactiveContentsView()->web_contents());
++            contents_container_view->contents_view()->web_contents());
+       }
+     }
+   }
+@@ -538,7 +540,8 @@
+     ContentsContainerView* container,
+     views::WebView* web_view) {
+   if (IsInSplitView() && GetWidget()->IsVisible()) {
+-    if (GetInactiveContentsContainerView() == container) {
++    if (container && container->GetVisible() &&
++        container != GetActiveContentsContainerView()) {
+       delegate_->WebContentsFocused(container->contents_view()->web_contents());
+     }
+   }
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+@@ -651,7 +651,7 @@
+                 base::BindOnce(
+                     [](base::WeakPtr<NewTabPageThirdPartyHandler> handler_ptr,
+                        std::string spec, bool ok) {
+-                      if (handler_ptr && ok) {
++                      if (handler_ptr && ok && handler_ptr->page_.is_bound()) {
+                         handler_ptr->page_->OnSiteIconUpdated(spec);
+                       }
+                     },
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.cc b/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.cc
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.cc
+@@ -2115,7 +2115,7 @@
+                     BrowserWindowCreateParams(self->profile_, true));
+                 if (!new_win || !new_win->GetTabStripModel()) continue;
+                 TabStripModel* tsm = new_win->GetTabStripModel();
+-                std::map<std::string, std::vector<int>> group_indices;
++                std::map<std::string, std::vector<tabs::TabInterface*>> group_tabs;
+                 std::map<std::string, std::pair<std::u16string, int>> group_meta;
+                 int inserted = 0;
+                 for (const base::Value& tv : *tlist) {
+@@ -2127,11 +2127,11 @@
+                   bool pinned = tv.GetDict().FindBool("pinned").value_or(false);
+                   if (chrome::AddAndReturnTabAt(new_win, url, -1, false,
+                                                 std::nullopt, pinned)) {
+-                    int idx = tsm->count() - 1;
++                    tabs::TabInterface* tab = tsm->GetTabAtIndex(tsm->count() - 1);
+                     if (const std::string* gk =
+                             tv.GetDict().FindString("group_key");
+-                        gk && !gk->empty() && !pinned) {
+-                      group_indices[*gk].push_back(idx);
++                        tab && gk && !gk->empty() && !pinned) {
++                      group_tabs[*gk].push_back(tab);
+                       if (!group_meta.contains(*gk)) {
+                         const std::string* gt =
+                             tv.GetDict().FindString("group_title");
+@@ -2144,7 +2144,12 @@
+                     ++inserted;
+                   }
+                 }
+-                for (const auto& [gk, indices] : group_indices) {
++                for (const auto& [gk, tabs_vec] : group_tabs) {
++                  std::vector<int> indices;
++                  for (tabs::TabInterface* tab : tabs_vec) {
++                    int idx = tsm->GetIndexOfTab(tab);
++                    if (idx != TabStripModel::kNoTab) indices.push_back(idx);
++                  }
+                   if (indices.empty()) continue;
+                   tab_groups::TabGroupId gid = tsm->AddToNewGroup(indices);
+                   auto meta_it = group_meta.find(gk);

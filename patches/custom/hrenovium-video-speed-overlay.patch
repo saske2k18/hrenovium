@@ -1,0 +1,202 @@
+diff --git a/chrome/browser/resources/hrenovium_sites/content.js b/chrome/browser/resources/hrenovium_sites/content.js
+--- a/chrome/browser/resources/hrenovium_sites/content.js
++++ b/chrome/browser/resources/hrenovium_sites/content.js
+@@ -187,6 +187,17 @@
+     void chrome.storage.local.set({videoSpeedByHost: next});
+   }
+ 
++  function formatRate(video) {
++    return video.playbackRate.toFixed(2).replace('.', ',') + '×';
++  }
++
++  function changeRate(video, step) {
++    video.playbackRate = step === 0 ? 1 :
++        Math.max(25, Math.min(400, Math.round(video.playbackRate * 100) + step)) / 100;
++    persistVideoSpeed(video.playbackRate);
++    displayRate(video);
++  }
++
+   function displayRate(video) {
+     clearTimeout(expiry);
+     badge?.remove();
+@@ -195,10 +206,150 @@
+     badge.style.cssText = 'position:fixed;top:6vh;right:4vw;z-index:2147483647;pointer-events:none';
+     const pill = document.createElement('span');
+     pill.style.cssText = 'font:600 18px system-ui;color:white;background:#1d2030ed;padding:8px 14px;border-radius:20px';
+-    pill.textContent = video.playbackRate.toFixed(2).replace('.', ',') + '×';
++    pill.textContent = formatRate(video);
+     badge.attachShadow({mode: 'closed'}).append(pill);
+     (document.fullscreenElement || document.documentElement).append(badge);
+     expiry = setTimeout(() => badge.remove(), 1200);
++  }
++
++  // One overlay follows the playing video in each frame, without changing
++  // the positioning or stacking context of the site's player.
++  let speedVideo;
++  let speedOverlay;
++  let speedToggle;
++  let speedActions;
++  let speedValue;
++  let speedFrame = 0;
++  const speedResizeObserver = new ResizeObserver(scheduleSpeedOverlay);
++
++  function setSpeedActions(open) {
++    speedActions.hidden = !open;
++    speedToggle.setAttribute('aria-expanded', String(open));
++    scheduleSpeedOverlay();
++  }
++
++  function createSpeedOverlay() {
++    speedOverlay = document.createElement('div');
++    speedOverlay.id = 'hrenovium-video-speed';
++    speedOverlay.hidden = true;
++    speedOverlay.style.cssText = 'all:initial;position:fixed;z-index:2147483646';
++    const shadow = speedOverlay.attachShadow({mode: 'closed'});
++    const style = document.createElement('style');
++    style.textContent = `
++      :host([hidden]), [hidden] { display: none !important; }
++      :host { font: 500 13px system-ui, sans-serif; color: #fff; }
++      button {
++        display: grid; place-items: center; border: 0; color: #fff;
++        background: #20232de8; border-radius: 8px; cursor: pointer;
++        font: inherit; min-width: 29px; height: 29px; padding: 0 6px;
++      }
++      button:hover, button:focus-visible { background: #44495b; }
++      button:focus-visible { outline: 2px solid #aebeff; outline-offset: 2px; }
++      #toggle { opacity: .31; transition: opacity .16s ease; }
++      #toggle:hover, #toggle:focus-visible, #toggle[aria-expanded=true] { opacity: 1; }
++      .actions {
++        position: absolute; inset: 34px 0 auto auto; display: flex;
++        align-items: center; gap: 4px; padding: 5px;
++        border: 1px solid #ffffff34; border-radius: 12px;
++        color: #fff; background: #191c26f5; box-shadow: 0 4px 16px #0005;
++      }
++      output { min-width: 42px; text-align: center; font-variant-numeric: tabular-nums; }
++      @media (prefers-reduced-motion: reduce) { #toggle { transition: none; } }
++    `;
++    speedToggle = document.createElement('button');
++    speedToggle.id = 'toggle';
++    speedToggle.type = 'button';
++    speedToggle.textContent = '⏱';
++    speedToggle.title = 'Скорость видео';
++    speedToggle.setAttribute('aria-expanded', 'false');
++    speedToggle.setAttribute('aria-controls', 'speed-actions');
++    speedActions = document.createElement('div');
++    speedActions.id = 'speed-actions';
++    speedActions.className = 'actions';
++    speedActions.hidden = true;
++    speedActions.setAttribute('role', 'group');
++    speedActions.setAttribute('aria-label', 'Скорость воспроизведения');
++    speedValue = document.createElement('output');
++    const buttons = [
++      ['−', 'Замедлить на 0,05×', -5],
++      ['+', 'Ускорить на 0,05×', 5],
++      ['1×', 'Вернуть обычную скорость', 0],
++    ].map(([label, description, step]) => {
++      const button = document.createElement('button');
++      button.type = 'button';
++      button.textContent = label;
++      button.title = description;
++      button.setAttribute('aria-label', description);
++      button.addEventListener('click', () => {
++        if (speedVideo && !speedVideo.ended) changeRate(speedVideo, step);
++      });
++      return button;
++    });
++    speedActions.append(buttons[0], speedValue, buttons[1], buttons[2]);
++    speedToggle.addEventListener('click', () => setSpeedActions(speedActions.hidden));
++    speedOverlay.addEventListener('click', event => event.stopPropagation());
++    shadow.addEventListener('keydown', event => {
++      if (event.key === 'Escape' && !speedActions.hidden) {
++        setSpeedActions(false);
++        speedToggle.focus();
++        event.stopPropagation();
++      }
++    });
++    document.addEventListener('pointerdown', event => {
++      if (!speedActions.hidden && !event.composedPath().includes(speedOverlay)) {
++        setSpeedActions(false);
++      }
++    }, true);
++    shadow.append(style, speedToggle, speedActions);
++  }
++
++  function scheduleSpeedOverlay() {
++    if (!speedFrame) speedFrame = requestAnimationFrame(updateSpeedOverlay);
++  }
++
++  function updateSpeedOverlay() {
++    speedFrame = 0;
++    if (!speedOverlay || !speedVideo) return;
++    const fullscreen = document.fullscreenElement;
++    const rect = speedVideo.getBoundingClientRect();
++    const right = Math.min(rect.right, innerWidth);
++    const top = Math.max(rect.top, 0);
++    const visible = speedVideo.isConnected && !speedVideo.ended &&
++        document.pictureInPictureElement !== speedVideo &&
++        (!speedVideo.paused || !speedActions.hidden) &&
++        (!fullscreen || (fullscreen !== speedVideo && fullscreen.contains(speedVideo))) &&
++        right - Math.max(rect.left, 0) >= 150 &&
++        Math.min(rect.bottom, innerHeight) - top >= 80 &&
++        speedVideo.checkVisibility({checkVisibilityCSS: true});
++    speedOverlay.hidden = !visible;
++    if (!visible) return;
++    const parent = fullscreen || document.documentElement;
++    if (speedOverlay.parentElement !== parent) parent.append(speedOverlay);
++    speedOverlay.style.left = `${right - 37}px`;
++    speedOverlay.style.top = `${top + 8}px`;
++    speedValue.textContent = formatRate(speedVideo);
++    speedToggle.setAttribute('aria-label', 'Скорость видео, ' + speedValue.textContent);
++  }
++
++  function followPlayingVideo(video) {
++    if (video === speedVideo) {
++      scheduleSpeedOverlay();
++      return;
++    }
++    if (video.getBoundingClientRect().width < 150) return;
++    speedVideo = video;
++    speedResizeObserver.disconnect();
++    speedResizeObserver.observe(video);
++    if (!speedOverlay) createSpeedOverlay();
++    setSpeedActions(false);
++  }
++
++  addEventListener('play', event => {
++    if (event.target instanceof HTMLVideoElement) followPlayingVideo(event.target);
++  }, true);
++  for (const type of ['pause', 'ended', 'ratechange', 'fullscreenchange',
++                      'scroll', 'resize', 'enterpictureinpicture', 'leavepictureinpicture']) {
++    addEventListener(type, scheduleSpeedOverlay, {capture: true, passive: true});
+   }
+ 
+   addEventListener('loadedmetadata', e => {
+@@ -234,16 +385,9 @@
+       }
+       return;
+     }
+-    if (isReset) {
+-      video.playbackRate = 1.0;
+-    } else {
+-      const step = isFaster ? 5 : -5;
+-      video.playbackRate = Math.max(25, Math.min(400, Math.round(video.playbackRate * 100) + step)) / 100;
+-    }
+-    persistVideoSpeed(video.playbackRate);
+     event.preventDefault();
+     event.stopImmediatePropagation();
+-    displayRate(video);
++    changeRate(video, isReset ? 0 : (isFaster ? 5 : -5));
+   }, true);
+ 
+   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+@@ -270,6 +414,9 @@
+     config = data;
+     configureConsent();
+     applyDarkMode();
+-    for (const v of document.querySelectorAll('video')) applySavedSpeedToVideo(v);
++    for (const video of document.querySelectorAll('video')) {
++      applySavedSpeedToVideo(video);
++      if (!video.paused && !video.ended) followPlayingVideo(video);
++    }
+   });
+ })();

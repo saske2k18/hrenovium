@@ -1,0 +1,184 @@
+diff --git a/chrome/browser/ui/browser_commands.cc b/chrome/browser/ui/browser_commands.cc
+--- a/chrome/browser/ui/browser_commands.cc
++++ b/chrome/browser/ui/browser_commands.cc
+@@ -1811,7 +1811,6 @@
+         tab_strip_model->GetSplitData(*existing_split);
+     std::vector<tabs::TabInterface*> current_tabs = split_data->ListTabs();
+     if (current_tabs.size() >= 4) {
+-      AddTabAt(browser, new_tab_url, active_index + 1, true);
+       return;
+     }
+     const split_tabs::SplitTabVisualData visual_data =
+diff --git a/chrome/browser/ui/tabs/split_tab_menu_model.h b/chrome/browser/ui/tabs/split_tab_menu_model.h
+--- a/chrome/browser/ui/tabs/split_tab_menu_model.h
++++ b/chrome/browser/ui/tabs/split_tab_menu_model.h
+@@ -72,6 +72,7 @@
+   ~SplitTabMenuModel() override;
+ 
+   // ui::SimpleMenuModel::Delegate override
++  bool IsCommandIdEnabled(int command_id) const override;
+   bool IsItemForCommandIdDynamic(int command_id) const override;
+   std::u16string GetLabelForCommandId(int command_id) const override;
+   ui::ImageModel GetIconForCommandId(int command_id) const override;
+diff --git a/chrome/browser/ui/tabs/split_tab_menu_model.cc b/chrome/browser/ui/tabs/split_tab_menu_model.cc
+--- a/chrome/browser/ui/tabs/split_tab_menu_model.cc
++++ b/chrome/browser/ui/tabs/split_tab_menu_model.cc
+@@ -14,9 +14,11 @@
+ #include "base/metrics/user_metrics_action.h"
+ #include "base/notreached.h"
+ #include "base/strings/strcat.h"
++#include "chrome/app/chrome_command_ids.h"
+ #include "chrome/app/vector_icons/vector_icons.h"
+ #include "chrome/browser/feedback/show_feedback_page.h"
+ #include "chrome/browser/profiles/profile.h"
++#include "chrome/browser/ui/browser_commands.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
+ #include "chrome/browser/ui/tabs/features.h"
+@@ -119,6 +121,10 @@
+       tab_strip_model_(tab_strip_model),
+       menu_source_(menu_source),
+       split_tab_index_(split_tab_index) {
++  AddItemWithIcon(
++      IDC_NEW_SPLIT_TAB, u"Добавить область просмотра",
++      ui::ImageModel::FromVectorIcon(kAddIcon, ui::kColorMenuIcon,
++                                    ui::SimpleMenuModel::kDefaultIconSize));
+   AddItemWithStringIdAndIcon(
+       GetCommandIdInt(CommandId::kExitSplit), IDS_SPLIT_TAB_SEPARATE_VIEWS,
+       ui::ImageModel::FromVectorIcon(
+@@ -186,6 +192,23 @@
+ }
+ 
+ SplitTabMenuModel::~SplitTabMenuModel() = default;
++
++bool SplitTabMenuModel::IsCommandIdEnabled(int command_id) const {
++  if (command_id != IDC_NEW_SPLIT_TAB &&
++      command_id != GetCommandIdInt(CommandId::kToggleOrientation)) {
++    return true;
++  }
++  const int index = split_tab_index_.value_or(tab_strip_model_->active_index());
++  if (!tab_strip_model_->ContainsIndex(index)) {
++    return false;
++  }
++  const auto split = tab_strip_model_->GetSplitForTab(index);
++  if (!split) {
++    return false;
++  }
++  const size_t count = tab_strip_model_->GetSplitData(*split)->ListTabs().size();
++  return command_id == IDC_NEW_SPLIT_TAB ? count < 4 : count == 2;
++}
+ 
+ bool SplitTabMenuModel::IsItemForCommandIdDynamic(int command_id) const {
+   const CommandId id = GetCommandIdEnum(command_id);
+@@ -254,11 +277,25 @@
+ }
+ 
+ void SplitTabMenuModel::ExecuteCommand(int command_id, int event_flags) {
++  if (command_id == IDC_NEW_SPLIT_TAB) {
++    if (!IsCommandIdEnabled(command_id)) {
++      return;
++    }
++    const auto layout = GetSplitLayout();
++    if (auto* browser = GetBrowserWithTabStripModel(tab_strip_model_)) {
++      if (split_tab_index_.has_value()) {
++        tab_strip_model_->ActivateTabAt(*split_tab_index_);
++      }
++      chrome::NewSplitTab(browser, layout,
++                          split_tabs::SplitTabCreatedSource::kToolbarButton);
++    }
++    return;
++  }
+   const split_tabs::SplitTabId split_id = GetSplitTabId();
+   split_tabs::SplitTabData* const split_tab_data =
+       tab_strip_model_->GetSplitData(split_id);
+   std::vector<tabs::TabInterface*> tabs_in_split = split_tab_data->ListTabs();
+-  CHECK_EQ(tabs_in_split.size(), 2U);
++  CHECK_GE(tabs_in_split.size(), 2U);
+   CommandId split_command_id = GetCommandIdEnum(command_id);
+   switch (split_command_id) {
+     case CommandId::kReversePosition:
+@@ -269,12 +306,14 @@
+           tab_strip_model_->GetWebContentsAt(split_tab_index_.value()));
+       break;
+     case CommandId::kCloseStartTab: {
+-      int startIndex = base::i18n::IsRTL() ? 1 : 0;
++      const size_t startIndex =
++          base::i18n::IsRTL() ? tabs_in_split.size() - 1 : 0;
+       CloseWebContents(tabs_in_split[startIndex]->GetContents());
+       break;
+     }
+     case CommandId::kCloseEndTab: {
+-      int endIndex = base::i18n::IsRTL() ? 0 : 1;
++      const size_t endIndex =
++          base::i18n::IsRTL() ? 0 : tabs_in_split.size() - 1;
+       CloseWebContents(tabs_in_split[endIndex]->GetContents());
+       break;
+     }
+diff --git a/chrome/browser/ui/tabs/split_tab_util.cc b/chrome/browser/ui/tabs/split_tab_util.cc
+--- a/chrome/browser/ui/tabs/split_tab_util.cc
++++ b/chrome/browser/ui/tabs/split_tab_util.cc
+@@ -51,7 +51,7 @@
+   split_tabs::SplitTabData* const split_tab_data =
+       tab_strip_model->GetSplitData(split_id);
+   std::vector<tabs::TabInterface*> tabs_in_split = split_tab_data->ListTabs();
+-  CHECK_EQ(tabs_in_split.size(), 2U);
++  CHECK_GE(tabs_in_split.size(), 2U);
+ 
+   const int last_active_index =
+       GetIndexOfLastActiveTab(tab_strip_model, split_id);
+diff --git a/chrome/browser/ui/tabs/split_tab_swap_menu_model.cc b/chrome/browser/ui/tabs/split_tab_swap_menu_model.cc
+--- a/chrome/browser/ui/tabs/split_tab_swap_menu_model.cc
++++ b/chrome/browser/ui/tabs/split_tab_swap_menu_model.cc
+@@ -102,13 +102,13 @@
+   split_tabs::SplitTabData* const split_tab_data =
+       tab_strip_model_->GetSplitData(*split_id);
+   std::vector<tabs::TabInterface*> tabs_in_split = split_tab_data->ListTabs();
+-  CHECK_EQ(tabs_in_split.size(), 2U);
++  CHECK_GE(tabs_in_split.size(), 2U);
+ 
+   if (id == CommandId::kSwapStartTab) {
+     tab_strip_model_->UpdateTabInSplit(tabs_in_split[0], tab_index_,
+                                        TabStripModel::SplitUpdateType::kSwap);
+   } else if (id == CommandId::kSwapEndTab) {
+-    tab_strip_model_->UpdateTabInSplit(tabs_in_split[1], tab_index_,
++    tab_strip_model_->UpdateTabInSplit(tabs_in_split.back(), tab_index_,
+                                        TabStripModel::SplitUpdateType::kSwap);
+   }
+ }
+diff --git a/chrome/browser/ui/tabs/split_tab_mute_menu_model.cc b/chrome/browser/ui/tabs/split_tab_mute_menu_model.cc
+--- a/chrome/browser/ui/tabs/split_tab_mute_menu_model.cc
++++ b/chrome/browser/ui/tabs/split_tab_mute_menu_model.cc
+@@ -161,9 +161,10 @@
+   }
+   const std::vector<tabs::TabInterface*> tabs_in_split =
+       tab_strip_model_->GetSplitData(split_id_)->ListTabs();
+-  CHECK_EQ(tabs_in_split.size(), 2U);
++  CHECK_GE(tabs_in_split.size(), 2U);
+   return tab_strip_model_->GetIndexOfTab(
+-      tabs_in_split[id == CommandId::kToggleStartSiteMuted ? 0 : 1]);
++      id == CommandId::kToggleStartSiteMuted ? tabs_in_split.front()
++                                                : tabs_in_split.back());
+ }
+ 
+ bool SplitTabMuteMenuModel::IsSideBySide() const {
+diff --git a/chrome/browser/ui/tabs/tab_strip_model.cc b/chrome/browser/ui/tabs/tab_strip_model.cc
+--- a/chrome/browser/ui/tabs/tab_strip_model.cc
++++ b/chrome/browser/ui/tabs/tab_strip_model.cc
+@@ -1975,11 +1975,12 @@
+ void TabStripModel::ReverseTabsInSplit(split_tabs::SplitTabId split_id) {
+   ReentrancyCheck reentrancy_check(&reentrancy_guard_);
+ 
+-  tabs::TabInterface* first_tab = GetSplitData(split_id)->ListTabs()[0];
+-  const int index_of_first_tab_in_split = GetIndexOfTab(first_tab);
+-  MoveTabToIndexImpl(index_of_first_tab_in_split,
+-                     index_of_first_tab_in_split + 1, first_tab->GetGroup(),
+-                     first_tab->IsPinned(), false);
++  const auto tabs = GetSplitData(split_id)->ListTabs();
++  const int first = GetIndexOfTab(tabs.front());
++  for (size_t i = 0; i + 1 < tabs.size(); ++i) {
++    MoveTabToIndexImpl(first, first + static_cast<int>(tabs.size() - i - 1),
++                       tabs[i]->GetGroup(), tabs[i]->IsPinned(), false);
++  }
+ }
+ 
+ split_tabs::SplitTabId TabStripModel::AddToNewSplit(

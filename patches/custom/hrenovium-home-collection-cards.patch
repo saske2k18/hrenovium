@@ -1,0 +1,138 @@
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+@@ -611,6 +611,7 @@
+   display: flex;
+   flex-direction: column;
+   min-width: 0;
++  container-type: inline-size;
+ }
+ 
+ .home-grid-col h3 {
+@@ -625,7 +626,7 @@
+   display: grid;
+   flex: 1;
+   grid-template-columns: repeat(2, minmax(0, 1fr));
+-  grid-template-rows: repeat(5, minmax(60px, 1fr));
++  grid-template-rows: repeat(5, minmax(86px, 1fr));
+   gap: 10px;
+   list-style: none;
+   padding: 0;
+@@ -633,23 +634,62 @@
+ }
+ 
+ .mini-slot {
++  border-radius: 16px;
++}
++
++.mini-slot > a {
++  gap: 5px;
++  padding-inline: 8px;
++}
++
++.mini-slot .site-mark {
++  width: 48px;
++  height: 48px;
+   border-radius: 13px;
+ }
+ 
+-.mini-slot .site-mark {
+-  width: 28px;
+-  height: 28px;
+-  border-radius: 9px;
+-}
+-
+ .mini-slot .site-icon {
+-  width: 18px;
+-  height: 18px;
+-  border-radius: 4px;
+-}
+-
+-.mini-slot .site-name {
++  width: 36px;
++  height: 36px;
++  border-radius: 7px;
++}
++
++.site-labels {
++  width: 100%;
++  min-width: 0;
++}
++
++.mini-slot .site-name,
++.mini-slot .site-domain {
++  display: block;
++  overflow: hidden;
++  text-overflow: ellipsis;
++  white-space: nowrap;
++}
++
++.mini-slot .site-domain {
++  display: none;
++  color: var(--muted);
+   font-size: 11px;
++  line-height: 1.3;
++}
++
++@container (min-width: 355px) {
++  .mini-slot > a {
++    flex-direction: row;
++    justify-content: flex-start;
++    gap: clamp(7px, 2.4cqi, 12px);
++    padding-inline: clamp(8px, 2.6cqi, 14px);
++  }
++
++  .mini-slot .site-name {
++    text-align: start;
++  }
++
++  .mini-slot .site-domain {
++    display: block;
++    margin-top: 3px;
++  }
+ }
+ 
+ .mini-slot-actions {
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+@@ -871,7 +871,8 @@
+         const a = document.createElement('a');
+         a.href = s.url;
+         a.title = s.url;
+-        const labelText = s.title || new URL(s.url).hostname;
++        const host = new URL(s.url).hostname.replace(/^www\./, '');
++        const labelText = s.title || host;
+         const mk = document.createElement('span');
+         mk.className = 'site-mark';
+         mk.setAttribute('aria-hidden', 'true');
+@@ -879,7 +880,16 @@
+         const sp = document.createElement('span');
+         sp.className = 'site-name';
+         sp.textContent = labelText;
+-        a.append(mk, sp);
++        const labels = document.createElement('span');
++        labels.className = 'site-labels';
++        labels.append(sp);
++        if (host && labelText.toLocaleLowerCase() !== host.toLocaleLowerCase()) {
++          const domain = document.createElement('span');
++          domain.className = 'site-domain';
++          domain.textContent = host;
++          labels.append(domain);
++        }
++        a.append(mk, labels);
+ 
+         const actions = document.createElement('div');
+         actions.className = 'mini-slot-actions';
+diff --git a/chrome/browser/ui/views/frame/browser_view.cc b/chrome/browser/ui/views/frame/browser_view.cc
+--- a/chrome/browser/ui/views/frame/browser_view.cc
++++ b/chrome/browser/ui/views/frame/browser_view.cc
+@@ -6833,6 +6833,8 @@
+     canvas->DrawRect(target_bounds, grad);
+   }
+ 
++  const bool dark = native_theme->preferred_color_scheme() ==
++                    ui::NativeTheme::PreferredColorScheme::kDark;
+   if (dim_percent > 0) {
+     canvas->FillRect(
+         target_bounds,

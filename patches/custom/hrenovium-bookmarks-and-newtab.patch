@@ -1,0 +1,100 @@
+diff --git a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc
+--- a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc
++++ b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc
+@@ -1404,8 +1404,12 @@
+   // are directed to ::OnMenuButtonPressed().
+   CHECK(node->is_url(), base::NotFatalUntil::M162);
+   CHECK(controller_);
+-  controller_->OpenBookmark(node->id(),
+-                            ui::DispositionFromEventFlags(event.flags()));
++  WindowOpenDisposition disposition =
++      ui::DispositionFromEventFlags(event.flags());
++  if (disposition == WindowOpenDisposition::kCurrentTab) {
++    disposition = WindowOpenDisposition::kNewForegroundTab;
++  }
++  controller_->OpenBookmark(node->id(), disposition);
+ }
+ 
+ void BookmarkBarView::OnMenuButtonPressed(const BookmarkParentFolder& folder,
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+@@ -263,6 +263,34 @@
+   }
+ }
+ 
++std::vector<PersonalSitePtr> CollectBookmarkBarFirstSites(
++    bookmarks::BookmarkModel* model,
++    size_t limit) {
++  std::vector<PersonalSitePtr> sites;
++  if (!model || !model->loaded()) {
++    return sites;
++  }
++  std::set<std::string> seen;
++  for (const bookmarks::BookmarkNode* root :
++       {model->bookmark_bar_node(), model->other_node(),
++        model->mobile_node()}) {
++    if (!root) continue;
++    ui::TreeNodeIterator<const bookmarks::BookmarkNode> it(root);
++    while (it.has_next() && sites.size() < limit) {
++      const bookmarks::BookmarkNode* node = it.Next();
++      if (!node->is_url() || !node->url().SchemeIsHTTPOrHTTPS() ||
++          node->url().has_username() || node->url().has_password()) {
++        continue;
++      }
++      if (!seen.insert(node->url().spec()).second) {
++        continue;
++      }
++      AddPersonalSite(sites, node->url(), node->GetTitle(), limit);
++    }
++  }
++  return sites;
++}
++
+ bool IsInsideImportedFolder(const bookmarks::BookmarkNode* node) {
+   for (const bookmarks::BookmarkNode* cur = node; cur != nullptr;
+        cur = cur->parent()) {
+@@ -353,21 +381,8 @@
+     return;
+   }
+   if (source == PersonalSiteSource::kBookmarks) {
+-    std::vector<PersonalSitePtr> sites;
+-    if (auto* model = BookmarkModelFactory::GetForBrowserContext(profile_);
+-        model && model->loaded()) {
+-      std::vector<const bookmarks::BookmarkNode*> entries;
+-      bookmarks::GetMostRecentlyAddedEntries(model, 512, &entries);
+-      for (const auto* node : entries) {
+-        if (IsInsideImportedFolder(node->parent())) continue;
+-        AddPersonalSite(sites, node->url(), node->GetTitle(), 512);
+-      }
+-      if (sites.empty()) {
+-        for (const auto* node : entries) {
+-          AddPersonalSite(sites, node->url(), node->GetTitle(), 512);
+-        }
+-      }
+-    }
++    auto sites = CollectBookmarkBarFirstSites(
++        BookmarkModelFactory::GetForBrowserContext(profile_), 512);
+     std::move(callback).Run(std::move(sites), false);
+     return;
+   }
+@@ -483,17 +498,8 @@
+   }
+   auto cols = std::make_shared<std::vector<NtpOverviewColumnPtr>>();
+   // 1. Закладки
+-  std::vector<PersonalSitePtr> bm_sites;
+-  if (auto* model = BookmarkModelFactory::GetForBrowserContext(profile_);
+-      model && model->loaded()) {
+-    std::vector<const bookmarks::BookmarkNode*> entries;
+-    bookmarks::GetMostRecentlyAddedEntries(model, 256, &entries);
+-    for (const auto* node : entries) {
+-      if (!IsInsideImportedFolder(node->parent())) {
+-        AddPersonalSite(bm_sites, node->url(), node->GetTitle(), 256);
+-      }
+-    }
+-  }
++  std::vector<PersonalSitePtr> bm_sites = CollectBookmarkBarFirstSites(
++      BookmarkModelFactory::GetForBrowserContext(profile_), 256);
+   cols->push_back(NtpOverviewColumn::New(
+       PersonalSiteSource::kBookmarks, "Закладки", std::move(bm_sites)));
+   // 2. Импортированное

@@ -1,0 +1,512 @@
+diff --git a/chrome/browser/resources/hrenovium_sites/manifest.json b/chrome/browser/resources/hrenovium_sites/manifest.json
+--- a/chrome/browser/resources/hrenovium_sites/manifest.json
++++ b/chrome/browser/resources/hrenovium_sites/manifest.json
+@@ -1,12 +1,13 @@
+ {
+   "manifest_version": 3,
+-  "version": "1.0",
++  "version": "1.1",
+   "name": "HrenOvium · Сайты и видео",
+   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvKXH/jipAdpcBnmi2wYQWQWohdRG8973ofXP1OA04kXN7qUshDqkn+FHvsRmBnB2DRrDJ7o1LQdRwqWOSQmtZa7WZrpdUi31pNZPLm9Bqxsw5NL51vyeEFQk5+P26fjMroeFXYFpx7XdrAqOdG4zKgvyz9vI5uYPZRm/iHb7JH7XduGzWdL3t/CXYyt1SMSrN8EIakYcPpqrCcTaJ5NSj3g6/wz3LEXt/prOPqR3KCi0UnGX1H6m5y7rF5sEOfws3TAwVwBUb6gOLaJPFEhObpQ+pl9v3yARVuJNAmNnC1Eka8x5M+TufYUbugbXLtsVmyBEmXRmlA+bo5yo1UnJ5QIDAQAB",
+   "permissions": [
+     "storage",
+     "bookmarks",
+     "declarativeNetRequest",
++    "scripting",
+     "contentSettings",
+     "tabs",
+     "browsingData"
+@@ -34,6 +35,11 @@
+       ],
+       "all_frames": true,
+       "run_at": "document_idle"
++    },
++    {
++      "matches": ["https://*.youtube.com/*"],
++      "js": ["youtube_sponsors.js"],
++      "run_at": "document_idle"
+     }
+   ]
+ }
+diff --git a/chrome/browser/resources/component_extension_resources.grd b/chrome/browser/resources/component_extension_resources.grd
+--- a/chrome/browser/resources/component_extension_resources.grd
++++ b/chrome/browser/resources/component_extension_resources.grd
+@@ -28,6 +28,9 @@
+       <if expr="is_win">
+         <include name="IDR_HRENOVIUM_SITES_CONTENT_JS" file="hrenovium_sites/content.js" type="BINDATA" />
+         <include name="IDR_HRENOVIUM_SITES_WORKER_JS" file="hrenovium_sites/worker.js" type="BINDATA" />
++        <include name="IDR_HRENOVIUM_SITES_YOUTUBE_ADS_JS" file="hrenovium_sites/youtube_ads.js" type="BINDATA" />
++        <include name="IDR_HRENOVIUM_SITES_YOUTUBE_ADS_CSS" file="hrenovium_sites/youtube_ads.css" type="BINDATA" />
++        <include name="IDR_HRENOVIUM_SITES_YOUTUBE_SPONSORS_JS" file="hrenovium_sites/youtube_sponsors.js" type="BINDATA" />
+         <include name="IDR_HRENOVIUM_SITES_OPTIONS_JS" file="hrenovium_sites/options.js" type="BINDATA" />
+         <include name="IDR_HRENOVIUM_SITES_OPTIONS_HTML" file="hrenovium_sites/options.html" type="BINDATA" />
+         <include name="IDR_HRENOVIUM_SITES_OPTIONS_CSS" file="hrenovium_sites/options.css" type="BINDATA" />
+diff --git a/chrome/browser/resources/hrenovium_sites/worker.js b/chrome/browser/resources/hrenovium_sites/worker.js
+--- a/chrome/browser/resources/hrenovium_sites/worker.js
++++ b/chrome/browser/resources/hrenovium_sites/worker.js
+@@ -32,11 +32,17 @@
+   'xmlhttprequest', 'ping', 'media', 'websocket', 'other',
+ ];
+ 
++const youtubeDomains = ['youtube.com', 'youtube-nocookie.com'];
++const youtubeAdEndpoints = [
++  '/api/stats/ads', '/api/stats/atr', '/pagead/', '/ptracking',
++];
++const youtubeAdScriptId = 'hrenovium-youtube-ads';
++
+ function normalizeHosts(list) {
+   const out = [];
+   for (const item of Array.isArray(list) ? list : []) {
+     const clean = String(item || '').trim().toLowerCase();
+-    if (clean && !/[:/@?#\\]/.test(clean)) {
++    if (/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(clean)) {
+       out.push(clean);
+     }
+   }
+@@ -84,6 +90,39 @@
+   };
+ }
+ 
++async function syncYouTubeAdScript(blockAds, allowHosts) {
++  const [registered] = await chrome.scripting.getRegisteredContentScripts({
++    ids: [youtubeAdScriptId],
++  });
++  const matchesDomain = host =>
++    youtubeDomains.some(domain => host === domain || host.endsWith('.' + domain));
++  const excludeMatches = allowHosts.filter(matchesDomain)
++      .sort().map(host => 'https://*.' + host + '/*');
++  if (!blockAds) {
++    if (registered) {
++      await chrome.scripting.unregisterContentScripts({ids: [youtubeAdScriptId]});
++    }
++    return;
++  }
++  const script = {
++    id: youtubeAdScriptId,
++    js: ['youtube_ads.js'],
++    css: ['youtube_ads.css'],
++    matches: youtubeDomains.map(domain => 'https://*.' + domain + '/*'),
++    excludeMatches,
++    allFrames: true,
++    runAt: 'document_start',
++    world: 'MAIN',
++  };
++  if (registered) {
++    if (JSON.stringify(registered.excludeMatches || []) !== JSON.stringify(excludeMatches)) {
++      await chrome.scripting.updateContentScripts([script]);
++    }
++  } else {
++    await chrome.scripting.registerContentScripts([script]);
++  }
++}
++
+ let updates = Promise.resolve();
+ function updateFilter() {
+   updates = updates.catch(console.error).then(async () => {
+@@ -98,6 +137,7 @@
+     const existing = await chrome.declarativeNetRequest.getDynamicRules();
+     const removeRuleIds = existing.map(r => r.id);
+     const addRules = [];
++    const allowHosts = normalizeHosts(adExceptSites);
+     if (blockAds) {
+       addRules.push({
+         id: 1,
+@@ -134,7 +174,19 @@
+           },
+         });
+       }
+-      const allowHosts = normalizeHosts(adExceptSites);
++      for (const [index, endpoint] of youtubeAdEndpoints.entries()) {
++        addRules.push({
++          id: 20 + index,
++          priority: 1,
++          action: {type: 'block'},
++          condition: {
++            urlFilter: '|https://www.youtube.com' + endpoint,
++            initiatorDomains: youtubeDomains,
++            resourceTypes,
++            ...(allowHosts.length ? {excludedInitiatorDomains: allowHosts} : {}),
++          },
++        });
++      }
+       if (allowHosts.length > 0) {
+         const allBlocked = [...new Set([
+           ...blockedHosts,
+@@ -173,10 +225,10 @@
+         },
+       });
+     }
+-    await chrome.declarativeNetRequest.updateDynamicRules({
+-      removeRuleIds,
+-      addRules,
+-    });
++    await Promise.all([
++      chrome.declarativeNetRequest.updateDynamicRules({removeRuleIds, addRules}),
++      syncYouTubeAdScript(blockAds, allowHosts),
++    ]);
+   });
+   return updates;
+ }
+@@ -202,20 +254,70 @@
+   return {ok: true, count: parsed.anyParty.length + parsed.thirdPartyOnly.length};
+ }
+ 
+-chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
++// Only retain lookups in this worker's memory. The API receives four characters
++// of the SHA-256 hash, as documented by SponsorBlock, and never the raw video ID.
++const segmentCache = new Map();
++async function lookupSponsorSegments(videoId, senderUrl) {
++  const source = new URL(senderUrl);
++  const fromYouTube = source.protocol === 'https:' &&
++      (source.hostname === 'youtube.com' || source.hostname.endsWith('.youtube.com'));
++  if (!fromYouTube || !/^[a-zA-Z0-9_-]{11}$/.test(videoId)) return [];
++  const {skipSponsors, blockAds, adExceptSites} = await chrome.storage.local.get({
++    skipSponsors: false, blockAds: true, adExceptSites: [],
++  });
++  if (!skipSponsors || !blockAds ||
++      normalizeHosts(adExceptSites).some(host =>
++        source.hostname === host || source.hostname.endsWith('.' + host))) {
++    return [];
++  }
++  const cached = segmentCache.get(videoId);
++  if (cached && Date.now() < cached.expires) return cached.segments;
++  const hash = new Uint8Array(await crypto.subtle.digest(
++      'SHA-256', new TextEncoder().encode(videoId)));
++  const prefix = Array.from(hash.slice(0, 2), n => n.toString(16).padStart(2, '0')).join('');
++  const endpoint = new URL('https://sponsor.ajay.app/api/skipSegments/' + prefix);
++  endpoint.searchParams.set('category', 'sponsor');
++  endpoint.searchParams.set('actionType', 'skip');
++  const response = await fetch(endpoint, {
++    credentials: 'omit',
++    referrerPolicy: 'no-referrer',
++    signal: AbortSignal.timeout(6000),
++  });
++  const matches = response.ok ? await response.json() : [];
++  if (!response.ok && response.status !== 404) return [];
++  const segments = matches.find(item => item.videoID === videoId)?.segments || [];
++  const safeSegments = segments.filter(item => item.category === 'sponsor' &&
++    item.actionType === 'skip' && Array.isArray(item.segment) &&
++    item.segment.length === 2 && item.segment.every(Number.isFinite) &&
++    item.segment[0] >= 0 && item.segment[1] > item.segment[0])
++      .map(item => ({range: item.segment, duration: item.videoDuration}));
++  if (segmentCache.size >= 64) segmentCache.delete(segmentCache.keys().next().value);
++  segmentCache.set(videoId, {segments: safeSegments, expires: Date.now() + 15 * 60_000});
++  return safeSegments;
++}
++
++chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
++  if (msg?.type === 'youtubeSponsorSegments') {
++    lookupSponsorSegments(msg.videoId, sender.url).then(sendResponse, () => sendResponse([]));
++    return true;
++  }
+   if (msg && msg.type === 'refreshSubscriptions') {
+     refreshSubscriptions().then(sendResponse, () => sendResponse({ok: false}));
+     return true;
+   }
+ });
+ 
+-chrome.runtime.onInstalled.addListener(updateFilter);
+-chrome.runtime.onStartup.addListener(updateFilter);
++function scheduleFilterUpdate() {
++  void updateFilter().catch(console.error);
++}
++
++chrome.runtime.onInstalled.addListener(scheduleFilterUpdate);
++chrome.runtime.onStartup.addListener(scheduleFilterUpdate);
+ chrome.storage.onChanged.addListener((changes, area) => {
+   if (area === 'local' &&
+       (changes.blockAds || changes.adExceptSites ||
+        changes.customFilterRules || changes.cachedSubscriptionRules ||
+        changes.stripTracking)) {
+-    updateFilter();
++    scheduleFilterUpdate();
+   }
+ });
+diff --git a/chrome/browser/resources/hrenovium_sites/youtube_ads.js b/chrome/browser/resources/hrenovium_sites/youtube_ads.js
+new file mode 100644
+--- /dev/null
++++ b/chrome/browser/resources/hrenovium_sites/youtube_ads.js
+@@ -0,0 +1,121 @@
++// Runs at document_start in the YouTube page world. Keep playback data and
++// remove only the known advertising payload fields.
++(() => {
++  const adFields = ['playerAds', 'adPlacements', 'adSlots'];
++  const nestedFields = ['playerResponse', 'reelWatchSequenceResponse', 'entries'];
++  function prune(data) {
++    if (Array.isArray(data)) {
++      for (let i = data.length - 1; i >= 0; --i) {
++        if (data[i]?.command?.reelWatchEndpoint?.adClientParams?.isAd) {
++          data.splice(i, 1);
++        } else {
++          prune(data[i]);
++        }
++      }
++    } else if (data && typeof data === 'object') {
++      for (const key of adFields) Reflect.deleteProperty(data, key);
++      for (const key of nestedFields) {
++        if (Object.hasOwn(data, key)) prune(data[key]);
++      }
++    }
++    return data;
++  }
++
++  for (const key of ['ytInitialPlayerResponse', 'ytInitialData']) {
++    const descriptor = Object.getOwnPropertyDescriptor(window, key);
++    if (descriptor && !descriptor.configurable) continue;
++    let value = prune(window[key]);
++    Object.defineProperty(window, key, {
++      configurable: true,
++      enumerable: true,
++      get: () => value,
++      set: next => { value = prune(next); },
++    });
++  }
++
++  const originalParse = JSON.parse;
++  JSON.parse = function(input, reviver) {
++    const result = Reflect.apply(originalParse, this, arguments);
++    if (typeof input === 'string' &&
++        /"(?:playerAds|adPlacements|adSlots|isAd)"\s*:/.test(input)) {
++      prune(result);
++    }
++    return result;
++  };
++
++  function isPlayerResponse(url) {
++    try {
++      const {origin, pathname} = new URL(url, location.href);
++      return origin === location.origin &&
++          /^\/youtubei\/v1\/(?:player|get_watch|next|reel\/reel_watch_sequence)$/.test(pathname);
++    } catch {
++      return false;
++    }
++  }
++
++  const fetch = window.fetch;
++  window.fetch = async function(input) {
++    const response = await Reflect.apply(fetch, this, arguments);
++    if (!isPlayerResponse(response.url)) return response;
++    const json = response.json;
++    const text = response.text;
++    const clone = response.clone;
++    function protect(target) {
++      Object.defineProperties(target, {
++        json: {configurable: true, value: async function() {
++          return prune(await Reflect.apply(json, this, []));
++        }},
++        text: {configurable: true, value: async function() {
++          const body = await Reflect.apply(text, this, []);
++          try {
++            return JSON.stringify(prune(originalParse(body)));
++          } catch {
++            return body;
++          }
++        }},
++        clone: {configurable: true, value: function() {
++          return protect(Reflect.apply(clone, this, []));
++        }},
++      });
++      return target;
++    }
++    return protect(response);
++  };
++
++  const response = Object.getOwnPropertyDescriptor(XMLHttpRequest.prototype, 'response');
++  if (response?.configurable && response.get) {
++    Object.defineProperty(XMLHttpRequest.prototype, 'response', {
++      ...response,
++      get() {
++        const value = Reflect.apply(response.get, this, []);
++        return this.responseType === 'json' && this.readyState === 4 &&
++            isPlayerResponse(this.responseURL) ? prune(value) : value;
++      },
++    });
++  }
++
++  // The skip control also handles player formats whose ad metadata is opaque.
++  let scheduled = false;
++  function skipPlayerAd() {
++    scheduled = false;
++    document.querySelector(
++        '.ad-showing .ytp-skip-ad-button, .ad-showing .ytp-ad-skip-button-modern, ' +
++        '.ad-showing .ytp-ad-skip-button')?.click();
++  }
++  document.addEventListener('DOMContentLoaded', () => {
++    const playerSelector = '#movie_player, #player-container';
++    const observer = new MutationObserver(records => {
++      if (scheduled || !records.some(({target}) =>
++        target instanceof Element && target.closest(playerSelector))) {
++        return;
++      }
++      scheduled = true;
++      requestAnimationFrame(skipPlayerAd);
++    });
++    observer.observe(document.documentElement, {
++      childList: true, subtree: true, attributes: true,
++      attributeFilter: ['class', 'disabled'],
++    });
++    skipPlayerAd();
++  }, {once: true});
++})();
+diff --git a/chrome/browser/resources/hrenovium_sites/youtube_ads.css b/chrome/browser/resources/hrenovium_sites/youtube_ads.css
+new file mode 100644
+--- /dev/null
++++ b/chrome/browser/resources/hrenovium_sites/youtube_ads.css
+@@ -0,0 +1,10 @@
++/* Player, feed and search placements with ad-specific wrappers. */
++ytd-ad-slot-renderer,
++ytd-in-feed-ad-layout-renderer,
++ytd-promoted-sparkles-web-renderer,
++ytd-display-ad-renderer,
++ytd-companion-slot-renderer,
++ytm-promoted-sparkles-web-renderer,
++.ytp-ad-overlay-container {
++  display: none !important;
++}
+diff --git a/chrome/browser/resources/hrenovium_sites/youtube_sponsors.js b/chrome/browser/resources/hrenovium_sites/youtube_sponsors.js
+new file mode 100644
+--- /dev/null
++++ b/chrome/browser/resources/hrenovium_sites/youtube_sponsors.js
+@@ -0,0 +1,68 @@
++(() => {
++  const defaults = {skipSponsors: false, blockAds: true, adExceptSites: []};
++  let videoId;
++  let segments = [];
++  let generation = 0;
++  let enabled = false;
++
++  function currentVideoId() {
++    const url = new URL(location.href);
++    const id = url.pathname === '/watch' ? url.searchParams.get('v') :
++        url.pathname.match(/^\/(?:shorts|embed)\/(.{11})$/)?.[1];
++    return typeof id === 'string' && /^[a-zA-Z0-9_-]{11}$/.test(id) ? id : null;
++  }
++
++  async function refresh() {
++    const id = enabled ? currentVideoId() : null;
++    if (id === videoId) return;
++    videoId = id;
++    segments = [];
++    const request = ++generation;
++    if (!id) return;
++    try {
++      const result = await chrome.runtime.sendMessage({
++        type: 'youtubeSponsorSegments', videoId: id,
++      });
++      if (request === generation && Array.isArray(result)) segments = result;
++    } catch {}
++  }
++
++  async function configure() {
++    const state = await chrome.storage.local.get(defaults);
++    const exceptions = Array.isArray(state.adExceptSites) ? state.adExceptSites : [];
++    enabled = state.skipSponsors && state.blockAds &&
++        !exceptions.some(host => location.hostname === host ||
++          location.hostname.endsWith('.' + host));
++    await refresh();
++  }
++
++  document.addEventListener('timeupdate', event => {
++    const video = event.target;
++    if (!enabled || !(video instanceof HTMLVideoElement) || video.paused ||
++        video.seeking || video.closest('.ad-showing, .ad-interrupting') ||
++        !video.matches('#movie_player video.html5-main-video, ytd-reel-video-renderer[is-active] video')) {
++      return;
++    }
++    if (currentVideoId() !== videoId) {
++      void refresh();
++      return;
++    }
++    if (!Number.isFinite(video.duration)) return;
++    const end = segments.reduce((target, {range: [from, to], duration}) => {
++      if (video.currentTime >= from && video.currentTime < to && to <= video.duration &&
++          (!duration || Math.abs(duration - video.duration) <= 1.5)) {
++        return Math.max(target, to);
++      }
++      return target;
++    }, video.currentTime);
++    if (end > video.currentTime) video.currentTime = end;
++  }, true);
++  document.addEventListener('yt-navigate-finish', refresh);
++  window.addEventListener('popstate', refresh);
++  chrome.storage.onChanged.addListener((changes, area) => {
++    if (area === 'local' && Object.keys(defaults).some(key => key in changes)) {
++      void configure();
++    }
++  });
++  void configure();
++})();
+diff --git a/chrome/browser/resources/hrenovium_sites/options.js b/chrome/browser/resources/hrenovium_sites/options.js
+--- a/chrome/browser/resources/hrenovium_sites/options.js
++++ b/chrome/browser/resources/hrenovium_sites/options.js
+@@ -10,6 +10,7 @@
+   customFilterRules: '',
+   filterSubscriptionUrls: [],
+   blockAds: true,
++  skipSponsors: false,
+   stripTracking: true,
+   rejectConsent: true,
+   blockAnnoyances: true,
+@@ -20,7 +21,7 @@
+     for (const letter of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') el(id).add(new Option(letter, 'Key' + letter));
+     el(id).value = state[id];
+   }
+-  for (const id of ['blockAds', 'stripTracking', 'rejectConsent', 'blockAnnoyances', 'rememberVideoSpeed']) {
++  for (const id of ['blockAds', 'skipSponsors', 'stripTracking', 'rejectConsent', 'blockAnnoyances', 'rememberVideoSpeed']) {
+     el(id).checked = state[id];
+   }
+   el('adExceptSites').value = (state.adExceptSites || []).join('\n');
+@@ -71,6 +72,7 @@
+     customFilterRules: el('customFilterRules').value,
+     filterSubscriptionUrls,
+     blockAds: el('blockAds').checked,
++    skipSponsors: el('skipSponsors').checked,
+     stripTracking: el('stripTracking').checked,
+     rejectConsent: el('rejectConsent').checked,
+     blockAnnoyances: el('blockAnnoyances').checked,
+diff --git a/chrome/browser/resources/hrenovium_sites/options.html b/chrome/browser/resources/hrenovium_sites/options.html
+--- a/chrome/browser/resources/hrenovium_sites/options.html
++++ b/chrome/browser/resources/hrenovium_sites/options.html
+@@ -6,7 +6,8 @@
+ <main><h1>Сайты и видео</h1>
+ <form>
+ <section><h2>Приватность и фильтры</h2>
+-<label class="toggle"><input id="blockAds" type="checkbox"><span>Блокировать известные рекламные и отслеживающие домены</span></label>
++<label class="toggle"><input id="blockAds" type="checkbox"><span>Блокировать рекламу и трекеры, включая рекламу плеера YouTube</span></label>
++<label class="toggle"><input id="skipSponsors" type="checkbox"><span>Пропускать размеченные рекламные вставки авторов YouTube через SponsorBlock. Сервис получает только начало хеша идентификатора ролика.</span></label>
+ <label class="toggle"><input id="stripTracking" type="checkbox"><span>Автоматически вырезать трекинг-параметры (utm, fbclid, yclid...) при переходах</span></label>
+ <label for="adExceptSites">Исключения блокировщика рекламы и трекеров</label>
+ <textarea id="adExceptSites" rows="2" placeholder="Один домен в строке" spellcheck="false"></textarea>
+diff --git a/chrome/browser/resources/hrenovium_sites/popup.js b/chrome/browser/resources/hrenovium_sites/popup.js
+--- a/chrome/browser/resources/hrenovium_sites/popup.js
++++ b/chrome/browser/resources/hrenovium_sites/popup.js
+@@ -56,7 +56,8 @@
+     const adExcept = Array.isArray(state.adExceptSites) ? state.adExceptSites : [];
+     const consentExcept = Array.isArray(state.exceptSites) ? state.exceptSites : [];
+     const darkSites = Array.isArray(state.darkModeSites) ? state.darkModeSites : [];
+-    adsEl.checked = Boolean(state.blockAds) && !adExcept.includes(host);
++    const excepted = domain => host === domain || host.endsWith('.' + domain);
++    adsEl.checked = Boolean(state.blockAds) && !adExcept.some(excepted);
+     consentEl.checked = Boolean(state.rejectConsent) && !consentExcept.includes(host);
+     darkEl.checked = darkSites.includes(host);
+ 
+@@ -85,12 +86,17 @@
+       const set = new Set(Array.isArray(cur.adExceptSites) ? cur.adExceptSites : []);
+       if (adsEl.checked) {
+         set.delete(host);
++        if ([...set].some(excepted)) {
++          adsEl.checked = false;
++          statusEl.value = 'Сайт входит в исключение для родительского домена.';
++          return;
++        }
+         await chrome.storage.local.set({blockAds: true, adExceptSites: [...set]});
+-        statusEl.value = 'Блокировка включена для ' + host;
++        statusEl.value = 'Блокировка включена. Обновите страницу для применения правил плеера.';
+       } else {
+         set.add(host);
+         await chrome.storage.local.set({adExceptSites: [...set]});
+-        statusEl.value = 'Сайт добавлен в исключения: ' + host;
++        statusEl.value = 'Сайт добавлен в исключения. Обновите страницу для применения правил плеера.';
+       }
+     });
+ 

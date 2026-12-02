@@ -1,0 +1,818 @@
+--- a/chrome/browser/resources/hrenovium_sites/import.html
++++ b/chrome/browser/resources/hrenovium_sites/import.html
+@@ -1,5 +1,5 @@
+ <!DOCTYPE html>
+-<html lang="ru"><meta charset="utf-8"><title>Перенос данных · hrenovium</title>
++<html lang="ru"><meta charset="utf-8"><title>Перенос данных · HrenOvium</title>
+ <link rel="stylesheet" href="options.css"><main><h1>Перенос данных</h1>
+ <section><h2>Профиль источника</h2>
+ <label for="source">Из какого браузера переносим данные?</label>
+--- a/chrome/browser/resources/hrenovium_sites/options.html
++++ b/chrome/browser/resources/hrenovium_sites/options.html
+@@ -1,7 +1,7 @@
+ <!doctype html>
+ <html lang="ru">
+ <meta charset="utf-8"><meta name="viewport" content="width=device-width">
+-<title>Сайты и видео · hrenovium</title>
++<title>Сайты и видео · HrenOvium</title>
+ <link rel="stylesheet" href="options.css">
+ <main><h1>Сайты и видео</h1>
+ <form>
+--- a/chrome/browser/resources/hrenovium_sites/popup.html
++++ b/chrome/browser/resources/hrenovium_sites/popup.html
+@@ -2,7 +2,7 @@
+ <html lang="ru">
+ <head>
+   <meta charset="utf-8">
+-  <title>Защита сайта · hrenovium</title>
++  <title>Защита сайта · HrenOvium</title>
+   <link rel="stylesheet" href="options.css">
+   <style>
+     main { max-width: 340px; min-width: 300px; margin: 12px; gap: 10px; }
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+@@ -29,12 +29,15 @@
+       url('dusk.webp');
+   background-size: cover;
+   background-position: center;
++  padding-block-start: clamp(30px, 10vh, 104px);
+ }
+ 
+ main section {
+   display: flex;
+-  flex: 1;
++  flex: initial;
+   flex-direction: column;
++  width: min(660px, 100%);
++  margin-inline: auto;
+ }
+ 
+ button,
+@@ -47,16 +50,18 @@
+  outline-offset: 3px; }
+ 
+ #search {
+-  width: min(100%, 640px);
++  width: min(550px, 100%);
+   min-height: clamp(48px, 7vh, 62px);
+   align-self: center;
+   display: flex;
+   align-items: center;
+   border: 1px solid var(--rim);
+   border-radius: 100px;
+-  background: var(--glass);
++  background: linear-gradient(145deg, #fcf3fcda, #d5c0e3b8);
+   backdrop-filter: blur(26px) saturate(1.35);
+-  box-shadow: inset 0 1px 0 #ffffff59, 0 8px 30px #17142f25;
++  box-shadow: inset 0 1px #fff8, inset 0 -1px #66497735, 0 16px 35px #24203c50;
++  border-color: #fff9;
++  color: #2c2338;
+ }
+ 
+ #search:focus-within { border-color: var(--accent); }
+@@ -69,14 +74,21 @@
+ 
+ #search button {
+   flex: 0 0 50px;
+-  height: 46px;
+-  color: var(--accent);
++  height: 36px;
++  color: #59396a;
++  flex-basis: 40px;
++  margin-inline: 6px;
++  border-radius: 50%;
++  background: linear-gradient(145deg, #fff9, #e5bfe288);
++  box-shadow: inset 0 1px #fff9, 0 2px 6px #573c5940;
+ }
+ 
+ #query { width: 100%;
+  padding: 12px 18px 12px 0; }
+ 
+-#query::placeholder { color: var(--muted); }
++#query::placeholder {
++  color: #504259;
++}
+ 
+ #query:focus { outline: none; }
+ 
+@@ -207,7 +219,10 @@
+   min-width: 0;
+   min-height: 0;
+   border: 1px solid transparent;
+-  border-radius: 24px;
++  border-radius: 15px;
++  background: light-dark(#fff3f6eb, #26243dd9);
++  border-color: #fff5;
++  box-shadow: inset 0 1px #fff5, 0 4px 13px #20172c24;
+ }
+ 
+ 
+@@ -224,7 +239,7 @@
+   flex-direction: column;
+   align-items: center;
+   justify-content: center;
+-  gap: 8px;
++  gap: 4px;
+   width: 100%;
+   height: 100%;
+   padding: 0 6px;
+@@ -236,7 +251,7 @@
+ }
+ 
+ .site-mark {
+-  width: clamp(42px, 7.6vmin, 82px);
++  width: 28px;
+   aspect-ratio: 1;
+   display: grid;
+   place-items: center;
+@@ -248,17 +263,20 @@
+   box-shadow: inset 0 2px 3px #fff6, 0 5px 14px #20132f4d;
+   font-size: clamp(22px, 3.3vmin, 36px);
+   font-weight: 600;
++  height: 28px;
++  object-fit: contain;
+ }
+ 
+ .site-name {
+-  color: white;
++  color: var(--ink);
+   font-weight: 600;
+-  text-shadow: 0 1px 3px #16122a, 0 1px 9px #16122ace;
++  text-shadow: none;
+   width: 100%;
+   overflow: hidden;
+   text-overflow: ellipsis;
+   white-space: nowrap;
+   text-align: center;
++  font-size: 12px;
+ }
+ 
+ .slot > .add {
+@@ -271,13 +289,12 @@
+ .add::before {
+   content: '';
+   box-sizing: border-box;
+-  width: clamp(32px, 5.6vmin, 54px);
++  width: 31px;
+   aspect-ratio: 1;
+   border: 1px solid #fff5;
+   border-radius: 50%;
+   color: white;
+-  background:
+-      linear-gradient(currentColor, currentColor) center / 14px 2px no-repeat,
++  background: linear-gradient(currentColor, currentColor) center / 14px 2px no-repeat,
+       linear-gradient(currentColor, currentColor) center / 2px 14px no-repeat,
+       #21203640;
+   box-shadow: inset 0 1px #ffffff30;
+@@ -290,8 +307,8 @@
+ .tile-actions {
+   position: absolute;
+   display: flex;
+-  top: 4px;
+-  right: 5px;
++  top: 2px;
++  right: 2px;
+   gap: 2px;
+   opacity: 0;
+ }
+@@ -303,14 +320,14 @@
+ .tile-actions button {
+   display: grid;
+   place-items: center;
+-  width: 26px;
+-  height: 26px;
++  width: 20px;
++  height: 20px;
+   padding: 0;
+   border: 0;
+   border-radius: 8px;
+   background: var(--surface);
+   color: var(--muted);
+-  font-size: 17px;
++  font-size: 14px;
+ }
+ 
+ .tile-actions button:hover { background: var(--mark);
+@@ -373,3 +390,118 @@
+  .site-mark,
+  .add::before { border: 1px solid ButtonText; }
+ }
++
++/* Compact collections share the same card size. The pinned grid retains 4×3 slots. */
++
++.collections {
++  display: flex;
++  flex-wrap: wrap;
++  gap: 4px;
++  padding: 4px;
++  border: 1px solid #fff6;
++  border-radius: 17px;
++  background: #2f244e8f;
++  backdrop-filter: blur(18px) saturate(1.25);
++  margin-block-end: 10px;
++}
++
++.collections button {
++  min-height: 34px;
++  padding: 4px 11px;
++  border: 0;
++  border-radius: 12px;
++  background: transparent;
++  color: white;
++  font-size: 13px;
++}
++
++.collections button:hover,
++.collections button[aria-pressed='true'] {
++  background: #fff3;
++}
++
++#grid,
++#collection-list {
++  display: grid;
++  grid-template-columns: repeat(4, minmax(0, 1fr));
++  grid-auto-rows: 76px;
++  grid-template-rows: none;
++  gap: clamp(6px, 1.3vw, 10px);
++  margin: 0;
++  padding: 0;
++  list-style: none;
++}
++
++#grid[hidden],
++#collection-list[hidden] {
++  display: none;
++}
++
++.slot:not(.empty):not(.reserved):hover,
++.slot:not(.empty):not(.reserved):focus-within {
++  background: light-dark(#fff, #37314d);
++}
++
++.slot.empty,
++.slot.reserved {
++  background: #2a233a36;
++  box-shadow: inset 0 1px #fff2;
++}
++
++.site-icon,
++
++.site-mark {
++  font-size: 16px;
++  box-shadow: none;
++}
++
++#collection-status {
++  color: white;
++  font-weight: 600;
++}
++
++#welcome {
++  width: min(420px, calc(100vw - 32px));
++}
++
++.welcome-links {
++  display: grid;
++  gap: 9px;
++  margin-block: 16px;
++}
++
++.welcome-links a {
++  display: block;
++  padding: 9px 13px;
++  border: 1px solid var(--line);
++  border-radius: 12px;
++  color: var(--accent);
++  text-decoration: none;
++}
++
++.welcome-links a:hover {
++  background: var(--mark);
++}
++
++@media (max-width: 450px) {
++  .collections button {
++    flex: 1 1 42%;
++  }
++
++  #grid,
++  #collection-list {
++    grid-auto-rows: 66px;
++  }
++}
++
++@media (forced-colors: active) {
++  .collections button[aria-pressed='true'] {
++    outline: 2px solid Highlight;
++  }
++
++  .site-name,
++  .collections button,
++  #collection-status {
++    color: CanvasText;
++  }
++}
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
+@@ -19,15 +19,34 @@
+     </form>
+     <p id="search-status" role="status"></p>
+     <section aria-labelledby="shortcuts-title">
++      <nav class="collections" aria-label="Коллекции новой вкладки">
++        <button type="button" data-collection="pinned" aria-pressed="true">Закреплённое</button>
++        <button type="button" data-collection="bookmarks" aria-pressed="false">Закладки</button>
++        <button type="button" data-collection="recent" aria-pressed="false">Недавнее</button>
++        <button type="button" data-collection="frequent" aria-pressed="false">Часто посещаемые</button>
++      </nav>
+       <div id="grid-heading">
+-        <h1 id="shortcuts-title">Ярлыки</h1>
++        <h1 id="shortcuts-title">Мои сайты</h1>
+         <button id="show-groups" type="button" role="switch" aria-checked="true">Показывать группы</button>
+         <a id="personal-settings-link" href="chrome://personal-settings">Личные настройки</a>
+       </div>
+       <p id="grid-status" role="status"></p>
+       <ol id="grid"></ol>
++      <p id="collection-status" role="status"></p>
++      <ol id="collection-list" hidden></ol>
+     </section>
+   </main>
++  <dialog id="welcome" aria-labelledby="welcome-title">
++    <h2 id="welcome-title">Добро пожаловать в HrenOvium</h2>
++    <p>Перенесите свои закладки и пароли или выберите HrenOvium основным браузером.</p>
++    <div class="welcome-links">
++      <a href="chrome://personal-settings/#import-title">Перенести данные</a>
++      <a href="chrome://settings/defaultBrowser">Сделать браузером по умолчанию</a>
++    </div>
++    <form method="dialog" class="dialog-actions">
++      <button type="submit" autofocus>Пропустить</button>
++    </form>
++  </dialog>
+   <dialog id="pin-dialog" aria-labelledby="pin-title">
+     <div id="pin-type" role="group" aria-label="Тип ярлыка">
+       <button id="pin-site-mode" type="button" aria-pressed="true">Сайт</button>
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+@@ -3,7 +3,7 @@
+ // found in the LICENSE file.
+ 
+ import type {GroupTile} from './new_tab_page_third_party.mojom-webui.js';
+-import {browserProxyFactory} from './new_tab_page_third_party.mojom-webui.js';
++import {browserProxyFactory, PersonalSiteSource} from './new_tab_page_third_party.mojom-webui.js';
+ 
+ interface SiteShortcut {
+   name: string;
+@@ -245,7 +245,11 @@
+       mark.classList.add('group-mark');
+       mark.style.setProperty('--group-color', groupColor(group?.color));
+     }
+-    mark.textContent = Array.from(title)[0]?.toLocaleUpperCase() || '•';
++    if ('groupId' in shortcut) {
++      mark.textContent = Array.from(title)[0]?.toLocaleUpperCase() || '•';
++    } else {
++      mark.replaceChildren(siteIcon(shortcut.url));
++    }
+     const name = document.createElement('span');
+     name.className = 'site-name';
+     name.textContent = title;
+@@ -574,3 +578,97 @@
+ renderGrid();
+ void refreshGroups();
+ void syncNtpStateFromBrowser();
++
++function siteIcon(url: string): HTMLImageElement {
++  const icon = document.createElement('img');
++  const params = new URLSearchParams({
++    pageUrl: url,
++    size: '32',
++    scaleFactor: String(window.devicePixelRatio || 1) + 'x',
++    showFallbackMonogram: '',
++  });
++  icon.alt = '';
++  icon.draggable = false;
++  icon.className = 'site-icon';
++  icon.src = 'chrome://favicon2/?' + params.toString();
++  return icon;
++}
++
++const collectionButtons =
++    document.querySelectorAll<HTMLButtonElement>('[data-collection]');
++const collections: ReadonlyMap<string, PersonalSiteSource> = new Map([
++  ['bookmarks', PersonalSiteSource.kBookmarks],
++  ['recent', PersonalSiteSource.kRecent],
++  ['frequent', PersonalSiteSource.kFrequent],
++]);
++const collectionList = document.querySelector<HTMLOListElement>('#collection-list')!;
++const collectionStatus =
++    document.querySelector<HTMLElement>('#collection-status')!;
++let activeCollection = 'pinned';
++let pendingCollection = 0;
++async function selectCollection(key: string) {
++  activeCollection = key;
++  const serial = ++pendingCollection;
++  for (const button of collectionButtons) {
++    button.setAttribute('aria-pressed', String(button.dataset['collection'] === key));
++  }
++  const source = collections.get(key);
++  grid.hidden = source !== undefined;
++  showGroups.hidden = grid.hidden;
++  collectionList.hidden = !grid.hidden;
++  collectionList.replaceChildren();
++  collectionStatus.textContent = '';
++  if (source === undefined) {
++    return;
++  }
++  collectionStatus.textContent = 'Загрузка…';
++  try {
++    const {sites} = await handler.getPersonalSites(source);
++    if (serial !== pendingCollection) {
++      return;
++    }
++    collectionStatus.textContent = sites.length ? '' : 'Здесь пока ничего нет';
++    for (const site of sites) {
++      const tile = document.createElement('li');
++      const link = document.createElement('a');
++      const label = document.createElement('span');
++      tile.className = 'slot';
++      link.href = site.url;
++      link.title = site.url;
++      label.className = 'site-name';
++      label.textContent = site.title || new URL(site.url).hostname;
++      link.append(siteIcon(site.url), label);
++      tile.append(link);
++      collectionList.append(tile);
++    }
++  } catch {
++    if (serial === pendingCollection) {
++      collectionStatus.textContent = 'Не удалось открыть коллекцию';
++    }
++  }
++}
++for (const button of collectionButtons) {
++  button.addEventListener('click', () => void selectCollection(button.dataset['collection']!));
++}
++window.addEventListener('focus', () => {
++  if (activeCollection !== 'pinned') {
++    void selectCollection(activeCollection);
++  }
++});
++
++const welcome = document.querySelector<HTMLDialogElement>('#welcome')!;
++const welcomeKey = 'personal-new-tab.welcome.v1';
++const skipWelcome = new URL(location.href).searchParams.has('skipWelcome');
++if (!skipWelcome && !localStorage.getItem(welcomeKey)) {
++  // Existing profiles should keep their familiar landing page.
++  if (localStorage.getItem(storageKey)) {
++    localStorage.setItem(welcomeKey, 'true');
++  } else {
++    // Show once when the user chooses a step, closes the welcome or presses Esc.
++    welcome.addEventListener('close', () => localStorage.setItem(welcomeKey, 'true'));
++    for (const link of welcome.querySelectorAll('a')) {
++      link.addEventListener('click', () => welcome.close());
++    }
++    welcome.showModal();
++  }
++}
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+@@ -221,4 +221,74 @@
+ .actions-bar {
+   display: flex;
+   justify-content: flex-end;
+-}
++  position: sticky;
++  bottom: 10px;
++  justify-self: end;
++  background: var(--surface);
++  border: 1px solid var(--line);
++  border-radius: 15px;
++  padding: 5px;
++  backdrop-filter: blur(18px);
++}
++
++.settings-shell {
++  width: min(1100px, calc(100% - 36px));
++  margin: 34px auto 56px;
++  display: grid;
++  grid-template-columns: 190px minmax(0, 1fr);
++  align-items: start;
++  gap: 28px;
++}
++
++.settings-shell main {
++  width: auto;
++  margin: 0;
++}
++
++.settings-nav {
++  display: grid;
++  gap: 3px;
++  position: sticky;
++  top: 24px;
++  padding: 13px;
++  border: 1px solid var(--line);
++  border-radius: 22px;
++  background: var(--surface);
++  backdrop-filter: blur(18px);
++}
++
++.settings-nav a {
++  color: var(--ink);
++  padding: 8px 11px;
++  border-radius: 10px;
++  text-decoration: none;
++}
++
++.settings-nav a:hover,
++.settings-nav a:focus-visible {
++  background: light-dark(#eee2fa, #4d3d61);
++}
++
++.settings-wordmark {
++  font-size: 16px;
++  font-weight: 650;
++  margin-block-end: 5px;
++}
++
++section h2 {
++  scroll-margin-top: 28px;
++}
++
++@media (max-width: 700px) {
++  .settings-shell {
++    grid-template-columns: minmax(0, 1fr);
++    gap: 16px;
++    margin-block-start: 16px;
++  }
++
++  .settings-nav {
++    position: static;
++    display: flex;
++    flex-wrap: wrap;
++  }
++}
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
+@@ -8,11 +8,25 @@
+   <script type="module" src="personal_settings.js"></script>
+ </head>
+ <body>
+-  <main>
++  <div class="settings-shell">
++    <nav class="settings-nav" aria-label="Разделы настроек">
++      <a class="settings-wordmark" href="chrome://newtab">HrenOvium</a>
++      <a href="#layout-title">Окно</a>
++      <a href="#tabs-title">Вкладки</a>
++      <a href="#memory-title">Память</a>
++      <a href="#appearance-title">Оформление</a>
++      <a href="#toolbar-title">Кнопки</a>
++      <a href="#shortcuts-title">Горячие клавиши</a>
++      <a href="#privacy-title">Приватность</a>
++      <a href="#import-title">Импорт</a>
++      <a href="#backup-title">Резервная копия</a>
++      <a href="#updates-title">Обновления</a>
++    </nav>
++    <main>
+     <header class="page-header">
+       <div>
+         <h1>Личные настройки</h1>
+-        <p class="subtitle">Верхняя панель, кнопки, размеры вкладок, боковая панель и горячие клавиши</p>
++        <p class="subtitle">Окно, вкладки, приватность и перенос данных</p>
+       </div>
+       <a class="nav-link" href="chrome://newtab">На главную</a>
+     </header>
+@@ -109,7 +123,7 @@
+     </section>
+ 
+     <section class="card" aria-labelledby="toolbar-title">
+-      <h2 id="toolbar-title">Кнопки панели инструментов (фиксированный порядок)</h2>
++      <h2 id="toolbar-title">Кнопки верхней панели</h2>
+       <div class="toolbar-toggles">
+         <label class="toggle-chip"><input id="btn-back" type="checkbox"><span>Назад</span></label>
+         <label class="toggle-chip"><input id="btn-forward" type="checkbox"><span>Вперёд</span></label>
+@@ -191,7 +205,8 @@
+     </section>
+ 
+     <section class="card" aria-labelledby="import-title">
+-      <h2 id="import-title">Пошаговый импорт данных</h2>
++      <h2 id="import-title" tabindex="-1">Перенос данных</h2>
++      <p class="hint">Найдите профили браузеров или перенесите закладки из HTML, а затем пароли через штатный импорт CSV.</p>
+       <p class="hint">Автоопределение локальных профилей Яндекс Браузера, Firefox, Chrome и Edge без взлома системной защиты.</p>
+       <div class="inline-actions">
+         <button id="detect-profiles-btn" type="button">Найти профили браузеров</button>
+@@ -230,7 +245,7 @@
+     </section>
+ 
+     <section class="card" aria-labelledby="updates-title">
+-      <h2 id="updates-title">Локальные обновления hrenovium</h2>
++      <h2 id="updates-title">Локальные обновления HrenOvium</h2>
+       <p class="hint">Сборка проверяется по контрольной сумме SHA-256 и устанавливается только после явного подтверждения и перезапуска.</p>
+       <div id="update-summary" class="hint">Проверка локальных сборок...</div>
+       <label class="toggle-chip">
+@@ -247,6 +262,7 @@
+     <div class="actions-bar">
+       <button id="save-btn" type="button" class="primary">Сохранить изменения</button>
+     </div>
+-  </main>
++    </main>
++  </div>
+ </body>
+ </html>
+--- a/chrome/browser/resources/side_panel/history/app.css
++++ b/chrome/browser/resources/side_panel/history/app.css
+@@ -14,3 +14,77 @@
+   flex-direction: column;
+   height: 100%;
+ }
++
++form {
++  display: flex;
++  gap: 8px;
++  padding: 12px 12px 4px;
++}
++
++input,
++button {
++  font: inherit;
++  padding: 6px 10px;
++  border: 1px solid var(--color-sys-outline);
++  border-radius: 12px;
++  background: var(--color-side-panel-card-background);
++  color: inherit;
++}
++
++input {
++  flex: 1;
++  min-width: 0;
++}
++
++button {
++  cursor: pointer;
++}
++
++[role='status'] {
++  margin: 8px 12px;
++}
++
++[role='status']:empty {
++  display: none;
++}
++
++ul {
++  flex: 1;
++  min-height: 0;
++  overflow: auto;
++  list-style: none;
++  padding: 4px 12px;
++  margin: 0;
++}
++
++li a {
++  display: flex;
++  align-items: center;
++  gap: 10px;
++  padding: 8px;
++  border-radius: 11px;
++  color: inherit;
++  text-decoration: none;
++}
++
++li a:hover,
++li a:focus-visible {
++  background: var(--color-side-panel-card-background);
++}
++
++li span {
++  min-width: 0;
++}
++
++strong,
++small {
++  display: block;
++  overflow: hidden;
++  text-overflow: ellipsis;
++  white-space: nowrap;
++}
++
++.full {
++  margin: 8px 12px 12px;
++  color: var(--color-sys-primary);
++}
+--- a/chrome/browser/resources/side_panel/history/app.html.ts
++++ b/chrome/browser/resources/side_panel/history/app.html.ts
+@@ -8,5 +8,23 @@
+ 
+ export function getHtml(this: HistoryAppElement) {
+   return html`<!--_html_template_start_-->
++    <form role="search" @submit="${this.onSearchSubmit}">
++      <input id="query" type="search" placeholder="Поиск в истории"
++          aria-label="Поиск в истории">
++      <button type="submit">Найти</button>
++    </form>
++    <p role="status">${this.status}</p>
++    <ul>
++      ${this.entries.map(entry => html`
++        <li>
++          <a href="${entry.url}" target="_blank" rel="noopener">
++            <img src="${this.favicon(entry.url)}" alt="" width="24" height="24">
++            <span><strong>${entry.title || entry.domain}</strong>
++              <small>${entry.domain} · ${entry.dateShort} ${entry.dateTimeOfDay}</small>
++            </span>
++          </a>
++        </li>`)}
++    </ul>
++    <a class="full" href="chrome://history/" target="_blank">Вся история</a>
+ <!--_html_template_end_-->`;
+ }
+--- a/chrome/browser/resources/side_panel/history/app.ts
++++ b/chrome/browser/resources/side_panel/history/app.ts
+@@ -1,9 +1,9 @@
+-// Copyright 2025 The Chromium Authors
++// Copyright 2026 The Chromium Authors
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
+ 
+-import '/strings.m.js';
+-
++import {PageCallbackRouter, PageHandler} from 'chrome://resources/cr_components/history/history.mojom-webui.js';
++import type {HistoryEntry} from 'chrome://resources/cr_components/history/history.mojom-webui.js';
+ import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+ 
+ import {getCss} from './app.css.js';
+@@ -21,6 +21,77 @@
+   override render() {
+     return getHtml.bind(this)();
+   }
++
++  static override get properties() {
++    return {
++      entries: {type: Array, state: true},
++      status: {type: String, state: true},
++    };
++  }
++
++  protected accessor entries: HistoryEntry[] = [];
++  protected accessor status = 'Загрузка истории…';
++  private readonly handler_ = PageHandler.getRemote();
++  private readonly callbackRouter_ = new PageCallbackRouter();
++  private request_ = 0;
++  private historyListener_: number|null = null;
++
++  override connectedCallback() {
++    super.connectedCallback();
++    this.historyListener_ = this.callbackRouter_.onHistoryDeleted.addListener(
++        () => void this.load_(this.$.query.value.trim()));
++  }
++
++  override disconnectedCallback() {
++    if (this.historyListener_ !== null) {
++      this.callbackRouter_.removeListener(this.historyListener_);
++      this.historyListener_ = null;
++    }
++    super.disconnectedCallback();
++  }
++
++  override firstUpdated() {
++    this.handler_.setPage(this.callbackRouter_.$.bindNewPipeAndPassRemote());
++    this.handler_.showSidePanelUI();
++    const query = new URL(location.href).searchParams.get('initial_query') || '';
++    this.$.query.value = query;
++    void this.load_(query);
++  }
++
++  protected onSearchSubmit(event: SubmitEvent) {
++    event.preventDefault();
++    void this.load_(this.$.query.value.trim());
++  }
++
++  protected favicon(url: string): string {
++    const params = new URLSearchParams({size: '24', pageUrl: url,
++      scaleFactor: String(window.devicePixelRatio) + 'x', showFallbackMonogram: ''});
++    return 'chrome://favicon2/?' + params.toString();
++  }
++
++  private async load_(query: string) {
++    const serial = ++this.request_;
++    this.status = 'Загрузка истории…';
++    try {
++      const {results} =
++          await this.handler_.queryHistory(query, 100, null, true, false, []);
++      if (serial !== this.request_) {
++        return;
++      }
++      this.entries = results.value.filter(
++          entry => /^https?:\/\//i.test(entry.url));
++      this.status = this.entries.length ? '' :
++          query ? 'Совпадений нет' : 'История пока пуста';
++    } catch {
++      if (serial === this.request_) {
++        this.status = 'Не удалось загрузить историю';
++      }
++    }
++  }
++}
++
++export interface HistoryAppElement {
++  $: {query: HTMLInputElement};
+ }
+ 
+ declare global {

@@ -1,0 +1,76 @@
+--- a/chrome/install_static/chromium_install_modes.h
++++ b/chrome/install_static/chromium_install_modes.h
+@@ -54,15 +54,15 @@
+         .logo_suffix = L"",  // No logo suffix for the primary install mode.
+         .app_guid =
+             L"",  // Empty app_guid since no integration with Google Update.
+-        .base_app_name = L"hrenovium",              // A distinct base_app_name.
++        .base_app_name = L"HrenOvium",              // A distinct base_app_name.
+         .base_app_id = L"Chromium",                // A distinct base_app_id.
+         .browser_prog_id_prefix = L"ChromiumHTM",  // Browser ProgID prefix.
+         .browser_prog_id_description =
+-            L"Chromium HTML Document",  // Browser ProgID description.
++            L"HrenOvium HTML Document",  // Browser ProgID description.
+         .direct_launch_url_scheme = "chromium",
+         .pdf_prog_id_prefix = L"ChromiumPDF",  // PDF ProgID prefix.
+         .pdf_prog_id_description =
+-            L"Chromium PDF Document",  // PDF ProgID description.
++            L"HrenOvium PDF Document",  // PDF ProgID description.
+         .active_setup_guid =
+             L"{7D2B3E1D-D096-4594-9D8F-A6667F12E0AC}",  // Active Setup
+                                                         // GUID.
+--- a/chrome/app/chromium_strings.grd
++++ b/chrome/app/chromium_strings.grd
+@@ -302,7 +302,7 @@
+         </else>
+       </if>
+       <message name="IDS_APP_MENU_YOUR_CHROME_HEADER" desc="Header title for the Your Chromium section in the main App Menu">
+-        Your Chromium
++        HrenOvium
+       </message>
+       <if expr="is_win">
+         <message name="IDS_SXS_SHORTCUT_NAME" desc="Unused in Chromium builds" translateable="false">
+@@ -312,10 +312,10 @@
+         <message name="IDS_SHORTCUT_NAME_DEV" desc="Unused in Chromium builds" translateable="false">
+         </message>
+         <message name="IDS_PRODUCT_DESCRIPTION" desc="Browser description">
+-          Chromium is a web browser that runs webpages and applications with lightning speed. It's fast, stable, and easy to use. Browse the web more safely with malware and phishing protection built into Chromium.
++          HrenOvium is a web browser that runs webpages and applications with lightning speed. It's fast, stable, and easy to use. Browse the web more safely with malware and phishing protection built into HrenOvium.
+         </message>
+         <message name="IDS_WELCOME_TO_CHROME" desc="Welcoming text announced via screen readers the first time Chrome is launched at the conclusion of installation.">
+-          Welcome to Chromium; new browser window opened
++          Welcome to HrenOvium; new browser window opened
+         </message>
+       </if>
+       <if expr="is_macosx or is_linux">
+--- a/chrome/browser/ui/views/toolbar/toolbar_view.cc
++++ b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+@@ -2371,7 +2371,7 @@
+                               const std::string& sha256)
+       : views::BubbleDialogDelegate(anchor,
+                                     views::BubbleBorder::TOP_RIGHT) {
+-    SetTitle(u"Локальное обновление hrenovium");
++    SetTitle(u"Локальное обновление HrenOvium");
+     SetButtons(static_cast<int>(ui::mojom::DialogButton::kNone));
+     SetShowCloseButton(true);
+     auto content = std::make_unique<views::View>();
+--- a/chrome/browser/ui/views/frame/personal_command_palette.cc
++++ b/chrome/browser/ui/views/frame/personal_command_palette.cc
+@@ -116,7 +116,7 @@
+     layer()->SetFillsBoundsOpaquely(false);
+     SetBackground(
+         views::CreateSolidBackground(SkColorSetARGB(120, 14, 13, 22)));
+-    GetViewAccessibility().SetName(u"Палитра команд hrenovium");
++    GetViewAccessibility().SetName(u"Палитра команд HrenOvium");
+ 
+     panel_ = AddChildView(std::make_unique<views::View>());
+     panel_->SetLayoutManager(std::make_unique<views::BoxLayout>(
+@@ -337,7 +337,7 @@
+             IDC_PERSONAL_TOGGLE_TAB_CAROUSEL);
+     add_cmd(u"Восстановить закрытую вкладку или окно", u"Ctrl+Shift+T",
+             IDC_RESTORE_TAB);
+-    add_cmd(u"Личные настройки hrenovium", u"chrome://personal-settings",
++    add_cmd(u"Личные настройки HrenOvium", u"chrome://personal-settings",
+             IDC_PERSONAL_OPEN_SETTINGS);
+ 
+     // 3. Saved tab groups.

@@ -1,0 +1,554 @@
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+@@ -10,11 +10,42 @@
+   --glass: light-dark(#f9f7ffcc, #282539b8);
+   --rim: light-dark(#ffffffda, #fff6);
+   --wash: #ffffff14;
++  --wallpaper-gradient: linear-gradient(180deg, #19172e61, #201c3c24 45%, #1616314d);
++  --search-glass: linear-gradient(145deg, #fcf3fcda, #d5c0e3b8);
++  --search-button-glass: linear-gradient(145deg, #fff9, #e5bfe288);
++  --search-button-ink: #59396a;
+   background: var(--background);
+   color: var(--ink);
+   font: 15px/1.45 'Segoe UI Variable', 'Segoe UI', sans-serif;
+ }
+ 
++:root[data-personal-theme='tide'] {
++  --background: light-dark(#cedee7, #1b323f);
++  --accent: light-dark(#0c526c, #8ae2ed);
++  --wallpaper-gradient: linear-gradient(142deg, #08374ec9, #0d7389b8 53%, #152744e0);
++  --search-glass: linear-gradient(145deg, #ecfcffed, #a2dce6c9);
++  --search-button-glass: linear-gradient(145deg, #fff9, #9be4eea6);
++  --search-button-ink: #154a61;
++}
++
++:root[data-personal-theme='apricot'] {
++  --background: light-dark(#ecd8c7, #52362e);
++  --accent: light-dark(#7e3d26, #ffc7a0);
++  --wallpaper-gradient: linear-gradient(145deg, #9d4e36ae, #ce795b9c 46%, #49282bbf);
++  --search-glass: linear-gradient(145deg, #fff9eedf, #ffd3bcbf);
++  --search-button-glass: linear-gradient(145deg, #fff9, #ffc591b3);
++  --search-button-ink: #813f2b;
++}
++
++:root[data-personal-theme='graphite'] {
++  --background: light-dark(#d8dbe4, #2d333f);
++  --accent: light-dark(#43536f, #c4d2ed);
++  --wallpaper-gradient: linear-gradient(130deg, #151c29dd, #44536ade 46%, #222836df);
++  --search-glass: linear-gradient(145deg, #f5f7f9ed, #bdc8d6cb);
++  --search-button-glass: linear-gradient(145deg, #fff9, #b9c7dbaf);
++  --search-button-ink: #364153;
++}
++
+ * { box-sizing: border-box; }
+ 
+ body { margin: 0; }
+@@ -25,8 +56,7 @@
+   display: flex;
+   flex-direction: column;
+   background-color: #494360;
+-  background-image: linear-gradient(180deg, #19172e61, #201c3c24 45%, #1616314d),
+-      url('dusk.webp');
++  background-image: var(--wallpaper-gradient), url('dusk.webp');
+   background-size: cover;
+   background-position: center;
+   padding-block-start: clamp(30px, 10vh, 104px);
+@@ -57,7 +87,7 @@
+   align-items: center;
+   border: 1px solid var(--rim);
+   border-radius: 100px;
+-  background: linear-gradient(145deg, #fcf3fcda, #d5c0e3b8);
++  background: var(--search-glass);
+   backdrop-filter: blur(26px) saturate(1.35);
+   box-shadow: inset 0 1px #fff8, inset 0 -1px #66497735, 0 16px 35px #24203c50;
+   border-color: #fff9;
+@@ -75,11 +105,11 @@
+ #search button {
+   flex: 0 0 50px;
+   height: 36px;
+-  color: #59396a;
++  color: var(--search-button-ink);
+   flex-basis: 40px;
+   margin-inline: 6px;
+   border-radius: 50%;
+-  background: linear-gradient(145deg, #fff9, #e5bfe288);
++  background: var(--search-button-glass);
+   box-shadow: inset 0 1px #fff9, 0 2px 6px #573c5940;
+ }
+ 
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+@@ -41,6 +41,10 @@
+ const siteMode = document.querySelector<HTMLButtonElement>('#pin-site-mode')!;
+ const groupMode = document.querySelector<HTMLButtonElement>('#pin-group-mode')!;
+ const {callbackRouter, handler} = browserProxyFactory.getInstance();
++callbackRouter.setTheme.addListener(theme => {
++  document.documentElement.dataset['personalTheme'] = theme.personalTheme;
++});
++handler.updateTheme();
+ 
+ let groups = new Map<string, GroupTile>();
+ let groupRequest = 0;
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
+@@ -86,12 +86,22 @@
+     </section>
+ 
+     <section class="card" aria-labelledby="appearance-title">
+-      <h2 id="appearance-title">Цвета и карусель вкладок</h2>
++      <h2 id="appearance-title">Тема и карусель вкладок</h2>
++      <label class="number-field">
++        <span>Встроенная тема</span>
++        <select id="pref-theme">
++          <option value="dusk">Сумерки</option>
++          <option value="tide">Прилив</option>
++          <option value="apricot">Абрикос</option>
++          <option value="graphite">Графит</option>
++        </select>
++      </label>
++      <p class="hint">Тема меняет окно и стартовую страницу. Цвета с отметкой «Свой» перекрывают тему.</p>
+       <div class="field-grid">
+         <label class="number-field">
+           <span>Фон карусели вкладок</span>
+           <select id="pref-carousel-background">
+-            <option value="wallpaper">Обои стартовой страницы (Сумерки)</option>
++            <option value="wallpaper">Обои стартовой страницы</option>
+             <option value="gradient">Градиент темы окна</option>
+           </select>
+         </label>
+@@ -118,7 +128,7 @@
+         </div>
+       </div>
+       <div class="inline-actions">
+-        <button id="reset-colors-btn" type="button">Сбросить цвета в палитру «Сумерки»</button>
++        <button id="reset-colors-btn" type="button">Восстановить стандартную тему</button>
+       </div>
+     </section>
+ 
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+@@ -28,6 +28,7 @@
+ const elTabActiveCustom = document.querySelector<HTMLInputElement>('#color-tab-active-custom')!;
+ const elTabInactiveColor = document.querySelector<HTMLInputElement>('#color-tab-inactive')!;
+ const elTabInactiveCustom = document.querySelector<HTMLInputElement>('#color-tab-inactive-custom')!;
++const elTheme = document.querySelector<HTMLSelectElement>('#pref-theme')!;
+ const resetColorsBtn = document.querySelector<HTMLButtonElement>('#reset-colors-btn')!;
+ const elStrictCookies = document.querySelector<HTMLInputElement>('#pref-strict-cookies')!;
+ const elCookieDomainInput = document.querySelector<HTMLInputElement>('#cookie-domain-input')!;
+@@ -102,6 +103,7 @@
+   elTabNormal.value = String(state.tabNormalWidth);
+   elTabMin.value = String(state.tabMinWidth);
+   elCarouselBg.value = state.carouselBackground === 'gradient' ? 'gradient' : 'wallpaper';
++  elTheme.value = state.personalTheme;
+   elTopBarCustom.checked = Boolean(state.topBarColor);
+   elTopBarColor.value = state.topBarColor || '#29263c';
+   elTabActiveCustom.checked = Boolean(state.tabActiveColor);
+@@ -294,6 +296,7 @@
+     tabNormalWidth: normal,
+     tabMinWidth: min,
+     carouselBackground: elCarouselBg.value === 'gradient' ? 'gradient' : 'wallpaper',
++    personalTheme: elTheme.value,
+     topBarColor: elTopBarCustom.checked ? elTopBarColor.value : '',
+     tabActiveColor: elTabActiveCustom.checked ? elTabActiveColor.value : '',
+     tabInactiveColor: elTabInactiveCustom.checked ? elTabInactiveColor.value : '',
+@@ -353,6 +356,7 @@
+ }
+ 
+ resetColorsBtn.addEventListener('click', () => {
++  elTheme.value = 'dusk';
+   elTopBarCustom.checked = false;
+   elTabActiveCustom.checked = false;
+   elTabInactiveCustom.checked = false;
+--- a/chrome/browser/themes/theme_service.cc
++++ b/chrome/browser/themes/theme_service.cc
+@@ -120,19 +120,54 @@
+   return SkColorSetRGB((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF);
+ }
+ 
++struct PersonalChromeColors {
++  SkColor frame;
++  SkColor tab_active;
++  SkColor tab_inactive;
++};
++
++struct PersonalThemePreset {
++  std::string_view id;
++  PersonalChromeColors light;
++  PersonalChromeColors dark;
++};
++
++constexpr PersonalThemePreset kPersonalThemePresets[] = {
++    {"tide",
++     {0xffd1e8ef, 0xffedf8f9, 0xffbfdce5},
++     {0xff193b4a, 0xff355769, 0xff244153}},
++    {"apricot",
++     {0xfff1d3b8, 0xfffff3e9, 0xffeec5aa},
++     {0xff573732, 0xff73483c, 0xff4f342e}},
++    {"graphite",
++     {0xffd9dde5, 0xfff1f2f6, 0xffcbd0db},
++     {0xff303540, 0xff454d5b, 0xff333946}},
++};
++
++const PersonalThemePreset* FindPersonalThemePreset(std::string_view id) {
++  for (const auto& preset : kPersonalThemePresets) {
++    if (preset.id == id) {
++      return &preset;
++    }
++  }
++  return nullptr;
++}
++
+ class PersonalColorSupplier : public CustomThemeSupplier {
+  public:
+   PersonalColorSupplier(scoped_refptr<CustomThemeSupplier> base_supplier,
+                         std::optional<SkColor> top_bar,
+                         std::optional<SkColor> tab_active,
+-                        std::optional<SkColor> tab_inactive)
++                        std::optional<SkColor> tab_inactive,
++                        const PersonalThemePreset* preset)
+       : CustomThemeSupplier(
+             base_supplier ? base_supplier->get_theme_type()
+                           : ThemeType::kAutogenerated),
+         base_supplier_(std::move(base_supplier)),
+         top_bar_(top_bar),
+         tab_active_(tab_active),
+-        tab_inactive_(tab_inactive) {}
++        tab_inactive_(tab_inactive),
++        preset_(preset) {}
+ 
+   std::string_view extension_id() const override {
+     return base_supplier_ ? base_supplier_->extension_id()
+@@ -156,9 +191,23 @@
+     if (base_supplier_) {
+       base_supplier_->AddColorMixers(provider, key);
+     }
++    if (key.contrast_mode != ui::ColorProviderKey::ContrastMode::kNormal ||
++        key.forced_colors != ui::ColorProviderKey::ForcedColors::kNone) {
++      return;
++    }
++    const bool dark_mode =
++        key.color_mode == ui::ColorProviderKey::ColorMode::kDark;
++    const PersonalChromeColors* colors =
++        preset_ ? (dark_mode ? &preset_->dark : &preset_->light) : nullptr;
++    const auto top_bar = top_bar_ ? top_bar_ :
++        (colors ? std::optional(colors->frame) : std::nullopt);
++    const auto tab_active = tab_active_ ? tab_active_ :
++        (colors ? std::optional(colors->tab_active) : std::nullopt);
++    const auto tab_inactive = tab_inactive_ ? tab_inactive_ :
++        (colors ? std::optional(colors->tab_inactive) : std::nullopt);
+     ui::ColorMixer& mixer = provider->AddMixer();
+-    if (top_bar_.has_value()) {
+-      const SkColor frame_active = *top_bar_;
++    if (top_bar) {
++      const SkColor frame_active = *top_bar;
+       const bool dark = color_utils::IsDark(frame_active);
+       const SkColor frame_inactive = color_utils::AlphaBlend(
+           dark ? SK_ColorBLACK : SK_ColorWHITE, frame_active, 0.14f);
+@@ -195,35 +244,33 @@
+       mixer[kColorNewTabButtonCRBackgroundFrameInactive] =
+           {ui::SetAlpha(fg, 0x14)};
+     } else if (!base_supplier_ && !key.user_color) {
+-      const bool dark_mode =
+-          key.color_mode == ui::ColorProviderKey::ColorMode::kDark;
+       mixer[ui::kColorFrameActive] = {
+-          dark_mode ? SkColorSetRGB(0x29, 0x26, 0x3c)
+-                    : SkColorSetRGB(0xdc, 0xd9, 0xed)};
++          dark_mode ? SkColorSetRGB(0x3b, 0x2d, 0x4b)
++                    : SkColorSetRGB(0xef, 0xcd, 0xd5)};
+       mixer[kColorToolbar] = {
+-          dark_mode ? SkColorSetRGB(0x37, 0x34, 0x49)
+-                    : SkColorSetRGB(0xf6, 0xf4, 0xfc)};
++          dark_mode ? SkColorSetRGB(0x42, 0x36, 0x51)
++                    : SkColorSetRGB(0xf3, 0xe5, 0xf2)};
+       mixer[kColorToolbarContentAreaSeparator] =
+           ui::AlphaBlend(ui::kColorSysOnSurface, kColorToolbar, 0x22);
+     }
+-    if (tab_active_.has_value()) {
+-      const SkColor fg = color_utils::IsDark(*tab_active_)
++    if (tab_active.has_value()) {
++      const SkColor fg = color_utils::IsDark(*tab_active)
+                              ? SK_ColorWHITE
+                              : SkColorSetRGB(0x1c, 0x1b, 0x24);
+-      mixer[kColorTabBackgroundActiveFrameActive] = {*tab_active_};
+-      mixer[kColorTabBackgroundActiveFrameInactive] = {*tab_active_};
+-      mixer[kColorDetachedTabBackgroundActiveFrameActive] = {*tab_active_};
++      mixer[kColorTabBackgroundActiveFrameActive] = {*tab_active};
++      mixer[kColorTabBackgroundActiveFrameInactive] = {*tab_active};
++      mixer[kColorDetachedTabBackgroundActiveFrameActive] = {*tab_active};
+       mixer[kColorTabForegroundActiveFrameActive] = {fg};
+       mixer[kColorTabForegroundActiveFrameInactive] = {fg};
+     }
+-    if (tab_inactive_.has_value()) {
+-      const bool dark = color_utils::IsDark(*tab_inactive_);
++    if (tab_inactive.has_value()) {
++      const bool dark = color_utils::IsDark(*tab_inactive);
+       const SkColor hover = color_utils::AlphaBlend(
+-          dark ? SK_ColorWHITE : SK_ColorBLACK, *tab_inactive_, 0.14f);
++          dark ? SK_ColorWHITE : SK_ColorBLACK, *tab_inactive, 0.14f);
+       const SkColor fg = dark ? SkColorSetRGB(0xee, 0xec, 0xf6)
+                               : SkColorSetRGB(0x28, 0x26, 0x33);
+-      mixer[kColorTabBackgroundInactiveFrameActive] = {*tab_inactive_};
+-      mixer[kColorTabBackgroundInactiveFrameInactive] = {*tab_inactive_};
++      mixer[kColorTabBackgroundInactiveFrameActive] = {*tab_inactive};
++      mixer[kColorTabBackgroundInactiveFrameInactive] = {*tab_inactive};
+       mixer[kColorTabBackgroundInactiveHoverFrameActive] = {hover};
+       mixer[kColorTabBackgroundInactiveHoverFrameInactive] = {hover};
+       mixer[kColorTabForegroundInactiveFrameActive] = {fg};
+@@ -237,6 +284,8 @@
+   std::optional<SkColor> top_bar_;
+   std::optional<SkColor> tab_active_;
+   std::optional<SkColor> tab_inactive_;
++  // Points to static palette data.
++  const PersonalThemePreset* preset_;
+ };
+ 
+ #if BUILDFLAG(ENABLE_EXTENSIONS)
+@@ -546,6 +595,7 @@
+         service->NotifyThemeChanged();
+       },
+       base::Unretained(this));
++  pref_change_registrar_.Add(prefs::kPersonalTheme, on_personal_color_changed);
+   pref_change_registrar_.Add(prefs::kPersonalTopBarColor,
+                              on_personal_color_changed);
+   pref_change_registrar_.Add(prefs::kPersonalTabActiveColor,
+@@ -576,6 +626,21 @@
+              : theme_supplier_.get();
+ }
+ 
++// static
++std::string_view ThemeService::CanonicalPersonalTheme(std::string_view theme) {
++  const auto* preset = FindPersonalThemePreset(theme);
++  return preset ? preset->id : "dusk";
++}
++
++std::string_view ThemeService::GetPersonalTheme() const {
++  return CanonicalPersonalTheme(profile_->GetPrefs()->GetString(prefs::kPersonalTheme));
++}
++
++bool ThemeService::AllowsPersonalGlass(
++    const ui::ColorProviderKey::ThemeInitializerSupplier* theme) const {
++  return !theme || (!theme_supplier_ && theme == personal_color_supplier_.get());
++}
++
+ void ThemeService::UpdatePersonalColorSupplier() {
+   PrefService* prefs = profile_ ? profile_->GetPrefs() : nullptr;
+   if (!prefs) {
+@@ -588,12 +653,13 @@
+       prefs->GetString(prefs::kPersonalTabActiveColor));
+   auto tab_inactive = ParsePersonalHexColor(
+       prefs->GetString(prefs::kPersonalTabInactiveColor));
+-  if (!top_bar && !tab_active && !tab_inactive) {
++  const auto* preset = FindPersonalThemePreset(GetPersonalTheme());
++  if (!top_bar && !tab_active && !tab_inactive && !preset) {
+     personal_color_supplier_.reset();
+     return;
+   }
+   personal_color_supplier_ = base::MakeRefCounted<PersonalColorSupplier>(
+-      theme_supplier_, top_bar, tab_active, tab_inactive);
++      theme_supplier_, top_bar, tab_active, tab_inactive, preset);
+ }
+ 
+ bool ThemeService::ShouldUseCustomFrame() const {
+--- a/chrome/browser/themes/theme_service.h
++++ b/chrome/browser/themes/theme_service.h
+@@ -7,6 +7,7 @@
+ 
+ #include <memory>
+ #include <string>
++#include <string_view>
+ 
+ #include "base/memory/raw_ptr.h"
+ #include "base/memory/raw_ref.h"
+@@ -237,6 +238,11 @@
+   // extension images) are suppressed.
+   const ui::ThemeProvider& GetDefaultThemeProvider() const;
+   CustomThemeSupplier* GetPersonalColorSupplier() const;
++  static std::string_view CanonicalPersonalTheme(std::string_view theme);
++  std::string_view GetPersonalTheme() const;
++  // A local color-only supplier can use the native toolbar's glass surface.
++  bool AllowsPersonalGlass(
++      const ui::ColorProviderKey::ThemeInitializerSupplier* theme) const;
+ 
+ #if BUILDFLAG(ENABLE_EXTENSIONS)
+   // This class keeps track of the number of existing |ThemeReinstaller|
+--- a/chrome/browser/ui/browser_ui_prefs.cc
++++ b/chrome/browser/ui/browser_ui_prefs.cc
+@@ -147,6 +147,7 @@
+   registry->RegisterStringPref(prefs::kPersonalShortcutSidePanel, "Ctrl+Shift+S");
+   registry->RegisterStringPref(prefs::kPersonalShortcutSplitView, "Alt+Shift+N");
+   registry->RegisterStringPref(prefs::kPersonalCarouselBackground, "wallpaper");
++  registry->RegisterStringPref(prefs::kPersonalTheme, "dusk");
+   registry->RegisterStringPref(prefs::kPersonalTopBarColor, "");
+   registry->RegisterStringPref(prefs::kPersonalTabActiveColor, "");
+   registry->RegisterStringPref(prefs::kPersonalTabInactiveColor, "");
+--- a/chrome/browser/ui/views/frame/BUILD.gn
++++ b/chrome/browser/ui/views/frame/BUILD.gn
+@@ -1212,6 +1212,7 @@
+   sources = [ "custom_corners_background.cc" ]
+   public_deps = [ ":custom_corners_background" ]
+   deps = [
++    "//chrome/browser/themes",
+     "//chrome/browser/ui:view_ids",
+     ":browser_frame_view",
+     ":browser_widget",
+--- a/chrome/browser/ui/views/frame/browser_view.cc
++++ b/chrome/browser/ui/views/frame/browser_view.cc
+@@ -6544,7 +6544,10 @@
+     }
+ #if BUILDFLAG(IS_WIN)
+     const auto key = GetWidget()->GetColorProviderKey();
+-    const bool glass = !key.custom_theme && !key.user_color &&
++    const bool glass =
++        ThemeServiceFactory::GetForProfile(GetProfile())->AllowsPersonalGlass(
++            key.custom_theme) &&
++        !key.user_color &&
+         key.contrast_mode == ui::ColorProviderKey::ContrastMode::kNormal &&
+         key.forced_colors == ui::ColorProviderKey::ForcedColors::kNone;
+     top_container_->layer()->SetBackgroundBlur(glass ? 12.0f : 0.0f);
+--- a/chrome/browser/ui/views/frame/custom_corners_background.cc
++++ b/chrome/browser/ui/views/frame/custom_corners_background.cc
+@@ -14,6 +14,8 @@
+ #include "chrome/browser/ui/color/chrome_color_provider_utils.h"
+ #include "chrome/browser/ui/color/chrome_color_id.h"
+ #include "chrome/browser/ui/layout_constants.h"
++#include "chrome/browser/themes/theme_service.h"
++#include "chrome/browser/themes/theme_service_factory.h"
+ #include "chrome/browser/ui/view_ids.h"
+ #include "chrome/browser/ui/views/frame/browser_frame_view.h"
+ #include "chrome/browser/ui/views/frame/browser_view.h"
+@@ -409,14 +411,15 @@
+   CornerRadii radii;
+ #if BUILDFLAG(IS_WIN)
+   const auto key = view_->GetWidget()->GetColorProviderKey();
+-  if (view_->GetID() == VIEW_ID_TOOLBAR && key.custom_theme == nullptr &&
+-      !key.user_color &&
++  auto* browser_view = BrowserView::GetBrowserViewForNativeWindow(
++      view_->GetWidget()->GetNativeWindow());
++  if (view_->GetID() == VIEW_ID_TOOLBAR && browser_view &&
++      ThemeServiceFactory::GetForProfile(browser_view->GetProfile())
++          ->AllowsPersonalGlass(key.custom_theme) && !key.user_color &&
+       key.contrast_mode == ui::ColorProviderKey::ContrastMode::kNormal &&
+       key.forced_colors == ui::ColorProviderKey::ForcedColors::kNone) {
+     const auto* colors = view_->GetColorProvider();
+-    const auto* browser_view = BrowserView::GetBrowserViewForNativeWindow(
+-        view_->GetWidget()->GetNativeWindow());
+-    const bool overlay = browser_view && !browser_view->IsPersonalTopBarPinned() &&
++    const bool overlay = !browser_view->IsPersonalTopBarPinned() &&
+         !browser_view->IsFullscreen() && !browser_view->ShouldDrawVerticalTabStrip();
+     const SkAlpha opacity = overlay ? 224 : SK_AlphaOPAQUE;
+     const SkColor rose = SkColorSetA(colors->GetColor(ui::kColorFrameActive), opacity);
+--- a/chrome/browser/ui/views/frame/personal_tab_carousel.cc
++++ b/chrome/browser/ui/views/frame/personal_tab_carousel.cc
+@@ -15,6 +15,7 @@
+ #include "base/time/time.h"
+ #include "base/timer/timer.h"
+ #include "chrome/browser/profiles/profile.h"
++#include "chrome/browser/themes/theme_service.h"
+ #include "chrome/browser/ui/browser.h"
+ #include "chrome/browser/ui/color/chrome_color_id.h"
+ #include "chrome/browser/ui/tabs/tab_strip_model.h"
+@@ -396,11 +397,15 @@
+ 
+   void PaintBackdrop(gfx::Canvas* canvas) {
+     bool use_wallpaper = true;
++    bool tint_wallpaper = false;
+     if (Profile* profile = owner_->GetProfile();
+         profile && profile->GetPrefs()) {
+       use_wallpaper =
+           profile->GetPrefs()->GetString(prefs::kPersonalCarouselBackground) !=
+           "gradient";
++      tint_wallpaper = ThemeService::CanonicalPersonalTheme(
++                           profile->GetPrefs()->GetString(prefs::kPersonalTheme)) !=
++                       "dusk";
+     }
+     if (use_wallpaper) {
+       const gfx::ImageSkia& wallpaper = GetDuskWallpaperImage();
+@@ -416,7 +421,10 @@
+         canvas->DrawImageInt(wallpaper, 0, 0, wallpaper.width(),
+                              wallpaper.height(), draw_x, draw_y, draw_w, draw_h,
+                              true);
+-        canvas->FillRect(GetLocalBounds(), SkColorSetARGB(112, 16, 13, 28));
++        const SkColor tint = tint_wallpaper
++            ? SkColorSetA(GetColorProvider()->GetColor(ui::kColorFrameActive), 170)
++            : SkColorSetARGB(112, 16, 13, 28);
++        canvas->FillRect(GetLocalBounds(), tint);
+         return;
+       }
+     }
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
+@@ -9,6 +9,7 @@
+ 
+ // A generic theme.
+ struct Theme {
++  string personal_theme = "dusk";
+   skia.mojom.SkColor text_color;
+   // True if the theme is dark (e.g. NTP background color is dark).
+   bool is_dark;
+@@ -63,6 +64,7 @@
+   int32 discard_minutes = 15;
+   int32 tab_min_width;
+   string carousel_background;
++  string personal_theme = "dusk";
+   string top_bar_color;
+   string tab_active_color;
+   string tab_inactive_color;
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+@@ -439,6 +439,8 @@
+       prefs->GetString(prefs::kPersonalCarouselBackground) == "gradient"
+           ? "gradient"
+           : "wallpaper";
++  state->personal_theme = std::string(ThemeService::CanonicalPersonalTheme(
++      prefs->GetString(prefs::kPersonalTheme)));
+   state->top_bar_color = prefs->GetString(prefs::kPersonalTopBarColor);
+   state->tab_active_color = prefs->GetString(prefs::kPersonalTabActiveColor);
+   state->tab_inactive_color =
+@@ -553,6 +555,8 @@
+       }
+       return out;
+     };
++    prefs->SetString(prefs::kPersonalTheme,
++                     ThemeService::CanonicalPersonalTheme(state->personal_theme));
+     prefs->SetString(prefs::kPersonalTopBarColor,
+                      clean_hex(state->top_bar_color));
+     prefs->SetString(prefs::kPersonalTabActiveColor,
+@@ -1022,6 +1026,10 @@
+ 
+ void NewTabPageThirdPartyHandler::NotifyAboutTheme() {
+   auto theme = new_tab_page_third_party::mojom::Theme::New();
++#if BUILDFLAG(IS_WIN)
++  theme->personal_theme = std::string(
++      ThemeServiceFactory::GetForProfile(profile_)->GetPersonalTheme());
++#endif
+   auto most_visited = most_visited::mojom::MostVisitedTheme::New();
+   const ui::ColorProvider& color_provider = web_contents_->GetColorProvider();
+   most_visited->background_color =
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.cc
+@@ -1085,6 +1085,7 @@
+                     .InMinutes()));
+     settings_dict.Set("carousel_background",
+                       prefs->GetString(prefs::kPersonalCarouselBackground));
++    settings_dict.Set("personal_theme", prefs->GetString(prefs::kPersonalTheme));
+     settings_dict.Set("top_bar_color",
+                       prefs->GetString(prefs::kPersonalTopBarColor));
+     settings_dict.Set("tab_active_color",
+@@ -1296,6 +1297,7 @@
+                       std::clamp(*d, 1, 1440));
+                 }
+                 copy_str("carousel_background", prefs::kPersonalCarouselBackground);
++                copy_str("personal_theme", prefs::kPersonalTheme);
+                 copy_str("top_bar_color", prefs::kPersonalTopBarColor);
+                 copy_str("tab_active_color", prefs::kPersonalTabActiveColor);
+                 copy_str("tab_inactive_color", prefs::kPersonalTabInactiveColor);
+--- a/chrome/common/pref_names.h
++++ b/chrome/common/pref_names.h
+@@ -640,6 +640,7 @@
+     "personal_browser.shortcuts.split_view";
+ inline constexpr char kPersonalCarouselBackground[] =
+     "personal_browser.carousel.background";
++inline constexpr char kPersonalTheme[] = "personal_browser.colors.theme";
+ inline constexpr char kPersonalTopBarColor[] =
+     "personal_browser.colors.top_bar";
+ inline constexpr char kPersonalTabActiveColor[] =

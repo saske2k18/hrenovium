@@ -1,0 +1,42 @@
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.cc
+@@ -940,7 +940,10 @@
+             model, parent, *recovered_role, title);
+       } else {
+         for (const auto& child : parent->children()) {
+-          if (child->is_folder() && child->GetTitle() == title) {
++          std::string existing_recovery_role;
++          if (child->is_folder() && child->GetTitle() == title &&
++              !child->GetMetaInfo(kAccountBackupRoleKey,
++                                  &existing_recovery_role)) {
+             existing_folder = child.get();
+             break;
+           }
+@@ -982,16 +985,22 @@
+ void RestoreBookmarkRoots(bookmarks::BookmarkModel* model,
+                           const base::DictValue& bookmarks,
+                           int* restored_links) {
+-  const base::DictValue* account = bookmarks.FindDict("account");
+-  const auto* local_other = model->other_node();
+-  const bookmarks::BookmarkNode* local_account_container = nullptr;
+   for (const auto& root : kBookmarkBackupRoots) {
+     if (const auto* list = bookmarks.FindList(root.key)) {
+       RestoreBookmarkList(model, (model->*root.local_reader)(), *list,
+                           restored_links);
+     }
+-    const auto* account_list = account ? account->FindList(root.key) : nullptr;
+-    if (!local_other || !account_list || account_list->empty()) {
++  }
++
++  const auto* account = bookmarks.FindDict("account");
++  const auto* local_other = model->other_node();
++  if (!account || !local_other) {
++    return;
++  }
++  const bookmarks::BookmarkNode* local_account_container = nullptr;
++  for (const auto& root : kBookmarkBackupRoots) {
++    const auto* account_list = account->FindList(root.key);
++    if (!account_list || account_list->empty()) {
+       continue;
+     }
+     // Keep imported account data in the local profile, including when a

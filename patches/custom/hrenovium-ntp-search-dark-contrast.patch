@@ -1,0 +1,18 @@
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+@@ -681,7 +681,14 @@ dialog input { width: 100%; }
+ }
+ 
+ @media (prefers-reduced-transparency: reduce) {
+-  #search { background: var(--surface); }
++  #search {
++    background: var(--surface);
++    color: var(--ink);
++  }
++
++  #query::placeholder {
++    color: var(--muted);
++  }
+ }
+ 
+ @media (forced-colors: active) {

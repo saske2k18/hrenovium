@@ -1,0 +1,97 @@
+{
+  "project": "hrenovium",
+  "project_root": ".",
+  "build_workspace_ascii": "<workspace>/chromium-base",
+  "updates_dir": "updates",
+  "custom_patches_dir": "patches/custom",
+  "upstream": {
+    "repository": "https://github.com/ungoogled-software/ungoogled-chromium-windows.git",
+    "tag": "158.0.8127.88-1.1",
+    "commit": "6661c751b20f9f8a75732e2818a430d6e7a30286",
+    "published_at_utc": "2026-11-27T13:21:58Z",
+    "submodule": {
+      "path": "ungoogled-chromium",
+      "repository": "https://github.com/Eloston/ungoogled-chromium.git",
+      "commit": "9746a5fe28e389b35ab1e2e2b258c802a8b4c117"
+    }
+  },
+  "chromium": {
+    "version": "158.0.8127.88",
+    "release_revision": "1",
+    "packaging_revision": "1",
+    "target_cpu": "x64"
+  },
+  "portable_tools": {
+    "seven_zip": {
+      "version": "26.06",
+      "installer_path": "<build-root>/toolchains/7zip/7z2606-x64.msi",
+      "installer_sha256": "6dc822569e777d9a3ecd5ffcbc22b55600af87e6c5d9810a64e8566cf5a4af9f",
+      "binary_path": "<build-root>/tools/7zip/Files/7-Zip/7z.exe"
+    },
+    "python_venv": {
+      "base_python": "%LOCALAPPDATA%\\Programs\\Python\\Python313\\python.exe",
+      "version": "3.13.3",
+      "venv_python3": "<build-root>/.venv/Scripts/python3.exe",
+      "packages": {
+        "httplib2": "0.22.0",
+        "clang": "21.1.7"
+      }
+    }
+  },
+  "offline_toolchains": {
+    "visual_studio_buildtools_2022": {
+      "version": "17.14.45",
+      "installer_path": "<build-root>/toolchains/vs2022/vs_BuildTools.exe",
+      "installer_sha256": "310c13b8238876afb4e823a91112230ee2d2c5a45c431d4062af7aadedff9c4c",
+      "layout_path": "<build-root>/toolchains/vs2022-layout",
+      "workloads": [
+        "Microsoft.VisualStudio.Workload.VCTools",
+        "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
+        "Microsoft.VisualStudio.Component.VC.ATLMFC"
+      ]
+    },
+    "windows_sdk": {
+      "version": "10.0.28000.0",
+      "ci_installer_version": "10.1.28000.2705",
+      "ci_installer_path": "<build-root>/toolchains/winsdk-28000/winsdksetup-ci.exe",
+      "ci_installer_sha256": "b534d37a1f3140c8be1298ed88855b8cbddc35d2626c4d0afd39f186a4b578e3",
+      "layout_path": "<build-root>/toolchains/winsdk-28000-layout",
+      "features": [
+        "OptionId.DesktopCPPx64",
+        "OptionId.DesktopCPPx86",
+        "OptionId.DesktopCPPArm64",
+        "OptionId.WindowsDesktopDebuggers",
+        "OptionId.UWPCPP",
+        "OptionId.SigningTools"
+      ]
+    }
+  },
+  "system_requirements": {
+    "long_paths_enabled_required": 1,
+    "python_min_version": "3.11"
+  },
+  "downloads_ini_dependencies": {
+    "llvm": "23.1.0",
+    "gperf": "3.0.1",
+    "bison": "2.4.1",
+    "ninja": "1.12.1",
+    "git": "2.56.0",
+    "nodejs": "24.12.0",
+    "go_x64": "1.25.0",
+    "esbuild": "0.28.2",
+    "typescript": "7.0.2",
+    "directx_headers": "07b94cba474be6cdfd934febdbd0b21ca0524187",
+    "webauthn": "ef82c157125a0490e05f6ea82a7adb1b8e1bad08",
+    "multimedia_redirection": "8b1d8893d126547309f1bab8d8232418aa7c7109",
+    "rust_nightly": "2026-09-09",
+    "crubit": "20dc640430bd60ff2f7f8dbf69c311c5f807adde",
+    "rust_windows_rs": "0.52.0"
+  },
+  "last_verified_build": {
+    "tag": "158.0.8127.88-1.1",
+    "built_at_utc": "2026-11-29T02:32:32.7755772Z",
+    "staged_dir": "updates/158.0.8127.88-1.1",
+    "zip_sha256": "c32955b91e3c4c8940e22600cd44b7182074b24dabf973a819c41e9aca4fa2dc",
+    "exe_sha256": "410e7f48359747ac11db2a6cee87b8f9b0cd290cdf652fd20043303842606bdb"
+  }
+}

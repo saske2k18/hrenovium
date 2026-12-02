@@ -1,0 +1,65 @@
+--- a/chrome/browser/metrics/critical_user_journeys/features.cc
++++ b/chrome/browser/metrics/critical_user_journeys/features.cc
+@@ -10,44 +10,39 @@
+ 
+ namespace metrics {
+ 
+-BASE_FEATURE(kCriticalUserJourneyService, base::FEATURE_ENABLED_BY_DEFAULT);
++BASE_FEATURE(kCriticalUserJourneyService, base::FEATURE_DISABLED_BY_DEFAULT);
+ 
+-// These can be toggled by default as needed.
+-BASE_FEATURE(kClearBrowsingHistoryJourney, base::FEATURE_ENABLED_BY_DEFAULT);
+-BASE_FEATURE(kViewDownloadedFileJourney, base::FEATURE_ENABLED_BY_DEFAULT);
++// Critical User Journey telemetry and HaTS prompts stay disabled in hrenovium.
++BASE_FEATURE(kClearBrowsingHistoryJourney, base::FEATURE_DISABLED_BY_DEFAULT);
++BASE_FEATURE(kViewDownloadedFileJourney, base::FEATURE_DISABLED_BY_DEFAULT);
+ BASE_FEATURE(kViewDownloadedFileFromAppMenuJourney,
+-             base::FEATURE_ENABLED_BY_DEFAULT);
+-BASE_FEATURE(kPinExtensionJourney, base::FEATURE_ENABLED_BY_DEFAULT);
+-#if BUILDFLAG(IS_WIN)
+-// Settings must work when journey telemetry has no tracked browser element.
++             base::FEATURE_DISABLED_BY_DEFAULT);
++BASE_FEATURE(kPinExtensionJourney, base::FEATURE_DISABLED_BY_DEFAULT);
+ BASE_FEATURE(kSettingsGlowupJourneys, base::FEATURE_DISABLED_BY_DEFAULT);
+-#else
+-BASE_FEATURE(kSettingsGlowupJourneys, base::FEATURE_ENABLED_BY_DEFAULT);
+-#endif
+ BASE_FEATURE(kSettingsAppearanceThemesJourney,
+-             base::FEATURE_ENABLED_BY_DEFAULT);
++             base::FEATURE_DISABLED_BY_DEFAULT);
+ BASE_FEATURE(kSettingsClearBrowsingDataJourney,
+-             base::FEATURE_ENABLED_BY_DEFAULT);
+-BASE_FEATURE(kSettingsNavIAJourney, base::FEATURE_ENABLED_BY_DEFAULT);
+-BASE_FEATURE(kSettingsSearchEngineJourney, base::FEATURE_ENABLED_BY_DEFAULT);
+-BASE_FEATURE(kSettingsSitesDashboardJourney, base::FEATURE_ENABLED_BY_DEFAULT);
++             base::FEATURE_DISABLED_BY_DEFAULT);
++BASE_FEATURE(kSettingsNavIAJourney, base::FEATURE_DISABLED_BY_DEFAULT);
++BASE_FEATURE(kSettingsSearchEngineJourney, base::FEATURE_DISABLED_BY_DEFAULT);
++BASE_FEATURE(kSettingsSitesDashboardJourney, base::FEATURE_DISABLED_BY_DEFAULT);
+ BASE_FEATURE(kSettingsSuperchargedSearchJourney,
+-             base::FEATURE_ENABLED_BY_DEFAULT);
+-BASE_FEATURE(kCustomizeChromeJourney, base::FEATURE_ENABLED_BY_DEFAULT);
+-BASE_FEATURE(kReadAnythingJourney, base::FEATURE_ENABLED_BY_DEFAULT);
+-BASE_FEATURE(kTabSearchJourney, base::FEATURE_ENABLED_BY_DEFAULT);
++             base::FEATURE_DISABLED_BY_DEFAULT);
++BASE_FEATURE(kCustomizeChromeJourney, base::FEATURE_DISABLED_BY_DEFAULT);
++BASE_FEATURE(kReadAnythingJourney, base::FEATURE_DISABLED_BY_DEFAULT);
++BASE_FEATURE(kTabSearchJourney, base::FEATURE_DISABLED_BY_DEFAULT);
+ 
+ // HaTS.
+ BASE_FEATURE(kHappinessTrackingSurveysForDownloadJourney,
+-             base::FEATURE_ENABLED_BY_DEFAULT);
++             base::FEATURE_DISABLED_BY_DEFAULT);
+ BASE_FEATURE(kHappinessTrackingSurveysForPinExtensionJourney,
+-             base::FEATURE_ENABLED_BY_DEFAULT);
++             base::FEATURE_DISABLED_BY_DEFAULT);
+ 
+ const char kHatsSurveyTriggerDownloadJourney[] = "download-journey";
+ const char kHatsSurveyTriggerPinExtensionJourney[] = "pin-extension-journey";
+ 
+ BASE_FEATURE(kHappinessTrackingSurveysForClearBrowsingHistory,
+-             base::FEATURE_ENABLED_BY_DEFAULT);
++             base::FEATURE_DISABLED_BY_DEFAULT);
+ 
+ const char kHatsSurveyTriggerClearBrowsingHistory[] =
+     "clear-browsing-history-journey";

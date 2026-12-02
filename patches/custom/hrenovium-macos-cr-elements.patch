@@ -1,0 +1,76 @@
+diff --git a/ui/webui/resources/cr_elements/cr_button/cr_button.css b/ui/webui/resources/cr_elements/cr_button/cr_button.css
+--- a/ui/webui/resources/cr_elements/cr_button/cr_button.css
++++ b/ui/webui/resources/cr_elements/cr_button/cr_button.css
+@@ -40,7 +40,7 @@
+   user-select: none;
+   -webkit-tap-highlight-color: transparent;
+   border: var(--cr-button-border, 1px solid var(--cr-button-border-color));
+-  border-radius: 100px;
++  border-radius: 10px;
+   background: var(--cr-button-background-color);
+   color: var(--cr-button-text-color);
+   font-weight: 500;
+diff --git a/ui/webui/resources/cr_elements/cr_toggle/cr_toggle.css b/ui/webui/resources/cr_elements/cr_toggle/cr_toggle.css
+--- a/ui/webui/resources/cr_elements/cr_toggle/cr_toggle.css
++++ b/ui/webui/resources/cr_elements/cr_toggle/cr_toggle.css
+@@ -20,16 +20,14 @@
+   --cr-toggle-ripple-diameter: 20px;
+   --cr-toggle-unchecked-bar-color:
+       var(--color-toggle-button-track-off,
+-          var(--cr-fallback-color-surface-variant));
+-  --cr-toggle-unchecked-button-color:
+-      var(--color-toggle-button-thumb-off,
+-          var(--cr-fallback-color-outline));
++          light-dark(#d1d1d6, #48484a));
++  --cr-toggle-unchecked-button-color: #fff;
+   --cr-toggle-unchecked-ripple-color: var(
+       --cr-active-neutral-on-subtle-background-color);
+-  --cr-toggle-bar-border-color: var(--cr-toggle-unchecked-button-color);
+-  --cr-toggle-bar-border: 1px solid var(--cr-toggle-bar-border-color);
+-  --cr-toggle-bar-width: 26px;
+-  --cr-toggle-knob-diameter: 8px;
++  --cr-toggle-bar-border-color: transparent;
++  --cr-toggle-bar-border: 0;
++  --cr-toggle-bar-width: 36px;
++  --cr-toggle-knob-diameter: 16px;
+   -webkit-tap-highlight-color: transparent;
+   cursor: pointer;
+   display: block;
+@@ -53,16 +51,16 @@
+ }
+ 
+ :host(:active) {
+-  --cr-toggle-knob-diameter: 10px;
++  --cr-toggle-knob-diameter: 16px;
+ }
+ 
+ :host([checked]) {
+   --cr-toggle-bar-border-color: var(--cr-toggle-checked-bar-color);
+-  --cr-toggle-knob-diameter: 12px;
++  --cr-toggle-knob-diameter: 16px;
+ }
+ 
+ :host([checked]:active) {
+-  --cr-toggle-knob-diameter: 14px;
++  --cr-toggle-knob-diameter: 16px;
+ }
+ 
+ :host([disabled]) {
+@@ -91,7 +89,7 @@
+   border-radius: 50px;
+   box-sizing: border-box;
+   display: block;
+-  height: 16px;
++  height: 20px;
+   left: 3px;
+   opacity: 1;
+   position: initial;
+@@ -114,7 +112,7 @@
+ #knob {
+   /* Distance between knob center to the edge of the control is the same
+      for both checked and unchecked. */
+-  --cr-toggle-knob-center-edge-distance_: 8px;
++  --cr-toggle-knob-center-edge-distance_: 10px;
+ 
+   /* Direction for on/off states
+       - +1 means 'off' to the left, 'on' to the right, used in LTR.

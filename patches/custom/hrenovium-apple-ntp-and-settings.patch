@@ -1,0 +1,995 @@
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+@@ -48,6 +48,8 @@
+ 
+ * { box-sizing: border-box; }
+ 
++html { scrollbar-width: none; }
++
+ body { margin: 0; }
+ 
+ #wallpaper-backdrop {
+@@ -64,11 +66,11 @@
+ 
+ main {
+   min-height: 100dvh;
+-  padding: clamp(12px, 2.5vmin, 32px);
++  padding: 20px 24px 24px;
+   display: flex;
+   flex-direction: column;
++  gap: 18px;
+   background: transparent;
+-  padding-block-start: clamp(24px, 8vh, 88px);
+ }
+ 
+ #ntp-clock {
+@@ -83,13 +85,23 @@
+ 
+ main section {
+   display: flex;
+-  flex: initial;
++  flex: 1;
+   flex-direction: column;
++  gap: 18px;
++  width: 100%;
++  max-width: none;
++  margin-inline: auto;
++}
++
++#grid-heading,
++#grid-status,
++#collection-status,
++#collection-more-wrap {
+   width: min(660px, 100%);
+   margin-inline: auto;
+ }
+ 
+-main section:has(#overview-columns:not([hidden]), #grid.compact-grid) {
++main section:has(#grid.compact-grid) #grid-heading {
+   width: min(860px, 100%);
+ }
+ 
+@@ -147,8 +159,11 @@
+ #search button {
+   flex: 0 0 40px;
+   height: 40px;
++  display: grid;
++  place-items: center;
++  padding: 0;
+   color: var(--search-button-ink);
+-  margin-inline: 6px 10px;
++  margin-inline: 8px 10px;
+   border-radius: 50%;
+   background: var(--search-button-glass);
+   box-shadow: inset 0 1px #fff9, 0 2px 6px #573c5940;
+@@ -165,19 +180,20 @@
+ 
+ .magnifier {
+   position: relative;
+-  display: inline-block;
+-  width: 16px;
+-  height: 16px;
++  display: block;
++  width: 15px;
++  height: 15px;
+   border: 2px solid currentColor;
+   border-radius: 50%;
++  transform: translate(-1.5px, -1.5px);
+ }
+ 
+ .magnifier::after {
+   content: '';
+   position: absolute;
+-  width: 8px;
++  width: 7px;
+   height: 2px;
+-  inset: 12px auto auto 10px;
++  inset: 11px auto auto 9.5px;
+   background: currentColor;
+   transform: rotate(45deg);
+ }
+@@ -198,7 +214,11 @@
+   color: white;
+   text-shadow: 0 1px 5px #121327;
+   gap: 8px 18px;
+-  margin: clamp(12px, 2.5vh, 32px) 0 2px;
++  margin: 0 auto;
++}
++
++#grid-heading[hidden] {
++  display: none;
+ }
+ 
+ #show-groups {
+@@ -277,12 +297,13 @@
+ #grid {
+   display: grid;
+   flex: 1;
++  width: min(660px, 100%);
+   grid-template-columns: repeat(4, minmax(0, 1fr));
+   grid-template-rows: repeat(3, minmax(92px, 1fr));
+   gap: clamp(6px, 1.6vw, 14px);
+   list-style: none;
+   padding: 0;
+-  margin: 0;
++  margin: 0 auto;
+ }
+ 
+ .slot {
+@@ -352,6 +373,7 @@
+ }
+ 
+ #grid.compact-grid {
++  width: min(860px, 100%);
+   grid-template-columns: repeat(6, minmax(0, 1fr));
+   grid-auto-rows: minmax(82px, auto);
+   grid-template-rows: none;
+@@ -432,23 +454,84 @@
+   font-weight: 700;
+ }
+ 
+-#overview-columns {
++#overview-columns,
++.three-col-grid {
+   display: grid;
+-  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+-  gap: 12px;
++  flex: 1;
++  grid-template-columns: repeat(3, minmax(0, 1fr));
++  gap: 20px;
++  width: 100%;
++  margin: 0;
++  align-items: stretch;
++}
++
++.home-grid-col {
++  display: flex;
++  flex-direction: column;
++  min-width: 0;
++}
++
++.home-grid-col h3 {
++  margin: 0 0 4px 2px;
++  font-size: 13.5px;
++  font-weight: 600;
++  color: #fff;
++  text-shadow: 0 1px 5px #121327;
++}
++
++.mini-tile-grid {
++  display: grid;
++  flex: 1;
++  grid-template-columns: repeat(2, minmax(0, 1fr));
++  grid-template-rows: repeat(5, minmax(60px, 1fr));
++  gap: 10px;
++  list-style: none;
++  padding: 0;
++  margin: 0;
++}
++
++.mini-slot {
++  border-radius: 13px;
++}
++
++.mini-slot .site-mark {
++  width: 28px;
++  height: 28px;
++  border-radius: 9px;
++}
++
++.mini-slot .site-icon {
++  width: 18px;
++  height: 18px;
++  border-radius: 4px;
++}
++
++.mini-slot .site-name {
++  font-size: 11px;
++}
++
++#overview-columns[hidden],
++.three-col-grid[hidden] {
++  display: none;
+ }
+ 
+ .overview-col {
+-  background: light-dark(rgba(255,255,255,0.72), rgba(32, 30, 50, 0.72));
+-  backdrop-filter: blur(20px);
+-  border: 1px solid rgba(255,255,255,0.24);
++  background: light-dark(rgba(255, 255, 255, 0.86), rgba(44, 44, 46, 0.84));
++  backdrop-filter: saturate(180%) blur(20px);
++  border: 1px solid light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.1));
+   border-radius: 16px;
+-  padding: 12px;
++  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
++  padding: 10px 12px;
++  color: var(--ink);
++  min-width: 0;
+ }
+ 
+ .overview-col h3 {
+-  margin: 0 0 8px;
+-  font-size: 13px;
++  margin: 0 0 6px;
++  font-size: 12px;
++  font-weight: 650;
++  letter-spacing: -0.01em;
++  color: var(--muted);
+   display: flex;
+   justify-content: space-between;
+   align-items: center;
+@@ -460,7 +543,10 @@
+   margin: 0;
+   display: flex;
+   flex-direction: column;
+-  gap: 4px;
++}
++
++.overview-col li + li {
++  border-top: 1px solid light-dark(rgba(0, 0, 0, 0.06), rgba(255, 255, 255, 0.07));
+ }
+ 
+ .overview-col a {
+@@ -468,21 +554,36 @@
+   align-items: center;
+   gap: 8px;
+   padding: 5px 6px;
+-  border-radius: 10px;
++  border-radius: 8px;
+   text-decoration: none;
+-  color: inherit;
++  color: var(--ink);
+   font-size: 12.5px;
++  line-height: 1.3;
++  min-width: 0;
++}
++
++.overview-col a span {
++  overflow: hidden;
++  text-overflow: ellipsis;
++  white-space: nowrap;
+ }
+ 
+ .overview-col a:hover {
+-  background: rgba(255,255,255,0.14);
++  background: light-dark(rgba(0, 0, 0, 0.045), rgba(255, 255, 255, 0.1));
+ }
+ 
+ .overview-col a img {
+-  width: 16px;
+-  height: 16px;
++  width: 15px;
++  height: 15px;
+   border-radius: 4px;
+   flex-shrink: 0;
++}
++
++@media (max-width: 680px) {
++  #overview-columns,
++  .three-col-grid {
++    grid-template-columns: 1fr;
++  }
+ }
+ 
+ #collection-more-wrap:not([hidden]) {
+@@ -705,32 +806,40 @@
+ 
+ .collections {
+   display: flex;
+-  justify-content: center;
++  justify-content: space-between;
++  align-items: center;
+   flex-wrap: wrap;
+-  align-self: center;
+-  width: min(810px, 100vw - 32px);
+-  margin-block-start: 22px;
+-  gap: 4px;
+-  padding: 4px;
++  width: 100%;
++  margin: 0;
++  gap: 6px;
++  padding: 6px;
+   border: 1px solid #fff6;
+-  border-radius: 17px;
++  border-radius: 16px;
+   background: #2f244e8f;
+   backdrop-filter: blur(18px) saturate(1.25);
+-  margin-block-end: 10px;
+-}
+-
+-.collections button {
++}
++
++.collections button,
++.collections a {
++  flex: 1 1 auto;
++  text-align: center;
+   min-height: 34px;
+-  padding: 4px 11px;
++  padding: 6px 12px;
+   border: 0;
+-  border-radius: 12px;
++  border-radius: 11px;
+   background: transparent;
+   color: white;
+   font-size: 13px;
++  text-decoration: none;
++  display: inline-flex;
++  align-items: center;
++  justify-content: center;
++  white-space: nowrap;
+ }
+ 
+ .collections button:hover,
+-.collections button[aria-pressed='true'] {
++.collections button[aria-pressed='true'],
++.collections a:hover {
+   background: #fff3;
+ }
+ 
+@@ -741,7 +850,7 @@
+   grid-auto-rows: 76px;
+   grid-template-rows: none;
+   gap: clamp(6px, 1.3vw, 10px);
+-  margin: 0;
++  margin-inline: auto;
+   padding: 0;
+   list-style: none;
+ }
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
+@@ -22,7 +22,8 @@
+     <p id="search-status" role="status"></p>
+     <section aria-labelledby="shortcuts-title">
+       <nav class="collections" aria-label="Коллекции новой вкладки">
+-        <button type="button" data-collection="pinned" aria-pressed="true">Закреплённое</button>
++        <button type="button" data-collection="home" aria-pressed="true">Главная</button>
++        <button type="button" data-collection="pinned" aria-pressed="false">Закреплённое</button>
+         <button type="button" data-collection="overview" aria-pressed="false">Обзор</button>
+         <button type="button" data-collection="bookmarks" aria-pressed="false">Закладки</button>
+         <button type="button" data-collection="recent" aria-pressed="false">Недавнее</button>
+@@ -31,19 +32,20 @@
+         <button type="button" data-collection="groups" aria-pressed="false">Группы</button>
+         <button type="button" data-collection="downloads" aria-pressed="false">Загрузки</button>
+         <button type="button" data-collection="reading" aria-pressed="false">Чтение</button>
++        <a id="personal-settings-link" href="chrome://personal-settings">Личные настройки</a>
+       </nav>
+-      <div id="grid-heading">
++      <div id="grid-heading" hidden>
+         <h1 id="shortcuts-title">Мои сайты</h1>
+         <div class="heading-controls">
+           <button id="grid-density" type="button" aria-pressed="false" title="Переключить плотность сетки">Сетка 4×3</button>
+           <button id="customize-tiles-btn" type="button" aria-pressed="false" title="Изменить размер плиток (1×1, 2×1, 2×2)">Настроить плитки</button>
+           <button id="show-groups" type="button" role="switch" aria-checked="true">Показывать группы</button>
+-          <a id="personal-settings-link" href="chrome://personal-settings">Личные настройки</a>
+         </div>
+       </div>
+       <p id="grid-status" role="status"></p>
+-      <ol id="grid"></ol>
+-      <div id="overview-columns" hidden></div>
++      <ol id="grid" hidden></ol>
++      <div id="home-three-cols" class="three-col-grid"></div>
++      <div id="overview-columns" class="three-col-grid" hidden></div>
+       <p id="collection-status" role="status"></p>
+       <ol id="collection-list" hidden></ol>
+       <div id="collection-more-wrap" hidden>
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+@@ -758,15 +758,114 @@
+   ['downloads', PersonalSiteSource.kDownloads],
+   ['reading', PersonalSiteSource.kReadingList],
+ ]);
++const homeThreeColsEl = document.querySelector<HTMLElement>('#home-three-cols')!;
+ const overviewColumnsEl = document.querySelector<HTMLElement>('#overview-columns')!;
+ const collectionList = document.querySelector<HTMLOListElement>('#collection-list')!;
+ const collectionStatus =
+     document.querySelector<HTMLElement>('#collection-status')!;
+ const collectionMoreWrap = document.querySelector<HTMLElement>('#collection-more-wrap')!;
+ const collectionMoreBtn = document.querySelector<HTMLButtonElement>('#collection-more-btn')!;
+-let activeCollection = 'pinned';
++let activeCollection = 'home';
+ let pendingCollection = 0;
+ let currentCollectionOffset = 0;
++
++function renderOverviewInto(
++    container: HTMLElement,
++    columns: Array<{label: string; sites: Array<{title: string; url: string}>}>) {
++  container.replaceChildren();
++  const urls: string[] = [];
++  for (const col of columns.slice(0, 3)) {
++    const box = document.createElement('section');
++    box.className = 'overview-col';
++    const h = document.createElement('h3');
++    h.textContent = col.label;
++    const ul = document.createElement('ul');
++    for (const s of col.sites.slice(0, 8)) {
++      const li = document.createElement('li');
++      const a = document.createElement('a');
++      a.href = s.url;
++      a.title = s.url;
++      const sp = document.createElement('span');
++      sp.textContent = s.title || new URL(s.url).hostname;
++      a.append(siteIcon(s.url), sp);
++      li.append(a);
++      ul.append(li);
++      urls.push(s.url);
++    }
++    if (!col.sites.length) {
++      const empty = document.createElement('p');
++      empty.className = 'overview-empty';
++      empty.textContent = 'Пока пусто';
++      empty.style.cssText = 'margin:4px 0;font-size:12px;color:var(--muted);';
++      box.append(h, empty);
++    } else {
++      box.append(h, ul);
++    }
++    container.append(box);
++  }
++  if (urls.length) {
++    handler.ensureSiteIcons(urls);
++  }
++}
++
++async function refreshHomeThreeCols() {
++  try {
++    const defs: Array<[string, PersonalSiteSource]> = [
++      ['Закладки', PersonalSiteSource.kBookmarks],
++      ['Недавнее', PersonalSiteSource.kRecent],
++      ['Часто посещаемые', PersonalSiteSource.kFrequent],
++    ];
++    const pages = await Promise.all(
++        defs.map(async ([label, source]) => {
++          const {sites} = await handler.getPersonalSitesPage(source, 0);
++          return {label, sites};
++        }));
++    if (activeCollection !== 'home') {
++      return;
++    }
++    homeThreeColsEl.replaceChildren();
++    const urls: string[] = [];
++    for (const col of pages) {
++      const box = document.createElement('section');
++      box.className = 'home-grid-col';
++      const h = document.createElement('h3');
++      h.textContent = col.label;
++      const ol = document.createElement('ol');
++      ol.className = 'mini-tile-grid';
++      const items = col.sites.slice(0, 10);
++      for (const s of items) {
++        const li = document.createElement('li');
++        li.className = 'slot mini-slot';
++        const a = document.createElement('a');
++        a.href = s.url;
++        a.title = s.url;
++        const mk = document.createElement('span');
++        mk.className = 'site-mark';
++        mk.setAttribute('aria-hidden', 'true');
++        mk.append(siteIcon(s.url));
++        const sp = document.createElement('span');
++        sp.className = 'site-name';
++        sp.textContent = s.title || new URL(s.url).hostname;
++        a.append(mk, sp);
++        li.append(a);
++        ol.append(li);
++        urls.push(s.url);
++      }
++      for (let i = items.length; i < 10; i++) {
++        const empty = document.createElement('li');
++        empty.className = 'slot empty mini-slot';
++        empty.setAttribute('aria-hidden', 'true');
++        ol.append(empty);
++      }
++      box.append(h, ol);
++      homeThreeColsEl.append(box);
++    }
++    if (urls.length) {
++      handler.ensureSiteIcons(urls);
++    }
++  } catch {}
++}
++void refreshHomeThreeCols();
+ 
+ function appendCollectionSites(sites: Array<{title: string; url: string}>) {
+   const urls: string[] = [];
+@@ -800,47 +899,35 @@
+   for (const b of collectionButtons) {
+     b.setAttribute('aria-pressed', String(b.dataset['collection'] === key));
+   }
++  const isHome = key === 'home';
+   const isPinned = key === 'pinned';
++  const gridHeading = document.querySelector<HTMLElement>('#grid-heading')!;
++  gridHeading.hidden = !isPinned;
+   grid.hidden = !isPinned;
++  homeThreeColsEl.hidden = !isHome;
+   gridDensityBtn.hidden = !isPinned;
+   customizeTilesBtn.hidden = !isPinned;
+   showGroups.hidden = !isPinned;
+   overviewColumnsEl.hidden = key !== 'overview';
+-  collectionList.hidden = isPinned || key === 'overview';
++  collectionList.hidden = isHome || isPinned || key === 'overview';
+   collectionMoreWrap.hidden = true;
+   collectionList.replaceChildren();
+   overviewColumnsEl.replaceChildren();
+   collectionStatus.textContent = '';
+-  if (isPinned) return;
++  if (isHome) {
++    void refreshHomeThreeCols();
++    return;
++  }
++  if (isPinned) {
++    return;
++  }
+   collectionStatus.textContent = 'Загрузка…';
+   try {
+     if (key === 'overview') {
+       const {columns} = await handler.getNtpOverviewColumns();
+       if (serial !== pendingCollection) return;
+       collectionStatus.textContent = columns.length ? '' : 'Нет данных';
+-      const urls: string[] = [];
+-      for (const col of columns) {
+-        const box = document.createElement('section');
+-        box.className = 'overview-col';
+-        const h = document.createElement('h3');
+-        h.textContent = col.label;
+-        const ul = document.createElement('ul');
+-        for (const s of col.sites) {
+-          const li = document.createElement('li');
+-          const a = document.createElement('a');
+-          a.href = s.url;
+-          a.title = s.url;
+-          const sp = document.createElement('span');
+-          sp.textContent = s.title || new URL(s.url).hostname;
+-          a.append(siteIcon(s.url), sp);
+-          li.append(a);
+-          ul.append(li);
+-          urls.push(s.url);
+-        }
+-        box.append(h, ul);
+-        overviewColumnsEl.append(box);
+-      }
+-      if (urls.length) handler.ensureSiteIcons(urls);
++      renderOverviewInto(overviewColumnsEl, columns);
+       return;
+     }
+     if (key === 'groups') {
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+@@ -1,21 +1,18 @@
+ :root {
+   color-scheme: light dark;
+-  --background: light-dark(#eeeaf5, #242235);
+-  --surface: light-dark(#faf8ffeb, #352f47ed);
+-  --ink: light-dark(#242139, #f4f2fc);
+-  --muted: light-dark(#58536b, #c3bfd2);
+-  --line: light-dark(#c5c2d7, #504e66);
+-  --accent: light-dark(#5342a9, #c9bbff);
+-  --warn: light-dark(#9a5b00, #f5b963);
+-  --err: light-dark(#b3261e, #f2b8b5);
++  --background: light-dark(#f5f5f7, #1c1c1e);
++  --surface: light-dark(#fff, #2c2c2e);
++  --surface-alt: light-dark(#fbfbfd, #3a3a3c);
++  --ink: light-dark(#1d1d1f, #f5f5f7);
++  --muted: light-dark(#6e6e73, #98989d);
++  --line: light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.1));
++  --accent: light-dark(#0071e3, #0a84ff);
++  --warn: light-dark(#9a5b00, #ffd60a);
++  --err: light-dark(#d93025, #ff453a);
+   accent-color: var(--accent);
+-  background:
+-      radial-gradient(ellipse at 12% 0, light-dark(#efd4e6, #443047), transparent 62%),
+-      radial-gradient(ellipse at 94% 18%, light-dark(#daddf6, #333d60), transparent 66%),
+-      var(--background);
+-  background-attachment: fixed;
++  background: var(--background);
+   color: var(--ink);
+-  font: 15px/1.45 'Segoe UI', sans-serif;
++  font: 13.5px/1.42 -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable', 'Segoe UI', sans-serif;
+ }
+ 
+ * { box-sizing: border-box; }
+@@ -23,29 +20,30 @@
+ body { margin: 0; }
+ 
+ main {
+-  width: min(820px, 100% - 40px);
+-  margin: 32px auto 56px;
+-  display: grid;
+-  gap: 16px;
++  width: min(760px, 100% - 32px);
++  margin: 20px auto 48px;
++  display: grid;
++  gap: 12px;
+ }
+ 
+ .page-header {
+   display: flex;
+   justify-content: space-between;
+-  align-items: flex-start;
+-  gap: 16px;
++  align-items: center;
++  gap: 12px;
+ }
+ 
+ h1 {
+   margin: 0;
+-  font-size: clamp(26px, 5vw, 36px);
+-  font-weight: 650;
+-  letter-spacing: -.026em;
+-  line-height: 1.18;
++  font-size: clamp(22px, 3.6vw, 28px);
++  font-weight: 700;
++  letter-spacing: -0.025em;
++  line-height: 1.15;
+ }
+ 
+ .subtitle {
+-  margin: 6px 0 0;
++  margin: 3px 0 0;
++  font-size: 13px;
+   color: var(--muted);
+ }
+ 
+@@ -53,9 +51,10 @@
+   color: var(--accent);
+   text-decoration: none;
+   font-weight: 600;
+-  padding: 8px 14px;
+-  border: 1px solid var(--line);
+-  border-radius: 10px;
++  font-size: 13px;
++  padding: 6px 13px;
++  border: 1px solid var(--line);
++  border-radius: 999px;
+   background: var(--surface);
+   white-space: nowrap;
+ }
+@@ -63,17 +62,18 @@
+ .card {
+   background: var(--surface);
+   border: 1px solid var(--line);
+-  border-radius: 25px;
+-  box-shadow: inset 0 1px light-dark(#fff, #ffffff12),
+-      0 11px 26px light-dark(#4e396611, #0d081c29);
+-  padding: clamp(17px, 3vw, 24px);
+-  display: grid;
+-  gap: 12px;
++  border-radius: 16px;
++  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 22px rgba(0, 0, 0, 0.04);
++  padding: 14px 18px;
++  display: grid;
++  gap: 8px;
+ }
+ 
+ .card h2 {
+-  margin: 0;
+-  font-size: 17px;
++  margin: 0 0 2px;
++  font-size: 14px;
++  font-weight: 650;
++  letter-spacing: -0.01em;
+ }
+ 
+ .toggle-row {
+@@ -81,18 +81,44 @@
+   justify-content: space-between;
+   align-items: center;
+   gap: 16px;
++  min-height: 34px;
++  padding: 4px 0;
+   cursor: pointer;
+ }
+ 
++.toggle-row + .toggle-row {
++  border-top: 1px solid var(--line);
++}
++
++.mac-disclosure {
++  border-top: 1px solid var(--line);
++  padding-top: 8px;
++  margin-top: 2px;
++}
++
++.mac-disclosure summary {
++  cursor: pointer;
++  color: var(--accent);
++  font-size: 12.5px;
++  font-weight: 600;
++  user-select: none;
++  list-style: none;
++}
++
++.mac-disclosure[open] summary {
++  margin-bottom: 10px;
++}
++
+ .field-grid {
+   display: grid;
+-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+-  gap: 12px;
++  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
++  gap: 10px;
+ }
+ 
+ .number-field {
+   display: grid;
+-  gap: 6px;
++  gap: 4px;
++  font-size: 12.5px;
+ }
+ 
+ input[type='number'],
+@@ -101,16 +127,16 @@
+ select {
+   font: inherit;
+   color: inherit;
+-  background: var(--background);
++  background: var(--surface-alt);
+   border: 1px solid var(--line);
+   border-radius: 8px;
+-  padding: 8px 10px;
++  padding: 6px 9px;
+ }
+ 
+ .toolbar-toggles {
+   display: grid;
+-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+-  gap: 8px 12px;
++  grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
++  gap: 6px 10px;
+ }
+ 
+ .toggle-chip {
+@@ -254,42 +280,44 @@
+ 
+ .settings-nav {
+   display: grid;
+-  gap: 3px;
++  gap: 2px;
+   position: sticky;
+-  top: 24px;
+-  padding: 13px;
+-  border: 1px solid var(--line);
+-  border-radius: 22px;
+-  background: var(--surface);
+-  backdrop-filter: blur(18px);
++  top: 18px;
++  padding: 10px;
++  border: 1px solid var(--line);
++  border-radius: 16px;
++  background: light-dark(rgba(255, 255, 255, 0.86), rgba(44, 44, 46, 0.86));
++  backdrop-filter: saturate(180%) blur(20px);
+ }
+ 
+ .settings-nav a {
+   color: var(--ink);
+-  padding: 8px 11px;
+-  border-radius: 10px;
++  font-size: 13px;
++  padding: 6px 10px;
++  border-radius: 8px;
+   text-decoration: none;
+ }
+ 
+ .settings-nav a:hover,
+ .settings-nav a:focus-visible {
+-  background: light-dark(#eee2fa, #4d3d61);
++  background: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.08));
+ }
+ 
+ .settings-nav a[aria-current='location'] {
+-  background: light-dark(#e7d9f6, #554467);
+-  color: var(--ink);
+-  font-weight: 650;
++  background: var(--accent);
++  color: #fff;
++  font-weight: 600;
+ }
+ 
+ .toggle-row input[type='checkbox'] {
+   appearance: none;
+   flex: none;
+-  width: 38px;
+-  height: 22px;
+-  border: 1px solid var(--line);
+-  border-radius: 18px;
+-  background: light-dark(#e1dbe9, #4a455e);
++  width: 36px;
++  height: 20px;
++  border: 0;
++  border-radius: 999px;
++  background: light-dark(#d1d1d6, #48484a);
++  transition: background 0.16s ease;
+ }
+ 
+ .toggle-row input[type='checkbox']::after {
+@@ -300,11 +328,11 @@
+   margin: 2px;
+   background: white;
+   border-radius: 50%;
+-  box-shadow: 0 1px 3px #23203945;
++  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+ }
+ 
+ .toggle-row input[type='checkbox']:checked {
+-  background: light-dark(#7860a9, #9a7ccb);
++  background: var(--accent);
+ }
+ 
+ .toggle-row input[type='checkbox']:checked::after {
+@@ -354,24 +382,24 @@
+ 
+ #settings-search-input {
+   width: 100%;
+-  padding: 7px 10px;
++  padding: 6px 10px;
+   margin-bottom: 6px;
+-  border-radius: 10px;
+-  border: 1px solid rgba(255, 255, 255, 0.22);
+-  background: rgba(255, 255, 255, 0.08);
++  border-radius: 8px;
++  border: 1px solid var(--line);
++  background: var(--surface-alt);
+   color: inherit;
+-  font-size: 13px;
++  font-size: 12.5px;
+ }
+ 
+ .wallpaper-controls {
+-  margin: 14px 0;
+-  padding: 12px;
+-  border-radius: 14px;
+-  background: rgba(255, 255, 255, 0.05);
+-  border: 1px solid rgba(255, 255, 255, 0.14);
++  margin: 6px 0;
++  padding: 10px 12px;
++  border-radius: 12px;
++  background: var(--surface-alt);
++  border: 1px solid var(--line);
+ }
+ 
+ .wallpaper-controls h3 {
+   margin: 0 0 8px;
+-  font-size: 14px;
+-}
++  font-size: 13px;
++}
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
+@@ -51,39 +51,40 @@
+     </section>
+ 
+     <section class="card" aria-labelledby="tabs-title">
+-      <h2 id="tabs-title">Размеры горизонтальных вкладок</h2>
++      <h2 id="tabs-title">Вкладки и память</h2>
++      <label class="toggle-row">
++        <span>Автоусыпление неактивных вкладок (Memory Saver)</span>
++        <input id="pref-memory-saver" type="checkbox">
++      </label>
+       <div class="field-grid">
+         <label class="number-field">
+-          <span>Обычная ширина (120–360 px)</span>
+-          <input id="pref-tab-normal-width" type="number" min="120" max="360" step="4">
++          <span>Выгружать неактивные вкладки (мин)</span>
++          <input id="pref-discard-minutes" type="number" min="1" max="1440">
+         </label>
+-        <label class="number-field">
+-          <span>Минимальная ширина (48–360 px)</span>
+-          <input id="pref-tab-min-width" type="number" min="48" max="360" step="4">
+-        </label>
+-      </div>
+-      <p class="hint">При переполнении вкладки сужаются до минимальной ширины, затем включается горизонтальная прокрутка с сохранением видимости активной вкладки.</p>
+-    </section>
+-
+-    <section class="card" aria-labelledby="memory-title">
+-      <h2 id="memory-title">Память и сон вкладок</h2>
+-      <label class="toggle-row">
+-        <span>Включить автоусыпление неактивных вкладок (Memory Saver)</span>
+-        <input id="pref-memory-saver" type="checkbox">
+-      </label>
+-      <label class="number-field">
+-        <span>Выгружать неактивные вкладки через столько минут</span>
+-        <input id="pref-discard-minutes" type="number" min="1" max="1440">
+-      </label>
+-      <div id="memory-stats" class="hint"></div>
+-      <div class="inline-actions">
+-        <button id="sleep-tabs-btn" type="button">Усыпить фоновые вкладки сейчас</button>
+-      </div>
+-      <div class="shortcut-row">
+-        <input id="discard-domain-input" type="text" placeholder="Не усыплять домен (например, music.youtube.com)">
+-        <button id="add-discard-domain-btn" type="button">Добавить</button>
+-      </div>
+-      <div id="discard-exceptions-list" class="chip-list"></div>
++        <div class="inline-actions" style="align-self:end;">
++          <button id="sleep-tabs-btn" type="button">Усыпить фоновые сейчас</button>
++        </div>
++      </div>
++      <details class="mac-disclosure">
++        <summary>Ширина вкладок и исключения сна</summary>
++        <div class="field-grid">
++          <label class="number-field">
++            <span>Обычная ширина (120–360 px)</span>
++            <input id="pref-tab-normal-width" type="number" min="120" max="360" step="4">
++          </label>
++          <label class="number-field">
++            <span>Минимальная ширина (48–360 px)</span>
++            <input id="pref-tab-min-width" type="number" min="48" max="360" step="4">
++          </label>
++        </div>
++        <div id="memory-stats" class="hint"></div>
++        <div class="shortcut-row">
++          <input id="discard-domain-input" type="text" placeholder="Не усыплять домен (music.youtube.com)">
++          <button id="add-discard-domain-btn" type="button">Добавить</button>
++        </div>
++        <div id="discard-exceptions-list" class="chip-list"></div>
++      </details>
++      <span id="memory-title" hidden></span>
+     </section>
+ 
+     <section class="card" aria-labelledby="appearance-title">
+@@ -98,37 +99,39 @@
+           <option value="wallpaper">Свои обои</option>
+         </select>
+       </label>
+-      <p class="hint">Тема меняет окно и стартовую страницу. Цвета с отметкой «Свой» перекрывают тему.</p>
+-      <div class="field-grid">
+-        <label class="number-field">
+-          <span>Фон карусели вкладок</span>
+-          <select id="pref-carousel-background">
+-            <option value="wallpaper">Обои стартовой страницы</option>
+-            <option value="gradient">Градиент темы окна</option>
+-          </select>
+-        </label>
+-        <div class="number-field">
+-          <span>Цвет верхней панели</span>
+-          <div class="color-row">
+-            <input id="color-top-bar" type="color" value="#29263c">
+-            <label class="toggle-chip"><input id="color-top-bar-custom" type="checkbox"><span>Свой</span></label>
++      <details class="mac-disclosure">
++        <summary>Тонкая настройка цветов панели и вкладок</summary>
++        <div class="field-grid">
++          <label class="number-field">
++            <span>Фон карусели вкладок</span>
++            <select id="pref-carousel-background">
++              <option value="wallpaper">Обои стартовой страницы</option>
++              <option value="gradient">Градиент темы окна</option>
++            </select>
++          </label>
++          <div class="number-field">
++            <span>Цвет верхней панели</span>
++            <div class="color-row">
++              <input id="color-top-bar" type="color" value="#29263c">
++              <label class="toggle-chip"><input id="color-top-bar-custom" type="checkbox"><span>Свой</span></label>
++            </div>
+           </div>
+-        </div>
+-        <div class="number-field">
+-          <span>Активная обычная вкладка</span>
+-          <div class="color-row">
+-            <input id="color-tab-active" type="color" value="#373449">
+-            <label class="toggle-chip"><input id="color-tab-active-custom" type="checkbox"><span>Свой</span></label>
++          <div class="number-field">
++            <span>Активная вкладка</span>
++            <div class="color-row">
++              <input id="color-tab-active" type="color" value="#373449">
++              <label class="toggle-chip"><input id="color-tab-active-custom" type="checkbox"><span>Свой</span></label>
++            </div>
+           </div>
+-        </div>
+-        <div class="number-field">
+-          <span>Неактивные обычные вкладки</span>
+-          <div class="color-row">
+-            <input id="color-tab-inactive" type="color" value="#29263c">
+-            <label class="toggle-chip"><input id="color-tab-inactive-custom" type="checkbox"><span>Свой</span></label>
++          <div class="number-field">
++            <span>Неактивные вкладки</span>
++            <div class="color-row">
++              <input id="color-tab-inactive" type="color" value="#29263c">
++              <label class="toggle-chip"><input id="color-tab-inactive-custom" type="checkbox"><span>Свой</span></label>
++            </div>
+           </div>
+         </div>
+-      </div>
++      </details>
+       <div class="wallpaper-controls">
+         <h3>Свои обои и автопалитра Liquid Glass</h3>
+         <div class="inline-actions">

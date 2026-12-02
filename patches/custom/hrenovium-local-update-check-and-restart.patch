@@ -1,0 +1,455 @@
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
+@@ -8,7 +8,14 @@
+ #include <utility>
+ #include <vector>
+ 
++#include "base/base64.h"
+ #include "base/base_paths.h"
++#include "base/base_paths_win.h"
++#include "base/containers/span.h"
++#include "base/process/process_handle.h"
++#include "base/version.h"
++#include "chrome/common/chrome_switches.h"
++#include "base/version_info/version_info.h"
+ #include "base/command_line.h"
+ #include "base/files/file.h"
+ #include "base/files/file_enumerator.h"
+@@ -21,6 +28,7 @@
+ #include "base/strings/string_number_conversions.h"
+ #include "base/strings/string_split.h"
+ #include "base/strings/string_util.h"
++#include "base/strings/utf_string_conversions.h"
+ #include "base/task/thread_pool.h"
+ #include "base/values.h"
+ #include "chrome/browser/profiles/profile.h"
+@@ -30,7 +38,16 @@
+ 
+ namespace {
+ 
+-constexpr char kCurrentHrenoviumBuildTag[] = "158.0.8127.88-1.1";
++constexpr int kCurrentHrenoviumBuildRevision = 1;
++
++std::string CurrentBuildTag() {
++  return std::string(version_info::GetVersionNumber()) + "-1.1";
++}
++
++base::Version BuildVersion(std::string tag) {
++  std::replace(tag.begin(), tag.end(), '-', '.');
++  return base::Version(tag);
++}
+ 
+ std::string ComputeFileSha256Hex(const base::FilePath& path) {
+   base::File file(path, base::File::FLAG_OPEN | base::File::FLAG_READ);
+@@ -58,20 +75,17 @@
+   for (std::string_view line :
+        base::SplitStringPiece(raw, "\n", base::TRIM_WHITESPACE,
+                               base::SPLIT_WANT_NONEMPTY)) {
+-    std::vector<std::string_view> parts = base::SplitStringPiece(
+-        line, " \t", base::TRIM_WHITESPACE, base::SPLIT_WANT_NONEMPTY);
+-    if (parts.size() >= 2) {
+-      std::string hash = base::ToLowerASCII(parts[0]);
+-      std::string_view file_token = parts.back();
+-      while (!file_token.empty() && file_token[0] == '*') {
+-        file_token.remove_prefix(1);
+-      }
+-      if (file_token == filename) {
+-        return hash == expected_hex;
+-      }
+-    }
+-  }
+-  return true;
++    const size_t split = line.find_first_of(" \t");
++    if (split == std::string_view::npos) {
++      continue;
++    }
++    const auto name =
++        base::TrimWhitespaceASCII(line.substr(split), base::TRIM_ALL);
++    if (name == filename || (name.starts_with('*') && name.substr(1) == filename)) {
++      return base::EqualsCaseInsensitiveASCII(line.substr(0, split), expected_hex);
++    }
++  }
++  return false;
+ }
+ 
+ std::vector<base::FilePath> ResolveFeedCandidates(
+@@ -88,6 +102,8 @@
+   }
+   base::FilePath exe_dir;
+   if (base::PathService::Get(base::DIR_EXE, &exe_dir)) {
++    candidates.push_back(exe_dir.Append(FILE_PATH_LITERAL("updates")));
++    candidates.push_back(exe_dir.DirName().Append(FILE_PATH_LITERAL("updates")));
+     candidates.push_back(exe_dir.DirName().DirName().Append(
+         FILE_PATH_LITERAL("updates")));
+   }
+@@ -99,8 +115,16 @@
+ PersonalUpdateInfo ScanFeedOnWorker(const std::string& pref_feed_dir,
+                                     const std::string& switch_feed_dir) {
+   PersonalUpdateInfo best;
+-  best.current_version = kCurrentHrenoviumBuildTag;
+-  best.message = "Обновлений не найдено. Установлена актуальная локальная сборка.";
++  const std::string current_tag = CurrentBuildTag();
++  const base::Version current_version = BuildVersion(current_tag);
++  const std::string current_label =
++      current_tag + " (сборка " +
++      base::NumberToString(kCurrentHrenoviumBuildRevision) + ")";
++  best.current_version = current_label;
++  best.message = "В локальном каталоге нет более новой проверенной сборки HrenOvium.";
++  base::Version best_version;
++  int best_revision = -1;
++  bool found_feed = false;
+ 
+   std::vector<base::FilePath> feeds =
+       ResolveFeedCandidates(pref_feed_dir, switch_feed_dir);
+@@ -108,6 +132,7 @@
+     if (!base::DirectoryExists(feed_dir)) {
+       continue;
+     }
++    found_feed = true;
+     std::vector<base::FilePath> version_dirs;
+     base::FileEnumerator e(feed_dir, /*recursive=*/false,
+                            base::FileEnumerator::DIRECTORIES);
+@@ -137,16 +162,27 @@
+           dict->FindStringByDottedPath("artifacts.installer_exe.file");
+       const std::string* exe_sha =
+           dict->FindStringByDottedPath("artifacts.installer_exe.sha256");
+-      if (!verified || installed || !tag || !exe_file || !exe_sha) {
+-        continue;
+-      }
+-      if (!product && *tag == kCurrentHrenoviumBuildTag &&
+-          base::StartsWith(*exe_file, "ungoogled-chromium",
+-                           base::CompareCase::INSENSITIVE_ASCII)) {
++      if (!verified || installed || !tag || !product || *product != "hrenovium" ||
++          !dict->FindBool("launch_test_passed").value_or(false) ||
++          !exe_file || !exe_sha || exe_sha->size() != 64 ||
++          !std::ranges::all_of(*exe_sha, [](char c) { return base::IsHexDigit(c); })) {
++        continue;
++      }
++      const base::Version version = BuildVersion(*tag);
++      const int revision = dict->FindInt("build_revision").value_or(0);
++      if (!version.IsValid() || revision < 0 ||
++          version.CompareTo(current_version) < 0 ||
++          (version == current_version && revision <= kCurrentHrenoviumBuildRevision)) {
++        continue;
++      }
++      if (best.available &&
++          (version.CompareTo(best_version) < 0 ||
++           (version == best_version && revision <= best_revision))) {
+         continue;
+       }
+       base::FilePath rel = base::FilePath::FromUTF8Unsafe(*exe_file);
+-      if (rel.IsAbsolute() || rel.BaseName() != rel) {
++      if (rel.IsAbsolute() || rel.BaseName() != rel ||
++          !rel.MatchesExtension(FILE_PATH_LITERAL(".exe"))) {
+         continue;
+       }
+       base::FilePath installer_abs = vdir.Append(rel);
+@@ -156,7 +192,7 @@
+                      VerifySha256SumsFile(vdir, *exe_file, expected_sha);
+ 
+       PersonalUpdateInfo info;
+-      info.current_version = kCurrentHrenoviumBuildTag;
++      info.current_version = current_label;
+       info.tag = *tag;
+       info.installer_name = *exe_file;
+       info.installer_path = installer_abs.AsUTF8Unsafe();
+@@ -168,8 +204,15 @@
+                             " (SHA-256 проверен). Требуется ваше подтверждение и перезапуск.")
+                          : ("Найдена сборка " + *tag +
+                             ", но контрольная сумма SHA-256 не совпала.");
+-      return info;
+-    }
++      if (hash_ok || !best.available) {
++        best = std::move(info);
++        best_version = version;
++        best_revision = revision;
++      }
++    }
++  }
++  if (!found_feed) {
++    best.message = "Каталог локальных обновлений не найден.";
+   }
+   return best;
+ }
+@@ -179,8 +222,15 @@
+   std::string message;
+ };
+ 
+-LaunchWorkerResult VerifyAndLaunchOnWorker(const PersonalUpdateInfo& info,
+-                                           bool dry_run) {
++std::wstring QuoteForPowerShell(std::wstring text) {
++  base::ReplaceSubstringsAfterOffset(&text, 0, L"'", L"''");
++  return L"'" + text + L"'";
++}
++
++LaunchWorkerResult VerifyAndLaunchOnWorker(
++    const PersonalUpdateInfo& info,
++    const base::FilePath& profile_path,
++    bool dry_run) {
+   LaunchWorkerResult res;
+   if (!info.available || !info.sha256_verified || info.installer_path.empty()) {
+     res.message = "Нет проверенного пакета обновления для установки.";
+@@ -193,19 +243,82 @@
+     res.message = "Повторная проверка SHA-256 перед запуском не пройдена.";
+     return res;
+   }
+-  if (!dry_run) {
+-    base::CommandLine cmd(installer);
+-    base::LaunchOptions options;
+-    if (!base::LaunchProcess(cmd, options).IsValid()) {
+-      res.message = "Не удалось запустить установщик обновления.";
+-      return res;
+-    }
++  if (dry_run) {
++    return {true, "Тестовая проверка установки пройдена. Завершаем работу браузера."};
++  }
++
++  base::FilePath chrome_exe;
++  base::FilePath system_path;
++  if (!base::PathService::Get(base::FILE_EXE, &chrome_exe) ||
++      !base::PathService::Get(base::DIR_SYSTEM, &system_path) ||
++      profile_path.empty()) {
++    return {false, "Не удалось определить пути для перезапуска HrenOvium."};
++  }
++  // An extracted ZIP has no versioned setup directory. Running a system
++  // installer from it would update a different browser and reopen the ZIP.
++  const base::FilePath setup =
++      chrome_exe.DirName()
++          .AppendASCII(version_info::GetVersionNumber())
++          .Append(FILE_PATH_LITERAL("Installer"))
++          .Append(FILE_PATH_LITERAL("setup.exe"));
++  if (!base::PathExists(setup)) {
++    return {false,
++            "Автоустановка доступна в установленном HrenOvium. Для ZIP-версии откройте установщик из каталога обновлений отдельно."};
++  }
++
++  base::CommandLine restart(chrome_exe);
++  restart.AppendSwitchPath(switches::kUserDataDir, profile_path.DirName());
++  restart.AppendSwitchPath(switches::kProfileDirectory, profile_path.BaseName());
++  restart.AppendSwitch(switches::kRestoreLastSession);
++
++  base::FilePath program_files;
++  base::FilePath program_files_x86;
++  const bool system_install =
++      (base::PathService::Get(base::DIR_PROGRAM_FILES, &program_files) &&
++       program_files.IsParent(chrome_exe)) ||
++      (base::PathService::Get(base::DIR_PROGRAM_FILESX86, &program_files_x86) &&
++       program_files_x86.IsParent(chrome_exe));
++  std::wstring script =
++      L"$ErrorActionPreference='Stop';"
++      L"$browser=" + QuoteForPowerShell(chrome_exe.value()) +
++      L";$installer=" + QuoteForPowerShell(installer.value()) +
++      L";$sha=" + QuoteForPowerShell(base::ASCIIToWide(info.sha256)) +
++      L";$restartArgs=" + QuoteForPowerShell(restart.GetArgumentsString()) +
++      L";$old=Get-Process -Id " + base::ASCIIToWide(base::NumberToString(base::GetCurrentProcId())) +
++      L" -ErrorAction SilentlyContinue;"
++      L"if($old -and $old.Path -eq $browser -and !$old.WaitForExit(90000)){exit 2};"
++      L"try {"
++      L" if((Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash -ne $sha){throw 'SHA-256'};"
++      L" $setup=Start-Process -FilePath $installer -PassThru -Wait";
++  if (system_install) {
++    script += L" -ArgumentList '--system-level' -Verb RunAs";
++  }
++  script +=
++      L"; if($setup.ExitCode -ne 0){throw ('Setup: '+$setup.ExitCode)};"
++      L"} catch {"
++      L" Add-Type -AssemblyName System.Windows.Forms;"
++      L" [void][System.Windows.Forms.MessageBox]::Show("
++      L" 'Не удалось установить обновление HrenOvium. '+$_.Exception.Message,'HrenOvium');"
++      L"};"
++      L"if(Test-Path -LiteralPath $browser){Start-Process -FilePath $browser -ArgumentList $restartArgs}";
++
++  base::CommandLine broker(
++      system_path.Append(FILE_PATH_LITERAL("WindowsPowerShell"))
++          .Append(FILE_PATH_LITERAL("v1.0"))
++          .Append(FILE_PATH_LITERAL("powershell.exe")));
++  broker.AppendArgNative(L"-NoLogo");
++  broker.AppendArgNative(L"-NoProfile");
++  broker.AppendArgNative(L"-NonInteractive");
++  // Windows PowerShell takes EncodedCommand as its own argument after the switch.
++  broker.AppendArgNative(L"-EncodedCommand");
++  broker.AppendArg(base::Base64Encode(base::as_byte_span(script)));
++  base::LaunchOptions options;
++  options.start_hidden = true;
++  if (!base::LaunchProcess(broker, options).IsValid()) {
++    return {false, "Не удалось запустить помощник обновления HrenOvium."};
+   }
+   res.ok = true;
+-  res.message = dry_run ? ("Тестовый запуск установки подтверждён (" +
+-                           info.tag + "). Выполняется выход.")
+-                        : ("Установщик " + info.installer_name +
+-                           " запущен. Завершаем работу браузера.");
++  res.message = "Закрываем HrenOvium. После установки браузер откроется снова.";
+   return res;
+ }
+ 
+@@ -223,10 +336,10 @@
+   std::string pref_feed =
+       ReadPrefString(profile, prefs::kPersonalUpdateFeedDir);
+   std::string switch_feed =
+-      base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
+-          "personal-update-feed");
++      base::CommandLine::ForCurrentProcess()->GetSwitchValuePath(
++          "personal-update-feed").AsUTF8Unsafe();
+   base::ThreadPool::PostTaskAndReplyWithResult(
+-      FROM_HERE, {base::MayBlock(), base::TaskPriority::BEST_EFFORT},
++      FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
+       base::BindOnce(&ScanFeedOnWorker, std::move(pref_feed),
+                      std::move(switch_feed)),
+       std::move(callback));
+@@ -236,46 +349,45 @@
+     Profile* profile,
+     base::OnceClosure attempt_exit_cb,
+     base::OnceCallback<void(bool started, const std::string& message)> callback) {
+-  std::string pref_feed =
+-      ReadPrefString(profile, prefs::kPersonalUpdateFeedDir);
+-  std::string switch_feed =
+-      base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
+-          "personal-update-feed");
+-  bool dry_run = base::CommandLine::ForCurrentProcess()->HasSwitch(
++  static bool install_in_progress = false;
++  if (install_in_progress) {
++    std::move(callback).Run(false, "Установка обновления уже запущена.");
++    return;
++  }
++  install_in_progress = true;
++  const bool dry_run = base::CommandLine::ForCurrentProcess()->HasSwitch(
+       "personal-update-dry-run");
++  const base::FilePath profile_path =
++      profile ? profile->GetOriginalProfile()->GetPath() : base::FilePath();
+ 
+   CheckForVerifiedLocalUpdate(
+       profile,
+       base::BindOnce(
+-          [](PrefService* prefs, bool dry_run_flag,
++          [](base::FilePath path, bool dry_run_flag,
+              base::OnceClosure exit_cb,
+              base::OnceCallback<void(bool, const std::string&)> cb,
+              PersonalUpdateInfo info) {
+             if (!info.available || !info.sha256_verified) {
++              install_in_progress = false;
+               std::move(cb).Run(false, info.message);
+               return;
+             }
+             base::ThreadPool::PostTaskAndReplyWithResult(
+                 FROM_HERE,
+                 {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
+-                base::BindOnce(&VerifyAndLaunchOnWorker, info, dry_run_flag),
++                base::BindOnce(&VerifyAndLaunchOnWorker, std::move(info),
++                               std::move(path), dry_run_flag),
+                 base::BindOnce(
+-                    [](PrefService* p, std::string tag,
+-                       std::string installer_path, base::OnceClosure on_exit,
++                    [](base::OnceClosure on_exit,
+                        base::OnceCallback<void(bool, const std::string&)> done_cb,
+-                       LaunchWorkerResult lr) {
+-                      if (lr.ok && p) {
+-                        p->SetString(prefs::kPersonalLastUpdateLaunch,
+-                                     tag + "|" + installer_path);
+-                      }
+-                      std::move(done_cb).Run(lr.ok, lr.message);
+-                      if (lr.ok && on_exit) {
++                       LaunchWorkerResult result) {
++                      install_in_progress = false;
++                      std::move(done_cb).Run(result.ok, result.message);
++                      if (result.ok && on_exit) {
+                         std::move(on_exit).Run();
+                       }
+                     },
+-                    prefs, info.tag, info.installer_path, std::move(exit_cb),
+-                    std::move(cb)));
++                    std::move(exit_cb), std::move(cb)));
+           },
+-          profile ? profile->GetPrefs() : nullptr, dry_run,
+-          std::move(attempt_exit_cb), std::move(callback)));
+-}
++          profile_path, dry_run, std::move(attempt_exit_cb), std::move(callback)));
++}
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+@@ -576,33 +576,63 @@
+   }
+ });
+ 
++let updateBusy = false;
+ function syncInstallUpdateButton(): void {
+-  installUpdateBtn.disabled = !(verifiedUpdateReady && confirmLocalUpdate.checked);
+-}
+-
+-async function refreshLocalUpdate(): Promise<void> {
+-  const {status} = await handler.checkLocalUpdate();
+-  verifiedUpdateReady = status.available && status.sha256Verified;
+-  updateSummary.textContent = status.available
+-      ? `Текущая: ${status.currentVersion} · Доступна: ${status.tag} (${status.installerName}, SHA-256: ${status.sha256.slice(0, 16)}...)`
+-      : `Текущая: ${status.currentVersion} · ${status.message}`;
++  checkUpdateBtn.disabled = updateBusy;
++  confirmLocalUpdate.disabled = updateBusy || !verifiedUpdateReady;
++  installUpdateBtn.disabled =
++      updateBusy || !verifiedUpdateReady || !confirmLocalUpdate.checked;
++}
++
++async function refreshLocalUpdate(manual = false): Promise<void> {
++  if (updateBusy) return;
++  updateBusy = true;
+   syncInstallUpdateButton();
++  updateStatus.className = 'shortcut-msg';
++  updateStatus.textContent = manual ? 'Проверяем локальный каталог…' : '';
++  try {
++    const {status} = await handler.checkLocalUpdate();
++    verifiedUpdateReady = status.available && status.sha256Verified;
++    confirmLocalUpdate.checked = false;
++    updateSummary.textContent =
++        `Текущая: ${status.currentVersion}. ${status.message}`;
++    updateStatus.textContent = manual ?
++        (verifiedUpdateReady ? 'Пакет проверен. Подтвердите установку.' :
++                               'Проверка завершена.') : '';
++  } catch {
++    verifiedUpdateReady = false;
++    updateSummary.textContent = 'Не удалось получить сведения об обновлении.';
++    updateStatus.className = 'shortcut-msg err';
++    updateStatus.textContent = 'Повторите проверку.';
++  } finally {
++    updateBusy = false;
++    syncInstallUpdateButton();
++  }
+ }
+ 
+ confirmLocalUpdate.addEventListener('change', syncInstallUpdateButton);
+-
+-checkUpdateBtn.addEventListener('click', () => {
+-  updateStatus.textContent = 'Проверка каталога обновлений...';
+-  void refreshLocalUpdate().then(() => {
+-    updateStatus.textContent = '';
+-  });
+-});
++checkUpdateBtn.addEventListener('click', () => void refreshLocalUpdate(true));
+ 
+ installUpdateBtn.addEventListener('click', async () => {
+-  if (!confirmLocalUpdate.checked) return;
+-  const {started, message} = await handler.installLocalUpdate();
+-  updateStatus.className = started ? 'shortcut-msg ok' : 'shortcut-msg err';
+-  updateStatus.textContent = message;
++  if (installUpdateBtn.disabled) return;
++  updateBusy = true;
++  syncInstallUpdateButton();
++  updateStatus.className = 'shortcut-msg';
++  updateStatus.textContent = 'Повторно проверяем пакет перед установкой…';
++  let started = false;
++  try {
++    const response = await handler.installLocalUpdate();
++    started = response.started;
++    updateStatus.className = started ? 'shortcut-msg ok' : 'shortcut-msg err';
++    updateStatus.textContent = response.message;
++  } catch {
++    updateStatus.className = 'shortcut-msg err';
++    updateStatus.textContent = 'Не удалось начать установку. Повторите проверку.';
++  } finally {
++    updateBusy = started;
++    if (!started) confirmLocalUpdate.checked = false;
++    syncInstallUpdateButton();
++  }
+ });
+ 
+ const themeGalleryEl = document.querySelector<HTMLElement>('#theme-gallery');

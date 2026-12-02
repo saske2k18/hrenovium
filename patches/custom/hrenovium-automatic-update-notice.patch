@@ -1,0 +1,188 @@
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+index 966a92d..2f2ffc7 100644
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+@@ -190,6 +190,57 @@ body { margin: 0; }
+   transition: filter .25s ease;
+ }
+ 
++#update-notice {
++  position: fixed;
++  inset: auto 24px 24px auto;
++  z-index: 20;
++  width: min(390px, calc(100vw - 48px));
++  padding: 16px;
++  border: 1px solid #ffffff3d;
++  border-radius: 22px;
++  color: #fff;
++  background: color-mix(in srgb, var(--theme-base) 85%, #10121e);
++  box-shadow: inset 0 1px 0 #ffffff25, 0 12px 32px #0005;
++  backdrop-filter: blur(28px) saturate(145%);
++}
++
++#update-notice-message {
++  margin: 0 0 12px;
++}
++
++.update-notice-actions {
++  display: flex;
++  justify-content: flex-end;
++  flex-wrap: wrap;
++  gap: 8px;
++}
++
++.update-notice-actions button {
++  padding: 8px 12px;
++  border: 1px solid #ffffff32;
++  border-radius: 999px;
++  background: #ffffff1a;
++  color: inherit;
++  font: inherit;
++  cursor: pointer;
++}
++
++.update-notice-actions button:focus-visible {
++  outline: 2px solid var(--theme-accent);
++  outline-offset: 3px;
++}
++
++#update-notice-install {
++  background: var(--theme-accent);
++  color: #14141c;
++  font-weight: 600;
++}
++
++.update-notice-actions button:disabled {
++  opacity: .60;
++  cursor: wait;
++}
++
+ main {
+   min-height: 100dvh;
+   padding: 20px 24px 24px;
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
+index ad941ec..64d0c7c 100644
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
+@@ -10,6 +10,13 @@
+ </head>
+ <body>
+   <div id="wallpaper-backdrop" aria-hidden="true"></div>
++  <aside id="update-notice" aria-label="Обновление браузера" hidden>
++    <p id="update-notice-message" role="status"></p>
++    <div class="update-notice-actions">
++      <button id="update-notice-later" type="button">Позже</button>
++      <button id="update-notice-install" type="button">Обновить и перезапустить</button>
++    </div>
++  </aside>
+   <main>
+     <div id="ntp-clock" hidden>00:00</div>
+     <form id="search" role="search">
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+index a1737bd..a1b4cf2 100644
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+@@ -52,6 +52,90 @@ const ntpClock = document.querySelector<HTMLElement>('#ntp-clock')!;
+ const searchBoxEl = document.querySelector<HTMLElement>('#search')!;
+ const searchBtnEl = document.querySelector<HTMLElement>('#search button')!;
+ 
++const updateNotice = document.querySelector<HTMLElement>('#update-notice')!;
++const updateNoticeMessage =
++    document.querySelector<HTMLElement>('#update-notice-message')!;
++const updateNoticeInstall =
++    document.querySelector<HTMLButtonElement>('#update-notice-install')!;
++const updateNoticeLater =
++    document.querySelector<HTMLButtonElement>('#update-notice-later')!;
++const updateCheckKey = 'personal-new-tab.last-update-check';
++const updateAvailableKey = 'personal-new-tab.available-update';
++const updateSnoozeKey = 'personal-new-tab.update-snooze';
++const updateCheckInterval = 6 * 60 * 60 * 1000;
++const updateSnoozeInterval = 24 * 60 * 60 * 1000;
++
++function showUpdateNotice(): void {
++  if (updateNoticeInstall.disabled) {
++    return;
++  }
++  const available = localStorage.getItem(updateAvailableKey);
++  updateNotice.hidden = !available ||
++      Number(localStorage.getItem(updateSnoozeKey)) > Date.now();
++  if (!updateNotice.hidden) {
++    updateNoticeMessage.textContent = 'Доступно обновление HrenOvium.';
++  }
++}
++
++async function checkForUpdateNotice(): Promise<void> {
++  const now = Date.now();
++  if (document.hidden ||
++      now - Number(localStorage.getItem(updateCheckKey)) < updateCheckInterval) {
++    return;
++  }
++  localStorage.setItem(updateCheckKey, String(now));
++  try {
++    const {status} = await handler.checkLocalUpdate();
++    const previous = localStorage.getItem(updateAvailableKey);
++    if (status.available && status.sha256Verified) {
++      if (previous !== status.sha256) {
++        localStorage.removeItem(updateSnoozeKey);
++        localStorage.setItem(updateAvailableKey, status.sha256);
++      }
++    } else {
++      localStorage.removeItem(updateAvailableKey);
++    }
++    showUpdateNotice();
++  } catch {
++    // Retry later without interrupting the new tab.
++  }
++}
++
++updateNoticeLater.addEventListener('click', () => {
++  localStorage.setItem(updateSnoozeKey, String(Date.now() + updateSnoozeInterval));
++  showUpdateNotice();
++});
++
++updateNoticeInstall.addEventListener('click', async () => {
++  updateNoticeInstall.disabled = true;
++  updateNoticeLater.disabled = true;
++  updateNoticeMessage.textContent = 'Проверяем и скачиваем обновление…';
++  let started = false;
++  try {
++    const result = await handler.installLocalUpdate();
++    started = result.started;
++    updateNoticeMessage.textContent = result.message;
++  } catch {
++    updateNoticeMessage.textContent = 'Не удалось начать установку. Попробуйте ещё раз.';
++  } finally {
++    updateNoticeInstall.disabled = started;
++    updateNoticeLater.disabled = started;
++  }
++});
++
++window.addEventListener('storage', event => {
++  if (event.key === updateAvailableKey || event.key === updateSnoozeKey) {
++    showUpdateNotice();
++  }
++});
++document.addEventListener('visibilitychange', () => void checkForUpdateNotice());
++window.setInterval(() => {
++  showUpdateNotice();
++  void checkForUpdateNotice();
++}, 60_000);
++showUpdateNotice();
++void checkForUpdateNotice();
++
+ function updateClockText() {
+   const now = new Date();
+   ntpClock.textContent = now.toLocaleTimeString('ru-RU', {
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
+index 01696f0..04ed35a 100644
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
+@@ -68,7 +68,7 @@ constexpr net::NetworkTrafficAnnotationTag kUpdaterTrafficAnnotation =
+         description:
+           "Checks the configured public release manifest and downloads a "
+           "verified installer package only after explicit user confirmation."
+-        trigger: "User opens HrenOvium settings or clicks install update."
++        trigger: "A visible new tab checks at most once per six hours, or the user opens HrenOvium settings or clicks install update."
+         data: "None."
+         destination: OTHER
+       }

@@ -1,0 +1,681 @@
+diff --git a/chrome/browser/browser_process_impl.cc b/chrome/browser/browser_process_impl.cc
+--- a/chrome/browser/browser_process_impl.cc
++++ b/chrome/browser/browser_process_impl.cc
+@@ -1657,18 +1657,11 @@
+   // The DPAPI key provider requires os_crypt_async::Init to have already been
+   // called to initialize the key storage. This happens in
+   // ChromeBrowserMainPartsWin::PreCreateMainMessageLoop.
++  // Keep DPAPI as the sole Windows key provider so cookies and saved sessions
++  // stay tied to the user's local Windows profile and survive restarts/updates.
+   providers.emplace_back(std::make_pair(
+       /*precedence=*/10u,
+       std::make_unique<os_crypt_async::DPAPIKeyProvider>(local_state())));
+-
+-  providers.emplace_back(std::make_pair(
+-      // Note: 15 is chosen to be higher than the 10 precedence above for
+-      // DPAPI. This ensures that when the provider is enabled for
+-      // encryption, the App-Bound encryption key is used and not the DPAPI
+-      // one.
+-      /*precedence=*/15u,
+-      std::make_unique<os_crypt_async::AppBoundEncryptionProviderWin>(
+-          local_state(), /*force_protection_level=*/std::nullopt)));
+ #endif  // BUILDFLAG(IS_WIN)
+ 
+ #if BUILDFLAG(IS_LINUX) && BUILDFLAG(USE_DBUS)
+diff --git a/chrome/browser/resources/hrenovium_sites/popup.html b/chrome/browser/resources/hrenovium_sites/popup.html
+--- a/chrome/browser/resources/hrenovium_sites/popup.html
++++ b/chrome/browser/resources/hrenovium_sites/popup.html
+@@ -5,7 +5,10 @@
+   <title>Защита сайта · HrenOvium</title>
+   <link rel="stylesheet" href="options.css">
+   <style>
+-    body { min-height: auto; }
++    body {
++      min-height: auto;
++      background: light-dark(rgba(245, 245, 247, 0.94), rgba(28, 28, 32, 0.94));
++    }
+     main {
+       max-width: 360px;
+       min-width: 320px;
+@@ -25,8 +28,8 @@
+       display: inline-block;
+       padding: 4px 10px;
+       border-radius: 999px;
+-      background: var(--dusk-accent-soft);
+-      border: 1px solid var(--dusk-rim);
++      background: light-dark(rgba(0, 0, 0, 0.06), rgba(255, 255, 255, 0.1));
++      border: 1px solid var(--dusk-border);
+       font-size: 12px;
+       font-weight: 600;
+       word-break: break-all;
+@@ -63,9 +66,27 @@
+     }
+     section h2 { font-size: 13px; margin: 0 0 2px; color: var(--dusk-muted); }
+     label.switch { margin: 0; font-size: 13px; gap: 10px; }
+-    .links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
+-    .links button { font-size: 12px; padding: 6px 11px; }
+-    output { font-size: 12px; color: var(--dusk-accent); min-height: 1.2em; }
++    .links {
++      display: grid;
++      grid-template-columns: 1fr;
++      gap: 8px;
++      margin-top: 2px;
++    }
++    .links button {
++      width: 100%;
++      font-size: 12.5px;
++      padding: 8px 12px;
++      border-radius: 12px;
++      background: light-dark(rgba(0, 0, 0, 0.06), rgba(255, 255, 255, 0.1));
++      border: 1px solid var(--dusk-border);
++      color: var(--dusk-ink);
++      font-weight: 550;
++      text-align: center;
++    }
++    .links button:hover:not(:disabled) {
++      background: light-dark(rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.16));
++    }
++    output { font-size: 12px; color: var(--dusk-muted); min-height: 1.2em; }
+   </style>
+ </head>
+ <body>
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+@@ -201,7 +201,7 @@
+ 
+ #ntp-clock {
+   align-self: center;
+-  margin-bottom: 14px;
++  margin-block: 8px 0;
+   font-size: clamp(38px, 6vw, 60px);
+   font-weight: 300;
+   letter-spacing: -0.02em;
+@@ -262,6 +262,7 @@
+   width: min(550px, 100%);
+   min-height: clamp(48px, 7vh, 62px);
+   align-self: center;
++  margin-block: clamp(18px, 3vh, 34px);
+   display: flex;
+   align-items: center;
+   border: 1px solid #fff9;
+@@ -615,10 +616,11 @@
+ 
+ #home-three-cols {
+   flex: none;
+-  width: min(100%, 1260px);
+-  margin: 12px auto 0;
++  width: 100%;
++  max-width: none;
++  margin: 12px 0 0;
+   align-items: start;
+-  gap: clamp(16px, 2vw, 28px);
++  gap: clamp(16px, 2vw, 24px);
+ }
+ 
+ .home-grid-col {
+@@ -645,6 +647,13 @@
+   list-style: none;
+   padding: 0;
+   margin: 0;
++}
++
++.mini-tile-grid.dense-bookmarks {
++  grid-template-columns: repeat(auto-fill, minmax(min(100%, 168px), 1fr));
++  max-height: min(52vh, 460px);
++  overflow-y: auto;
++  scrollbar-width: thin;
+ }
+ 
+ .slot.site-card {
+@@ -1092,13 +1101,19 @@
+   grid-auto-rows: 94px;
+   grid-template-rows: none;
+   gap: clamp(6px, 1.3vw, 10px);
+-  margin-inline: auto;
++  margin-inline: auto;
+   padding: 0;
+   list-style: none;
+ }
+ 
++#collection-list {
++  width: 100%;
++  margin-inline: 0;
++}
++
+ #collection-list:has(.site-card) {
+-  width: min(100%, 960px);
++  width: 100%;
++  max-width: none;
+   grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+   grid-auto-rows: auto;
+   align-items: stretch;
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+@@ -894,8 +894,10 @@
+       const h = document.createElement('h2');
+       h.textContent = col.label;
+       const ol = document.createElement('ol');
+-      ol.className = 'mini-tile-grid';
+-      const items = col.sites.slice(0, 10);
++      const isBookmarks = col.label === 'Закладки';
++      const items = isBookmarks ? col.sites : col.sites.slice(0, 10);
++      ol.className = isBookmarks && items.length > 10 ?
++          'mini-tile-grid dense-bookmarks' : 'mini-tile-grid';
+       for (const s of items) {
+         const li = document.createElement('li');
+         li.className = 'slot site-card mini-slot';
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+@@ -251,17 +251,65 @@
+   font-size: 12px;
+ }
+ 
+-.actions-bar {
+-  display: flex;
+-  justify-content: flex-end;
+-  position: sticky;
+-  bottom: 10px;
+-  justify-self: end;
+-  background: var(--surface);
+-  border: 1px solid var(--line);
+-  border-radius: 15px;
+-  padding: 5px;
+-  backdrop-filter: blur(18px);
++.nav-save-wrap {
++  margin-top: 8px;
++  padding-top: 10px;
++  border-top: 1px solid var(--line);
++}
++
++.nav-save-wrap button {
++  width: 100%;
++  padding: 9px 12px;
++  border-radius: 10px;
++  font-weight: 600;
++}
++
++.sr-file-input {
++  position: absolute;
++  width: 1px;
++  height: 1px;
++  opacity: 0;
++  pointer-events: none;
++}
++
++.file-picker-btn {
++  display: inline-flex;
++  align-items: center;
++  margin: 0;
++  padding: 7px 13px;
++  border: 1px solid var(--line);
++  border-radius: 9px;
++  background: var(--surface-alt);
++  color: var(--ink);
++  font-size: 13px;
++  font-weight: 550;
++  cursor: pointer;
++}
++
++.file-picker-btn:hover {
++  border-color: var(--accent);
++}
++
++.file-picker-name {
++  font-size: 12.5px;
++  color: var(--muted);
++  margin-right: auto;
++  overflow: hidden;
++  text-overflow: ellipsis;
++  white-space: nowrap;
++  max-width: 220px;
++}
++
++.quick-links-grid {
++  display: grid;
++  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
++  gap: 8px;
++}
++
++.quick-links-grid .nav-link {
++  text-align: center;
++  border-radius: 12px;
++  padding: 9px 12px;
+ }
+ 
+ .settings-shell {
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.html b/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
+@@ -20,9 +20,13 @@
+       <a href="#toolbar-title">Кнопки</a>
+       <a href="#shortcuts-title">Горячие клавиши</a>
+       <a href="#privacy-title">Приватность</a>
++      <a href="#browser-general-title">Общие</a>
+       <a href="#import-title">Импорт</a>
+       <a href="#backup-title">Резервная копия</a>
+       <a href="#updates-title">Обновления</a>
++      <div class="nav-save-wrap">
++        <button id="save-btn" type="button" class="primary">Сохранить изменения</button>
++      </div>
+     </nav>
+     <main>
+     <header class="page-header">
+@@ -66,18 +70,18 @@
+           <button id="sleep-tabs-btn" type="button">Усыпить фоновые сейчас</button>
+         </div>
+       </div>
++      <div class="field-grid">
++        <label class="number-field">
++          <span>Базовая ширина вкладки (120–360 px)</span>
++          <input id="pref-tab-normal-width" type="number" min="120" max="360" step="4">
++        </label>
++        <label class="number-field">
++          <span>Минимальная ширина вкладки (48–360 px)</span>
++          <input id="pref-tab-min-width" type="number" min="48" max="360" step="4">
++        </label>
++      </div>
+       <details class="mac-disclosure">
+-        <summary>Ширина вкладок и исключения сна</summary>
+-        <div class="field-grid">
+-          <label class="number-field">
+-            <span>Обычная ширина (120–360 px)</span>
+-            <input id="pref-tab-normal-width" type="number" min="120" max="360" step="4">
+-          </label>
+-          <label class="number-field">
+-            <span>Минимальная ширина (48–360 px)</span>
+-            <input id="pref-tab-min-width" type="number" min="48" max="360" step="4">
+-          </label>
+-        </div>
++        <summary>Исключения сна вкладок и статистика</summary>
+         <div id="memory-stats" class="hint"></div>
+         <div class="shortcut-row">
+           <input id="discard-domain-input" type="text" placeholder="Не усыплять домен (music.youtube.com)">
+@@ -152,8 +156,10 @@
+       </details>
+       <div class="wallpaper-controls">
+         <h3>Свои обои и автопалитра Liquid Glass</h3>
+-        <div class="inline-actions">
+-          <input id="wallpaper-file-input" type="file" accept="image/*">
++        <div class="inline-actions file-picker-row">
++          <input id="wallpaper-file-input" class="sr-file-input" type="file" accept="image/*">
++          <label for="wallpaper-file-input" class="file-picker-btn">Выбрать файл…</label>
++          <span id="wallpaper-file-name" class="file-picker-name">Файл не выбран</span>
+           <button id="clear-wallpaper-btn" type="button">Удалить обои</button>
+         </div>
+         <div class="field-grid">
+@@ -259,6 +265,20 @@
+       </div>
+     </section>
+ 
++    <section class="card" aria-labelledby="browser-general-title">
++      <h2 id="browser-general-title">Общие настройки браузера</h2>
++      <p class="hint">Все системные разделы браузера оформлены в едином стиле Liquid Glass.</p>
++      <div class="quick-links-grid">
++        <a class="nav-link" href="chrome://settings/search" target="_blank">Поиск по умолчанию (Brave)</a>
++        <a class="nav-link" href="chrome://password-manager" target="_blank">Пароли и ключи</a>
++        <a class="nav-link" href="chrome://settings/downloads" target="_blank">Загрузки и сохранения</a>
++        <a class="nav-link" href="chrome://settings/languages" target="_blank">Языки и перевод</a>
++        <a class="nav-link" href="chrome://settings/system" target="_blank">Система и ускорение</a>
++        <a class="nav-link" href="chrome://settings/reset" target="_blank">Сброс параметров</a>
++        <a class="nav-link" href="chrome://settings" target="_blank">Все параметры Chromium</a>
++      </div>
++    </section>
++
+     <section class="card" aria-labelledby="import-title">
+       <h2 id="import-title" tabindex="-1">Перенос данных</h2>
+       <p class="hint">Найдите профили браузеров или перенесите закладки из HTML, а затем пароли через штатный импорт CSV.</p>
+@@ -317,10 +337,6 @@
+       </div>
+       <p id="update-status" class="shortcut-msg" role="status"></p>
+     </section>
+-
+-    <div class="actions-bar">
+-      <button id="save-btn" type="button" class="primary">Сохранить изменения</button>
+-    </div>
+     </main>
+   </div>
+ </body>
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+@@ -52,6 +52,7 @@
+ const importProfileSelect = document.querySelector<HTMLSelectElement>('#import-profile-select')!;
+ const settingsSearchInput = document.querySelector<HTMLInputElement>('#settings-search-input')!;
+ const wallpaperFileInput = document.querySelector<HTMLInputElement>('#wallpaper-file-input')!;
++const wallpaperFileName = document.querySelector<HTMLSpanElement>('#wallpaper-file-name');
+ const clearWallpaperBtn = document.querySelector<HTMLButtonElement>('#clear-wallpaper-btn')!;
+ const elWallpaperDim = document.querySelector<HTMLInputElement>('#pref-wallpaper-dim')!;
+ const elWallpaperBlur = document.querySelector<HTMLInputElement>('#pref-wallpaper-blur')!;
+@@ -489,6 +490,9 @@
+ 
+ wallpaperFileInput.addEventListener('change', () => {
+   const file = wallpaperFileInput.files?.[0];
++  if (wallpaperFileName) {
++    wallpaperFileName.textContent = file ? file.name : 'Файл не выбран';
++  }
+   if (!file) return;
+   wallpaperStatus.textContent = 'Применение обоев и палитры...';
+   const reader = new FileReader();
+@@ -527,6 +531,10 @@
+ 
+ clearWallpaperBtn.addEventListener('click', async () => {
+   const {ok} = await handler.clearPersonalWallpaper();
++  if (wallpaperFileName) {
++    wallpaperFileName.textContent = 'Файл не выбран';
++  }
++  wallpaperFileInput.value = '';
+   if (ok && elTheme.value === 'wallpaper') {
+     elTheme.value = 'dusk';
+     syncThemeGallerySelection('dusk');
+diff --git a/chrome/browser/resources/side_panel/bookmarks/power_bookmarks_app.css b/chrome/browser/resources/side_panel/bookmarks/power_bookmarks_app.css
+--- a/chrome/browser/resources/side_panel/bookmarks/power_bookmarks_app.css
++++ b/chrome/browser/resources/side_panel/bookmarks/power_bookmarks_app.css
+@@ -112,3 +112,13 @@
+     sp-footer:has(cr-toolbar-selection-overlay[show]) {
+   border-top: solid 1px var(--color-side-panel-edit-footer-border);
+ }
++
++sp-footer {
++  padding-inline: var(--sp-body-padding);
++}
++
++#addCurrentTabButton {
++  width: 100%;
++  justify-content: center;
++  border-radius: 12px;
++}
+diff --git a/chrome/browser/themes/theme_service.cc b/chrome/browser/themes/theme_service.cc
+--- a/chrome/browser/themes/theme_service.cc
++++ b/chrome/browser/themes/theme_service.cc
+@@ -362,8 +362,14 @@
+                             dark_mode ? SK_ColorWHITE : SK_ColorBLACK, tone,
+                             dark_mode ? 0.54f : 0.66f)
+                       : fallback_accent);
+-      if (synthesized) {
++      if (synthesized || preset_ || top_bar_.has_value()) {
++        const SkColor on_accent = color_utils::IsDark(accent)
++                                      ? SK_ColorWHITE
++                                      : SkColorSetRGB(0x16, 0x16, 0x1c);
+         mixer[ui::kColorSysPrimary] = {accent};
++        mixer[ui::kColorSysOnPrimary] = {on_accent};
++        mixer[ui::kColorButtonBackgroundProminent] = {accent};
++        mixer[ui::kColorButtonForegroundProminent] = {on_accent};
+       }
+       const SkColor surface = color_utils::AlphaBlend(
+           tone, dark_mode ? SkColorSetRGB(0x2c, 0x2c, 0x2e)
+diff --git a/chrome/browser/ui/toolbar/app_menu_model.cc b/chrome/browser/ui/toolbar/app_menu_model.cc
+--- a/chrome/browser/ui/toolbar/app_menu_model.cc
++++ b/chrome/browser/ui/toolbar/app_menu_model.cc
+@@ -2351,12 +2351,6 @@
+ #endif
+ #endif
+ 
+-  AddItemWithIcon(
+-      IDC_PERSONAL_OPEN_SETTINGS, u"Личные настройки",
+-      ui::ImageModel::FromVectorIcon(
+-          features::IsRoundedIconsEnabled() ? kSettingsIcon : kSettingsMenuOldIcon,
+-          ui::kColorMenuIcon, kDefaultIconSize));
+-
+   AddItemWithStringIdAndVectorIcon(
+       this, IDC_OPTIONS, IDS_SETTINGS,
+       features::IsRoundedIconsEnabled() ? kSettingsIcon : kSettingsMenuOldIcon);
+diff --git a/chrome/browser/ui/views/extensions/extensions_menu_view.cc b/chrome/browser/ui/views/extensions/extensions_menu_view.cc
+--- a/chrome/browser/ui/views/extensions/extensions_menu_view.cc
++++ b/chrome/browser/ui/views/extensions/extensions_menu_view.cc
+@@ -245,17 +245,8 @@
+     header->SetBorder(views::CreateEmptyBorder(
+         gfx::Insets::TLBR(ChromeLayoutProvider::Get()->GetDistanceMetric(
+                               views::DISTANCE_CONTROL_LIST_VERTICAL),
+-                          0, 0, 0)));
++                          0, 2, 0)));
+     container->AddChildView(std::move(header));
+-
+-    // Add longer text that explains the section in more detail.
+-    auto description = std::make_unique<views::Label>(
+-        l10n_util::GetStringUTF16(section->description_string_id),
+-        ChromeTextContext::CONTEXT_DIALOG_BODY_TEXT_SMALL,
+-        views::style::STYLE_PRIMARY);
+-    description->SetMultiLine(true);
+-    description->SetHorizontalAlignment(gfx::ALIGN_LEFT);
+-    container->AddChildView(std::move(description));
+ 
+     // Add a (currently empty) section for the menu items of the section.
+     auto menu_items = std::make_unique<views::View>();
+diff --git a/chrome/browser/ui/views/frame/browser_caption_button_container_win.cc b/chrome/browser/ui/views/frame/browser_caption_button_container_win.cc
+--- a/chrome/browser/ui/views/frame/browser_caption_button_container_win.cc
++++ b/chrome/browser/ui/views/frame/browser_caption_button_container_win.cc
+@@ -14,6 +14,7 @@
+ #include "chrome/browser/ui/views/frame/browser_view.h"
+ #include "chrome/browser/ui/views/frame/windows_caption_button.h"
+ #include "chrome/browser/win/titlebar_config.h"
+ #include "ui/base/l10n/l10n_util.h"
+ #include "ui/base/metadata/metadata_impl_macros.h"
++#include "ui/compositor/layer.h"
+ #include "ui/strings/grit/ui_strings.h"
+@@ -151,10 +151,14 @@
+ }
+ 
+ void BrowserCaptionButtonContainer::OnThemeChanged() {
+-  if (frame_view_->GetBrowserView()->GetIsNormalType() ||
+-      frame_view_->GetBrowserView()->IsWindowControlsOverlayEnabled()) {
++  if (frame_view_->GetBrowserView()->IsWindowControlsOverlayEnabled()) {
+     SetBackground(
+         views::CreateSolidBackground(frame_view_->GetTitlebarColor()));
++  } else {
++    SetBackground(nullptr);
++    if (layer()) {
++      layer()->SetFillsBoundsOpaquely(false);
++    }
+   }
+   views::View::OnThemeChanged();
+ }
+@@ -175,13 +179,18 @@
+ 
+   UpdateButtons();
+ 
+-  if (frame_view_->GetBrowserView()->GetIsNormalType() ||
+-      frame_view_->GetBrowserView()->IsWindowControlsOverlayEnabled()) {
++  if (frame_view_->GetBrowserView()->IsWindowControlsOverlayEnabled()) {
+     SetBackground(
+         views::CreateSolidBackground(frame_view_->GetTitlebarColor()));
+-    // BrowserView paints to a layer, so this must do the same to ensure that it
+-    // paints on top of the BrowserView.
++    // BrowserView paints to a layer, so this view must do the same to ensure
++    // that it paints on top of the BrowserView.
+     SetPaintToLayer();
++  } else if (frame_view_->GetBrowserView()->GetIsNormalType()) {
++    SetBackground(nullptr);
++    SetPaintToLayer();
++    if (layer()) {
++      layer()->SetFillsBoundsOpaquely(false);
++    }
+   }
+ }
+ 
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+@@ -357,14 +357,14 @@
+     if (auto* model = BookmarkModelFactory::GetForBrowserContext(profile_);
+         model && model->loaded()) {
+       std::vector<const bookmarks::BookmarkNode*> entries;
+-      bookmarks::GetMostRecentlyAddedEntries(model, 64, &entries);
++      bookmarks::GetMostRecentlyAddedEntries(model, 512, &entries);
+       for (const auto* node : entries) {
+         if (IsInsideImportedFolder(node->parent())) continue;
+-        AddPersonalSite(sites, node->url(), node->GetTitle(), 48);
++        AddPersonalSite(sites, node->url(), node->GetTitle(), 512);
+       }
+       if (sites.empty()) {
+         for (const auto* node : entries) {
+-          AddPersonalSite(sites, node->url(), node->GetTitle(), 48);
++          AddPersonalSite(sites, node->url(), node->GetTitle(), 512);
+         }
+       }
+     }
+@@ -487,10 +487,10 @@
+   if (auto* model = BookmarkModelFactory::GetForBrowserContext(profile_);
+       model && model->loaded()) {
+     std::vector<const bookmarks::BookmarkNode*> entries;
+-    bookmarks::GetMostRecentlyAddedEntries(model, 24, &entries);
++    bookmarks::GetMostRecentlyAddedEntries(model, 256, &entries);
+     for (const auto* node : entries) {
+       if (!IsInsideImportedFolder(node->parent())) {
+-        AddPersonalSite(bm_sites, node->url(), node->GetTitle(), 10);
++        AddPersonalSite(bm_sites, node->url(), node->GetTitle(), 256);
+       }
+     }
+   }
+@@ -1137,10 +1137,9 @@
+     }
+   }
+ 
+-  if (std::optional<int> built_in = FindBuiltInAcceleratorConflict(acc)) {
++  if (FindBuiltInAcceleratorConflict(acc).has_value()) {
+     result->conflict_warning =
+-        "Предупреждение: перекрывает встроенное сочетание браузера (команда " +
+-        base::NumberToString(*built_in) + ").";
++        "Сочетание уже используется браузером — оно будет переназначено.";
+   }
+   std::move(callback).Run(std::move(result));
+ }
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.cc b/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.cc
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.cc
+@@ -214,13 +214,10 @@
+                             int* folders_added) {
+   for (const auto& entry : entries) {
+     if (entry.is_folder) {
+-      const bookmarks::BookmarkNode* folder = model->AddFolder(
+-          parent, parent->children().size(), base::UTF8ToUTF16(entry.title));
+-      if (folder) {
+-        ++(*folders_added);
+-        InsertEntriesIntoModel(model, folder, entry.children, links_added,
+-                               folders_added);
+-      }
++      // Flatten imported folders directly onto the bookmarks bar so every
++      // imported bookmark sits on the bar and is mirrored on the New Tab page.
++      InsertEntriesIntoModel(model, parent, entry.children, links_added,
++                             folders_added);
+     } else {
+       GURL url(entry.url);
+       if (url.is_valid()) {
+@@ -1315,19 +1312,8 @@
+                 std::move(cb).Run(std::move(res));
+                 return;
+               }
+-              std::u16string root_title = base::UTF8ToUTF16(
+-                  "Импорт · " + src.browser_name + " (" + src.profile_name + ")");
+-              const bookmarks::BookmarkNode::MetaInfoMap root_meta{
+-                  {kImportedBookmarkFolderKey, "1"}};
+-              const bookmarks::BookmarkNode* root_folder = model->AddFolder(
+-                  model->bookmark_bar_node(),
+-                  model->bookmark_bar_node()->children().size(), root_title,
+-                  &root_meta);
+-              if (root_folder) {
+-                ++folders;
+-                InsertEntriesIntoModel(model, root_folder, data.entries, &links,
+-                                       &folders);
+-              }
++              InsertEntriesIntoModel(model, model->bookmark_bar_node(),
++                                     data.entries, &links, &folders);
+             }
+             if (do_settings && self->profile_->GetPrefs()) {
+               PrefService* prefs = self->profile_->GetPrefs();
+diff --git a/components/search_engines/template_url_prepopulate_data.cc b/components/search_engines/template_url_prepopulate_data.cc
+--- a/components/search_engines/template_url_prepopulate_data.cc
++++ b/components/search_engines/template_url_prepopulate_data.cc
+@@ -196,9 +196,9 @@
+   auto engines = base::ToVector(regional_prepopulated_engines,
+                                 &PrepopulatedEngineToTemplateURLData);
+   if (std::ranges::none_of(engines, [](const auto& engine) {
+-        return engine->prepopulate_id == bing.id;
++        return engine->prepopulate_id == brave.id;
+       })) {
+-    engines.push_back(PrepopulatedEngineToTemplateURLData(&bing));
++    engines.push_back(PrepopulatedEngineToTemplateURLData(&brave));
+   }
+   return engines;
+ }
+@@ -365,7 +365,7 @@
+     const std::vector<raw_ptr<const PrepopulatedEngine>>&
+         regional_prepopulated_engines) {
+   return FindPrepopulatedEngineInternal(prefs, regional_prepopulated_engines,
+-                                        bing.id,
++                                        brave.id,
+                                         /*use_first_as_fallback=*/true);
+ }
+ 
+diff --git a/ui/views/controls/menu/menu_config_win.cc b/ui/views/controls/menu/menu_config_win.cc
+--- a/ui/views/controls/menu/menu_config_win.cc
++++ b/ui/views/controls/menu/menu_config_win.cc
+@@ -22,8 +22,8 @@
+        show_cues == TRUE);
+ 
+   SystemParametersInfo(SPI_GETMENUSHOWDELAY, 0, &show_delay, 0);
+-  separator_upper_height = 5;
+-  separator_lower_height = 7;
++  separator_upper_height = 3;
++  separator_lower_height = 3;
+ 
+   HIGHCONTRASTW high_contrast = {sizeof(high_contrast)};
+   const bool high_contrast_active =
+@@ -32,12 +32,12 @@
+       (high_contrast.dwFlags & HCF_HIGHCONTRASTON);
+   if (!high_contrast_active) {
+     corner_radius = 18;
+-    item_vertical_margin = 8;
+-    item_horizontal_border_padding = 16;
+-    between_item_vertical_padding = 3;
+-    separator_horizontal_border_padding = 14;
+-    item_corner_radius = 10;
+-    rounded_menu_vertical_border_size = 10;
++    item_vertical_margin = 4;
++    item_horizontal_border_padding = 12;
++    between_item_vertical_padding = 1;
++    separator_horizontal_border_padding = 12;
++    item_corner_radius = 8;
++    rounded_menu_vertical_border_size = 6;
+   } else {
+     item_corner_radius = 8;
+     rounded_menu_vertical_border_size = 6;
+diff --git a/ui/webui/resources/css/hrenovium_surfaces.css b/ui/webui/resources/css/hrenovium_surfaces.css
+--- a/ui/webui/resources/css/hrenovium_surfaces.css
++++ b/ui/webui/resources/css/hrenovium_surfaces.css
+@@ -21,7 +21,7 @@
+     --hrenovium-control: color-mix(in oklab, var(--hrenovium-frame-tone) 45%,
+         light-dark(#e8e8ed, #3a3a3c));
+     --hrenovium-hover: light-dark(rgba(0, 0, 0, 0.045), rgba(255, 255, 255, 0.08));
+-    --hrenovium-selection: light-dark(rgba(0, 113, 227, 0.14), rgba(10, 132, 255, 0.24));
++    --hrenovium-selection: color-mix(in srgb, var(--hrenovium-accent) 18%, transparent);
+     --hrenovium-line: light-dark(rgba(0, 0, 0, 0.07), rgba(255, 255, 255, 0.09));
+     --hrenovium-shadow: light-dark(rgba(0, 0, 0, 0.06), rgba(0, 0, 0, 0.34));
+     --hrenovium-rim: light-dark(rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0.08));
+@@ -46,10 +46,24 @@
+     --color-toolbar-search-field-text-color: var(--hrenovium-ink);
+     --color-webui-page-background: var(--hrenovium-canvas);
+     --color-side-panel-content-background: var(--hrenovium-canvas);
++    --color-side-panel-card-background: var(--hrenovium-card);
++    --color-button-background-prominent: var(--hrenovium-accent);
++    --color-sys-primary: var(--hrenovium-accent);
+     --md-background-color: var(--hrenovium-canvas);
+ 
+     background: var(--hrenovium-canvas);
+     color: var(--hrenovium-ink);
++  }
++
++  html:root cr-button.action-button,
++  html:root cr-button.floating-button {
++    --cr-button-background-color: var(--hrenovium-accent);
++    border-radius: 12px;
++  }
++
++  html:root sp-footer cr-button {
++    width: 100%;
++    justify-content: center;
+   }
+ 
+   html:root body {

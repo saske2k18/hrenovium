@@ -1,0 +1,1044 @@
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_theme_art.css b/chrome/browser/resources/new_tab_page_third_party/personal_theme_art.css
+new file mode 100644
+--- /dev/null
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_theme_art.css
+@@ -0,0 +1,211 @@
++/* Built-in wallpaper artwork, shared by the new tab and the theme gallery. */
++:root,
++[data-theme='dusk'] {
++  --theme-base: #2e2847;
++  --theme-highlight: #805875;
++  --theme-accent: #ded2ff;
++  --theme-art: linear-gradient(180deg, #19172e61, #201c3c24 45%, #1616314d),
++      url('dusk.webp');
++}
++
++:root[data-personal-theme='tide'],
++[data-theme='tide'] {
++  --theme-base: #092c43;
++  --theme-highlight: #116679;
++  --theme-accent: #7fe4cf;
++  --theme-art: radial-gradient(ellipse at 9% 12%, #93efe4a0, transparent 37%),
++      linear-gradient(160deg, transparent 40%, #2db6bb90 40.3%, transparent 62%),
++      linear-gradient(155deg, #123858 18%, #177b89 67%, #072637);
++}
++
++:root[data-personal-theme='apricot'],
++[data-theme='apricot'] {
++  --theme-base: #562c32;
++  --theme-highlight: #b95b45;
++  --theme-accent: #ffbc87;
++  --theme-art: radial-gradient(circle at 74% 27%, #ffdbab 0 7%, #ffb886 7.3% 12%, transparent 31%),
++      radial-gradient(ellipse at 0% 139%, #502d43 49%, transparent 49.4%),
++      radial-gradient(ellipse at 85% 130%, #aa584e 48%, transparent 48.4%),
++      linear-gradient(150deg, #592842, #ec9366);
++}
++
++:root[data-personal-theme='graphite'],
++[data-theme='graphite'] {
++  --theme-base: #1a1e27;
++  --theme-highlight: #454e5e;
++  --theme-accent: #a8bdd9;
++  --theme-art: repeating-linear-gradient(124deg, #c0d5f00d 0 1px, transparent 1px 48px),
++      linear-gradient(124deg, #181a20 18%, #4f5867 18.3%, #272e3a 49%, #6f7a8a 49.25%, #222837 78%, #191b23 78.25%);
++}
++
++:root[data-personal-theme='aurora'],
++[data-theme='aurora'] {
++  --theme-base: #182340;
++  --theme-highlight: #27695e;
++  --theme-accent: #87fad1;
++  --theme-art: radial-gradient(ellipse at 70% -22%, #09102d 34%, transparent 54%),
++      radial-gradient(ellipse at 58% -55%, #17274f 58%, #61f3ba 61%, #26a68c 65%, transparent 72%),
++      radial-gradient(ellipse at 12% 18%, #6671dc, transparent 55%),
++      linear-gradient(155deg, #122137, #19142d);
++}
++
++:root[data-personal-theme='midnight'],
++[data-theme='midnight'] {
++  --theme-base: #0b1536;
++  --theme-highlight: #243e78;
++  --theme-accent: #93b5ff;
++  --theme-art: radial-gradient(circle at 76% 32%, #dae9ff 0 4%, #87aeeb 4.2% 5%, #4978c84d 5.3%, transparent 21%),
++      radial-gradient(circle at 22% 24%, #b4cafd 0 1px, transparent 2px),
++      radial-gradient(circle at 64% 18%, #c5d6ff 0 1px, transparent 2px),
++      radial-gradient(circle at 37% 44%, #aebffc 0 1px, transparent 2px),
++      radial-gradient(ellipse at 50% 140%, #31538e 40%, transparent 71%),
++      linear-gradient(160deg, #070c22, #172b52);
++}
++
++:root[data-personal-theme='sakura'],
++[data-theme='sakura'] {
++  --theme-base: #471d3b;
++  --theme-highlight: #a94b78;
++  --theme-accent: #ffafd0;
++  --theme-art: radial-gradient(ellipse at 100% -30%, #f6a8c9 0 30%, transparent 30.4%),
++      radial-gradient(ellipse at -22% 25%, #d57da7 0 30%, transparent 30.4%),
++      radial-gradient(ellipse at 100% 115%, #732a58 0 43%, transparent 43.4%),
++      linear-gradient(130deg, #713056, #c76892 57%, #501d40);
++}
++
++:root[data-personal-theme='emerald'],
++[data-theme='emerald'] {
++  --theme-base: #102c22;
++  --theme-highlight: #276345;
++  --theme-accent: #94edb1;
++  --theme-art: conic-gradient(from 25deg at 69% 65%, #17513a, #50a972, #102d26, #1d5e43, #9ad8a9, #17513a),
++      linear-gradient(#183e30, #102823);
++}
++
++:root[data-personal-theme='amber'],
++[data-theme='amber'] {
++  --theme-base: #3b261a;
++  --theme-highlight: #986021;
++  --theme-accent: #ffd17c;
++  --theme-art: radial-gradient(circle at 25% 35%, #ffc760 0 6%, #e79a3d 6.3% 8%, #db8d3e69 8.5%, transparent 28%),
++      repeating-radial-gradient(ellipse at -10% 110%, #ffe1a326 0 1px, transparent 2px 38px),
++      linear-gradient(150deg, #543121, #9f6025 42%, #302018);
++}
++
++:root[data-personal-theme='ocean'],
++[data-theme='ocean'] {
++  --theme-base: #0c2543;
++  --theme-highlight: #176293;
++  --theme-accent: #82d9ff;
++  --theme-art: radial-gradient(ellipse at 60% -28%, #8bd1e7 0 13%, #4c9fcb 33%, transparent 59%),
++      repeating-radial-gradient(ellipse at 60% -50%, transparent 0 6%, #3996bd44 6.4%, transparent 7.2% 11%),
++      linear-gradient(180deg, #1a6593, #112943 71%, #0c1932);
++}
++
++:root[data-personal-theme='lavender'],
++[data-theme='lavender'] {
++  --theme-base: #342050;
++  --theme-highlight: #714b9d;
++  --theme-accent: #dbb9ff;
++  --theme-art: radial-gradient(ellipse at 38% 30%, #d1a9f6b8, transparent 41%),
++      radial-gradient(ellipse at 100% 4%, #bea6fe80, transparent 53%),
++      radial-gradient(ellipse at 40% 120%, #b677d1 0 25%, transparent 62%),
++      linear-gradient(150deg, #4a2d67, #302453);
++}
++
++:root[data-personal-theme='crimson'],
++[data-theme='crimson'] {
++  --theme-base: #391622;
++  --theme-highlight: #913145;
++  --theme-accent: #ffa2ac;
++  --theme-art: linear-gradient(145deg, transparent 49%, #f3979e8a 49.15%, transparent 49.6%),
++      linear-gradient(31deg, #3c1323 18%, transparent 18.15% 76%, #a13d4c 76.15%),
++      linear-gradient(147deg, #6e2034 27%, #b6495e 27.1%, #581a2a 49%, #8f273e 49.2%, #301524);
++}
++
++:root[data-personal-theme='nordic'],
++[data-theme='nordic'] {
++  --theme-base: #273747;
++  --theme-highlight: #557480;
++  --theme-accent: #c4e6eb;
++  --theme-art: linear-gradient(161deg, transparent 53%, #43616f 53.2% 74%, #2b3d4d 74.2%),
++      linear-gradient(22deg, transparent 50%, #899fa8 50.2% 61%, transparent 61.2%),
++      linear-gradient(164deg, #b9d2d7 2%, #7999a2 45%, #374e60 75%);
++}
++
++:root[data-personal-theme='sunset'],
++[data-theme='sunset'] {
++  --theme-base: #422031;
++  --theme-highlight: #a74951;
++  --theme-accent: #ffc79e;
++  --theme-art: radial-gradient(circle at 60% 48%, #ffe0ad 0 11%, #f98469 11.4%, transparent 32%),
++      linear-gradient(174deg, transparent 64%, #753b59 64.3%, #3b223d 92%),
++      linear-gradient(180deg, #412249, #c35164 40%, #c67464 63%, #42253e);
++}
++
++:root[data-personal-theme='forest'],
++[data-theme='forest'] {
++  --theme-base: #172922;
++  --theme-highlight: #375d47;
++  --theme-accent: #b0d79a;
++  --theme-art: radial-gradient(ellipse at 45% -15%, #bdcb84 0 4%, #76956b 26%, transparent 53%),
++      repeating-linear-gradient(80deg, transparent 0 13vw, #162e2a99 13.4vw 13.7vw, transparent 14.1vw 18vw),
++      linear-gradient(168deg, #586f53, #273f36 66%, #1a2829);
++}
++
++:root[data-personal-theme='cyber'],
++[data-theme='cyber'] {
++  --theme-base: #211b45;
++  --theme-highlight: #5140a3;
++  --theme-accent: #a4abff;
++  --theme-art: repeating-linear-gradient(90deg, #7568ee33 0 1px, transparent 1px 8%),
++      linear-gradient(125deg, transparent 42%, #39d9df 42.12% 42.35%, transparent 42.48%),
++      linear-gradient(62deg, transparent 62%, #d27afe 62.15% 62.4%, transparent 62.5%),
++      radial-gradient(ellipse at 3% 87%, #09556d, transparent 61%),
++      linear-gradient(145deg, #131631, #4e297a 71%, #221534);
++}
++
++:root[data-personal-theme='sand'],
++[data-theme='sand'] {
++  --theme-base: #48352a;
++  --theme-highlight: #a88260;
++  --theme-accent: #f3d9aa;
++  --theme-art: radial-gradient(ellipse at 10% 128%, #584034 0 39%, #8f674b 39.3%, transparent 62%),
++      radial-gradient(ellipse at 90% 129%, #9b7452 0 36%, #d0a578 36.3%, transparent 61%),
++      linear-gradient(171deg, #c5a27e, #f8d8a5 37%, #9d7255 80%);
++}
++
++:root[data-personal-theme='plum'],
++[data-theme='plum'] {
++  --theme-base: #371c42;
++  --theme-highlight: #75387c;
++  --theme-accent: #ecb0ed;
++  --theme-art: radial-gradient(circle at 75% 37%, #d07ec8 0 8%, #7a3580 8.4% 19%, transparent 19.4%),
++      radial-gradient(ellipse at 16% 73%, #975191 0 16%, #563069 16.4% 38%, transparent 38.4%),
++      linear-gradient(150deg, #25193e, #62285f 68%, #361a43);
++}
++
++:root[data-personal-theme='ice'],
++[data-theme='ice'] {
++  --theme-base: #173b4d;
++  --theme-highlight: #4b90ad;
++  --theme-accent: #bceaff;
++  --theme-art: linear-gradient(126deg, transparent 40%, #d3f0fc7d 40.15% 40.6%, transparent 40.8%),
++      linear-gradient(33deg, #193e57 14%, #4c87a4 14.2%, transparent 43%, #c7edf6 43.2%, #79b4cd 66%, transparent 66.2%),
++      linear-gradient(150deg, #84bfd6, #234c66 82%);
++}
++
++:root[data-personal-theme='mint'],
++[data-theme='mint'] {
++  --theme-base: #164139;
++  --theme-highlight: #427b6b;
++  --theme-accent: #abdac2;
++  --theme-art: radial-gradient(ellipse at 96% 8%, #b6ecd1 0 15%, transparent 45%),
++      radial-gradient(ellipse at 14% 14%, #6ab8a4 0 15%, transparent 15.4%),
++      radial-gradient(ellipse at 27% 130%, #20544d 0 50%, transparent 50.4%),
++      linear-gradient(148deg, #326e61, #83bda5 62%, #265b53);
++}
++
++[data-theme='wallpaper'] {
++  --theme-art: linear-gradient(135deg, #34343b, #90909a);
++}
+diff --git a/chrome/browser/resources/new_tab_page_third_party/BUILD.gn b/chrome/browser/resources/new_tab_page_third_party/BUILD.gn
+--- a/chrome/browser/resources/new_tab_page_third_party/BUILD.gn
++++ b/chrome/browser/resources/new_tab_page_third_party/BUILD.gn
+@@ -19,6 +19,7 @@
+       "personal_new_tab.html",
+       "personal_settings.css",
+       "personal_settings.html",
++      "personal_theme_art.css",
+     ]
+     ts_files += [
+       "personal_new_tab.ts",
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
+@@ -5,6 +5,7 @@
+   <meta name="viewport" content="width=device-width, initial-scale=1">
+   <title>$i18n{title}</title>
+   <link rel="stylesheet" href="personal_new_tab.css">
++  <link rel="stylesheet" href="personal_theme_art.css">
+   <script type="module" src="personal_new_tab.js"></script>
+ </head>
+ <body>
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.html b/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
+@@ -5,6 +5,7 @@
+   <meta name="viewport" content="width=device-width, initial-scale=1">
+   <title>Личные настройки браузера</title>
+   <link rel="stylesheet" href="personal_settings.css">
++  <link rel="stylesheet" href="personal_theme_art.css">
+   <script type="module" src="personal_settings.js"></script>
+ </head>
+ <body>
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+@@ -10,7 +10,6 @@
+   --glass: light-dark(#f9f7ffcc, #282539b8);
+   --rim: light-dark(#ffffffda, #fff6);
+   --wash: #ffffff14;
+-  --wallpaper-gradient: linear-gradient(180deg, #19172e61, #201c3c24 45%, #1616314d);
+   --search-glass: linear-gradient(145deg, #fcf3fcda, #d5c0e3b8);
+   --search-button-glass: linear-gradient(145deg, #fff9, #e5bfe288);
+   --search-button-ink: #59396a;
+@@ -22,7 +21,6 @@
+ :root[data-personal-theme='tide'] {
+   --background: light-dark(#cedee7, #1b323f);
+   --accent: light-dark(#0c526c, #8ae2ed);
+-  --wallpaper-gradient: linear-gradient(142deg, #08374ec9, #0d7389b8 53%, #152744e0);
+   --search-glass: linear-gradient(145deg, #ecfcffed, #a2dce6c9);
+   --search-button-glass: linear-gradient(145deg, #fff9, #9be4eea6);
+   --search-button-ink: #154a61;
+@@ -31,7 +29,6 @@
+ :root[data-personal-theme='apricot'] {
+   --background: light-dark(#ecd8c7, #52362e);
+   --accent: light-dark(#7e3d26, #ffc7a0);
+-  --wallpaper-gradient: linear-gradient(145deg, #9d4e36ae, #ce795b9c 46%, #49282bbf);
+   --search-glass: linear-gradient(145deg, #fff9eedf, #ffd3bcbf);
+   --search-button-glass: linear-gradient(145deg, #fff9, #ffc591b3);
+   --search-button-ink: #813f2b;
+@@ -40,7 +37,6 @@
+ :root[data-personal-theme='graphite'] {
+   --background: light-dark(#d8dbe4, #2d333f);
+   --accent: light-dark(#43536f, #c4d2ed);
+-  --wallpaper-gradient: linear-gradient(130deg, #151c29dd, #44536ade 46%, #222836df);
+   --search-glass: linear-gradient(145deg, #f5f7f9ed, #bdc8d6cb);
+   --search-button-glass: linear-gradient(145deg, #fff9, #b9c7dbaf);
+   --search-button-ink: #364153;
+@@ -49,9 +45,6 @@
+ :root[data-personal-theme='aurora'] {
+   --background: light-dark(#cdebe3, #183836);
+   --accent: light-dark(#0f6b5c, #7fe3cc);
+-  --wallpaper-gradient: radial-gradient(circle at 20% 20%, #34d3997a, transparent 52%),
+-      radial-gradient(circle at 82% 28%, #8b5cf670, transparent 50%),
+-      linear-gradient(140deg, #0d2b2ae0, #164e48d4 52%, #241b4ae6);
+   --search-glass: linear-gradient(145deg, #ecfdf5eb, #a7f3d0c4);
+   --search-button-glass: linear-gradient(145deg, #fff9, #6ee7b7a6);
+   --search-button-ink: #0f5146;
+@@ -60,8 +53,6 @@
+ :root[data-personal-theme='midnight'] {
+   --background: light-dark(#ccd6eb, #161f36);
+   --accent: light-dark(#24468e, #93b4ff);
+-  --wallpaper-gradient: radial-gradient(circle at 75% 18%, #3b82f660, transparent 48%),
+-      linear-gradient(145deg, #0b132be6, #1c2541d9 52%, #2d1e4fe0);
+   --search-glass: linear-gradient(145deg, #eef4ffed, #b8ccf2c4);
+   --search-button-glass: linear-gradient(145deg, #fff9, #93b4f5a8);
+   --search-button-ink: #1b3670;
+@@ -70,9 +61,6 @@
+ :root[data-personal-theme='sakura'] {
+   --background: light-dark(#f5d7e3, #472838);
+   --accent: light-dark(#a12c5c, #ffb3cf);
+-  --wallpaper-gradient: radial-gradient(circle at 22% 22%, #f9a8d488, transparent 50%),
+-      radial-gradient(circle at 80% 75%, #fda4af75, transparent 55%),
+-      linear-gradient(140deg, #6b2944c9, #be5d83b5 48%, #4b2338d9);
+   --search-glass: linear-gradient(145deg, #fff2f7ed, #fbcfe8c7);
+   --search-button-glass: linear-gradient(145deg, #fff9, #f9a8d4ad);
+   --search-button-ink: #83224a;
+@@ -81,8 +69,6 @@
+ :root[data-personal-theme='emerald'] {
+   --background: light-dark(#cce7d6, #193626);
+   --accent: light-dark(#156b3b, #86efac);
+-  --wallpaper-gradient: radial-gradient(circle at 25% 25%, #22c55e66, transparent 50%),
+-      linear-gradient(142deg, #0d3320de, #166534c7 52%, #0f291ee3);
+   --search-glass: linear-gradient(145deg, #f0fdf4ed, #bbf7d0c4);
+   --search-button-glass: linear-gradient(145deg, #fff9, #86efaca8);
+   --search-button-ink: #14532d;
+@@ -91,8 +77,6 @@
+ :root[data-personal-theme='amber'] {
+   --background: light-dark(#f3dfc2, #47361c);
+   --accent: light-dark(#92520a, #fcd34d);
+-  --wallpaper-gradient: radial-gradient(circle at 75% 22%, #f59e0b73, transparent 50%),
+-      linear-gradient(145deg, #784212cc, #b4691eb8 50%, #45260de0);
+   --search-glass: linear-gradient(145deg, #fffbebed, #fde68ac4);
+   --search-button-glass: linear-gradient(145deg, #fff9, #fcd34dad);
+   --search-button-ink: #78350f;
+@@ -101,8 +85,6 @@
+ :root[data-personal-theme='ocean'] {
+   --background: light-dark(#c9dff2, #142c47);
+   --accent: light-dark(#0e5aa7, #7dd3fc);
+-  --wallpaper-gradient: radial-gradient(circle at 20% 80%, #0284c770, transparent 55%),
+-      linear-gradient(145deg, #0c2647e0, #0369a1c7 50%, #172554e3);
+   --search-glass: linear-gradient(145deg, #f0f9ffed, #bae6fdc4);
+   --search-button-glass: linear-gradient(145deg, #fff9, #7dd3fcaa);
+   --search-button-ink: #0c4a6e;
+@@ -111,8 +93,6 @@
+ :root[data-personal-theme='lavender'] {
+   --background: light-dark(#e2d9f3, #32274a);
+   --accent: light-dark(#623aa2, #d8b4fe);
+-  --wallpaper-gradient: radial-gradient(circle at 78% 24%, #c084fc70, transparent 52%),
+-      linear-gradient(140deg, #3b2466d6, #7e57c2bd 50%, #2a1b47e3);
+   --search-glass: linear-gradient(145deg, #faf5ffed, #e9d5ffc7);
+   --search-button-glass: linear-gradient(145deg, #fff9, #d8b4fead);
+   --search-button-ink: #581c87;
+@@ -121,8 +101,6 @@
+ :root[data-personal-theme='crimson'] {
+   --background: light-dark(#f2d0d4, #4a1f26);
+   --accent: light-dark(#9f1239, #fda4af);
+-  --wallpaper-gradient: radial-gradient(circle at 24% 25%, #e11d486e, transparent 52%),
+-      linear-gradient(142deg, #4c0519e0, #9f1239c4 50%, #3b0a17e3);
+   --search-glass: linear-gradient(145deg, #fff1f2ed, #fecdd3c7);
+   --search-button-glass: linear-gradient(145deg, #fff9, #fda4afad);
+   --search-button-ink: #881337;
+@@ -131,7 +109,6 @@
+ :root[data-personal-theme='nordic'] {
+   --background: light-dark(#d7e1ea, #222d38);
+   --accent: light-dark(#2c5270, #9ec5e6);
+-  --wallpaper-gradient: linear-gradient(135deg, #1e293be0, #475569cf 50%, #334155e0);
+   --search-glass: linear-gradient(145deg, #f8fafced, #cbd5e1c9);
+   --search-button-glass: linear-gradient(145deg, #fff9, #94a3b8ad);
+   --search-button-ink: #1e293b;
+@@ -140,9 +117,6 @@
+ :root[data-personal-theme='sunset'] {
+   --background: light-dark(#f4d4cc, #4a272a);
+   --accent: light-dark(#b43b30, #fdba74);
+-  --wallpaper-gradient: radial-gradient(circle at 75% 25%, #fb923c80, transparent 52%),
+-      radial-gradient(circle at 20% 75%, #c084fc6b, transparent 55%),
+-      linear-gradient(145deg, #7c2d12cf, #be4b5eb8 50%, #3b1d4ae0);
+   --search-glass: linear-gradient(145deg, #fff7eded, #fed7aac7);
+   --search-button-glass: linear-gradient(145deg, #fff9, #fdba74ad);
+   --search-button-ink: #9a3412;
+@@ -151,8 +125,6 @@
+ :root[data-personal-theme='forest'] {
+   --background: light-dark(#d2e3d0, #1f3322);
+   --accent: light-dark(#2e5c34, #a7d9aa);
+-  --wallpaper-gradient: radial-gradient(circle at 25% 22%, #4ade8055, transparent 50%),
+-      linear-gradient(145deg, #142918e0, #2d5a34c9 50%, #1a2e1ee3);
+   --search-glass: linear-gradient(145deg, #f3faf3ed, #c6e6c8c7);
+   --search-button-glass: linear-gradient(145deg, #fff9, #9fd8a4ad);
+   --search-button-ink: #1d4423;
+@@ -161,9 +133,6 @@
+ :root[data-personal-theme='cyber'] {
+   --background: light-dark(#d4d6f4, #1d1d3d);
+   --accent: light-dark(#4f46e5, #67e8f9);
+-  --wallpaper-gradient: radial-gradient(circle at 20% 25%, #06b6d475, transparent 50%),
+-      radial-gradient(circle at 82% 75%, #a855f77a, transparent 52%),
+-      linear-gradient(140deg, #0f172ae6, #312e81d4 50%, #4c1d95e6);
+   --search-glass: linear-gradient(145deg, #eef2ffed, #c7d2fec7);
+   --search-button-glass: linear-gradient(145deg, #fff9, #67e8f9ad);
+   --search-button-ink: #312e81;
+@@ -172,7 +141,6 @@
+ :root[data-personal-theme='sand'] {
+   --background: light-dark(#ede3d5, #3d342a);
+   --accent: light-dark(#7c5c38, #e6c9a2);
+-  --wallpaper-gradient: linear-gradient(142deg, #5c4b37cf, #9c8262bd 50%, #3d3124de);
+   --search-glass: linear-gradient(145deg, #fdfaf5ed, #e7d9c5c9);
+   --search-button-glass: linear-gradient(145deg, #fff9, #dec6a4ad);
+   --search-button-ink: #574128;
+@@ -181,8 +149,6 @@
+ :root[data-personal-theme='plum'] {
+   --background: light-dark(#e6d2e8, #3a223d);
+   --accent: light-dark(#782982, #e89ef0);
+-  --wallpaper-gradient: radial-gradient(circle at 75% 25%, #d946ef66, transparent 50%),
+-      linear-gradient(142deg, #3b0764de, #701a75c4 50%, #2e1036e3);
+   --search-glass: linear-gradient(145deg, #fdf4ffed, #f0abfcc7);
+   --search-button-glass: linear-gradient(145deg, #fff9, #e879f9ad);
+   --search-button-ink: #581c87;
+@@ -191,8 +157,6 @@
+ :root[data-personal-theme='ice'] {
+   --background: light-dark(#d6ebf5, #1b3340);
+   --accent: light-dark(#026aa7, #7dd3fc);
+-  --wallpaper-gradient: radial-gradient(circle at 25% 22%, #38bdf866, transparent 52%),
+-      linear-gradient(140deg, #0c4a6ed4, #38bdf8a6 50%, #164e63de);
+   --search-glass: linear-gradient(145deg, #f0f9ffed, #cbe9f8c9);
+   --search-button-glass: linear-gradient(145deg, #fff9, #93d9f5ad);
+   --search-button-ink: #075985;
+@@ -201,8 +165,6 @@
+ :root[data-personal-theme='mint'] {
+   --background: light-dark(#d0ede6, #183831);
+   --accent: light-dark(#0d7a64, #5eead4);
+-  --wallpaper-gradient: radial-gradient(circle at 75% 25%, #2dd4bf6b, transparent 52%),
+-      linear-gradient(142deg, #115e59d6, #0f766ec2 50%, #134e4ae0);
+   --search-glass: linear-gradient(145deg, #f0fdfaed, #99f6e4c7);
+   --search-button-glass: linear-gradient(145deg, #fff9, #5eead4ad);
+   --search-button-ink: #115e59;
+@@ -218,8 +180,8 @@
+   position: fixed;
+   inset: -24px;
+   z-index: -1;
+-  background-color: #3a3552;
+-  background-image: var(--wallpaper-gradient), var(--wallpaper-url, url('dusk.webp'));
++  background-color: var(--theme-base);
++  background-image: var(--wallpaper-url, var(--theme-art));
+   background-size: cover;
+   background-position: center;
+   filter: blur(calc(var(--wallpaper-blur-px, 0) * 1px)) brightness(var(--wallpaper-brightness, 1));
+@@ -392,7 +354,7 @@
+ }
+ 
+ #show-groups[aria-checked='true'] {
+-  background: #3a335dcc;
++  background: color-mix(in srgb, var(--theme-highlight) 84%, #151427);
+ }
+ 
+ #show-groups::before {
+@@ -474,9 +436,11 @@
+   min-height: 0;
+   border: 1px solid transparent;
+   border-radius: 15px;
+-  background: light-dark(#fff3f6eb, #26243dd9);
+-  border-color: #fff5;
+-  box-shadow: inset 0 1px #fff5, 0 4px 13px #20172c24;
++  --tile-tint: color-mix(in oklab, var(--custom-theme-tone, var(--theme-highlight)) 28%,
++      light-dark(#fff, #202027));
++  background: var(--tile-tint);
++  border-color: color-mix(in oklab, var(--ink) 12%, transparent);
++  box-shadow: 0 4px 13px #16121f26;
+ }
+ 
+ 
+@@ -487,6 +451,12 @@
+ .slot:hover,
+  .slot:focus-within { border-color: var(--rim);
+  background: var(--wash); }
++
++#grid .slot > :is(a, .group-link),
++#collection-list .slot > :is(a, .group-link) {
++  gap: 7px;
++  padding-inline: 9px;
++}
+ 
+ .slot > :first-child {
+   display: flex;
+@@ -505,17 +475,16 @@
+ }
+ 
+ .site-mark {
+-  width: 40px;
+-  height: 40px;
++  width: 50px;
++  height: 50px;
+   aspect-ratio: 1;
+   display: grid;
+   place-items: center;
+   border-radius: 12px;
+   color: var(--ink);
+-  background: light-dark(rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.14));
+-  backdrop-filter: blur(12px);
+-  border: 1px solid rgba(255, 255, 255, 0.36);
+-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 4px 12px rgba(15, 12, 28, 0.2);
++  flex: none;
++  background: color-mix(in oklab, var(--tile-tint) 62%, light-dark(white, #61616e));
++  border: 1px solid color-mix(in oklab, var(--ink) 10%, transparent);
+   font-size: 18px;
+   font-weight: 600;
+ }
+@@ -527,9 +496,9 @@
+ }
+ 
+ .site-icon {
+-  width: 24px;
+-  height: 24px;
+-  border-radius: 6px;
++  width: 36px;
++  height: 36px;
++  border-radius: 7px;
+   object-fit: contain;
+   display: block;
+ }
+@@ -543,9 +512,9 @@
+ }
+ 
+ #grid.compact-grid .site-mark {
+-  width: 34px;
+-  height: 34px;
+-  border-radius: 10px;
++  width: 46px;
++  height: 46px;
++  border-radius: 12px;
+ }
+ 
+ .slot[data-tile-size='2x1'] {
+@@ -558,14 +527,25 @@
+ }
+ 
+ .slot[data-tile-size='2x2'] .site-mark {
+-  width: 52px;
+-  height: 52px;
+-  border-radius: 16px;
++  width: 76px;
++  height: 76px;
++  border-radius: 19px;
+ }
+ 
+ .slot[data-tile-size='2x2'] .site-icon {
+-  width: 32px;
+-  height: 32px;
++  width: 56px;
++  height: 56px;
++}
++
++#grid .slot[data-tile-size='2x1'] > :is(a, .group-link) {
++  flex-direction: row;
++  justify-content: flex-start;
++  gap: 12px;
++  padding-inline: 14px;
++}
++
++#grid .slot[data-tile-size='2x1'] .site-name {
++  text-align: start;
+ }
+ 
+ .heading-controls {
+@@ -872,7 +852,8 @@
+   text-overflow: ellipsis;
+   white-space: nowrap;
+   text-align: center;
+-  font-size: 12px;
++  font-size: 13px;
++  line-height: 1.25;
+ }
+ 
+ .slot > .add {
+@@ -1043,7 +1024,7 @@
+ #collection-list {
+   display: grid;
+   grid-template-columns: repeat(4, minmax(0, 1fr));
+-  grid-auto-rows: 76px;
++  grid-auto-rows: 94px;
+   grid-template-rows: none;
+   gap: clamp(6px, 1.3vw, 10px);
+   margin-inline: auto;
+@@ -1058,20 +1039,13 @@
+ 
+ .slot:not(.empty):not(.reserved):hover,
+ .slot:not(.empty):not(.reserved):focus-within {
+-  background: light-dark(#fff, #37314d);
++  background: color-mix(in oklab, var(--tile-tint) 82%, var(--theme-accent));
+ }
+ 
+ .slot.empty,
+ .slot.reserved {
+-  background: #2a233a36;
++  background: #15151f35;
+   box-shadow: inset 0 1px #fff2;
+-}
+-
+-.site-icon,
+-
+-.site-mark {
+-  font-size: 16px;
+-  box-shadow: none;
+ }
+ 
+ #collection-status {
+@@ -1109,7 +1083,19 @@
+ 
+   #grid,
+   #collection-list {
+-    grid-auto-rows: 66px;
++    grid-auto-rows: 80px;
++  }
++
++  #grid .slot:not([data-tile-size='2x2']) .site-mark,
++  #collection-list .slot .site-mark {
++    width: 43px;
++    height: 43px;
++  }
++
++  #grid .slot:not([data-tile-size='2x2']) .site-icon,
++  #collection-list .slot .site-icon {
++    width: 31px;
++    height: 31px;
+   }
+ }
+ 
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+@@ -63,12 +63,15 @@
+ callbackRouter.setTheme.addListener(theme => {
+   document.documentElement.dataset['personalTheme'] = theme.personalTheme;
+   const rootStyle = document.documentElement.style;
+-  if (theme.wallpaperEnabled && theme.wallpaperVersion > 0) {
++  if (theme.personalTheme === 'wallpaper' &&
++      theme.wallpaperEnabled && theme.wallpaperVersion > 0) {
+     rootStyle.setProperty('--wallpaper-url', `url('personal-wallpaper.png?v=${theme.wallpaperVersion}')`);
+     rootStyle.setProperty('--wallpaper-blur-px', String(theme.wallpaperBlur));
+     const brightness = Math.max(0.25, 1 - theme.wallpaperDim / 110);
+     rootStyle.setProperty('--wallpaper-brightness', brightness.toFixed(2));
++    rootStyle.removeProperty('--custom-theme-tone');
+     if (theme.wallpaperPrimaryColor) {
++      rootStyle.setProperty('--custom-theme-tone', theme.wallpaperPrimaryColor);
+       searchBoxEl.style.background = `linear-gradient(145deg, ${theme.wallpaperPrimaryColor}cc, ${theme.wallpaperAccentColor || theme.wallpaperPrimaryColor}99)`;
+     }
+     if (theme.wallpaperAccentColor) {
+@@ -77,6 +80,7 @@
+     }
+   } else {
+     rootStyle.removeProperty('--wallpaper-url');
++    rootStyle.removeProperty('--custom-theme-tone');
+     rootStyle.removeProperty('--wallpaper-blur-px');
+     rootStyle.removeProperty('--wallpaper-brightness');
+     searchBoxEl.style.background = '';
+@@ -359,12 +363,6 @@
+       const anchor = document.createElement('a');
+       anchor.href = shortcut.url;
+       anchor.title = shortcut.url;
+-      const host = new URL(shortcut.url).hostname;
+-      let hue = 0;
+-      for (const ch of host) {
+-        hue = (hue * 31 + ch.charCodeAt(0)) % 360;
+-      }
+-      slot.style.setProperty('--hue', String(hue));
+       title = shortcut.name;
+       link = anchor;
+     }
+@@ -734,7 +732,7 @@
+   const icon = document.createElement('img');
+   const params = new URLSearchParams({
+     pageUrl: url,
+-    size: '32',
++    size: '64',
+     scaleFactor: String(window.devicePixelRatio || 1) + 'x',
+     showFallbackMonogram: '',
+   });
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+@@ -308,7 +308,9 @@
+   });
+ });
+ 
++let settingsSaveVersion = 0;
+ async function saveAll(): Promise<void> {
++  const version = ++settingsSaveVersion;
+   const normal = Number(elTabNormal.value) || 232;
+   const min = Number(elTabMin.value) || 72;
+   const payload: PersonalSettingsState = {
+@@ -350,6 +352,9 @@
+     },
+   };
+   const {updated} = await handler.setPersonalSettings(payload);
++  if (version !== settingsSaveVersion) {
++    return;
++  }
+   applyState(updated);
+   for (const entry of Object.values(scInputs)) {
+     await validateField(entry);
+@@ -495,7 +500,7 @@
+     const pal = await extractWallpaperPalette(dataUrl);
+     const {ok} = await handler.setPersonalWallpaper(
+         b64, pal.primary, pal.accent,
+-        Number(elWallpaperDim.value) || 28,
++        Number(elWallpaperDim.value),
+         Number(elWallpaperBlur.value) || 0,
+         elWallpaperClock.checked);
+     wallpaperStatus.className = ok ? 'shortcut-msg ok' : 'shortcut-msg err';
+@@ -513,8 +518,8 @@
+ for (const ctrl of [elWallpaperDim, elWallpaperBlur, elWallpaperClock]) {
+   ctrl.addEventListener('change', async () => {
+     await handler.updateWallpaperOptions(
+-        elTheme.value === 'wallpaper',
+-        Number(elWallpaperDim.value) || 28,
++        true,
++        Number(elWallpaperDim.value),
+         Number(elWallpaperBlur.value) || 0,
+         elWallpaperClock.checked);
+   });
+@@ -601,31 +606,32 @@
+ });
+ 
+ const themeGalleryEl = document.querySelector<HTMLElement>('#theme-gallery');
+-const themePresets: Array<{id: string; label: string; bg: string}> = [
+-  {id: 'dusk', label: 'Сумерки', bg: 'linear-gradient(135deg, #2d2647, #b96d89)'},
+-  {id: 'tide', label: 'Прилив', bg: 'linear-gradient(135deg, #08374e, #0d7389)'},
+-  {id: 'apricot', label: 'Абрикос', bg: 'linear-gradient(135deg, #9d4e36, #e69d7e)'},
+-  {id: 'graphite', label: 'Графит', bg: 'linear-gradient(135deg, #151c29, #44536a)'},
+-  {id: 'aurora', label: 'Сев. сияние', bg: 'linear-gradient(135deg, #164e48, #34d399, #8b5cf6)'},
+-  {id: 'midnight', label: 'Полночь', bg: 'linear-gradient(135deg, #0b132b, #3b82f6)'},
+-  {id: 'sakura', label: 'Сакура', bg: 'linear-gradient(135deg, #6b2944, #f9a8d4)'},
+-  {id: 'emerald', label: 'Изумруд', bg: 'linear-gradient(135deg, #0d3320, #22c55e)'},
+-  {id: 'amber', label: 'Янтарь', bg: 'linear-gradient(135deg, #784212, #f59e0b)'},
+-  {id: 'ocean', label: 'Океан', bg: 'linear-gradient(135deg, #0c2647, #0284c7)'},
+-  {id: 'lavender', label: 'Лаванда', bg: 'linear-gradient(135deg, #3b2466, #c084fc)'},
+-  {id: 'crimson', label: 'Кармин', bg: 'linear-gradient(135deg, #4c0519, #e11d48)'},
+-  {id: 'nordic', label: 'Нордик', bg: 'linear-gradient(135deg, #1e293b, #64748b)'},
+-  {id: 'sunset', label: 'Закат', bg: 'linear-gradient(135deg, #7c2d12, #fb923c, #c084fc)'},
+-  {id: 'forest', label: 'Хвойный лес', bg: 'linear-gradient(135deg, #142918, #4ade80)'},
+-  {id: 'cyber', label: 'Неон', bg: 'linear-gradient(135deg, #06b6d4, #6366f1, #a855f7)'},
+-  {id: 'sand', label: 'Песок', bg: 'linear-gradient(135deg, #5c4b37, #c2a783)'},
+-  {id: 'plum', label: 'Слива', bg: 'linear-gradient(135deg, #3b0764, #d946ef)'},
+-  {id: 'ice', label: 'Лёд', bg: 'linear-gradient(135deg, #0c4a6e, #38bdf8)'},
+-  {id: 'mint', label: 'Мята', bg: 'linear-gradient(135deg, #115e59, #2dd4bf)'},
+-  {id: 'wallpaper', label: 'Свои обои', bg: 'linear-gradient(135deg, #3a3a3c, #8e8e93)'},
++const themePresets: Array<{id: string; label: string}> = [
++  {id: 'dusk', label: 'Сумерки'},
++  {id: 'tide', label: 'Прилив'},
++  {id: 'apricot', label: 'Абрикос'},
++  {id: 'graphite', label: 'Графит'},
++  {id: 'aurora', label: 'Сев. сияние'},
++  {id: 'midnight', label: 'Полночь'},
++  {id: 'sakura', label: 'Сакура'},
++  {id: 'emerald', label: 'Изумруд'},
++  {id: 'amber', label: 'Янтарь'},
++  {id: 'ocean', label: 'Океан'},
++  {id: 'lavender', label: 'Лаванда'},
++  {id: 'crimson', label: 'Кармин'},
++  {id: 'nordic', label: 'Нордик'},
++  {id: 'sunset', label: 'Закат'},
++  {id: 'forest', label: 'Хвойный лес'},
++  {id: 'cyber', label: 'Неон'},
++  {id: 'sand', label: 'Песок'},
++  {id: 'plum', label: 'Слива'},
++  {id: 'ice', label: 'Лёд'},
++  {id: 'mint', label: 'Мята'},
++  {id: 'wallpaper', label: 'Свои обои'},
+ ];
+ 
+ function syncThemeGallerySelection(activeId: string): void {
++  document.documentElement.dataset['personalTheme'] = activeId;
+   if (!themeGalleryEl) return;
+   for (const btn of themeGalleryEl.querySelectorAll<HTMLButtonElement>('.theme-swatch')) {
+     btn.setAttribute('aria-selected', String(btn.dataset['theme'] === activeId));
+@@ -642,18 +648,25 @@
+     btn.setAttribute('aria-selected', String(elTheme.value === preset.id));
+     const preview = document.createElement('span');
+     preview.className = 'theme-swatch-preview';
+-    preview.style.background = preset.bg;
+     const label = document.createElement('span');
+     label.textContent = preset.label;
+     btn.append(preview, label);
+     btn.addEventListener('click', () => {
+       elTheme.value = preset.id;
+-      syncThemeGallerySelection(preset.id);
++      applySelectedTheme();
+     });
+     themeGalleryEl.append(btn);
+   }
+-  elTheme.addEventListener('change', () => syncThemeGallerySelection(elTheme.value));
+-}
++}
++
++function applySelectedTheme(): void {
++  syncThemeGallerySelection(elTheme.value);
++  void saveAll().catch(() => {
++    saveStatus.textContent = 'Не удалось применить тему.';
++  });
++}
++
++elTheme.addEventListener('change', applySelectedTheme);
+ 
+ async function init(): Promise<void> {
+   void refreshDetectedProfiles();
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+@@ -436,7 +436,19 @@
+   font-weight: 600;
+ }
+ 
++@media (forced-colors: none) {
++  :root[data-personal-theme]:not([data-personal-theme='dusk'], [data-personal-theme='wallpaper']) {
++    --background: color-mix(in oklab, var(--theme-base) 29%, light-dark(#f5f5f7, #1c1c1e));
++    --surface: color-mix(in oklab, var(--theme-highlight) 19%, light-dark(#fff, #2c2c2e));
++    --surface-alt: color-mix(in oklab, var(--theme-highlight) 13%, light-dark(#fbfbfd, #3a3a3c));
++    --accent: light-dark(var(--theme-base), var(--theme-accent));
++  }
++}
++
+ .theme-swatch-preview {
++  background-image: var(--theme-art);
++  background-size: cover;
++  background-position: center;
+   display: block;
+   width: 100%;
+   height: 28px;
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+@@ -181,6 +181,7 @@
+         &NewTabPageThirdPartyHandler::NotifyAboutTheme,
+         weak_ptr_factory_.GetWeakPtr());
+     for (const char* pref_name : {
++             prefs::kPersonalTheme,
+              prefs::kPersonalWallpaperEnabled,
+              prefs::kPersonalWallpaperVersion,
+              prefs::kPersonalWallpaperDim,
+@@ -1585,7 +1586,9 @@
+       ThemeServiceFactory::GetForProfile(profile_)->GetPersonalTheme());
+   if (profile_ && profile_->GetPrefs()) {
+     PrefService* p = profile_->GetPrefs();
+-    theme->wallpaper_enabled = p->GetBoolean(prefs::kPersonalWallpaperEnabled);
++    theme->wallpaper_enabled =
++        theme->personal_theme == "wallpaper" &&
++        p->GetBoolean(prefs::kPersonalWallpaperEnabled);
+     theme->wallpaper_version = p->GetInteger(prefs::kPersonalWallpaperVersion);
+     theme->wallpaper_dim = p->GetInteger(prefs::kPersonalWallpaperDim);
+     theme->wallpaper_blur = p->GetInteger(prefs::kPersonalWallpaperBlur);
+diff --git a/chrome/browser/ui/views/frame/browser_view.cc b/chrome/browser/ui/views/frame/browser_view.cc
+--- a/chrome/browser/ui/views/frame/browser_view.cc
++++ b/chrome/browser/ui/views/frame/browser_view.cc
+@@ -6794,14 +6794,16 @@
+   }
+   MaybeReloadPersonalWallpaper();
+ 
+-  const bool dark = native_theme->preferred_color_scheme() ==
+-                    ui::NativeTheme::PreferredColorScheme::kDark;
+   PrefService* prefs = GetProfile() ? GetProfile()->GetPrefs() : nullptr;
++  const std::string_view theme =
++      ThemeServiceFactory::GetForProfile(GetProfile())->GetPersonalTheme();
+   const bool wallpaper_enabled =
+-      prefs && prefs->GetBoolean(prefs::kPersonalWallpaperEnabled);
++      theme == "wallpaper" && prefs &&
++      prefs->GetBoolean(prefs::kPersonalWallpaperEnabled);
+   const int dim_percent =
+-      prefs ? std::clamp(prefs->GetInteger(prefs::kPersonalWallpaperDim), 0, 80)
+-            : 18;
++      wallpaper_enabled
++          ? std::clamp(prefs->GetInteger(prefs::kPersonalWallpaperDim), 0, 80)
++          : 0;
+ 
+   canvas->Save();
+   canvas->ClipRect(target_bounds);
+@@ -6821,49 +6823,9 @@
+     canvas->DrawImageInt(cached_ntp_wallpaper_, 0, 0, iw, ih, draw_x, draw_y,
+                          draw_w, draw_h, true);
+   } else {
+-    const std::string_view theme =
+-        ThemeServiceFactory::GetForProfile(GetProfile())->GetPersonalTheme();
+-    SkColor c1 = dark ? SkColorSetRGB(0x1f, 0x24, 0x36)
+-                      : SkColorSetRGB(0xd9, 0xe2, 0xef);
+-    SkColor c2 = dark ? SkColorSetRGB(0x2f, 0x28, 0x42)
+-                      : SkColorSetRGB(0xc4, 0xcf, 0xe3);
+-    if (theme == "tide") {
+-      c1 = dark ? SkColorSetRGB(0x12, 0x29, 0x33) : SkColorSetRGB(0xc7, 0xe3, 0xec);
+-      c2 = dark ? SkColorSetRGB(0x19, 0x38, 0x40) : SkColorSetRGB(0xa9, 0xd1, 0xdd);
+-    } else if (theme == "apricot") {
+-      c1 = dark ? SkColorSetRGB(0x2f, 0x22, 0x1d) : SkColorSetRGB(0xf2, 0xdc, 0xcf);
+-      c2 = dark ? SkColorSetRGB(0x3c, 0x28, 0x24) : SkColorSetRGB(0xe7, 0xc4, 0xb6);
+-    } else if (theme == "graphite") {
+-      c1 = dark ? SkColorSetRGB(0x1c, 0x1c, 0x1e) : SkColorSetRGB(0xe5, 0xe5, 0xea);
+-      c2 = dark ? SkColorSetRGB(0x2c, 0x2c, 0x2e) : SkColorSetRGB(0xd1, 0xd1, 0xd6);
+-    } else if (theme == "aurora" || theme == "mint") {
+-      c1 = dark ? SkColorSetRGB(0x18, 0x38, 0x36) : SkColorSetRGB(0xcd, 0xeb, 0xe3);
+-      c2 = dark ? SkColorSetRGB(0x24, 0x1b, 0x4a) : SkColorSetRGB(0xb8, 0xe0, 0xd6);
+-    } else if (theme == "midnight" || theme == "cyber") {
+-      c1 = dark ? SkColorSetRGB(0x16, 0x1f, 0x36) : SkColorSetRGB(0xcc, 0xd6, 0xeb);
+-      c2 = dark ? SkColorSetRGB(0x2d, 0x1e, 0x4f) : SkColorSetRGB(0xb8, 0xc6, 0xe0);
+-    } else if (theme == "sakura" || theme == "crimson") {
+-      c1 = dark ? SkColorSetRGB(0x47, 0x28, 0x38) : SkColorSetRGB(0xf5, 0xd7, 0xe3);
+-      c2 = dark ? SkColorSetRGB(0x52, 0x2e, 0x40) : SkColorSetRGB(0xec, 0xc3, 0xd4);
+-    } else if (theme == "emerald" || theme == "forest") {
+-      c1 = dark ? SkColorSetRGB(0x19, 0x36, 0x26) : SkColorSetRGB(0xcc, 0xe7, 0xd6);
+-      c2 = dark ? SkColorSetRGB(0x1e, 0x40, 0x2d) : SkColorSetRGB(0xb6, 0xdb, 0xc4);
+-    } else if (theme == "amber" || theme == "sand") {
+-      c1 = dark ? SkColorSetRGB(0x47, 0x36, 0x1c) : SkColorSetRGB(0xf3, 0xdf, 0xc2);
+-      c2 = dark ? SkColorSetRGB(0x52, 0x3e, 0x21) : SkColorSetRGB(0xe8, 0xcf, 0xa9);
+-    } else if (theme == "ocean" || theme == "ice") {
+-      c1 = dark ? SkColorSetRGB(0x14, 0x2c, 0x47) : SkColorSetRGB(0xc9, 0xdf, 0xf2);
+-      c2 = dark ? SkColorSetRGB(0x19, 0x34, 0x54) : SkColorSetRGB(0xb2, 0xd1, 0xeb);
+-    } else if (theme == "lavender" || theme == "plum") {
+-      c1 = dark ? SkColorSetRGB(0x32, 0x27, 0x4a) : SkColorSetRGB(0xe2, 0xd9, 0xf3);
+-      c2 = dark ? SkColorSetRGB(0x3a, 0x2e, 0x54) : SkColorSetRGB(0xd1, 0xc4, 0xeb);
+-    } else if (theme == "nordic") {
+-      c1 = dark ? SkColorSetRGB(0x22, 0x2d, 0x38) : SkColorSetRGB(0xd7, 0xe1, 0xea);
+-      c2 = dark ? SkColorSetRGB(0x29, 0x35, 0x42) : SkColorSetRGB(0xc4, 0xd2, 0xdf);
+-    } else if (theme == "sunset") {
+-      c1 = dark ? SkColorSetRGB(0x4a, 0x27, 0x2a) : SkColorSetRGB(0xf4, 0xd4, 0xcc);
+-      c2 = dark ? SkColorSetRGB(0x3b, 0x1d, 0x4a) : SkColorSetRGB(0xe8, 0xbf, 0xb5);
+-    }
++    const ui::ColorProvider* colors = target_view->GetColorProvider();
++    const SkColor c1 = colors->GetColor(ui::kColorFrameActive);
++    const SkColor c2 = colors->GetColor(kColorTabBackgroundActiveFrameActive);
+     cc::PaintFlags grad;
+     grad.setShader(gfx::CreateGradientShader(
+         gfx::Point(target_bounds.x(), target_bounds.y()),
+diff --git a/chrome/browser/ui/views/frame/personal_tab_carousel.cc b/chrome/browser/ui/views/frame/personal_tab_carousel.cc
+--- a/chrome/browser/ui/views/frame/personal_tab_carousel.cc
++++ b/chrome/browser/ui/views/frame/personal_tab_carousel.cc
+@@ -478,7 +478,6 @@
+ 
+   void PaintBackdrop(gfx::Canvas* canvas) {
+     bool use_wallpaper = true;
+-    bool tint_wallpaper = false;
+     const gfx::ImageSkia* custom_wallpaper = nullptr;
+     uint8_t custom_dim_alpha = 112;
+     if (Profile* profile = owner_->GetProfile();
+@@ -489,8 +488,8 @@
+           "gradient";
+       const std::string_view theme = ThemeService::CanonicalPersonalTheme(
+           prefs->GetString(prefs::kPersonalTheme));
+-      tint_wallpaper = (theme != "dusk" && theme != "wallpaper");
+-      if (use_wallpaper &&
++      use_wallpaper = use_wallpaper && (theme == "dusk" || theme == "wallpaper");
++      if (use_wallpaper && theme == "wallpaper" &&
+           prefs->GetBoolean(prefs::kPersonalWallpaperEnabled)) {
+         custom_wallpaper = ResolveCustomWallpaper(
+             profile, prefs->GetInteger(prefs::kPersonalWallpaperVersion));
+@@ -514,26 +513,20 @@
+         canvas->DrawImageInt(wallpaper, 0, 0, wallpaper.width(),
+                              wallpaper.height(), draw_x, draw_y, draw_w, draw_h,
+                              true);
+-        const uint8_t alpha =
+-            custom_wallpaper ? custom_dim_alpha : (tint_wallpaper ? 170 : 112);
+-        const SkColor tint = tint_wallpaper
+-            ? SkColorSetA(GetColorProvider()->GetColor(ui::kColorFrameActive), alpha)
+-            : SkColorSetARGB(alpha, 16, 13, 28);
+-        canvas->FillRect(GetLocalBounds(), tint);
++        const uint8_t alpha = custom_wallpaper ? custom_dim_alpha : 112;
++        canvas->FillRect(GetLocalBounds(), SkColorSetARGB(alpha, 16, 13, 28));
+         return;
+       }
+     }
+ 
+     const SkColor frame =
+         GetColorProvider()->GetColor(ui::kColorFrameActive);
+-    const SkColor toolbar = GetColorProvider()->GetColor(kColorToolbar);
++    const SkColor toolbar = GetColorProvider()->GetColor(kColorTabBackgroundActiveFrameActive);
+     cc::PaintFlags fill;
+     fill.setShader(gfx::CreateGradientShader(
+         gfx::Point(), gfx::Point(width(), height()),
+-        color_utils::AlphaBlend(SkColorSetRGB(0x2d, 0x24, 0x4c), frame,
+-                                static_cast<SkAlpha>(195)),
+-        color_utils::AlphaBlend(SkColorSetRGB(0x7c, 0x52, 0x6e), toolbar,
+-                                static_cast<SkAlpha>(195))));
++        color_utils::AlphaBlend(SK_ColorBLACK, frame, 0.24f),
++        color_utils::AlphaBlend(SK_ColorBLACK, toolbar, 0.36f)));
+     canvas->DrawRect(GetLocalBounds(), fill);
+   }
+ 
+diff --git a/chrome/browser/themes/theme_service.cc b/chrome/browser/themes/theme_service.cc
+--- a/chrome/browser/themes/theme_service.cc
++++ b/chrome/browser/themes/theme_service.cc
+@@ -357,11 +357,13 @@
+           dark_mode ? SkColorSetRGB(0x0a, 0x84, 0xff)
+                     : SkColorSetRGB(0x00, 0x71, 0xe3);
+       const SkColor tone = top_bar.value_or(fallback_accent);
+-      const SkColor accent = wallpaper_accent_.value_or(tone);
++      const SkColor accent = wallpaper_accent_.value_or(
++          color_utils::AlphaBlend(dark_mode ? SK_ColorWHITE : SK_ColorBLACK,
++                                  tone, dark_mode ? 0.54f : 0.66f));
+       const SkColor surface = color_utils::AlphaBlend(
+           tone, dark_mode ? SkColorSetRGB(0x2c, 0x2c, 0x2e)
+                           : SkColorSetRGB(0xf5, 0xf5, 0xf7),
+-          dark_mode ? 0.16f : 0.10f);
++          synthesized ? 0.54f : (dark_mode ? 0.16f : 0.10f));
+       AddHrenOviumPopupColors(mixer, surface, accent, dark_mode);
+     }
+ #endif
+@@ -781,7 +783,7 @@
+   }
+   auto top_bar = ParsePersonalHexColor(
+       prefs->GetString(prefs::kPersonalTopBarColor));
+-  if (!top_bar && adaptive_top_bar_color_) {
++  if (!top_bar && GetPersonalTheme() == "dusk" && adaptive_top_bar_color_) {
+     top_bar = adaptive_top_bar_color_;
+   }
+   auto tab_active = ParsePersonalHexColor(
+diff --git a/ui/webui/resources/css/hrenovium_surfaces.css b/ui/webui/resources/css/hrenovium_surfaces.css
+--- a/ui/webui/resources/css/hrenovium_surfaces.css
++++ b/ui/webui/resources/css/hrenovium_surfaces.css
+@@ -8,12 +8,18 @@
+   html:root {
+     --hrenovium-ink: light-dark(#1d1d1f, #f5f5f7);
+     --hrenovium-muted: light-dark(#6e6e73, #98989d);
+-    --hrenovium-accent: light-dark(#0071e3, #0a84ff);
+-    --hrenovium-canvas: light-dark(#f5f5f7, #1c1c1e);
+-    --hrenovium-glass: light-dark(rgba(245, 245, 247, 0.74), rgba(34, 34, 38, 0.78));
+-    --hrenovium-card: light-dark(#ffffff, #2c2c2e);
+-    --hrenovium-sidebar: light-dark(rgba(255, 255, 255, 0.84), rgba(44, 44, 46, 0.86));
+-    --hrenovium-control: light-dark(#e8e8ed, #3a3a3c);
++    --hrenovium-frame-tone: var(--color-toolbar, light-dark(#f5f5f7, #2c2c2e));
++    --hrenovium-tab-tone: var(--color-tab-background-active-frame-active,
++        var(--hrenovium-frame-tone));
++    --hrenovium-accent: var(--color-sys-primary, light-dark(#0071e3, #0a84ff));
++    --hrenovium-canvas: color-mix(in oklab, var(--hrenovium-frame-tone) 56%,
++        light-dark(#f5f5f7, #1c1c1e));
++    --hrenovium-glass: color-mix(in srgb, var(--hrenovium-canvas) 79%, transparent);
++    --hrenovium-card: color-mix(in oklab, var(--hrenovium-tab-tone) 54%,
++        light-dark(#fff, #2c2c2e));
++    --hrenovium-sidebar: color-mix(in srgb, var(--hrenovium-card) 86%, transparent);
++    --hrenovium-control: color-mix(in oklab, var(--hrenovium-frame-tone) 45%,
++        light-dark(#e8e8ed, #3a3a3c));
+     --hrenovium-hover: light-dark(rgba(0, 0, 0, 0.045), rgba(255, 255, 255, 0.08));
+     --hrenovium-selection: light-dark(rgba(0, 113, 227, 0.14), rgba(10, 132, 255, 0.24));
+     --hrenovium-line: light-dark(rgba(0, 0, 0, 0.07), rgba(255, 255, 255, 0.09));
+@@ -54,9 +60,8 @@
+   /* Keep the same palette when the user requests less translucency. */
+   @media (prefers-reduced-transparency: reduce) {
+     html:root {
+-      --hrenovium-glass: light-dark(#f5f5f7, #242426);
+-      --hrenovium-card: light-dark(#ffffff, #2c2c2e);
+-      --hrenovium-sidebar: light-dark(#ffffff, #2c2c2e);
++      --hrenovium-glass: var(--hrenovium-canvas);
++      --hrenovium-sidebar: var(--hrenovium-card);
+       --hrenovium-backdrop: none;
+     }
+   }

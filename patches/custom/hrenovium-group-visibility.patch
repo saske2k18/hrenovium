@@ -1,0 +1,110 @@
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
+@@ -21,8 +21,7 @@
+     <section aria-labelledby="shortcuts-title">
+       <div id="grid-heading">
+         <h1 id="shortcuts-title">Ярлыки</h1>
+-        <label><input id="show-groups" type="checkbox" checked>
+-          Показывать группы</label>
++        <button id="show-groups" type="button" role="switch" aria-checked="true">Показывать группы</button>
+         <a id="personal-settings-link" href="chrome://personal-settings">Личные настройки</a>
+       </div>
+       <p id="grid-status" role="status"></p>
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+@@ -31,7 +31,7 @@
+ const pinName = document.querySelector<HTMLInputElement>('#pin-name')!;
+ const query = document.querySelector<HTMLInputElement>('#query')!;
+ const searchStatus = document.querySelector<HTMLParagraphElement>('#search-status')!;
+-const showGroups = document.querySelector<HTMLInputElement>('#show-groups')!;
++const showGroups = document.querySelector<HTMLButtonElement>('#show-groups')!;
+ const groupForm = document.querySelector<HTMLFormElement>('#pin-group-form')!;
+ const groupSelect = document.querySelector<HTMLSelectElement>('#pin-group')!;
+ const groupStatus = document.querySelector<HTMLElement>('#pin-group-status')!;
+@@ -43,7 +43,15 @@
+ 
+ let groups = new Map<string, GroupTile>();
+ let groupRequest = 0;
+-showGroups.checked = localStorage.getItem(groupVisibilityKey) !== 'false';
++function visibleGroups(): boolean {
++  return showGroups.getAttribute('aria-checked') === 'true';
++}
++
++function syncGroupSwitch() {
++  showGroups.setAttribute('aria-checked', String(localStorage.getItem(groupVisibilityKey) !== 'false'));
++}
++
++syncGroupSwitch();
+ 
+ let addingTo: number|null = null;
+ let movingFrom: number|null = null;
+@@ -140,7 +148,7 @@
+   const cells = readGrid();
+   const source = cells[from];
+   const target = cells[to];
+-  if (target && 'groupId' in target && !showGroups.checked) {
++  if (target && 'groupId' in target && !visibleGroups()) {
+     movingFrom = null;
+     gridStatus.textContent = '';
+     renderGrid();
+@@ -177,7 +185,7 @@
+     slot.dataset['cell'] = String(index);
+     grid.append(slot);
+ 
+-    if (shortcut && 'groupId' in shortcut && !showGroups.checked) {
++    if (shortcut && 'groupId' in shortcut && !visibleGroups()) {
+       slot.classList.add('reserved');
+       slot.setAttribute('aria-label', 'Зарезервированная ячейка ' + (index + 1));
+       continue;
+@@ -449,11 +457,11 @@
+     grid.children[index]?.querySelector<HTMLElement>('button')?.focus();
+   }
+ });
+-showGroups.addEventListener('change', () => {
++showGroups.addEventListener('click', () => {
+   try {
+-    localStorage.setItem(groupVisibilityKey, String(showGroups.checked));
++    localStorage.setItem(groupVisibilityKey, String(!visibleGroups()));
++    syncGroupSwitch();
+   } catch {
+-    showGroups.checked = !showGroups.checked;
+     gridStatus.textContent = 'Не удалось сохранить видимость групп.';
+     return;
+   }
+@@ -508,7 +516,7 @@
+ window.addEventListener('storage', event => {
+   if (event.key === storageKey || event.key === groupVisibilityKey ||
+       event.key === null) {
+-    showGroups.checked = localStorage.getItem(groupVisibilityKey) !== 'false';
++    syncGroupSwitch();
+     movingFrom = null;
+     gridStatus.textContent = '';
+     renderGrid();
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+@@ -119,7 +119,24 @@
+ }
+ 
+ #show-groups {
+-  accent-color: var(--accent);
++  color: white;
++  background: #211e364d;
++  border: 1px solid #ffffff80;
++  border-radius: 12px;
++  padding: 4px 10px;
++}
++
++#show-groups[aria-checked='true'] {
++  background: #3a335dcc;
++}
++
++#show-groups::before {
++  content: '○';
++  margin-inline-end: 5px;
++}
++
++#show-groups[aria-checked='true']::before {
++  content: '●';
+ }
+ 
+ .slot.reserved {

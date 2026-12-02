@@ -1,0 +1,375 @@
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
+@@ -138,12 +138,24 @@
+ };
+ 
+ // Browser-side handler for requests from WebUI page.
++enum PersonalSiteSource {
++  kBookmarks,
++  kRecent,
++  kFrequent,
++};
++
++struct PersonalSite {
++  string title;
++  string url;
++};
++
+ interface PageHandler {
+   // Called to update the theme.
+   UpdateTheme();
+ 
+   // Starts a search in this tab using the current default provider.
+   Search(string query) => (bool accepted);
++  GetPersonalSites(PersonalSiteSource source) => (array<PersonalSite> sites);
+   GetSavedGroups() => (array<GroupTile> groups);
+   OpenSavedGroup(string id) => (bool accepted);
+   CloseSavedGroup(string id) => (bool accepted);
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
+@@ -10,6 +10,7 @@
+ 
+ #include "base/memory/raw_ptr.h"
+ #include "base/scoped_observation.h"
++#include "base/task/cancelable_task_tracker.h"
+ #include "build/build_config.h"
+ #include "chrome/browser/themes/theme_service_observer.h"
+ #include "chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom.h"
+@@ -56,6 +57,9 @@
+   // new_tab_page_third_party::mojom::PageHandler:
+   void UpdateTheme() override;
+   void Search(const std::string& query, SearchCallback callback) override;
++  void GetPersonalSites(
++      new_tab_page_third_party::mojom::PersonalSiteSource source,
++      GetPersonalSitesCallback callback) override;
+   void GetSavedGroups(GetSavedGroupsCallback callback) override;
+   void OpenSavedGroup(const std::string& id,
+                       OpenSavedGroupCallback callback) override;
+@@ -134,6 +138,7 @@
+   raw_ptr<content::WebContents> web_contents_;
+ 
+ #if BUILDFLAG(IS_WIN)
++  base::CancelableTaskTracker personal_sites_tasks_;
+   std::unique_ptr<SavedGroupObserver> saved_group_observer_;
+   std::unique_ptr<PersonalDataExchange> data_exchange_;
+ #endif
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+@@ -61,6 +61,11 @@
+ #include "base/uuid.h"
+ #include "chrome/browser/browser_process.h"
+ #include "components/performance_manager/public/user_tuning/prefs.h"
++#include "chrome/browser/bookmarks/bookmark_model_factory.h"
++#include "chrome/browser/history/history_service_factory.h"
++#include "components/bookmarks/browser/bookmark_model.h"
++#include "components/bookmarks/browser/bookmark_utils.h"
++#include "components/history/core/browser/history_service.h"
+ #include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
+ #include "chrome/browser/ui/accelerator_table.h"
+ #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_utils.h"
+@@ -200,6 +205,84 @@
+   }
+   std::move(callback).Run(true);
+   web_contents_->GetController().LoadURLWithParams(params);
++}
++
++#if BUILDFLAG(IS_WIN)
++namespace {
++using new_tab_page_third_party::mojom::PersonalSite;
++using new_tab_page_third_party::mojom::PersonalSitePtr;
++
++void AddPersonalSite(std::vector<PersonalSitePtr>& sites,
++                     const GURL& url,
++                     const std::u16string& title) {
++  constexpr size_t kMaxSites = 12;
++  if (sites.size() < kMaxSites && url.SchemeIsHTTPOrHTTPS() &&
++      !url.has_username() && !url.has_password()) {
++    sites.push_back(PersonalSite::New(base::UTF16ToUTF8(title), url.spec()));
++  }
++}
++}  // namespace
++#endif
++
++void NewTabPageThirdPartyHandler::GetPersonalSites(
++    new_tab_page_third_party::mojom::PersonalSiteSource source,
++    GetPersonalSitesCallback callback) {
++#if BUILDFLAG(IS_WIN)
++  using new_tab_page_third_party::mojom::PersonalSiteSource;
++  if (!profile_->IsRegularProfile()) {
++    std::move(callback).Run({});
++    return;
++  }
++  if (source == PersonalSiteSource::kBookmarks) {
++    std::vector<PersonalSitePtr> sites;
++    if (auto* model = BookmarkModelFactory::GetForBrowserContext(profile_);
++        model && model->loaded()) {
++      std::vector<const bookmarks::BookmarkNode*> entries;
++      bookmarks::GetMostRecentlyAddedEntries(model, 48, &entries);
++      for (const auto* node : entries) {
++        AddPersonalSite(sites, node->url(), node->GetTitle());
++      }
++    }
++    std::move(callback).Run(std::move(sites));
++    return;
++  }
++  auto* service = HistoryServiceFactory::GetForProfile(
++      profile_, ServiceAccessType::EXPLICIT_ACCESS);
++  if (service && source == PersonalSiteSource::kRecent) {
++    history::QueryOptions options;
++    options.max_count = 48;
++    options.duplicate_policy = history::QueryOptions::REMOVE_ALL_DUPLICATES;
++    service->QueryHistory(
++        u"", options,
++        base::BindOnce(
++            [](GetPersonalSitesCallback reply, history::QueryResults results) {
++              std::vector<PersonalSitePtr> sites;
++              for (const auto& row : results) {
++                AddPersonalSite(sites, row.url(), row.title());
++              }
++              std::move(reply).Run(std::move(sites));
++            },
++            std::move(callback)),
++        &personal_sites_tasks_);
++    return;
++  }
++  if (service && source == PersonalSiteSource::kFrequent) {
++    service->QueryMostVisitedURLs(
++        48,
++        base::BindOnce(
++            [](GetPersonalSitesCallback reply, history::MostVisitedURLList results) {
++              std::vector<PersonalSitePtr> sites;
++              for (const auto& row : results) {
++                AddPersonalSite(sites, row.url, row.title);
++              }
++              std::move(reply).Run(std::move(sites));
++            },
++            std::move(callback)),
++        &personal_sites_tasks_);
++    return;
++  }
++#endif
++  std::move(callback).Run({});
+ }
+ 
+ void NewTabPageThirdPartyHandler::GetSavedGroups(
+--- a/chrome/browser/ui/browser_command_controller.cc
++++ b/chrome/browser/ui/browser_command_controller.cc
+@@ -1151,7 +1151,12 @@
+       FocusToolbar(browser_);
+       break;
+     case IDC_FOCUS_LOCATION:
+-      if (!window()->IsLocationBarVisible()) {
++      if (!window()->IsLocationBarVisible()
++#if BUILDFLAG(IS_WIN)
++          && !(IsShowingLocationBar() && !window()->IsFullscreen() &&
++               browser_->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL)
++#endif
++      ) {
+         break;
+       }
+       base::RecordAction(base::UserMetricsAction("Accel_Focus_Location"));
+--- a/chrome/browser/ui/webui/side_panel/history/history_side_panel_ui.cc
++++ b/chrome/browser/ui/webui/side_panel/history/history_side_panel_ui.cc
+@@ -8,6 +8,7 @@
+ #include <utility>
+ 
+ #include "base/feature_list.h"
++#include "build/build_config.h"
+ #include "chrome/app/chrome_command_ids.h"
+ #include "chrome/browser/history_clusters/history_clusters_service_factory.h"
+ #include "chrome/browser/history_embeddings/history_embeddings_utils.h"
+@@ -48,6 +49,9 @@
+ 
+ bool HistorySidePanelUIConfig::IsWebUIEnabled(
+     content::BrowserContext* browser_context) {
++#if BUILDFLAG(IS_WIN)
++  return Profile::FromBrowserContext(browser_context)->IsRegularProfile();
++#else
+   auto* history_clusters_service =
+       HistoryClustersServiceFactory::GetForBrowserContext(browser_context);
+   // Keep in sync with history_clusters.mojom.PageHandler registration.
+@@ -56,6 +60,7 @@
+   // always registered.
+   return history_clusters_service &&
+          history_clusters_service->is_journeys_feature_flag_enabled();
++#endif
+ }
+ 
+ std::optional<int> HistorySidePanelUIConfig::GetCommandIdForTesting() {
+--- a/chrome/app/theme/chromium/BRANDING
++++ b/chrome/app/theme/chromium/BRANDING
+@@ -1,9 +1,9 @@
+ COMPANY_FULLNAME=The Chromium Authors
+ COMPANY_SHORTNAME=The Chromium Authors
+-PRODUCT_FULLNAME=hrenovium
+-PRODUCT_SHORTNAME=hrenovium
+-PRODUCT_INSTALLER_FULLNAME=hrenovium C
+-PRODUCT_INSTALLER_SHORTNAME=hrenovium C
++PRODUCT_FULLNAME=HrenOvium
++PRODUCT_SHORTNAME=HrenOvium
++PRODUCT_INSTALLER_FULLNAME=HrenOvium C
++PRODUCT_INSTALLER_SHORTNAME=HrenOvium C
+ COPYRIGHT=Copyright @LASTCHANGE_YEAR@ The Chromium Authors. All rights reserved.
+ MAC_BUNDLE_ID=org.chromium.Chromium
+ MAC_CREATOR_CODE=Cr24
+--- a/chrome/app/chromium_strings.grd
++++ b/chrome/app/chromium_strings.grd
+@@ -294,10 +294,10 @@
+         </then>
+         <else>
+           <message name="IDS_PRODUCT_NAME" desc="The Chrome application name" translateable="false">
+-            hrenovium
++            HrenOvium
+           </message>
+           <message name="IDS_SHORT_PRODUCT_NAME" desc="The Chrome application short name." translateable="false">
+-            hrenovium
++            HrenOvium
+           </message>
+         </else>
+       </if>
+@@ -452,7 +452,7 @@
+           </then>
+           <else>
+             <message name="IDS_BROWSER_WINDOW_TITLE_FORMAT" desc="The format for titles displayed in tabs and popup windows">
+-              <ph name="PAGE_TITLE">$1<ex>Google</ex></ph> - hrenovium
++              <ph name="PAGE_TITLE">$1<ex>Google</ex></ph> - HrenOvium
+             </message>
+           </else>
+         </if>
+@@ -491,7 +491,7 @@
+         </then>
+         <else>
+           <message name="IDS_ACCESSIBLE_BROWSER_WINDOW_TITLE_FORMAT" desc="The format for the accessible name of a tabbed browser window">
+-            <ph name="PAGE_TITLE">$1<ex>Google</ex></ph> - hrenovium
++            <ph name="PAGE_TITLE">$1<ex>Google</ex></ph> - HrenOvium
+           </message>
+         </else>
+       </if>
+@@ -581,7 +581,7 @@
+         </message>
+       </if>
+       <message name="IDS_ACCNAME_APP" desc="The accessible name for the app menu." translateable="false">
+-        hrenovium
++        HrenOvium
+       </message>
+       <!-- Hung Browser Detector -->
+       <if expr="is_win">
+@@ -692,7 +692,7 @@
+         Chromium lets you know if your passwords are ever compromised
+       </message>
+       <message name="IDS_PASSWORD_MANAGER_TITLE_BRAND" desc="The product name used in the title of the password bubble." translateable="false">
+-        hrenovium
++        HrenOvium
+       </message>
+       <message name="IDS_PASSWORD_MANAGER_BRAND_NAME" desc="This string is used both as a standalone label and injected into sentences. Please translate this as a standalone noun in the Nominative case to ensure it looks correct in titles. Sentence structures surrounding it may read slightly awkwardly.">
+         Password Manager
+@@ -1188,7 +1188,7 @@
+ 
+       <if expr="is_macosx">
+         <message name="IDS_APP_MENU_PRODUCT_NAME" desc="The application's short name, used for the Mac's application menu, activity monitor, etc. This should be less than 16 characters. Example: Chrome, not Google Chrome." translateable="false">
+-          hrenovium
++          HrenOvium
+         </message>
+         <message name="IDS_HELPER_NAME" desc="The helper application's name.  Should contain the Chrome application name (IDS_PRODUCT_NAME). Example: Google Chrome Helper.">
+           Chromium Helper
+@@ -1217,7 +1217,7 @@
+ 
+       <!-- Chrome sign-in page -->
+       <message name="IDS_CHROME_SIGNIN_TITLE" desc="Title on the about:chrome-signin page" translateable="false">
+-        hrenovium
++        HrenOvium
+       </message>
+ 
+       <!-- DICE sign-in promo strings -->
+@@ -1666,10 +1666,10 @@
+ 
+       <!-- App shortcuts -->
+       <message name="IDS_APP_SHORTCUTS_SUBDIR_NAME" desc="Name for the Chromium Apps Start Menu folder name.">
+-        hrenovium Apps
++        HrenOvium Apps
+       </message>
+       <message name="IDS_APP_SHORTCUTS_SUBDIR_NAME_CANARY" desc="Name for the Chrome Apps Start Menu folder name.">
+-        hrenovium Apps
++        HrenOvium Apps
+       </message>
+       <if expr="is_win">
+         <message name="IDS_APP_SHORTCUTS_SUBDIR_NAME_BETA" desc="Unused in Chromium builds" translateable="false">
+@@ -2997,7 +2997,7 @@
+       <!-- ChromiumUpdater Strings -->
+       <if expr="is_win">
+         <message name="IDS_FRIENDLY_COMPANY_NAME" desc="Company name" translateable="false">
+-          hrenovium
++          HrenOvium
+         </message>
+         <message name="IDS_NO_UPDATE_RESPONSE" desc="Updater response for no updates when handling install result.">
+           No update is available
+--- a/chrome/app/settings_chromium_strings.grdp
++++ b/chrome/app/settings_chromium_strings.grdp
+@@ -19,7 +19,7 @@
+     </then>
+     <else>
+       <message name="IDS_SETTINGS_ABOUT_PROGRAM" desc="Menu title for the About Chromium page.">
+-        About hrenovium
++        About HrenOvium
+       </message>
+       <message name="IDS_SETTINGS_GET_HELP_USING_CHROME" desc="Text of the button which takes the user to the Chrome help page.">
+         Get help with Chromium
+--- a/chrome/installer/mini_installer/mini_installer.cc
++++ b/chrome/installer/mini_installer/mini_installer.cc
+@@ -722,8 +722,8 @@
+ 
+   const bool interactive = configuration.argument_count() == 1;
+   if (interactive &&
+-      ::MessageBoxW(nullptr, L"Установить hrenovium для текущего пользователя?",
+-                    L"hrenovium C", MB_OKCANCEL | MB_ICONQUESTION) != IDOK) {
++      ::MessageBoxW(nullptr, L"Установить HrenOvium для текущего пользователя?",
++                    L"HrenOvium C", MB_OKCANCEL | MB_ICONQUESTION) != IDOK) {
+     return ProcessExitResult(ERROR_CANCELLED);
+   }
+ 
+@@ -732,7 +732,7 @@
+   if (!GetWorkDir(module, &base_path, &exit_code)) {
+     if (interactive) {
+       ::MessageBoxW(nullptr, L"Не удалось создать папку для распаковки рядом с установщиком.",
+-                    L"hrenovium C", MB_OK | MB_ICONERROR);
++                    L"HrenOvium C", MB_OK | MB_ICONERROR);
+     }
+     return exit_code;
+   }
+@@ -777,12 +777,12 @@
+   if (interactive) {
+     wchar_t message[128];
+     if (exit_code.IsSuccess()) {
+-      ::MessageBoxW(nullptr, L"hrenovium установлен.", L"hrenovium C",
++      ::MessageBoxW(nullptr, L"HrenOvium установлен.", L"HrenOvium C",
+                     MB_OK | MB_ICONINFORMATION);
+     } else {
+-      ::wsprintfW(message, L"Установка hrenovium не завершена. Код ошибки %lu.",
++      ::wsprintfW(message, L"Установка HrenOvium не завершена. Код ошибки %lu.",
+                   exit_code.exit_code);
+-      ::MessageBoxW(nullptr, message, L"hrenovium C", MB_OK | MB_ICONERROR);
++      ::MessageBoxW(nullptr, message, L"HrenOvium C", MB_OK | MB_ICONERROR);
+     }
+   }
+   return exit_code;
+--- a/chrome/browser/ui/color/material_chrome_color_mixer.cc
++++ b/chrome/browser/ui/color/material_chrome_color_mixer.cc
+@@ -603,10 +603,14 @@
+       key.contrast_mode == ui::ColorProviderKey::ContrastMode::kNormal &&
+       key.forced_colors == ui::ColorProviderKey::ForcedColors::kNone) {
+     const bool dark_mode = key.color_mode == ui::ColorProviderKey::ColorMode::kDark;
+-    mixer[ui::kColorFrameActive] = {dark_mode ? SkColorSetRGB(0x29, 0x26, 0x3c)
+-                                              : SkColorSetRGB(0xdc, 0xd9, 0xed)};
+-    mixer[kColorToolbar] = {dark_mode ? SkColorSetRGB(0x37, 0x34, 0x49)
+-                                      : SkColorSetRGB(0xf6, 0xf4, 0xfc)};
++    mixer[ui::kColorFrameActive] = {
++        dark_mode ? SkColorSetRGB(0x3b, 0x2d, 0x4b) : SkColorSetRGB(0xef, 0xcd, 0xd5)};
++    mixer[ui::kColorFrameInactive] = {
++        dark_mode ? SkColorSetRGB(0x34, 0x2b, 0x41) : SkColorSetRGB(0xec, 0xdb, 0xe5)};
++    mixer[kColorToolbar] = {
++        dark_mode ? SkColorSetRGB(0x42, 0x36, 0x51) : SkColorSetRGB(0xf3, 0xe5, 0xf2)};
++    mixer[kColorOmniboxResultsBackground] = {
++        dark_mode ? SkColorSetRGB(0x31, 0x29, 0x40) : SkColorSetRGB(0xff, 0xf4, 0xfb)};
+     mixer[kColorToolbarContentAreaSeparator] =
+         ui::AlphaBlend(ui::kColorSysOnSurface, kColorToolbar, 0x22);
+   }

@@ -1,0 +1,1082 @@
+--- a/chrome/browser/ui/browser_ui_prefs.cc
++++ b/chrome/browser/ui/browser_ui_prefs.cc
+@@ -131,6 +131,21 @@
+ 
+   registry->RegisterBooleanPref(prefs::kShowForwardButton, true,
+                                 pref_registration_flags);
++  registry->RegisterBooleanPref(prefs::kPersonalTopBarPinned, false);
++  registry->RegisterBooleanPref(prefs::kPersonalShowBackButton, true);
++  registry->RegisterBooleanPref(prefs::kPersonalShowReloadButton, true);
++  registry->RegisterBooleanPref(prefs::kPersonalShowSplitTabsButton, true);
++  registry->RegisterBooleanPref(prefs::kPersonalShowSidePanelButton, true);
++  registry->RegisterBooleanPref(prefs::kPersonalShowPinTopBarButton, true);
++  registry->RegisterBooleanPref(prefs::kPersonalShowDownloadsButton, true);
++  registry->RegisterBooleanPref(prefs::kPersonalShowExtensionsButton, true);
++  registry->RegisterBooleanPref(prefs::kPersonalShowAppMenuButton, true);
++  registry->RegisterIntegerPref(prefs::kPersonalTabNormalWidth, 232);
++  registry->RegisterIntegerPref(prefs::kPersonalTabMinWidth, 72);
++  registry->RegisterBooleanPref(prefs::kPersonalSidePanelOverlay, true);
++  registry->RegisterStringPref(prefs::kPersonalShortcutCarousel, "Ctrl+Shift+Y");
++  registry->RegisterStringPref(prefs::kPersonalShortcutSidePanel, "Ctrl+Shift+S");
++  registry->RegisterStringPref(prefs::kPersonalShortcutSplitView, "Alt+Shift+N");
+   registry->RegisterInt64Pref(prefs::kBookmarkBarHoverCount, 0);
+   registry->RegisterInt64Pref(prefs::kBookmarkBarNavigationCount, 0);
+   registry->RegisterTimePref(prefs::kBookmarkBarPreviousInitialRenderOnNtpTime,
+--- a/chrome/browser/ui/tabs/features.cc
++++ b/chrome/browser/ui/tabs/features.cc
+@@ -34,7 +34,7 @@
+              base::FEATURE_DISABLED_BY_DEFAULT);
+ BASE_FEATURE(kVerticalTabsNewBadge, base::FEATURE_ENABLED_BY_DEFAULT);
+ 
+-BASE_FEATURE(kTabStripUnification, base::FEATURE_DISABLED_BY_DEFAULT);
++BASE_FEATURE(kTabStripUnification, base::FEATURE_ENABLED_BY_DEFAULT);
+ 
+ BASE_FEATURE(kNewHorizontalPinnedTabStyling, base::FEATURE_DISABLED_BY_DEFAULT);
+ 
+--- a/chrome/browser/ui/tabs/tab_style.cc
++++ b/chrome/browser/ui/tabs/tab_style.cc
+@@ -4,6 +4,7 @@
+ 
+ #include "chrome/browser/ui/tabs/tab_style.h"
+ 
++#include <algorithm>
+ #include <array>
+ 
+ #include "chrome/browser/ui/layout_constants.h"
+@@ -27,6 +28,9 @@
+ // The standard tab width is 232 DIP, excluding separators and overlap.
+ constexpr int kTabWidth = 232;
+ 
++int g_personal_normal_tab_width = kTabWidth;
++int g_personal_min_tab_width = 72;
++
+ }  // namespace
+ 
+ TabStyle::~TabStyle() = default;
+@@ -39,10 +43,11 @@
+   if (is_split) {
+     // Split tabs appear as half width with one bottom extension. They also must
+     // include half the tab overlap as the tabs fill the space between them.
+-    return kTabWidth / 2 + GetBottomExtensionWidth() + GetTabOverlap() / 2;
++    return g_personal_normal_tab_width / 2 + GetBottomExtensionWidth() +
++           GetTabOverlap() / 2;
+   } else {
+     // The full width includes two extensions widths.
+-    return kTabWidth + 2 * GetBottomExtensionWidth();
++    return g_personal_normal_tab_width + 2 * GetBottomExtensionWidth();
+   }
+ }
+ 
+@@ -75,23 +80,20 @@
+ 
+   if (is_split) {
+     // Only have one set of horizontal padding between tabs in an active split.
+-    return min_active_width -
+-           GetLayoutConstant(LayoutConstant::kTabHorizontalPadding) / 2;
+-  }
+-
+-  return min_active_width;
++    return std::max(
++        g_personal_min_tab_width / 2,
++        min_active_width -
++            GetLayoutConstant(LayoutConstant::kTabHorizontalPadding) / 2);
++  }
++
++  return std::max(g_personal_min_tab_width, min_active_width);
+ }
+ 
+ int TabStyle::GetMinimumInactiveWidth() const {
+-  // Allow tabs to shrink until they appear to be 16 DIP wide excluding
+-  // outer corners.
+-  constexpr int kInteriorWidth = 16;
+-  // The overlap contains the trailing separator that is part of the interior
+-  // width; avoid double-counting it.
+-  int min_inactive_width =
+-      kInteriorWidth - GetSeparatorSize().width() + GetTabOverlap();
+-
+-  return min_inactive_width;
++  // Allow tabs to shrink down to the configured minimum width.
++  const int interior_fallback =
++      16 - GetSeparatorSize().width() + GetTabOverlap();
++  return std::max(interior_fallback, g_personal_min_tab_width);
+ }
+ 
+ int TabStyle::GetTopCornerRadius() const {
+@@ -247,12 +249,19 @@
+       return color_provider->GetColor(kSelectedColorIds[hovered][frame_active]);
+     }
+     case TabStyle::TabSelectionState::kInactive: {
+-      constexpr std::array<std::array<ui::ColorId, 2>, 2> kInactiveColorIds = {
+-          {{kColorTabBackgroundInactiveFrameInactive,
+-            kColorTabBackgroundInactiveFrameActive},
+-           {kColorTabBackgroundInactiveHoverFrameInactive,
+-            kColorTabBackgroundInactiveHoverFrameActive}}};
+-      return color_provider->GetColor(kInactiveColorIds[hovered][frame_active]);
++      const SkColor hover_color = color_provider->GetColor(
++          frame_active ? kColorTabBackgroundInactiveHoverFrameActive
++                       : kColorTabBackgroundInactiveHoverFrameInactive);
++      if (hovered) {
++        return hover_color;
++      }
++      const SkColor base_color = color_provider->GetColor(
++          frame_active ? kColorTabBackgroundInactiveFrameActive
++                       : kColorTabBackgroundInactiveFrameInactive);
++      const SkColor active_color = color_provider->GetColor(
++          frame_active ? kColorTabBackgroundActiveFrameActive
++                       : kColorTabBackgroundActiveFrameInactive);
++      return color_utils::AlphaBlend(active_color, base_color, 0.35f);
+     }
+     default:
+       NOTREACHED();
+@@ -295,15 +304,14 @@
+       return selected_color;
+     }
+     case TabStyle::TabSelectionState::kInactive: {
+-      // When the frame is transparent, using the unhovered color
+-      // as the background can produce jarring effects. So we just use the
+-      // hovered color.
++      // When the frame is transparent, use a uniform translucent common fill for
++      // inactive tabs and strengthen it on hover.
+       SkColor inactive_color = GetTabBackgroundColor(
+           state, /*hovered=*/true, frame_active, color_provider);
+       if (hovered) {
+         return inactive_color;
+       }
+-      return SkColorSetA(inactive_color, 0);
++      return SkColorSetA(inactive_color, 110);
+     }
+     default:
+       NOTREACHED();
+@@ -350,3 +358,20 @@
+ 
+   return tab_style;
+ }
++
++// static
++void TabStyle::SetPersonalWidths(int normal_width, int min_width) {
++  g_personal_normal_tab_width = std::clamp(normal_width, 120, 360);
++  g_personal_min_tab_width =
++      std::clamp(min_width, 48, g_personal_normal_tab_width);
++}
++
++// static
++int TabStyle::GetPersonalNormalWidth() {
++  return g_personal_normal_tab_width;
++}
++
++// static
++int TabStyle::GetPersonalMinWidth() {
++  return g_personal_min_tab_width;
++}
+--- a/chrome/browser/ui/tabs/tab_style.h
++++ b/chrome/browser/ui/tabs/tab_style.h
+@@ -218,6 +218,11 @@
+ 
+   static const TabStyle* Get();
+ 
++  // Runtime configurable normal/minimum horizontal tab widths (in DIPs).
++  static void SetPersonalWidths(int normal_width, int min_width);
++  static int GetPersonalNormalWidth();
++  static int GetPersonalMinWidth();
++
+  protected:
+   // Avoid implicitly-deleted constructor.
+   TabStyle() = default;
+--- a/chrome/browser/ui/views/extensions/extensions_toolbar_desktop.cc
++++ b/chrome/browser/ui/views/extensions/extensions_toolbar_desktop.cc
+@@ -1129,6 +1129,11 @@
+   if (base::CommandLine::ForCurrentProcess()->HasSwitch("hide-extensions-menu"))
+     return false;
+ 
++  if (browser_->GetProfile() && browser_->GetProfile()->GetPrefs()) {
++    return browser_->GetProfile()->GetPrefs()->GetBoolean(
++        prefs::kPersonalShowExtensionsButton);
++  }
++
+   // The container (and extensions-menu button) should not be visible if we have
+   // no extensions.
+   if (!toolbar_view_model_->HasAnyExtensions()) {
+--- a/chrome/browser/ui/views/frame/browser_view.cc
++++ b/chrome/browser/ui/views/frame/browser_view.cc
+@@ -181,6 +181,7 @@
+ #include "chrome/browser/ui/views/frame/shadow_overlay_view.h"
+ #include "chrome/browser/ui/views/frame/tab_modal_dialog_host.h"
+ #include "chrome/browser/ui/views/frame/tab_strip_region_view.h"
++#include "chrome/browser/ui/views/frame/toolbar_button_provider.h"
+ #include "chrome/browser/ui/views/frame/top_container_view.h"
+ #include "chrome/browser/ui/views/frame/top_controls_slide_controller.h"
+ #include "chrome/browser/ui/views/frame/vertical_tab_strip_background_blur_backdrop.h"
+@@ -353,10 +354,12 @@
+ #include "ui/views/accessibility/view_accessibility.h"
+ #include "ui/views/accessibility/view_accessibility_utils.h"
+ #include "ui/views/animation/compositor_animation_runner.h"
++#include "ui/views/background.h"
+ #include "ui/views/bubble/bubble_dialog_delegate_view.h"
+ #include "ui/views/controls/button/menu_button.h"
+ #include "ui/views/controls/textfield/textfield.h"
+ #include "ui/views/controls/webview/webview.h"
++#include "ui/views/event_monitor.h"
+ #include "ui/views/interaction/element_tracker_views.h"
+ #include "ui/views/interaction/view_subregion_anchor.h"
+ #include "ui/views/layout/fill_layout.h"
+@@ -896,6 +899,26 @@
+ };
+ #endif
+ 
++class BrowserView::PersonalTopBarEventObserver : public ui::EventObserver {
++ public:
++  explicit PersonalTopBarEventObserver(BrowserView* browser_view)
++      : browser_view_(browser_view) {}
++  ~PersonalTopBarEventObserver() override = default;
++
++  void OnEvent(const ui::Event& event) override {
++    if (!event.IsMouseEvent()) {
++      return;
++    }
++    const ui::MouseEvent* mouse = event.AsMouseEvent();
++    browser_view_->HandlePersonalTopBarPointerEvent(
++        mouse->root_location(),
++        event.type() == ui::EventType::kMouseExited);
++  }
++
++ private:
++  const raw_ptr<BrowserView> browser_view_;
++};
++
+ ///////////////////////////////////////////////////////////////////////////////
+ // BrowserView, public:
+ 
+@@ -1067,6 +1090,14 @@
+       prefs::kFullscreenAllowed,
+       base::BindRepeating(&BrowserView::UpdateFullscreenAllowedFromPolicy,
+                           base::Unretained(this), CanFullscreen()));
++  registrar_.Add(
++      prefs::kPersonalTopBarPinned,
++      base::BindRepeating(&BrowserView::UpdatePersonalTopBarPrefs,
++                          base::Unretained(this)));
++  registrar_.Add(
++      prefs::kPersonalSidePanelOverlay,
++      base::BindRepeating(&BrowserView::UpdatePersonalTopBarPrefs,
++                          base::Unretained(this)));
+   UpdateFullscreenAllowedFromPolicy(CanFullscreen());
+ 
+   WebUIContentsPreloadManager::GetInstance()->WarmupForBrowser(browser_.get());
+@@ -1383,6 +1414,11 @@
+     return false;
+   }
+ 
++  if (!ShouldDrawVerticalTabStrip() && !IsPersonalTopBarPinned() &&
++      !IsPersonalTopBarRevealed()) {
++    return false;
++  }
++
+   // In non-fullscreen the tabstrip should always be visible.
+   auto* const immersive_mode_controller =
+       ImmersiveModeController::From(browser());
+@@ -2390,13 +2426,18 @@
+     return;
+   }
+ #endif
++  RevealPersonalTopBarForFocus();
+   if (!IsLocationBarVisible()) {
++    personal_top_bar_focus_pending_ = false;
++    UpdatePersonalTopBarState();
+     return;
+   }
+ 
+   LocationBar* location_bar = GetLocationBar();
+   location_bar->FocusLocation(is_user_initiated,
+                               /*clear_focus_if_failed=*/true);
++  personal_top_bar_focus_pending_ = false;
++  UpdatePersonalTopBarState();
+ }
+ 
+ void BrowserView::UpdateReloadStopState(bool is_loading, bool force) {
+@@ -4189,6 +4230,10 @@
+ #endif  // IS_MAC
+ 
+ void BrowserView::OnWidgetDestroying(views::Widget* widget) {
++  personal_top_bar_hide_timer_.Stop();
++  personal_top_bar_event_monitor_.reset();
++  personal_top_bar_event_observer_.reset();
++
+   CHECK(widget_observation_.IsObservingSource(widget),
+         base::NotFatalUntil::M162);
+   widget_observation_.Reset();
+@@ -5170,6 +5215,15 @@
+       std::move(layout_views)));
+ 
+   EnsureFocusOrder();
++
++  UpdatePersonalTopBarPrefs();
++  if (GetWidget() && GetWidget()->GetNativeWindow()) {
++    personal_top_bar_event_observer_ =
++        std::make_unique<PersonalTopBarEventObserver>(this);
++    personal_top_bar_event_monitor_ = views::EventMonitor::CreateWindowMonitor(
++        personal_top_bar_event_observer_.get(), GetWidget()->GetNativeWindow(),
++        {ui::EventType::kMouseMoved, ui::EventType::kMouseExited});
++  }
+ 
+   // At this point a ToolbarButtonProvider must have been set. It is set only
+   // once per browser instance.
+@@ -6098,6 +6152,7 @@
+ }
+ void BrowserView::OnDidChangeFocus(View* focused_before, View* focused_now) {
+   UpdateAccessibleNameForRootView();
++  UpdatePersonalTopBarState();
+ }
+ 
+ WebAppFrameToolbarView* BrowserView::web_app_frame_toolbar() {
+@@ -6210,6 +6265,196 @@
+ }
+ #endif  // BUILDFLAG(ENTERPRISE_SCREENSHOT_PROTECTION)
+ 
++bool BrowserView::IsPersonalTopBarPinned() const {
++  if (!GetIsNormalType() || !browser_->GetProfile() ||
++      !browser_->GetProfile()->GetPrefs()) {
++    return true;
++  }
++  return browser_->GetProfile()->GetPrefs()->GetBoolean(
++      prefs::kPersonalTopBarPinned);
++}
++
++bool BrowserView::IsPersonalTopBarRevealed() const {
++  return IsPersonalTopBarPinned() || personal_top_bar_revealed_;
++}
++
++bool BrowserView::IsPersonalSidePanelOverlay() const {
++  if (!GetIsNormalType() || !browser_->GetProfile() ||
++      !browser_->GetProfile()->GetPrefs()) {
++    return false;
++  }
++  return browser_->GetProfile()->GetPrefs()->GetBoolean(
++      prefs::kPersonalSidePanelOverlay);
++}
++
++void BrowserView::TogglePersonalTopBarPinned() {
++  if (!browser_->GetProfile() || !browser_->GetProfile()->GetPrefs()) {
++    return;
++  }
++  PrefService* prefs = browser_->GetProfile()->GetPrefs();
++  const bool next = !prefs->GetBoolean(prefs::kPersonalTopBarPinned);
++  prefs->SetBoolean(prefs::kPersonalTopBarPinned, next);
++}
++
++void BrowserView::RevealPersonalTopBarForFocus() {
++  if (IsPersonalTopBarPinned()) {
++    return;
++  }
++  personal_top_bar_hide_timer_.Stop();
++  personal_top_bar_focus_pending_ = true;
++  UpdatePersonalTopBarState();
++  if (GetWidget()) {
++    GetWidget()->GetRootView()->DeprecatedLayoutImmediately();
++  }
++}
++
++void BrowserView::UpdatePersonalTopBarPrefs() {
++  UpdatePersonalTopBarLayerOrder();
++  UpdatePersonalTopBarState();
++  InvalidateLayout();
++}
++
++void BrowserView::HandlePersonalTopBarPointerEvent(
++    const gfx::Point& root_location,
++    bool exited_widget) {
++  if (IsPersonalTopBarPinned() || ShouldDrawVerticalTabStrip() ||
++      IsFullscreen() || suppress_layout_for_teardown_) {
++    return;
++  }
++
++  gfx::Point pt(root_location);
++  views::View::ConvertPointFromWidget(this, &pt);
++
++  const int revealed_bottom = std::max(
++      top_container_ ? top_container_->bounds().bottom() : 0,
++      horizontal_tab_strip_region_view_
++          ? horizontal_tab_strip_region_view_->bounds().bottom()
++          : 0);
++
++  if (exited_widget) {
++    if (personal_top_bar_mouse_hot_) {
++      personal_top_bar_hide_timer_.Start(
++          FROM_HERE, base::Milliseconds(180),
++          base::BindOnce(&BrowserView::OnPersonalTopBarHideTimer,
++                         weak_ptr_factory_.GetWeakPtr()));
++    }
++    return;
++  }
++
++  const bool inside_hot_zone =
++      personal_top_bar_revealed_
++          ? (pt.y() >= -8 && pt.y() <= revealed_bottom + 14)
++          : (pt.y() >= 0 && pt.y() <= 12);
++
++  if (inside_hot_zone) {
++    personal_top_bar_hide_timer_.Stop();
++    if (!personal_top_bar_mouse_hot_) {
++      personal_top_bar_mouse_hot_ = true;
++      UpdatePersonalTopBarState();
++    }
++  } else if (personal_top_bar_mouse_hot_ &&
++             !personal_top_bar_hide_timer_.IsRunning()) {
++    personal_top_bar_hide_timer_.Start(
++        FROM_HERE, base::Milliseconds(180),
++        base::BindOnce(&BrowserView::OnPersonalTopBarHideTimer,
++                       weak_ptr_factory_.GetWeakPtr()));
++  }
++}
++
++void BrowserView::OnPersonalTopBarHideTimer() {
++  personal_top_bar_mouse_hot_ = false;
++  UpdatePersonalTopBarState();
++}
++
++bool BrowserView::HasOpenPopupOrBubbleForTopBar() const {
++  if (auto* provider = ToolbarButtonProvider::From(browser_);
++      provider && provider->GetAppMenuControl() &&
++      provider->GetAppMenuControl()->IsMenuShowing()) {
++    return true;
++  }
++  if (horizontal_tab_strip_region_view_ &&
++      horizontal_tab_strip_region_view_->GetDragContext()) {
++    if (views::View* drag_ctx =
++            horizontal_tab_strip_region_view_->GetDragContext();
++        drag_ctx->GetVisible() && !drag_ctx->children().empty()) {
++      return true;
++    }
++  }
++  return false;
++}
++
++void BrowserView::UpdatePersonalTopBarState() {
++  if (suppress_layout_for_teardown_) {
++    return;
++  }
++  const views::FocusManager* focus_manager = GetFocusManager();
++  const views::View* focused =
++      focus_manager ? focus_manager->GetFocusedView() : nullptr;
++  const bool focus_in_top_ui =
++      focused &&
++      ((top_container_ && top_container_->Contains(focused)) ||
++       (horizontal_tab_strip_region_view_ &&
++        horizontal_tab_strip_region_view_->Contains(focused)));
++  if (focus_in_top_ui) {
++    personal_top_bar_focus_pending_ = false;
++  }
++  personal_top_bar_focus_hot_ =
++      focus_in_top_ui || personal_top_bar_focus_pending_;
++
++  const bool next_revealed = IsPersonalTopBarPinned() ||
++                             personal_top_bar_mouse_hot_ ||
++                             personal_top_bar_focus_hot_ ||
++                             HasOpenPopupOrBubbleForTopBar();
++  if (next_revealed != personal_top_bar_revealed_) {
++    personal_top_bar_revealed_ = next_revealed;
++    UpdatePersonalTopBarLayerOrder();
++    InvalidateLayout();
++  }
++}
++
++void BrowserView::UpdatePersonalTopBarLayerOrder() {
++  if (suppress_layout_for_teardown_ || !top_container_ ||
++      !horizontal_tab_strip_region_view_) {
++    return;
++  }
++
++  const bool auto_hide =
++      !IsPersonalTopBarPinned() && !ShouldDrawVerticalTabStrip() &&
++      !IsFullscreen() && top_container_->parent() == this &&
++      horizontal_tab_strip_region_view_->parent() == this;
++
++  if (auto_hide) {
++    if (!top_container_->layer()) {
++      top_container_->SetPaintToLayer();
++      top_container_->layer()->SetFillsBoundsOpaquely(false);
++    }
++    if (!horizontal_tab_strip_region_view_->layer()) {
++      horizontal_tab_strip_region_view_->SetPaintToLayer();
++      horizontal_tab_strip_region_view_->layer()->SetFillsBoundsOpaquely(false);
++    }
++    if (GetFrameView() && !horizontal_tab_strip_region_view_->background()) {
++      horizontal_tab_strip_region_view_->SetBackground(
++          views::CreateSolidBackground(ui::kColorFrameActive));
++    }
++    ReorderChildView(top_container_, children().size() - 1);
++    ReorderChildView(horizontal_tab_strip_region_view_, children().size() - 1);
++  } else {
++    horizontal_tab_strip_region_view_->SetBackground(nullptr);
++    if (horizontal_tab_strip_region_view_->layer() &&
++        horizontal_tab_strip_region_view_->parent() == this) {
++      horizontal_tab_strip_region_view_->DestroyLayer();
++    }
++    if (top_container_->layer() && top_container_->parent() == this &&
++        !ImmersiveModeController::From(browser())->IsEnabled()) {
++      top_container_->DestroyLayer();
++    }
++    if (top_container_insertion_index_.has_value() &&
++        top_container_->parent() == this) {
++      ReorderChildView(top_container_, *top_container_insertion_index_);
++    }
++  }
++}
++
+ BEGIN_METADATA(BrowserView)
+ ADD_READONLY_PROPERTY_METADATA(gfx::Rect, FindBarBoundingBox)
+ ADD_READONLY_PROPERTY_METADATA(bool, TabStripVisible)
+--- a/chrome/browser/ui/views/frame/browser_view.h
++++ b/chrome/browser/ui/views/frame/browser_view.h
+@@ -121,6 +121,7 @@
+ }
+ 
+ namespace views {
++class EventMonitor;
+ class LabelButton;
+ class NativeViewHost;
+ class WebView;
+@@ -573,6 +574,11 @@
+   bool IsToolbarVisible() const override;
+   bool IsToolbarShowing() const override;
+   bool IsLocationBarVisible() const override;
++  bool IsPersonalTopBarPinned() const;
++  bool IsPersonalTopBarRevealed() const;
++  bool IsPersonalSidePanelOverlay() const;
++  void TogglePersonalTopBarPinned();
++  void RevealPersonalTopBarForFocus();
+   bool IsUnframedModeEnabled() const override;
+   void ShowChromeLabs() override;
+   BrowserView* AsBrowserView() override;
+@@ -1406,6 +1412,24 @@
+ 
+   base::CallbackListSubscription zoom_changed_subscription_;
+ 
++  class PersonalTopBarEventObserver;
++  friend class PersonalTopBarEventObserver;
++  void UpdatePersonalTopBarPrefs();
++  void HandlePersonalTopBarPointerEvent(const gfx::Point& root_location,
++                                        bool exited_widget);
++  void OnPersonalTopBarHideTimer();
++  bool HasOpenPopupOrBubbleForTopBar() const;
++  void UpdatePersonalTopBarState();
++  void UpdatePersonalTopBarLayerOrder();
++
++  std::unique_ptr<PersonalTopBarEventObserver> personal_top_bar_event_observer_;
++  std::unique_ptr<views::EventMonitor> personal_top_bar_event_monitor_;
++  base::OneShotTimer personal_top_bar_hide_timer_;
++  bool personal_top_bar_mouse_hot_ = false;
++  bool personal_top_bar_focus_hot_ = false;
++  bool personal_top_bar_focus_pending_ = false;
++  bool personal_top_bar_revealed_ = true;
++
+   // Bitmask of current combination of reparenting states, e.g. immersive and
+   // ChromeOS tablet modes.
+   base::EnumSet<TabStripAndWebAppViewsReparentedState>
+--- a/chrome/browser/ui/views/frame/layout/browser_view_layout_delegate.h
++++ b/chrome/browser/ui/views/frame/layout/browser_view_layout_delegate.h
+@@ -70,6 +70,11 @@
+       base::RepeatingCallback<void(bool)> callback,
+       bool* current_state_out) = 0;
+   virtual int GetRestoredWindowCornerRadius() const = 0;
++
++  // Personal browser layout state (non-pure defaults keep test mocks intact).
++  virtual bool IsPersonalTopBarPinned() const { return true; }
++  virtual bool IsPersonalTopBarRevealed() const { return true; }
++  virtual bool IsPersonalSidePanelOverlay() const { return false; }
+ };
+ 
+ #endif  // CHROME_BROWSER_UI_VIEWS_FRAME_LAYOUT_BROWSER_VIEW_LAYOUT_DELEGATE_H_
+--- a/chrome/browser/ui/views/frame/layout/browser_view_layout_delegate_impl.cc
++++ b/chrome/browser/ui/views/frame/layout/browser_view_layout_delegate_impl.cc
+@@ -319,3 +319,15 @@
+ int BrowserViewLayoutDelegateImpl::GetRestoredWindowCornerRadius() const {
+   return browser_view_->GetFrameView()->GetRestoredWindowCornerRadius();
+ }
++
++bool BrowserViewLayoutDelegateImpl::IsPersonalTopBarPinned() const {
++  return browser_view_->IsPersonalTopBarPinned();
++}
++
++bool BrowserViewLayoutDelegateImpl::IsPersonalTopBarRevealed() const {
++  return browser_view_->IsPersonalTopBarRevealed();
++}
++
++bool BrowserViewLayoutDelegateImpl::IsPersonalSidePanelOverlay() const {
++  return browser_view_->IsPersonalSidePanelOverlay();
++}
+--- a/chrome/browser/ui/views/frame/layout/browser_view_layout_delegate_impl.h
++++ b/chrome/browser/ui/views/frame/layout/browser_view_layout_delegate_impl.h
+@@ -54,6 +54,9 @@
+       base::RepeatingCallback<void(bool)> callback,
+       bool* current_state_out) override;
+   int GetRestoredWindowCornerRadius() const override;
++  bool IsPersonalTopBarPinned() const override;
++  bool IsPersonalTopBarRevealed() const override;
++  bool IsPersonalSidePanelOverlay() const override;
+ 
+  protected:
+   BrowserView& browser_view() { return browser_view_.get(); }
+--- a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
++++ b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
+@@ -874,6 +874,12 @@
+                     show_organizer_tray);
+   }
+ 
++  const bool auto_hide_top_bar =
++      layout_data_->tab_strip_type == TabStripType::kHorizontal &&
++      !delegate().IsPersonalTopBarPinned();
++  BrowserLayoutParams top_overlay_params = params;
++  bool overlay_needs_exclusion = needs_exclusion;
++
+   // Lay out horizontal tab strip region if present.
+   if (IsParentedTo(views().horizontal_tab_strip_region_view,
+                    views().browser_view)) {
+@@ -882,12 +888,21 @@
+       const int leading_margin = GetHorizontalTabStripLeadingMargin(params);
+       tabstrip_bounds = GetBoundsWithExclusion(
+           params, views().horizontal_tab_strip_region_view, leading_margin);
+-      params.SetTop(tabstrip_bounds.bottom() -
+-                    GetLayoutConstant(LayoutConstant::kTabstripToolbarOverlap));
+-      needs_exclusion = false;
+-    }
++      const int overlap =
++          GetLayoutConstant(LayoutConstant::kTabstripToolbarOverlap);
++      if (auto_hide_top_bar) {
++        top_overlay_params.SetTop(tabstrip_bounds.bottom() - overlap);
++        overlay_needs_exclusion = false;
++      } else {
++        params.SetTop(tabstrip_bounds.bottom() - overlap);
++        needs_exclusion = false;
++      }
++    }
++    const bool show_tabstrip =
++        layout_data_->tab_strip_type == TabStripType::kHorizontal &&
++        (!auto_hide_top_bar || delegate().IsPersonalTopBarRevealed());
+     layout.AddChild(views().horizontal_tab_strip_region_view, tabstrip_bounds,
+-                    layout_data_->tab_strip_type == TabStripType::kHorizontal);
++                    show_tabstrip);
+   }
+ 
+   // This will be the area next to the vertical tab strip (if present) that will
+@@ -1050,17 +1065,26 @@
+   if (horizontal_layout.force_top_container_to_top &&
+       IsParentedTo(views().top_container, views().browser_view)) {
+     auto& top_container_layout =
+-        layout.AddChild(views().top_container, gfx::Rect());
++        layout.AddChild(views().top_container, gfx::Rect(),
++                        !auto_hide_top_bar ||
++                            delegate().IsPersonalTopBarRevealed());
++
++    const BrowserLayoutParams& target_params =
++        auto_hide_top_bar ? top_overlay_params : params;
++    const bool target_exclusion =
++        auto_hide_top_bar ? overlay_needs_exclusion : needs_exclusion;
+ 
+     // Calculate the params for laying out the top container.
+     auto top_container_params =
+-        params.InLocalCoordinates(params.visual_client_area);
++        target_params.InLocalCoordinates(target_params.visual_client_area);
+ 
+     const gfx::Rect top_container_local_bounds = CalculateTopContainerLayout(
+-        top_container_layout, top_container_params, needs_exclusion);
+-    top_container_layout.bounds =
+-        GetTopContainerBoundsInParent(top_container_local_bounds, params);
+-    params.SetTop(top_container_layout.bounds.bottom());
++        top_container_layout, top_container_params, target_exclusion);
++    top_container_layout.bounds = GetTopContainerBoundsInParent(
++        top_container_local_bounds, target_params);
++    if (!auto_hide_top_bar) {
++      params.SetTop(top_container_layout.bounds.bottom());
++    }
+ 
+     // Possibly bump the leading margin of the top container out to cover the
+     // caption buttons, leaving all of the child views in the same absolute
+@@ -1186,13 +1210,22 @@
+   if (!horizontal_layout.force_top_container_to_top &&
+       IsParentedTo(views().top_container, views().browser_view)) {
+     auto& top_container_layout =
+-        layout.AddChild(views().top_container, gfx::Rect());
++        layout.AddChild(views().top_container, gfx::Rect(),
++                        !auto_hide_top_bar ||
++                            delegate().IsPersonalTopBarRevealed());
++    const BrowserLayoutParams& target_params =
++        auto_hide_top_bar ? top_overlay_params : params;
++    const bool target_exclusion =
++        auto_hide_top_bar ? overlay_needs_exclusion : needs_exclusion;
+     const gfx::Rect top_container_local_bounds = CalculateTopContainerLayout(
+         top_container_layout,
+-        params.InLocalCoordinates(params.visual_client_area), needs_exclusion);
+-    top_container_layout.bounds =
+-        GetTopContainerBoundsInParent(top_container_local_bounds, params);
+-    params.SetTop(top_container_layout.bounds.bottom());
++        target_params.InLocalCoordinates(target_params.visual_client_area),
++        target_exclusion);
++    top_container_layout.bounds = GetTopContainerBoundsInParent(
++        top_container_local_bounds, target_params);
++    if (!auto_hide_top_bar) {
++      params.SetTop(top_container_layout.bounds.bottom());
++    }
+   }
+ 
+   // Lay out infobar container.
+@@ -1896,13 +1929,25 @@
+   CHECK(top_container_background)
+       << "Expected top container to have a CustomCornersBackground.";
+ 
++  const bool floating_top_container =
++      !delegate().IsPersonalTopBarPinned() &&
++      delegate().IsPersonalTopBarRevealed() &&
++      layout_data_->tab_strip_type == TabStripType::kHorizontal &&
++      !is_fullscreen(layout_data_->window_state);
++  top_container_background->SetVisible(floating_top_container);
++  if (floating_top_container) {
++    top_container_background->SetPrimaryColor(
++        CustomCornersBackground::ToolbarTheme());
++    frame_color.opacity = 1.0f;
++  }
++
+   // Set up top container cutouts. These need to be updated whether or not glass
+   // is active for the current window.
+   if (features::IsGlassFrameEnabled()) {
+     if (!is_fullscreen(layout_data_->window_state)) {
+       toolbar_background->SetCutoutFrom(top_container_cutout_views);
+       // Cut the toolbar corners out of the top container itself.
+-      if (in_glass_mode()) {
++      if (in_glass_mode() && !floating_top_container) {
+         top_container_cutout_views.push_back(
+             CustomCornersBackground::InverseOf(*toolbar_background));
+       }
+@@ -1912,7 +1957,11 @@
+       top_container_background->SetCutoutFrom({});
+     }
+     toolbar_background->SetCornerColor(frame_color);
+-    top_container_background->SetCornerColor(frame_color);
++    top_container_background->SetCornerColor(
++        floating_top_container
++            ? CustomCorners::ColorChoiceWithAlpha(
++                  CustomCornersBackground::ToolbarTheme(), 1.0f)
++            : frame_color);
+   }
+ 
+   views().side_panel_content_transition_scrim->layer()->SetOpacity(
+--- a/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
++++ b/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
+@@ -704,11 +704,7 @@
+     return false;
+   }
+ 
+-  if (delegate_->IsGlassFrame()) {
+-    return false;
+-  }
+-
+-  return delegate_->ShouldPaintTabBackgroundColor();
++  return true;
+ }
+ 
+ SkColor HorizontalTabStyleViews::GetTabSeparatorColor() const {
+--- a/chrome/browser/ui/views/tabs/common/tab_strip_view.cc
++++ b/chrome/browser/ui/views/tabs/common/tab_strip_view.cc
+@@ -224,6 +224,34 @@
+           prefs::kTabScrollButtonsPinnedToTabstrip,
+           base::BindRepeating(&TabStripView::InvalidateLayout,
+                               base::Unretained(this), false));
++      auto on_tab_widths_changed = base::BindRepeating(
++          [](TabStripView* self) {
++            if (PrefService* p = self->GetPrefs()) {
++              TabStyle::SetPersonalWidths(
++                  p->GetInteger(prefs::kPersonalTabNormalWidth),
++                  p->GetInteger(prefs::kPersonalTabMinWidth));
++            }
++            if (self->unpinned_tabs_container_view_) {
++              self->unpinned_tabs_container_view_->InvalidateLayout();
++              if (views::View* scroll_parent =
++                      self->unpinned_tabs_container_view_->parent()) {
++                scroll_parent->InvalidateLayout();
++              }
++            }
++            if (self->pinned_tabs_container_view_) {
++              self->pinned_tabs_container_view_->InvalidateLayout();
++            }
++            self->InvalidateLayout(/*avoid_propagate_during_layout=*/false);
++            self->PreferredSizeChanged();
++          },
++          base::Unretained(this));
++      pref_change_registrar_.Add(prefs::kPersonalTabNormalWidth,
++                                 on_tab_widths_changed);
++      pref_change_registrar_.Add(prefs::kPersonalTabMinWidth,
++                                 on_tab_widths_changed);
++      TabStyle::SetPersonalWidths(
++          prefs->GetInteger(prefs::kPersonalTabNormalWidth),
++          prefs->GetInteger(prefs::kPersonalTabMinWidth));
+     }
+   }
+ 
+--- a/chrome/browser/ui/views/toolbar/split_tabs_button.cc
++++ b/chrome/browser/ui/views/toolbar/split_tabs_button.cc
+@@ -74,6 +74,10 @@
+       prefs::kPinSplitTabButton, browser_->GetProfile()->GetPrefs(),
+       base::BindRepeating(&SplitTabsToolbarButton::UpdateButtonVisibility,
+                           base::Unretained(this)));
++  personal_show_split_tabs_.Init(
++      prefs::kPersonalShowSplitTabsButton, browser_->GetProfile()->GetPrefs(),
++      base::BindRepeating(&SplitTabsToolbarButton::UpdateButtonVisibility,
++                          base::Unretained(this)));
+   views::View* const image_container = image_container_view();
+   status_indicator_ =
+       PinnedToolbarButtonStatusIndicator::Install(image_container);
+@@ -200,7 +204,7 @@
+   const bool is_active_tab_in_split = IsActiveTabInSplit();
+   UpdateButtonIcon();
+   UpdateStatusIndicator(is_active_tab_in_split);
+-  SetVisible(pin_state_.GetValue() || is_active_tab_in_split);
++  SetVisible(personal_show_split_tabs_.GetValue());
+   UpdateAccessibilityRole(is_active_tab_in_split);
+   UpdateAccessibilityLabel(is_active_tab_in_split);
+   MaybeAbortIndirectAccessIPH();
+--- a/chrome/browser/ui/views/toolbar/split_tabs_button.h
++++ b/chrome/browser/ui/views/toolbar/split_tabs_button.h
+@@ -66,6 +66,7 @@
+   void MaybeAbortIndirectAccessIPH();
+ 
+   BooleanPrefMember pin_state_;
++  BooleanPrefMember personal_show_split_tabs_;
+   raw_ptr<BrowserWindowInterface> browser_;
+   raw_ptr<PinnedToolbarButtonStatusIndicator> status_indicator_;
+   std::unique_ptr<SplitTabMenuModel> split_tab_menu_;
+--- a/chrome/browser/ui/views/toolbar/toolbar_view.cc
++++ b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+@@ -22,6 +22,7 @@
+ #include "base/trace_event/trace_event.h"
+ #include "build/build_config.h"
+ #include "chrome/app/chrome_command_ids.h"
++#include "chrome/app/vector_icons/vector_icons.h"
+ #include "chrome/browser/actor/ui/actor_ui_metrics.h"
+ #include "chrome/browser/command_updater.h"
+ #include "chrome/browser/glic/browser_ui/activity_list_bubble/glic_activity_list_bubble.h"
+@@ -61,6 +62,7 @@
+ #include "chrome/browser/ui/omnibox/omnibox_view.h"
+ #include "chrome/browser/ui/page_action/page_action_properties_provider.h"
+ #include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
++#include "chrome/browser/ui/side_panel/side_panel_ui.h"
+ #include "chrome/browser/ui/tabs/public/tab_features.h"
+ #include "chrome/browser/ui/tabs/tab_strip_model.h"
+ #include "chrome/browser/ui/tabs/tab_strip_prefs.h"
+@@ -603,6 +605,31 @@
+     UpdateGlicButtonVisibility();
+   }
+ 
++  {
++    auto downloads_btn = std::make_unique<ToolbarButton>(base::BindRepeating(
++        &ToolbarView::OnPersonalDownloadsButtonPressed,
++        base::Unretained(this)));
++    downloads_btn->SetVectorIcon(kDownloadIcon);
++    const std::u16string downloads_label = u"Загрузки";
++    downloads_btn->SetTooltipText(downloads_label);
++    downloads_btn->GetViewAccessibility().SetName(downloads_label);
++    personal_downloads_button_ = AddChildView(std::move(downloads_btn));
++
++    auto side_panel_btn = std::make_unique<ToolbarButton>(base::BindRepeating(
++        &ToolbarView::OnPersonalSidePanelButtonPressed,
++        base::Unretained(this)));
++    side_panel_btn->SetVectorIcon(kDockToRightIcon);
++    const std::u16string side_panel_label = u"Боковая панель";
++    side_panel_btn->SetTooltipText(side_panel_label);
++    side_panel_btn->GetViewAccessibility().SetName(side_panel_label);
++    personal_side_panel_button_ = AddChildView(std::move(side_panel_btn));
++
++    auto pin_top_bar_btn = std::make_unique<ToolbarButton>(base::BindRepeating(
++        &ToolbarView::OnPersonalPinTopBarButtonPressed,
++        base::Unretained(this)));
++    personal_pin_top_bar_button_ = AddChildView(std::move(pin_top_bar_btn));
++  }
++
+   if (!features::IsWebUIAvatarButtonEnabled()) {
+     avatar_ = AddChildView(std::make_unique<AvatarToolbarButton>(browser_));
+     bool show_avatar_toolbar_button =
+@@ -688,6 +715,30 @@
+     home_->SetVisible(show_home_button_.GetValue());
+   }
+ 
++  const auto update_personal_buttons = base::BindRepeating(
++      &ToolbarView::UpdatePersonalToolbarButtonVisibility,
++      base::Unretained(this));
++  personal_show_back_button_.Init(prefs::kPersonalShowBackButton, prefs,
++                                  update_personal_buttons);
++  personal_show_reload_button_.Init(prefs::kPersonalShowReloadButton, prefs,
++                                    update_personal_buttons);
++  personal_show_split_tabs_button_.Init(prefs::kPersonalShowSplitTabsButton,
++                                        prefs, update_personal_buttons);
++  personal_show_side_panel_button_.Init(prefs::kPersonalShowSidePanelButton,
++                                        prefs, update_personal_buttons);
++  personal_show_pin_top_bar_button_.Init(prefs::kPersonalShowPinTopBarButton,
++                                         prefs, update_personal_buttons);
++  personal_show_downloads_button_.Init(prefs::kPersonalShowDownloadsButton,
++                                       prefs, update_personal_buttons);
++  personal_show_extensions_button_.Init(prefs::kPersonalShowExtensionsButton,
++                                        prefs, update_personal_buttons);
++  personal_show_app_menu_button_.Init(prefs::kPersonalShowAppMenuButton, prefs,
++                                      update_personal_buttons);
++  personal_top_bar_pinned_.Init(
++      prefs::kPersonalTopBarPinned, prefs,
++      base::BindRepeating(&ToolbarView::UpdatePersonalPinTopBarButtonIcon,
++                          base::Unretained(this)));
++
+   auto* vertical_tab_strip_state_controller =
+       tabs::VerticalTabStripStateController::From(browser_view_->browser());
+   if (vertical_tab_strip_state_controller) {
+@@ -703,6 +754,9 @@
+   }
+ 
+   InitLayout();
++
++  UpdatePersonalPinTopBarButtonIcon();
++  UpdatePersonalToolbarButtonVisibility();
+ 
+   for (auto* button : std::array<views::Button*, 5>{back_, forward_, reload_,
+                                                     home_, avatar_}) {
+@@ -2155,6 +2209,69 @@
+   }
+ }
+ 
++void ToolbarView::UpdatePersonalToolbarButtonVisibility() {
++  if (back_) {
++    back_->SetVisible(personal_show_back_button_.GetValue());
++  }
++  if (reload_) {
++    reload_->SetVisible(personal_show_reload_button_.GetValue());
++  }
++  if (split_tabs_) {
++    split_tabs_->SetVisible(personal_show_split_tabs_button_.GetValue());
++  }
++  if (extensions_container_) {
++    extensions_container_->UpdateContainerVisibility();
++  }
++  if (personal_downloads_button_) {
++    personal_downloads_button_->SetVisible(
++        personal_show_downloads_button_.GetValue());
++  }
++  if (personal_side_panel_button_) {
++    personal_side_panel_button_->SetVisible(
++        personal_show_side_panel_button_.GetValue());
++  }
++  if (personal_pin_top_bar_button_) {
++    personal_pin_top_bar_button_->SetVisible(
++        personal_show_pin_top_bar_button_.GetValue());
++  }
++  if (app_menu_button_) {
++    app_menu_button_->SetVisible(personal_show_app_menu_button_.GetValue());
++  }
++  InvalidateLayout();
++}
++
++void ToolbarView::UpdatePersonalPinTopBarButtonIcon() {
++  if (!personal_pin_top_bar_button_) {
++    return;
++  }
++  const bool pinned = personal_top_bar_pinned_.GetValue();
++  personal_pin_top_bar_button_->SetVectorIcon(pinned ? kKeepOffIcon
++                                                     : kKeepIcon);
++  const std::u16string tooltip =
++      pinned ? u"Открепить верхнюю панель" : u"Закрепить верхнюю панель";
++  personal_pin_top_bar_button_->SetTooltipText(tooltip);
++  personal_pin_top_bar_button_->GetViewAccessibility().SetName(tooltip);
++}
++
++void ToolbarView::OnPersonalSidePanelButtonPressed() {
++  if (SidePanelUI* side_panel_ui = SidePanelUI::From(browser_)) {
++    if (side_panel_ui->IsSidePanelShowing()) {
++      side_panel_ui->Close();
++    } else {
++      side_panel_ui->Show(SidePanelEntryId::kBookmarks,
++                          SidePanelOpenTrigger::kToolbarButton);
++    }
++  }
++}
++
++void ToolbarView::OnPersonalDownloadsButtonPressed() {
++  chrome::ExecuteCommand(browser_, IDC_SHOW_DOWNLOADS);
++}
++
++void ToolbarView::OnPersonalPinTopBarButtonPressed() {
++  browser_view_->TogglePersonalTopBarPinned();
++}
++
+ void ToolbarView::OnTouchUiChanged() {
+   if (display_mode_ == DisplayMode::kNormal) {
+     // Update the internal margins for touch layout.
+--- a/chrome/browser/ui/views/toolbar/toolbar_view.h
++++ b/chrome/browser/ui/views/toolbar/toolbar_view.h
+@@ -367,6 +367,12 @@
+ 
+   void OnShowHomeButtonChanged();
+ 
++  void UpdatePersonalToolbarButtonVisibility();
++  void UpdatePersonalPinTopBarButtonIcon();
++  void OnPersonalSidePanelButtonPressed();
++  void OnPersonalDownloadsButtonPressed();
++  void OnPersonalPinTopBarButtonPressed();
++
+   void OnTouchUiChanged();
+ 
+   void InitGlicContainer();
+@@ -479,6 +485,20 @@
+ 
+   BooleanPrefMember show_chrome_labs_button_;
+ 
++  BooleanPrefMember personal_show_back_button_;
++  BooleanPrefMember personal_show_reload_button_;
++  BooleanPrefMember personal_show_split_tabs_button_;
++  BooleanPrefMember personal_show_side_panel_button_;
++  BooleanPrefMember personal_show_pin_top_bar_button_;
++  BooleanPrefMember personal_show_downloads_button_;
++  BooleanPrefMember personal_show_extensions_button_;
++  BooleanPrefMember personal_show_app_menu_button_;
++  BooleanPrefMember personal_top_bar_pinned_;
++
++  raw_ptr<ToolbarButton> personal_side_panel_button_ = nullptr;
++  raw_ptr<ToolbarButton> personal_downloads_button_ = nullptr;
++  raw_ptr<ToolbarButton> personal_pin_top_bar_button_ = nullptr;
++
+   // The display mode used when laying out the toolbar.
+   const DisplayMode display_mode_;
+ 
+--- a/chrome/common/pref_names.h
++++ b/chrome/common/pref_names.h
+@@ -606,6 +606,38 @@
+ // A boolean pref set to true if the Forward button should be visible on the
+ // toolbar.
+ inline constexpr char kShowForwardButton[] = "browser.show_forward_button";
++
++// Personal browser UI customization preferences (Stage 2+).
++inline constexpr char kPersonalTopBarPinned[] =
++    "personal_browser.top_bar_pinned";
++inline constexpr char kPersonalShowBackButton[] =
++    "personal_browser.toolbar.show_back";
++inline constexpr char kPersonalShowReloadButton[] =
++    "personal_browser.toolbar.show_reload";
++inline constexpr char kPersonalShowSplitTabsButton[] =
++    "personal_browser.toolbar.show_split_tabs";
++inline constexpr char kPersonalShowSidePanelButton[] =
++    "personal_browser.toolbar.show_side_panel";
++inline constexpr char kPersonalShowPinTopBarButton[] =
++    "personal_browser.toolbar.show_pin_top_bar";
++inline constexpr char kPersonalShowDownloadsButton[] =
++    "personal_browser.toolbar.show_downloads";
++inline constexpr char kPersonalShowExtensionsButton[] =
++    "personal_browser.toolbar.show_extensions";
++inline constexpr char kPersonalShowAppMenuButton[] =
++    "personal_browser.toolbar.show_app_menu";
++inline constexpr char kPersonalTabNormalWidth[] =
++    "personal_browser.tabs.normal_width";
++inline constexpr char kPersonalTabMinWidth[] =
++    "personal_browser.tabs.min_width";
++inline constexpr char kPersonalSidePanelOverlay[] =
++    "personal_browser.side_panel.overlay";
++inline constexpr char kPersonalShortcutCarousel[] =
++    "personal_browser.shortcuts.carousel";
++inline constexpr char kPersonalShortcutSidePanel[] =
++    "personal_browser.shortcuts.side_panel";
++inline constexpr char kPersonalShortcutSplitView[] =
++    "personal_browser.shortcuts.split_view";
+ 
+ // An integer pref that records how many times a user hovers on a bookmark bar
+ // button.

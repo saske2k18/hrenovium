@@ -1,0 +1,123 @@
+--- a/chrome/app/settings_strings.grdp
++++ b/chrome/app/settings_strings.grdp
+@@ -1089,6 +1089,21 @@
+     <message name="IDS_SETTINGS_DOWNLOADS_SHOW_WHEN_FINISHED" desc="Label for the setting which enables the automatic showing of downloads when the downloads finish.">
+       Show downloads when they're done
+     </message>
++
++<if expr="is_win">
++    <message name="IDS_HRENOVIUM_SETTINGS_PROFILE_AND_DATA" desc="HrenOvium settings navigation section for the current browser profile.">
++      Profile and local data
++    </message>
++    <message name="IDS_HRENOVIUM_SETTINGS_ONLINE_SERVICES" desc="HrenOvium settings subpage for optional online browser services.">
++      Online services
++    </message>
++    <message name="IDS_HRENOVIUM_SETTINGS_BROWSER_STARTUP" desc="HrenOvium settings navigation section for what opens when the browser starts.">
++      Browser startup
++    </message>
++    <message name="IDS_HRENOVIUM_SETTINGS_LOCAL_PROFILE" desc="Name shown when the local HrenOvium profile still has the Chromium placeholder name.">
++      HrenOvium profile
++    </message>
++</if>
+ 
+     <!-- On Startup Page -->
+     <message name="IDS_SETTINGS_ON_STARTUP" desc="Name of the on startup page.">
+--- a/chrome/app/resources/generated_resources_ru.xtb
++++ b/chrome/app/resources/generated_resources_ru.xtb
+@@ -10884,4 +10884,8 @@
+ <translation id="998347228911661591">Синхронизируйте группы вкладок</translation>
+ <translation id="998747458861718449">П&amp;росмотреть код</translation>
+ <translation id="998852291477823323">Действие запрещено согласно настроенным правилам.</translation>
++<translation id="8933184596068878136">Профиль и данные</translation>
++<translation id="1509777160460637409">Сетевые сервисы</translation>
++<translation id="3645063797873692321">При запуске</translation>
++<translation id="3216053522641370545">Профиль HrenOvium</translation>
+ </translationbundle>
+\ No newline at end of file
+--- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
++++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+@@ -1549,7 +1549,11 @@
+ 
+ void AddOnStartupStrings(content::WebUIDataSource* html_source) {
+   static constexpr webui::LocalizedString kLocalizedStrings[] = {
++#if BUILDFLAG(IS_WIN) && !BUILDFLAG(GOOGLE_CHROME_BRANDING)
++      {"onStartup", IDS_HRENOVIUM_SETTINGS_BROWSER_STARTUP},
++#else
+       {"onStartup", IDS_SETTINGS_ON_STARTUP},
++#endif
+       {"onStartupOpenNewTab", IDS_SETTINGS_ON_STARTUP_OPEN_NEW_TAB},
+       {"onStartupContinue", IDS_SETTINGS_ON_STARTUP_CONTINUE},
+       {"onStartupOpenSpecific", IDS_SETTINGS_ON_STARTUP_OPEN_SPECIFIC},
+@@ -2265,8 +2269,12 @@
+       {"signOutOfChrome", IDS_SETTINGS_SIGN_OUT},
+       {"accountAwareSigninButtonLabel",
+        IDS_SETTINGS_ACCOUNT_AWARE_SIGNIN_BUTTON_LABEL},
++#if BUILDFLAG(IS_WIN) && !BUILDFLAG(GOOGLE_CHROME_BRANDING)
++      {"accountAwareRowTitle", IDS_HRENOVIUM_SETTINGS_LOCAL_PROFILE},
++#else
+       {"accountAwareRowTitle",
+        IDS_SETTINGS_PEOPLE_ACCOUNT_AWARE_SIGNIN_ACCOUNT_ROW_TITLE},
++#endif
+       {"pendingStateAvatarRowSubtitle", IDS_SETTINGS_PENDING_STATE_DESCRIPTION},
+       {"pendingSecondaryButton", IDS_PROFILES_ACCOUNT_REMOVAL_TITLE},
+   };
+@@ -2463,7 +2471,11 @@
+ void AddPeopleStrings(content::WebUIDataSource* html_source, Profile* profile) {
+   static constexpr webui::LocalizedString kLocalizedStrings[] = {
+       // Top level people strings:
++#if BUILDFLAG(IS_WIN) && !BUILDFLAG(GOOGLE_CHROME_BRANDING)
++      {"peoplePageTitle", IDS_HRENOVIUM_SETTINGS_PROFILE_AND_DATA},
++#else
+       {"peoplePageTitle", IDS_SETTINGS_PEOPLE},
++#endif
+       {"syncSettingsSavedToast", IDS_SETTINGS_SYNC_SETTINGS_SAVED_TOAST_LABEL},
+       {"manageGoogleAccount", IDS_SETTINGS_MANAGE_GOOGLE_ACCOUNT},
+       {"syncAndNonPersonalizedServices",
+@@ -2477,7 +2489,11 @@
+ #else
+       {"accountDataTypesBody", IDS_SETTINGS_ACCOUNT_BODY},
+ #endif
++#if BUILDFLAG(IS_WIN) && !BUILDFLAG(GOOGLE_CHROME_BRANDING)
++      {"googleServicesPageTitle", IDS_HRENOVIUM_SETTINGS_ONLINE_SERVICES},
++#else
+       {"googleServicesPageTitle", IDS_SETTINGS_GOOGLE_SERVICES_PAGE_TITLE},
++#endif
+       {"syncDisabledUserInformation", IDS_SETTINGS_ACCOUNT_SYNC_DISABLED},
+ #if BUILDFLAG(IS_CHROMEOS)
+       {"manageDeviceAccounts", IDS_ACCOUNT_CHROMEOS_DEVICE_ACCOUNTS},
+--- a/chrome/browser/ui/webui/settings/profile_info_handler.cc
++++ b/chrome/browser/ui/webui/settings/profile_info_handler.cc
+@@ -6,12 +6,19 @@
+ 
+ #include "base/functional/bind.h"
+ #include "base/strings/utf_string_conversions.h"
++#include "build/branding_buildflags.h"
+ #include "chrome/browser/browser_process.h"
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/profiles/profile_attributes_entry.h"
+ #include "chrome/browser/profiles/profile_manager.h"
+ #include "chrome/common/pref_names.h"
+ #include "ui/base/webui/web_ui_util.h"
++
++#if BUILDFLAG(IS_WIN) && !BUILDFLAG(GOOGLE_CHROME_BRANDING)
++#include "chrome/grit/branded_strings.h"
++#include "chrome/grit/generated_resources.h"
++#include "ui/base/l10n/l10n_util.h"
++#endif
+ 
+ #if BUILDFLAG(IS_CHROMEOS)
+ #include "chrome/browser/ash/profiles/profile_helper.h"
+@@ -151,6 +158,13 @@
+           .GetProfileAttributesWithPath(profile_->GetPath());
+   if (entry) {
+     name = base::UTF16ToUTF8(entry->GetLocalProfileName());
++#if BUILDFLAG(IS_WIN) && !BUILDFLAG(GOOGLE_CHROME_BRANDING)
++    if (entry->IsUsingDefaultName() &&
++        name == l10n_util::GetStringUTF8(
++                    IDS_PROFILE_MENU_PLACEHOLDER_PROFILE_NAME)) {
++      name = l10n_util::GetStringUTF8(IDS_HRENOVIUM_SETTINGS_LOCAL_PROFILE);
++    }
++#endif
+     // TODO(crbug.com/40515148): return chrome://theme/IDR_PROFILE_AVATAR_*
+     // and update theme_source.cc to get high res avatar icons. This does less
+     // work here, sends less over IPC, and is more stable with returned results.

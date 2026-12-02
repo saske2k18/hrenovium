@@ -1,0 +1,24 @@
+--- a/chrome/browser/metrics/critical_user_journeys/features.cc
++++ b/chrome/browser/metrics/critical_user_journeys/features.cc
+@@ -3,6 +3,8 @@
+ // found in the LICENSE file.
+ 
+ #include "chrome/browser/metrics/critical_user_journeys/features.h"
++
++#include "build/build_config.h"
+ 
+ #include "base/feature_list.h"
+ 
+@@ -16,7 +18,12 @@
+ BASE_FEATURE(kViewDownloadedFileFromAppMenuJourney,
+              base::FEATURE_ENABLED_BY_DEFAULT);
+ BASE_FEATURE(kPinExtensionJourney, base::FEATURE_ENABLED_BY_DEFAULT);
++#if BUILDFLAG(IS_WIN)
++// Settings must work when journey telemetry has no tracked browser element.
++BASE_FEATURE(kSettingsGlowupJourneys, base::FEATURE_DISABLED_BY_DEFAULT);
++#else
+ BASE_FEATURE(kSettingsGlowupJourneys, base::FEATURE_ENABLED_BY_DEFAULT);
++#endif
+ BASE_FEATURE(kSettingsAppearanceThemesJourney,
+              base::FEATURE_ENABLED_BY_DEFAULT);
+ BASE_FEATURE(kSettingsClearBrowsingDataJourney,

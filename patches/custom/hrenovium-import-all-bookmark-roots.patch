@@ -1,0 +1,202 @@
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.cc
+@@ -44,6 +44,7 @@
+ #include "chrome/common/pref_names.h"
+ #include "components/bookmarks/browser/bookmark_model.h"
+ #include "components/bookmarks/browser/bookmark_node.h"
++#include "components/bookmarks/common/bookmark_constants.h"
+ #include "components/bookmarks/common/bookmark_metrics.h"
+ #include "components/content_settings/core/browser/cookie_settings.h"
+ #include "components/content_settings/core/browser/host_content_settings_map.h"
+@@ -90,22 +91,6 @@
+   std::vector<BookmarkEntry> children;
+ };
+ 
+-int CountChromiumBookmarkNodes(const base::DictValue& node) {
+-  const std::string* type = node.FindString("type");
+-  if (type && *type == "url") {
+-    return node.FindString("url") ? 1 : 0;
+-  }
+-  int sum = 0;
+-  if (const base::ListValue* children = node.FindList("children")) {
+-    for (const base::Value& child : *children) {
+-      if (child.is_dict()) {
+-        sum += CountChromiumBookmarkNodes(child.GetDict());
+-      }
+-    }
+-  }
+-  return sum;
+-}
+-
+ void ParseChromiumBookmarkNode(const base::DictValue& node,
+                                std::vector<BookmarkEntry>* out) {
+   const std::string* type = node.FindString("type");
+@@ -135,6 +120,84 @@
+   if (!folder.children.empty() || !folder.title.empty()) {
+     out->push_back(std::move(folder));
+   }
++}
++
++int CountImportedBookmarks(const std::vector<BookmarkEntry>& entries) {
++  int count = 0;
++  for (const auto& entry : entries) {
++    count += entry.is_folder ? CountImportedBookmarks(entry.children)
++                             : GURL(entry.url).is_valid();
++  }
++  return count;
++}
++
++bool HasChromiumBookmarkFile(const base::FilePath& profile_dir) {
++  return base::PathExists(
++             profile_dir.Append(bookmarks::kLocalOrSyncableBookmarksFileName)) ||
++         base::PathExists(
++             profile_dir.Append(bookmarks::kAccountBookmarksFileName));
++}
++
++bool ReadChromiumBookmarkFile(const base::FilePath& file,
++                              bool flatten_bookmark_bar,
++                              std::vector<BookmarkEntry>* entries) {
++  std::string raw;
++  if (!base::ReadFileToStringWithMaxSize(file, &raw, 32 * 1024 * 1024)) {
++    return false;
++  }
++  std::optional<base::DictValue> parsed =
++      base::JSONReader::ReadDict(raw, base::JSON_PARSE_RFC);
++  const base::DictValue* roots = parsed ? parsed->FindDict("roots") : nullptr;
++  if (!roots) {
++    return false;
++  }
++  if (flatten_bookmark_bar) {
++    if (const auto* bar = roots->FindDict("bookmark_bar")) {
++      if (const auto* children = bar->FindList("children")) {
++        for (const auto& child : *children) {
++          if (child.is_dict()) {
++            ParseChromiumBookmarkNode(child.GetDict(), entries);
++          }
++        }
++      }
++    }
++  }
++  for (auto [key, root] : *roots) {
++    if (flatten_bookmark_bar && key == "bookmark_bar") {
++      continue;
++    }
++    if (root.is_dict() && root.GetDict().FindList("children")) {
++      ParseChromiumBookmarkNode(root.GetDict(), entries);
++    }
++  }
++  return true;
++}
++
++// Import the two supported plaintext stores through the same path used to
++// count them. Encrypted and sync-only data can be exported in the source
++// browser using its own bookmark manager.
++bool ReadChromiumBookmarks(const base::FilePath& profile_dir,
++                           std::vector<BookmarkEntry>* entries) {
++  const auto local =
++      profile_dir.Append(bookmarks::kLocalOrSyncableBookmarksFileName);
++  const auto account = profile_dir.Append(bookmarks::kAccountBookmarksFileName);
++  const bool has_local = base::PathExists(local);
++  const bool has_account = base::PathExists(account);
++  if (has_local && !ReadChromiumBookmarkFile(local, true, entries)) {
++    return false;
++  }
++  if (has_account) {
++    BookmarkEntry account_folder;
++    account_folder.is_folder = true;
++    account_folder.title = "Закладки аккаунта";
++    if (!ReadChromiumBookmarkFile(account, false, &account_folder.children)) {
++      return false;
++    }
++    if (!account_folder.children.empty()) {
++      entries->push_back(std::move(account_folder));
++    }
++  }
++  return has_local || has_account;
+ }
+ 
+ void InsertEntriesIntoModel(bookmarks::BookmarkModel* model,
+@@ -239,39 +302,22 @@
+       std::string name = sub.BaseName().AsUTF8Unsafe();
+       if (name == "Default" ||
+           base::StartsWith(name, "Profile ", base::CompareCase::INSENSITIVE_ASCII) ||
+-          base::PathExists(sub.Append(FILE_PATH_LITERAL("Bookmarks")))) {
++          HasChromiumBookmarkFile(sub)) {
+         profile_dirs.push_back(sub);
+       }
+     }
+     std::sort(profile_dirs.begin(), profile_dirs.end());
+     for (const auto& pdir : profile_dirs) {
+-      base::FilePath bookmarks_file =
+-          pdir.Append(FILE_PATH_LITERAL("Bookmarks"));
+-      bool has_bookmarks = base::PathExists(bookmarks_file);
+-      bool has_passwords =
++      const bool has_bookmarks = HasChromiumBookmarkFile(pdir);
++      const bool has_passwords =
+           base::PathExists(pdir.Append(FILE_PATH_LITERAL("Login Data")));
+       if (!has_bookmarks && !has_passwords) {
+         continue;
+       }
+-      int count = 0;
+-      if (has_bookmarks) {
+-        std::string json_raw;
+-        if (base::ReadFileToStringWithMaxSize(bookmarks_file, &json_raw,
+-                                             16 * 1024 * 1024)) {
+-          if (std::optional<base::DictValue> parsed =
+-                  base::JSONReader::ReadDict(json_raw, base::JSON_PARSE_RFC)) {
+-            if (const base::DictValue* roots = parsed->FindDict("roots")) {
+-              if (const base::DictValue* bar =
+-                      roots->FindDict("bookmark_bar")) {
+-                count += CountChromiumBookmarkNodes(*bar);
+-              }
+-              if (const base::DictValue* other = roots->FindDict("other")) {
+-                count += CountChromiumBookmarkNodes(*other);
+-              }
+-            }
+-          }
+-        }
+-      }
++      std::vector<BookmarkEntry> entries;
++      const int count = has_bookmarks && ReadChromiumBookmarks(pdir, &entries)
++                            ? CountImportedBookmarks(entries)
++                            : 0;
+       std::string profile_name = pdir.BaseName().AsUTF8Unsafe();
+       base::FilePath prefs_file = pdir.Append(FILE_PATH_LITERAL("Preferences"));
+       std::string prefs_raw;
+@@ -344,33 +390,11 @@
+   LoadedImportData out;
+   out.ok = true;
+   if (read_bookmarks) {
+-    base::FilePath bm_path = profile_dir.Append(FILE_PATH_LITERAL("Bookmarks"));
+-    std::string raw;
+-    if (!base::ReadFileToStringWithMaxSize(bm_path, &raw, 32 * 1024 * 1024)) {
++    if (!ReadChromiumBookmarks(profile_dir, &out.entries)) {
+       out.ok = false;
+-      out.error = "Не удалось прочитать файл закладок.";
++      out.error = "Не удалось прочитать закладки. Экспортируйте их в HTML "
++                  "в исходном браузере.";
+       return out;
+-    }
+-    std::optional<base::DictValue> dict =
+-        base::JSONReader::ReadDict(raw, base::JSON_PARSE_RFC);
+-    if (!dict) {
+-      out.ok = false;
+-      out.error = "Файл закладок повреждён.";
+-      return out;
+-    }
+-    if (const base::DictValue* roots = dict->FindDict("roots")) {
+-      if (const base::DictValue* bar = roots->FindDict("bookmark_bar")) {
+-        if (const base::ListValue* children = bar->FindList("children")) {
+-          for (const base::Value& c : *children) {
+-            if (c.is_dict()) {
+-              ParseChromiumBookmarkNode(c.GetDict(), &out.entries);
+-            }
+-          }
+-        }
+-      }
+-      if (const base::DictValue* other = roots->FindDict("other")) {
+-        ParseChromiumBookmarkNode(*other, &out.entries);
+-      }
+     }
+   }
+   if (read_settings) {

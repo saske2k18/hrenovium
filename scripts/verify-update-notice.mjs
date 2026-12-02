@@ -1,0 +1,95 @@
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {createHash, generateKeyPairSync, sign} from 'node:crypto';
+import {once} from 'node:events';
+import {mkdtemp, readFile, rm} from 'node:fs/promises';
+import {createServer} from 'node:http';
+import {tmpdir} from 'node:os';
+import {join, resolve} from 'node:path';
+import {setTimeout as delay} from 'node:timers/promises';
+import {connect, evaluate, waitFor} from './chromium-test-cdp.mjs';
+
+const exe = resolve(process.argv[2]);
+const {privateKey, publicKey} = generateKeyPairSync('ed25519');
+const publicHex = publicKey.export({format: 'der', type: 'spki'}).subarray(-32).toString('hex');
+const installer = Buffer.from('local dry run fixture');
+const digest = createHash('sha256').update(installer).digest('hex');
+let manifest, checks = 0, downloads = 0;
+const server = createServer((request, response) => {
+  if (request.url === '/manifest') {
+    checks++;
+    response.setHeader('content-type', 'application/json');
+    response.end(JSON.stringify(manifest));
+  } else if (request.url === '/fixture.exe') {
+    downloads++;
+    response.end(installer);
+  } else {
+    response.writeHead(404).end();
+  }
+});
+server.listen(0, '127.0.0.1');
+await once(server, 'listening');
+const origin = 'http://127.0.0.1:' + server.address().port;
+const tag = '158.0.8127.88-1.1';
+const revision = 999;
+const url = origin + '/fixture.exe';
+manifest = {
+  product: 'hrenovium', tag, build_revision: revision,
+  verified: true, launch_test_passed: true, installed: false,
+  artifacts: {installer_exe: {file: 'fixture.exe', sha256: digest, url}},
+  signature_ed25519: sign(null, Buffer.from([
+    'hrenovium', tag, revision, 'fixture.exe', digest, url,
+  ].join('\n')), privateKey).toString('hex'),
+};
+const profile = await mkdtemp(join(tmpdir(), 'hrenovium-update-notice-'));
+const proc = spawn(exe, [
+  '--headless=new', '--user-data-dir=' + profile, '--remote-debugging-port=0',
+  '--no-first-run', '--no-default-browser-check', '--personal-update-dry-run',
+  '--personal-update-feed=' + origin + '/manifest',
+  '--personal-update-test-pubkey=' + publicHex, 'chrome://newtab/',
+], {stdio: 'ignore', windowsHide: true});
+const exited = once(proc, 'exit');
+let browser, page;
+try {
+  const port = await waitFor(async () =>
+    (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0],
+  'browser debug port');
+  const endpoint = 'http://127.0.0.1:' + port.trim();
+  const version = await (await fetch(endpoint + '/json/version')).json();
+  browser = await connect(version.webSocketDebuggerUrl);
+  const tabs = await (await fetch(endpoint + '/json/list')).json();
+  page = await connect(tabs.find(tab => tab.type === 'page').webSocketDebuggerUrl);
+  await waitFor(() => evaluate(page, 'document.querySelector("#update-notice")?.hidden === false'),
+    'automatic notice from signed manifest');
+  const initialChecks = checks;
+  assert(initialChecks >= 1);
+  assert.equal(downloads, 0);
+  await evaluate(page, 'document.querySelector("#update-notice-later").click()');
+  assert(await evaluate(page, 'document.querySelector("#update-notice").hidden'));
+  await page.send('Page.reload');
+  await waitFor(() => evaluate(page, '!!document.querySelector("#update-notice-later") && document.readyState === "complete"'),
+    'reloaded new tab');
+  assert(await evaluate(page, 'document.querySelector("#update-notice").hidden'));
+  assert.equal(checks, initialChecks);
+  await evaluate(page, 'localStorage.removeItem("personal-new-tab.update-snooze")');
+  await page.send('Page.reload');
+  await waitFor(() => evaluate(page, 'document.querySelector("#update-notice")?.hidden === false'),
+    'notice when snooze expires');
+  await evaluate(page, 'document.querySelector("#update-notice-install").click(); true');
+  await waitFor(() => downloads === 1, 'download after explicit confirmation');
+  assert.equal(checks, initialChecks + 1);
+  console.log('PASS automatic signed-update notice, persistent snooze and download after confirmation');
+} finally {
+  if (browser) await browser.send('Browser.close').catch(() => {});
+  if (proc.exitCode === null) {
+    await Promise.race([exited, delay(4000, false, {ref: false})]);
+    if (proc.exitCode === null) {
+      proc.kill();
+      await exited;
+    }
+  }
+  page?.close();
+  browser?.close();
+  await new Promise(done => server.close(done));
+  await rm(profile, {recursive: true, force: true, maxRetries: 6});
+}

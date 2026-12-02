@@ -1,0 +1,45 @@
+--- a/chrome/browser/ui/views/frame/browser_view.cc
++++ b/chrome/browser/ui/views/frame/browser_view.cc
+@@ -3,6 +3,9 @@
+ // found in the LICENSE file.
+ 
+ #include "chrome/browser/ui/views/frame/browser_view.h"
++
++#include "chrome/browser/ui/views/tabs/dragging/tab_drag_context.h"
++#include "ui/color/color_provider_key.h"
+ #if BUILDFLAG(IS_WIN)
+ #include "chrome/browser/ui/views/frame/personal_command_palette.h"
+ #include "chrome/browser/ui/views/frame/personal_tab_carousel.h"
+@@ -6474,11 +6477,9 @@
+       provider->GetAppMenuControl()->IsMenuShowing()) {
+     return true;
+   }
+-  if (horizontal_tab_strip_region_view_ &&
+-      horizontal_tab_strip_region_view_->GetDragContext()) {
+-    if (views::View* drag_ctx =
+-            horizontal_tab_strip_region_view_->GetDragContext();
+-        drag_ctx->GetVisible() && !drag_ctx->children().empty()) {
++  if (horizontal_tab_strip_region_view_) {
++    if (auto* drag_context = horizontal_tab_strip_region_view_->GetDragContext();
++        drag_context && drag_context->GetDragController()) {
+       return true;
+     }
+   }
+--- a/chrome/browser/ui/views/frame/BUILD.gn
++++ b/chrome/browser/ui/views/frame/BUILD.gn
+@@ -773,6 +773,7 @@
+     ":custom_floating_corner",
+     ":horizontal_tab_strip_region_view",
+     ":main_background_region_view",
++    "//chrome/browser/ui/views/tabs/dragging",
+     ":multi_contents_view",
+     ":multi_contents_view_delegate",
+     ":multi_contents_view_drop_target_controller",
+@@ -1211,6 +1212,7 @@
+   sources = [ "custom_corners_background.cc" ]
+   public_deps = [ ":custom_corners_background" ]
+   deps = [
++    "//chrome/browser/ui:view_ids",
+     ":browser_frame_view",
+     ":browser_widget",
+     ":custom_corners",

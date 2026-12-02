@@ -1,0 +1,701 @@
+--- a/chrome/browser/themes/theme_service.cc
++++ b/chrome/browser/themes/theme_service.cc
+@@ -241,19 +241,29 @@
+       const SkColor frame_active = *top_bar;
+       const bool dark = color_utils::IsDark(frame_active);
+       const SkColor frame_inactive = color_utils::AlphaBlend(
+-          dark ? SK_ColorBLACK : SK_ColorWHITE, frame_active, 0.14f);
+-      const SkColor toolbar = color_utils::AlphaBlend(
+-          dark ? SK_ColorWHITE : SK_ColorBLACK, frame_active, 0.08f);
++          dark ? SK_ColorBLACK : SK_ColorWHITE, frame_active, 0.06f);
++      const SkColor toolbar = frame_active;
+       const SkColor fg =
+-          dark ? SK_ColorWHITE : SkColorSetRGB(0x1f, 0x1e, 0x28);
++          dark ? SkColorSetRGB(0xf5, 0xf5, 0xf7)
++               : SkColorSetRGB(0x1d, 0x1d, 0x1f);
+       const SkColor omnibox_bg = color_utils::AlphaBlend(
+-          dark ? SK_ColorBLACK : SK_ColorWHITE, toolbar, 0.24f);
++          SK_ColorWHITE, toolbar, dark ? 0.14f : 0.62f);
+       const SkColor omnibox_fg = color_utils::IsDark(omnibox_bg)
+-                                     ? SK_ColorWHITE
+-                                     : SkColorSetRGB(0x1c, 0x1b, 0x24);
++                                     ? SkColorSetRGB(0xf5, 0xf5, 0xf7)
++                                     : SkColorSetRGB(0x1d, 0x1d, 0x1f);
+       mixer[ui::kColorFrameActive] = {frame_active};
+       mixer[ui::kColorFrameInactive] = {frame_inactive};
+       mixer[kColorToolbar] = {toolbar};
++      mixer[kColorCaptionButtonBackground] = {SK_ColorTRANSPARENT};
++#if BUILDFLAG(IS_WIN)
++      mixer[kColorCaptionButtonForegroundActive] = {fg};
++      mixer[kColorCaptionButtonForegroundInactive] = {ui::SetAlpha(fg, 0x99)};
++      mixer[kColorCaptionButtonOnToolbar] = {fg};
++#endif
++      mixer[kColorTabBackgroundInactiveFrameActive] = {SK_ColorTRANSPARENT};
++      mixer[kColorTabBackgroundInactiveFrameInactive] = {SK_ColorTRANSPARENT};
++      mixer[kColorTabForegroundInactiveFrameActive] = {ui::SetAlpha(fg, 0xCC)};
++      mixer[kColorTabForegroundInactiveFrameInactive] = {ui::SetAlpha(fg, 0x99)};
+       mixer[kColorToolbarButtonIcon] = {fg};
+       mixer[kColorToolbarButtonIconDefault] = {fg};
+       mixer[kColorToolbarButtonIconHovered] = {fg};
+@@ -262,7 +272,7 @@
+       mixer[kColorToolbarTextDefault] = {fg};
+       mixer[kColorToolbarButtonText] = {fg};
+       mixer[kColorToolbarContentAreaSeparator] =
+-          ui::AlphaBlend(fg, toolbar, 0x28);
++          ui::AlphaBlend(fg, toolbar, 0x20);
+       mixer[kColorToolbarBackgroundSubtleEmphasis] = {omnibox_bg};
+       mixer[ui::kColorToolbarSearchFieldBackground] = {omnibox_bg};
+       mixer[kColorOmniboxResultsBackground] = {omnibox_bg};
+@@ -275,26 +285,35 @@
+       mixer[kColorNewTabButtonCRBackgroundFrameInactive] =
+           {ui::SetAlpha(fg, 0x14)};
+     } else if (!base_supplier_ && !key.user_color) {
+-      mixer[ui::kColorFrameActive] = {
+-          dark_mode ? SkColorSetRGB(0x3b, 0x2d, 0x4b)
+-                    : SkColorSetRGB(0xef, 0xcd, 0xd5)};
+-      mixer[kColorToolbar] = {
+-          dark_mode ? SkColorSetRGB(0x42, 0x36, 0x51)
+-                    : SkColorSetRGB(0xf3, 0xe5, 0xf2)};
++      const SkColor surface = dark_mode ? SkColorSetRGB(0x2c, 0x2c, 0x2e)
++                                        : SkColorSetRGB(0xf5, 0xf5, 0xf7);
++      const SkColor fg = dark_mode ? SkColorSetRGB(0xf5, 0xf5, 0xf7)
++                                   : SkColorSetRGB(0x1d, 0x1d, 0x1f);
++      mixer[ui::kColorFrameActive] = {surface};
++      mixer[ui::kColorFrameInactive] = {surface};
++      mixer[kColorToolbar] = {surface};
++      mixer[kColorCaptionButtonBackground] = {SK_ColorTRANSPARENT};
++#if BUILDFLAG(IS_WIN)
++      mixer[kColorCaptionButtonForegroundActive] = {fg};
++      mixer[kColorCaptionButtonForegroundInactive] = {ui::SetAlpha(fg, 0x99)};
++      mixer[kColorCaptionButtonOnToolbar] = {fg};
++#endif
++      mixer[kColorTabBackgroundInactiveFrameActive] = {SK_ColorTRANSPARENT};
++      mixer[kColorTabBackgroundInactiveFrameInactive] = {SK_ColorTRANSPARENT};
+       mixer[kColorToolbarContentAreaSeparator] =
+           ui::AlphaBlend(ui::kColorSysOnSurface, kColorToolbar, 0x22);
+     }
+ #if BUILDFLAG(IS_WIN)
+     if (!base_supplier_ && !key.user_color && !key.app_controller) {
+       const SkColor fallback_accent =
+-          dark_mode ? SkColorSetRGB(0xb8, 0x9b, 0xeb)
+-                    : SkColorSetRGB(0x82, 0x57, 0xa2);
++          dark_mode ? SkColorSetRGB(0x0a, 0x84, 0xff)
++                    : SkColorSetRGB(0x00, 0x71, 0xe3);
+       const SkColor tone = top_bar.value_or(fallback_accent);
+       const SkColor accent = wallpaper_accent_.value_or(tone);
+       const SkColor surface = color_utils::AlphaBlend(
+-          tone, dark_mode ? SkColorSetRGB(0x21, 0x20, 0x28)
+-                          : SkColorSetRGB(0xf9, 0xf7, 0xfb),
+-          dark_mode ? 0.36f : 0.28f);
++          tone, dark_mode ? SkColorSetRGB(0x2c, 0x2c, 0x2e)
++                          : SkColorSetRGB(0xf5, 0xf5, 0xf7),
++          dark_mode ? 0.16f : 0.10f);
+       AddHrenOviumPopupColors(mixer, surface, accent, dark_mode);
+     }
+ #endif
+@@ -697,6 +716,15 @@
+   return !theme || (!theme_supplier_ && theme == personal_color_supplier_.get());
+ }
+ 
++void ThemeService::SetAdaptiveTopBarColor(std::optional<SkColor> color) {
++  if (adaptive_top_bar_color_ == color) {
++    return;
++  }
++  adaptive_top_bar_color_ = color;
++  UpdatePersonalColorSupplier();
++  NotifyThemeChanged();
++}
++
+ void ThemeService::UpdatePersonalColorSupplier() {
+   PrefService* prefs = profile_ ? profile_->GetPrefs() : nullptr;
+   if (!prefs) {
+@@ -705,6 +733,9 @@
+   }
+   auto top_bar = ParsePersonalHexColor(
+       prefs->GetString(prefs::kPersonalTopBarColor));
++  if (!top_bar && adaptive_top_bar_color_) {
++    top_bar = adaptive_top_bar_color_;
++  }
+   auto tab_active = ParsePersonalHexColor(
+       prefs->GetString(prefs::kPersonalTabActiveColor));
+   auto tab_inactive = ParsePersonalHexColor(
+--- a/chrome/browser/themes/theme_service.h
++++ b/chrome/browser/themes/theme_service.h
+@@ -244,6 +244,7 @@
+   // A local color-only supplier can use the native toolbar's glass surface.
+   bool AllowsPersonalGlass(
+       const ui::ColorProviderKey::ThemeInitializerSupplier* theme) const;
++  void SetAdaptiveTopBarColor(std::optional<SkColor> color);
+ 
+ #if BUILDFLAG(ENABLE_EXTENSIONS)
+   // This class keeps track of the number of existing |ThemeReinstaller|
+@@ -437,6 +438,7 @@
+   const raw_ref<const ThemeHelper> theme_helper_;
+   scoped_refptr<CustomThemeSupplier> theme_supplier_;
+   scoped_refptr<CustomThemeSupplier> personal_color_supplier_;
++  std::optional<SkColor> adaptive_top_bar_color_;
+ 
+   // The id of the theme extension which has just been installed but has not
+   // been loaded yet. The theme extension with |installed_pending_load_id_| may
+--- a/chrome/browser/ui/color/hrenovium_popup_colors.cc
++++ b/chrome/browser/ui/color/hrenovium_popup_colors.cc
+@@ -13,18 +13,18 @@
+                            SkColor surface,
+                            SkColor accent,
+                            bool dark) {
+-  const SkColor ink = dark ? SkColorSetRGB(0xf5, 0xf0, 0xff)
+-                           : SkColorSetRGB(0x24, 0x1d, 0x2d);
+-  const SkColor emphasis = color_utils::AlphaBlend(accent, ink, 0.6f);
++  const SkColor ink = dark ? SkColorSetRGB(0xf5, 0xf5, 0xf7)
++                           : SkColorSetRGB(0x1d, 0x1d, 0x1f);
++  const SkColor emphasis = color_utils::AlphaBlend(accent, ink, 0.55f);
+   const SkColor selection =
+-      color_utils::AlphaBlend(emphasis, surface, dark ? 0.34f : 0.23f);
++      color_utils::AlphaBlend(emphasis, surface, dark ? 0.28f : 0.14f);
+   const SkColor footer =
+-      color_utils::AlphaBlend(emphasis, surface, dark ? 0.16f : 0.09f);
++      color_utils::AlphaBlend(ink, surface, dark ? 0.08f : 0.04f);
+   const SkColor border =
+-      color_utils::AlphaBlend(emphasis, surface, dark ? 0.48f : 0.32f);
++      color_utils::AlphaBlend(ink, surface, dark ? 0.18f : 0.12f);
+   const SkColor separator =
+-      color_utils::AlphaBlend(ink, surface, dark ? 0.22f : 0.16f);
+-  const SkColor secondary = color_utils::AlphaBlend(ink, surface, 0.8f);
++      color_utils::AlphaBlend(ink, surface, dark ? 0.16f : 0.10f);
++  const SkColor secondary = color_utils::AlphaBlend(ink, surface, 0.68f);
+ 
+   mixer[ui::kColorMenuBackground] = {surface};
+   mixer[ui::kColorMenuBorder] = {border};
+--- a/chrome/browser/ui/color/win/native_chrome_color_mixer_win.cc
++++ b/chrome/browser/ui/color/win/native_chrome_color_mixer_win.cc
+@@ -284,17 +284,17 @@
+       !key.custom_theme && !key.user_color) {
+     const bool dark_mode =
+         key.color_mode == ui::ColorProviderKey::ColorMode::kDark;
+-    const SkColor dusk_surface = dark_mode ? SkColorSetRGB(0x28, 0x24, 0x36)
+-                                           : SkColorSetRGB(0xf7, 0xf3, 0xfa);
+-    const SkColor dusk_accent = dark_mode ? SkColorSetRGB(0xb8, 0x9b, 0xeb)
+-                                          : SkColorSetRGB(0x7c, 0x5c, 0xa8);
++    const SkColor dusk_surface = dark_mode ? SkColorSetRGB(0x2c, 0x2c, 0x2e)
++                                           : SkColorSetRGB(0xf5, 0xf5, 0xf7);
++    const SkColor dusk_accent = dark_mode ? SkColorSetRGB(0x0a, 0x84, 0xff)
++                                          : SkColorSetRGB(0x00, 0x71, 0xe3);
+     const SkColor win_accent =
+         ui::AccentColorObserver::Get()->accent_color().value_or(dusk_accent);
+     const SkColor tinted_accent = color_utils::AlphaBlend(
+-        win_accent, dusk_accent, static_cast<SkAlpha>(0x70));
++        win_accent, dusk_accent, static_cast<SkAlpha>(0x60));
+     const SkColor surface = color_utils::AlphaBlend(
+         tinted_accent, dusk_surface,
+-        static_cast<SkAlpha>(dark_mode ? 0x16 : 0x12));
++        static_cast<SkAlpha>(dark_mode ? 0x0c : 0x08));
+     AddHrenOviumPopupColors(mixer, surface, tinted_accent, dark_mode);
+   }
+ }
+--- a/chrome/browser/ui/views/frame/browser_frame_view_win.cc
++++ b/chrome/browser/ui/views/frame/browser_frame_view_win.cc
+@@ -688,8 +688,15 @@
+       gfx::RectF(0, y, width() * scale, titlebar_height * scale - y));
+   // Paint the titlebar first so we have a background if an area isn't covered
+   // by the theme image.
+-  flags.setColor(titlebar_color);
+-  canvas->DrawRect(titlebar_rect, flags);
++  const gfx::Rect dip_titlebar_rect(
++      0, static_cast<int>(y / scale), width(),
++      std::max(0, titlebar_height - static_cast<int>(y / scale)));
++  if (!GetBrowserView()->PaintPersonalTopBarBackground(canvas, this,
++                                                       dip_titlebar_rect,
++                                                       scale)) {
++    flags.setColor(titlebar_color);
++    canvas->DrawRect(titlebar_rect, flags);
++  }
+   const gfx::ImageSkia frame_image = GetFrameImage();
+   if (!frame_image.isNull()) {
+     canvas->TileImageInt(frame_image, 0,
+--- a/chrome/browser/ui/views/frame/browser_view.cc
++++ b/chrome/browser/ui/views/frame/browser_view.cc
+@@ -28,6 +28,7 @@
+ #include "base/command_line.h"
+ #include "base/containers/flat_set.h"
+ #include "base/feature_list.h"
++#include "base/files/file_util.h"
+ #include "base/functional/bind.h"
+ #include "base/functional/callback_helpers.h"
+ #include "base/i18n/rtl.h"
+@@ -44,6 +45,7 @@
+ #include "base/strings/stringprintf.h"
+ #include "base/task/sequenced_task_runner.h"
+ #include "base/task/single_thread_task_runner.h"
++#include "base/task/thread_pool.h"
+ #include "base/trace_event/trace_event.h"
+ #include "build/build_config.h"
+ #include "chrome/app/chrome_command_ids.h"
+@@ -316,9 +318,16 @@
+ #include "content/public/browser/render_widget_host.h"
+ #include "content/public/browser/render_widget_host_view.h"
+ #include "content/public/browser/web_contents.h"
++#include "content/public/browser/web_contents_observer.h"
+ #include "content/public/common/content_features.h"
+ #include "content/public/common/content_switches.h"
+ #include "content/public/common/drop_data.h"
++#include "content/public/common/url_constants.h"
++#include "chrome/common/webui_url_constants.h"
++#include "components/viz/common/frame_sinks/copy_output_result.h"
++#include "third_party/skia/include/codec/SkCodec.h"
++#include "third_party/skia/include/core/SkData.h"
++#include "ui/gfx/skia_paint_util.h"
+ #include "extensions/common/command.h"
+ #include "media/capture/capture_switches.h"
+ #include "third_party/blink/public/common/features.h"
+@@ -1003,6 +1012,40 @@
+   gfx::Point last_middle_pos_;
+ };
+ 
++class BrowserView::TopBarThemeObserver : public content::WebContentsObserver {
++ public:
++  explicit TopBarThemeObserver(BrowserView* browser_view)
++      : browser_view_(browser_view) {}
++  ~TopBarThemeObserver() override = default;
++
++  void SetObservedContents(content::WebContents* contents) {
++    if (web_contents() == contents) {
++      return;
++    }
++    Observe(contents);
++  }
++
++  void DidChangeThemeColor() override {
++    browser_view_->UpdateAdaptiveTopBarForActiveTab();
++  }
++
++  void DidFirstVisuallyNonEmptyPaint() override {
++    browser_view_->UpdateAdaptiveTopBarForActiveTab();
++  }
++
++  void DidFinishNavigation(
++      content::NavigationHandle* navigation_handle) override {
++    if (navigation_handle->IsInPrimaryMainFrame() &&
++        navigation_handle->HasCommitted() &&
++        !navigation_handle->IsSameDocument()) {
++      browser_view_->UpdateAdaptiveTopBarForActiveTab();
++    }
++  }
++
++ private:
++  const raw_ptr<BrowserView> browser_view_;
++};
++
+ ///////////////////////////////////////////////////////////////////////////////
+ // BrowserView, public:
+ 
+@@ -1244,6 +1287,7 @@
+ 
+   personal_top_bar_animator_ = std::make_unique<PersonalTopBarAnimator>(
+       this, personal_top_bar_revealed_);
++  top_bar_theme_observer_ = std::make_unique<TopBarThemeObserver>(this);
+ }
+ 
+ BrowserView::~BrowserView() {
+@@ -3747,6 +3791,7 @@
+     if (active_contents) {
+       UpdateAccessibleURLForRootView(active_contents->GetURL());
+     }
++    UpdateAdaptiveTopBarForActiveTab();
+   }
+ 
+   if (change.type() != TabStripModelChange::kInserted) {
+@@ -6669,9 +6714,13 @@
+       horizontal_tab_strip_region_view_->SetPaintToLayer();
+       horizontal_tab_strip_region_view_->layer()->SetFillsBoundsOpaquely(false);
+     }
+-    if (GetFrameView() && !horizontal_tab_strip_region_view_->background()) {
+-      horizontal_tab_strip_region_view_->SetBackground(
+-          views::CreateSolidBackground(ui::kColorFrameActive));
++    if (GetFrameView()) {
++      if (IsShowingPersonalNewTabPage()) {
++        horizontal_tab_strip_region_view_->SetBackground(nullptr);
++      } else if (!horizontal_tab_strip_region_view_->background()) {
++        horizontal_tab_strip_region_view_->SetBackground(
++            views::CreateSolidBackground(ui::kColorFrameActive));
++      }
+     }
+     if (horizontal_tab_strip_region_insertion_index_.has_value()) {
+       ReorderChildView(top_container_,
+@@ -6714,6 +6763,258 @@
+       ReorderChildView(side_panel_, min_idx);
+     }
+   }
++}
++
++bool BrowserView::IsShowingPersonalNewTabPage() {
++  WebContents* contents = GetActiveWebContents();
++  if (!contents) {
++    return true;
++  }
++  const GURL& url = contents->GetLastCommittedURL().is_valid()
++                        ? contents->GetLastCommittedURL()
++                        : contents->GetVisibleURL();
++  return url.SchemeIs(content::kChromeUIScheme) &&
++         (url.host() == chrome::kChromeUINewTabHost ||
++          url.host() == "split-view-new-tab-page");
++}
++
++bool BrowserView::PaintPersonalTopBarBackground(
++    gfx::Canvas* canvas,
++    const views::View* target_view,
++    const gfx::Rect& target_bounds,
++    float scale) {
++  if (!IsShowingPersonalNewTabPage()) {
++    return false;
++  }
++  const auto* native_theme = GetNativeTheme();
++  if (!native_theme ||
++      native_theme->forced_colors() !=
++          ui::ColorProviderKey::ForcedColors::kNone) {
++    return false;
++  }
++  MaybeReloadPersonalWallpaper();
++
++  const bool dark = native_theme->preferred_color_scheme() ==
++                    ui::NativeTheme::PreferredColorScheme::kDark;
++  PrefService* prefs = GetProfile() ? GetProfile()->GetPrefs() : nullptr;
++  const bool wallpaper_enabled =
++      prefs && prefs->GetBoolean(prefs::kPersonalWallpaperEnabled);
++  const int dim_percent =
++      prefs ? std::clamp(prefs->GetInteger(prefs::kPersonalWallpaperDim), 0, 80)
++            : 18;
++
++  canvas->Save();
++  canvas->ClipRect(target_bounds);
++
++  if (wallpaper_enabled && !cached_ntp_wallpaper_.isNull() &&
++      width() > 0 && height() > 0) {
++    gfx::Point origin_in_browser;
++    views::View::ConvertPointToTarget(target_view, this, &origin_in_browser);
++    const int iw = std::max(1, cached_ntp_wallpaper_.width());
++    const int ih = std::max(1, cached_ntp_wallpaper_.height());
++    const double cover = std::max(static_cast<double>(width()) / iw,
++                                  static_cast<double>(height()) / ih);
++    const int draw_w = std::max(1, static_cast<int>(std::round(iw * cover)));
++    const int draw_h = std::max(1, static_cast<int>(std::round(ih * cover)));
++    const int draw_x = (width() - draw_w) / 2 - origin_in_browser.x();
++    const int draw_y = (height() - draw_h) / 2 - origin_in_browser.y();
++    canvas->DrawImageInt(cached_ntp_wallpaper_, 0, 0, iw, ih, draw_x, draw_y,
++                         draw_w, draw_h, true);
++  } else {
++    const std::string_view theme =
++        ThemeServiceFactory::GetForProfile(GetProfile())->GetPersonalTheme();
++    SkColor c1 = dark ? SkColorSetRGB(0x1f, 0x24, 0x36)
++                      : SkColorSetRGB(0xd9, 0xe2, 0xef);
++    SkColor c2 = dark ? SkColorSetRGB(0x2f, 0x28, 0x42)
++                      : SkColorSetRGB(0xc4, 0xcf, 0xe3);
++    if (theme == "tide") {
++      c1 = dark ? SkColorSetRGB(0x12, 0x29, 0x33) : SkColorSetRGB(0xc7, 0xe3, 0xec);
++      c2 = dark ? SkColorSetRGB(0x19, 0x38, 0x40) : SkColorSetRGB(0xa9, 0xd1, 0xdd);
++    } else if (theme == "apricot") {
++      c1 = dark ? SkColorSetRGB(0x2f, 0x22, 0x1d) : SkColorSetRGB(0xf2, 0xdc, 0xcf);
++      c2 = dark ? SkColorSetRGB(0x3c, 0x28, 0x24) : SkColorSetRGB(0xe7, 0xc4, 0xb6);
++    } else if (theme == "graphite") {
++      c1 = dark ? SkColorSetRGB(0x1c, 0x1c, 0x1e) : SkColorSetRGB(0xe5, 0xe5, 0xea);
++      c2 = dark ? SkColorSetRGB(0x2c, 0x2c, 0x2e) : SkColorSetRGB(0xd1, 0xd1, 0xd6);
++    }
++    cc::PaintFlags grad;
++    grad.setShader(gfx::CreateGradientShader(
++        gfx::Point(target_bounds.x(), target_bounds.y()),
++        gfx::Point(target_bounds.right(), target_bounds.bottom()), c1, c2));
++    canvas->DrawRect(target_bounds, grad);
++  }
++
++  if (dim_percent > 0) {
++    canvas->FillRect(
++        target_bounds,
++        SkColorSetA(SK_ColorBLACK, static_cast<SkAlpha>(dim_percent * 255 / 100)));
++  }
++  canvas->FillRect(
++      target_bounds,
++      SkColorSetARGB(dark ? 68 : 48, dark ? 24 : 255, dark ? 24 : 255,
++                     dark ? 28 : 255));
++  canvas->Restore();
++  return true;
++}
++
++void BrowserView::MaybeReloadPersonalWallpaper() {
++  PrefService* prefs = GetProfile() ? GetProfile()->GetPrefs() : nullptr;
++  if (!prefs || !prefs->GetBoolean(prefs::kPersonalWallpaperEnabled)) {
++    cached_ntp_wallpaper_ = gfx::ImageSkia();
++    cached_ntp_wallpaper_version_ = -1;
++    return;
++  }
++  const int version = prefs->GetInteger(prefs::kPersonalWallpaperVersion);
++  if (cached_ntp_wallpaper_version_ == version || ntp_wallpaper_loading_) {
++    return;
++  }
++  ntp_wallpaper_loading_ = true;
++  const base::FilePath path =
++      GetProfile()->GetPath().Append(FILE_PATH_LITERAL("PersonalWallpaper.dat"));
++  base::ThreadPool::PostTaskAndReplyWithResult(
++      FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
++      base::BindOnce(
++          [](base::FilePath file_path) -> SkBitmap {
++            std::string bytes;
++            if (!base::ReadFileToString(file_path, &bytes) || bytes.empty()) {
++              return SkBitmap();
++            }
++            std::unique_ptr<SkCodec> codec = SkCodec::MakeFromData(
++                SkData::MakeWithCopy(bytes.data(), bytes.size()));
++            if (!codec) {
++              return SkBitmap();
++            }
++            SkImageInfo info = codec->getInfo()
++                                   .makeColorType(kN32_SkColorType)
++                                   .makeAlphaType(kPremul_SkAlphaType);
++            SkBitmap bitmap;
++            if (!bitmap.tryAllocPixels(info)) {
++              return SkBitmap();
++            }
++            if (codec->getPixels(info, bitmap.getPixels(), bitmap.rowBytes()) !=
++                SkCodec::kSuccess) {
++              return SkBitmap();
++            }
++            return bitmap;
++          },
++          path),
++      base::BindOnce(&BrowserView::OnPersonalWallpaperLoaded,
++                     weak_ptr_factory_.GetWeakPtr(), version));
++}
++
++void BrowserView::OnPersonalWallpaperLoaded(int version,
++                                            const SkBitmap& bitmap) {
++  ntp_wallpaper_loading_ = false;
++  cached_ntp_wallpaper_version_ = version;
++  cached_ntp_wallpaper_ =
++      bitmap.empty() ? gfx::ImageSkia()
++                     : gfx::ImageSkia::CreateFrom1xBitmap(bitmap);
++  if (top_container_) {
++    top_container_->SchedulePaint();
++  }
++  if (GetFrameView()) {
++    GetFrameView()->SchedulePaint();
++  }
++}
++
++void BrowserView::ApplyAdaptiveTopBarColor(std::optional<SkColor> color) {
++  if (auto* theme_service = ThemeServiceFactory::GetForProfile(GetProfile())) {
++    theme_service->SetAdaptiveTopBarColor(color);
++  }
++  if (top_container_) {
++    top_container_->SchedulePaint();
++  }
++  if (GetFrameView()) {
++    GetFrameView()->SchedulePaint();
++  }
++}
++
++void BrowserView::UpdateAdaptiveTopBarForActiveTab() {
++  WebContents* contents = GetActiveWebContents();
++  if (top_bar_theme_observer_) {
++    top_bar_theme_observer_->SetObservedContents(contents);
++  }
++  if (!contents || IsShowingPersonalNewTabPage()) {
++    ApplyAdaptiveTopBarColor(std::nullopt);
++    UpdatePersonalTopBarLayerOrder();
++    return;
++  }
++  UpdatePersonalTopBarLayerOrder();
++  if (std::optional<SkColor> theme_color = contents->GetThemeColor()) {
++    ApplyAdaptiveTopBarColor(SkColorSetA(*theme_color, SK_AlphaOPAQUE));
++    return;
++  }
++  const GURL& url = contents->GetLastCommittedURL();
++  const std::string key =
++      url.has_host() ? std::string(url.host()) : url.spec();
++  if (auto it = adaptive_top_bar_cache_.find(key);
++      it != adaptive_top_bar_cache_.end()) {
++    ApplyAdaptiveTopBarColor(it->second);
++  }
++  MaybeSampleActiveTabTopColor(contents);
++}
++
++void BrowserView::MaybeSampleActiveTabTopColor(content::WebContents* contents) {
++  if (!contents || IsShowingPersonalNewTabPage()) {
++    return;
++  }
++  content::RenderWidgetHostView* rwhv = contents->GetRenderWidgetHostView();
++  if (!rwhv || !rwhv->IsSurfaceAvailableForCopy()) {
++    return;
++  }
++  const gfx::Rect bounds = rwhv->GetViewBounds();
++  if (bounds.width() <= 0 || bounds.height() <= 0) {
++    return;
++  }
++  const GURL url = contents->GetLastCommittedURL();
++  const std::string key =
++      url.has_host() ? std::string(url.host()) : url.spec();
++  const gfx::Rect src_rect(0, 0, bounds.width(), std::min(24, bounds.height()));
++  rwhv->CopyFromSurface(
++      src_rect, gfx::Size(16, 2), base::Milliseconds(250),
++      base::BindOnce(
++          [](base::WeakPtr<BrowserView> self, std::string cache_key,
++             const content::CopyFromSurfaceResult& result) {
++            if (!self || !result.has_value()) {
++              return;
++            }
++            const SkBitmap& bmp = result->bitmap;
++            if (bmp.empty() || bmp.width() == 0 || bmp.height() == 0) {
++              return;
++            }
++            uint64_t r = 0, g = 0, b = 0, count = 0;
++            for (int y = 0; y < bmp.height(); ++y) {
++              for (int x = 0; x < bmp.width(); ++x) {
++                SkColor c = bmp.getColor(x, y);
++                if (SkColorGetA(c) >= 128) {
++                  r += SkColorGetR(c);
++                  g += SkColorGetG(c);
++                  b += SkColorGetB(c);
++                  ++count;
++                }
++              }
++            }
++            if (count == 0) {
++              return;
++            }
++            const SkColor sampled = SkColorSetRGB(
++                static_cast<uint8_t>(r / count),
++                static_cast<uint8_t>(g / count),
++                static_cast<uint8_t>(b / count));
++            self->adaptive_top_bar_cache_[cache_key] = sampled;
++            WebContents* active = self->GetActiveWebContents();
++            if (active && !self->IsShowingPersonalNewTabPage()) {
++              const GURL& active_url = active->GetLastCommittedURL();
++              const std::string active_key =
++                  active_url.has_host() ? std::string(active_url.host())
++                                        : active_url.spec();
++              if (active_key == cache_key &&
++                  !active->GetThemeColor().has_value()) {
++                self->ApplyAdaptiveTopBarColor(sampled);
++              }
++            }
++          },
++          weak_ptr_factory_.GetWeakPtr(), key));
+ }
+ 
+ BEGIN_METADATA(BrowserView)
+--- a/chrome/browser/ui/views/frame/browser_view.h
++++ b/chrome/browser/ui/views/frame/browser_view.h
+@@ -580,6 +580,11 @@
+   bool IsPersonalSidePanelOverlay() const;
+   void TogglePersonalTopBarPinned();
+   void RevealPersonalTopBarForFocus();
++  bool IsShowingPersonalNewTabPage();
++  bool PaintPersonalTopBarBackground(gfx::Canvas* canvas,
++                                     const views::View* target_view,
++                                     const gfx::Rect& target_bounds,
++                                     float scale);
+   bool IsUnframedModeEnabled() const override;
+   void ShowChromeLabs() override;
+   BrowserView* AsBrowserView() override;
+@@ -1419,6 +1424,8 @@
+   friend class PersonalTopBarAnimator;
+   class PersonalTopBarEventObserver;
+   friend class PersonalTopBarEventObserver;
++  class TopBarThemeObserver;
++  friend class TopBarThemeObserver;
+   void UpdatePersonalTopBarPrefs();
+   void HandlePersonalTopBarPointerEvent(const gfx::Point& root_location,
+                                         bool exited_widget);
+@@ -1428,15 +1435,25 @@
+   void UpdatePersonalTopBarAccessibility();
+   void UpdatePersonalTopBarState();
+   void UpdatePersonalTopBarLayerOrder();
++  void UpdateAdaptiveTopBarForActiveTab();
++  void MaybeSampleActiveTabTopColor(content::WebContents* contents);
++  void ApplyAdaptiveTopBarColor(std::optional<SkColor> color);
++  void MaybeReloadPersonalWallpaper();
++  void OnPersonalWallpaperLoaded(int version, const SkBitmap& bitmap);
+ 
+   std::unique_ptr<PersonalTopBarAnimator> personal_top_bar_animator_;
+   std::unique_ptr<PersonalTopBarEventObserver> personal_top_bar_event_observer_;
++  std::unique_ptr<TopBarThemeObserver> top_bar_theme_observer_;
+   std::unique_ptr<views::EventMonitor> personal_top_bar_event_monitor_;
+   base::OneShotTimer personal_top_bar_hide_timer_;
+   bool personal_top_bar_mouse_hot_ = false;
+   bool personal_top_bar_focus_hot_ = false;
+   bool personal_top_bar_focus_pending_ = false;
+   bool personal_top_bar_revealed_ = true;
++  base::flat_map<std::string, SkColor> adaptive_top_bar_cache_;
++  mutable gfx::ImageSkia cached_ntp_wallpaper_;
++  mutable int cached_ntp_wallpaper_version_ = -1;
++  mutable bool ntp_wallpaper_loading_ = false;
+ 
+   // Bitmask of current combination of reparenting states, e.g. immersive and
+   // ChromeOS tablet modes.
+--- a/chrome/browser/ui/views/frame/custom_corners_background.cc
++++ b/chrome/browser/ui/views/frame/custom_corners_background.cc
+@@ -11,6 +11,7 @@
+ 
+ #include "base/i18n/rtl.h"
+ #include "build/build_config.h"
++#include "chrome/browser/ui/browser_element_identifiers.h"
+ #include "chrome/browser/ui/color/chrome_color_provider_utils.h"
+ #include "chrome/browser/ui/color/chrome_color_id.h"
+ #include "chrome/browser/ui/layout_constants.h"
+@@ -413,46 +414,28 @@
+ #if BUILDFLAG(IS_WIN)
+   auto* browser_view = BrowserView::GetBrowserViewForNativeWindow(
+       view_->GetWidget()->GetNativeWindow());
+-  auto* theme_service = browser_view
+-      ? ThemeServiceFactory::GetForProfile(browser_view->GetProfile())
+-      : nullptr;
+-  const auto* native_theme = view_->GetNativeTheme();
+-  if (view_->GetID() == VIEW_ID_TOOLBAR && theme_service && native_theme &&
+-      theme_service->AllowsPersonalGlass(theme_service->GetThemeSupplier()) &&
+-      !theme_service->GetUserColor() &&
+-      native_theme->preferred_contrast() ==
+-          ui::NativeTheme::PreferredContrast::kNoPreference &&
+-      native_theme->forced_colors() ==
+-          ui::ColorProviderKey::ForcedColors::kNone) {
+-    const auto* colors = view_->GetColorProvider();
+-    const bool overlay = !browser_view->IsPersonalTopBarPinned() &&
+-        !browser_view->IsFullscreen() && !browser_view->ShouldDrawVerticalTabStrip();
+-    const SkAlpha opacity = overlay ? 226 : 240;
+-    const SkColor rose = SkColorSetA(colors->GetColor(ui::kColorFrameActive), opacity);
+-    const SkColor lavender = SkColorSetA(colors->GetColor(kColorToolbar), opacity);
+-    cc::PaintFlags paint;
+-    paint.setAntiAlias(true);
+-    paint.setShader(gfx::CreateGradientShader(
+-        gfx::Point(), gfx::Point(rect.right(), rect.bottom()), rose, lavender));
++  const bool is_top_bar_view =
++      view_->GetID() == VIEW_ID_TOOLBAR ||
++      view_->GetProperty(views::kElementIdentifierKey) ==
++          kTopContainerElementId;
++  if (is_top_bar_view && browser_view &&
++      browser_view->IsShowingPersonalNewTabPage()) {
+     const auto path = GetBackgroundPath(view_->GetLocalBounds(), &radii);
+-    canvas->DrawPath(path, paint);
+     gfx::ScopedCanvas glass(canvas);
+     canvas->ClipPath(path, true);
+-    const int sheen_height = std::min(rect.height(), 9);
+-    if (sheen_height > 0) {
+-      cc::PaintFlags sheen;
+-      sheen.setShader(gfx::CreateGradientShader(
+-          gfx::Point(), gfx::Point(0, sheen_height),
+-          SkColorSetARGB(68, 255, 255, 255), SK_ColorTRANSPARENT));
+-      canvas->DrawRect(gfx::Rect(0, 0, rect.width(), sheen_height), sheen);
++    if (browser_view->PaintPersonalTopBarBackground(
++            canvas, &view_.get(), view_->GetLocalBounds(),
++            canvas->image_scale())) {
+       canvas->DrawRect(gfx::RectF(0, 0, rect.width(), 1),
+-                       SkColorSetARGB(109, 255, 255, 255));
++                       SkColorSetARGB(72, 255, 255, 255));
++    } else {
++      PaintPath(canvas, path, primary_color_, /*anti_alias=*/true);
+     }
+   } else
+ #endif
+   {
+     PaintPath(canvas, GetBackgroundPath(view_->GetLocalBounds(), &radii),
+-            primary_color_, /*anti_alias=*/true);
++              primary_color_, /*anti_alias=*/true);
+   }
+ 
+   // Paint strokes around the outside. Corners get strokes if they are between

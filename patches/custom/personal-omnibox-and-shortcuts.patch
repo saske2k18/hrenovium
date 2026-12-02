@@ -1,0 +1,1761 @@
+--- a/chrome/browser/chrome_browser_interface_binders_webui.cc
++++ b/chrome/browser/chrome_browser_interface_binders_webui.cc
+@@ -493,6 +493,8 @@
+   registry.ForWebUI<NewTabPageThirdPartyUI>()
+       .Add<most_visited::mojom::MostVisitedPageHandlerFactory>()
+       .Add<new_tab_page_third_party::mojom::PageHandlerFactory>();
++  registry.ForWebUI<PersonalSettingsUI>()
++      .Add<new_tab_page_third_party::mojom::PageHandlerFactory>();
+ #endif  // BUILDFLAG(ENABLE_WEBUI_NTP)
+ 
+   registry.AddGlobal<color_change_listener::mojom::PageHandler>(
+--- a/chrome/browser/resources/new_tab_page_third_party/BUILD.gn
++++ b/chrome/browser/resources/new_tab_page_third_party/BUILD.gn
+@@ -16,8 +16,13 @@
+     static_files += [
+       "personal_new_tab.css",
+       "personal_new_tab.html",
++      "personal_settings.css",
++      "personal_settings.html",
+     ]
+-    ts_files += [ "personal_new_tab.ts" ]
++    ts_files += [
++      "personal_new_tab.ts",
++      "personal_settings.ts",
++    ]
+   }
+ 
+   mojo_files_deps = [ "//chrome/browser/ui/webui/new_tab_page_third_party:mojo_bindings_ts__generator" ]
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+@@ -281,3 +281,15 @@
+   gap: 8px;
+   margin-top: 20px;
+ }
++
++#personal-settings-link {
++  margin-left: auto;
++  color: var(--accent);
++  text-decoration: none;
++  font-size: 13px;
++  font-weight: 600;
++}
++
++#personal-settings-link:hover {
++  text-decoration: underline;
++}
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
+@@ -23,6 +23,7 @@
+         <h1 id="shortcuts-title">Ярлыки</h1>
+         <label><input id="show-groups" type="checkbox" checked>
+           Показывать группы</label>
++        <a id="personal-settings-link" href="chrome://personal-settings">Личные настройки</a>
+       </div>
+       <p id="grid-status" role="status"></p>
+       <ol id="grid"></ol>
+--- a/chrome/browser/ui/accelerator_table.cc
++++ b/chrome/browser/ui/accelerator_table.cc
+@@ -7,6 +7,9 @@
+ #include <stddef.h>
+ 
+ #include <algorithm>
++#include <cctype>
++#include <string>
++#include <string_view>
+ #include <vector>
+ 
+ #include "base/containers/span.h"
+@@ -498,3 +501,255 @@
+ #endif
+   return false;
+ }
++
++namespace {
++
++std::string ToLowerAsciiTrimmed(std::string_view sv) {
++  while (!sv.empty() && std::isspace(static_cast<unsigned char>(sv.front()))) {
++    sv.remove_prefix(1);
++  }
++  while (!sv.empty() && std::isspace(static_cast<unsigned char>(sv.back()))) {
++    sv.remove_suffix(1);
++  }
++  std::string out;
++  out.reserve(sv.size());
++  for (char ch : sv) {
++    out.push_back(static_cast<char>(std::tolower(static_cast<unsigned char>(ch))));
++  }
++  return out;
++}
++
++std::optional<ui::KeyboardCode> ParsePersonalKeyToken(const std::string& token) {
++  if (token.size() == 1) {
++    const unsigned char c = static_cast<unsigned char>(token[0]);
++    if (c >= 'a' && c <= 'z') {
++      return static_cast<ui::KeyboardCode>(ui::VKEY_A + (c - 'a'));
++    }
++    if (c >= '0' && c <= '9') {
++      return static_cast<ui::KeyboardCode>(ui::VKEY_0 + (c - '0'));
++    }
++    switch (c) {
++      case '-':
++        return ui::VKEY_OEM_MINUS;
++      case '=':
++        return ui::VKEY_OEM_PLUS;
++      case '[':
++        return ui::VKEY_OEM_4;
++      case ']':
++        return ui::VKEY_OEM_6;
++      case '\\':
++        return ui::VKEY_OEM_5;
++      case ';':
++        return ui::VKEY_OEM_1;
++      case '\'':
++        return ui::VKEY_OEM_7;
++      case ',':
++        return ui::VKEY_OEM_COMMA;
++      case '.':
++        return ui::VKEY_OEM_PERIOD;
++      case '/':
++        return ui::VKEY_OEM_2;
++      case '`':
++        return ui::VKEY_OEM_3;
++      default:
++        return std::nullopt;
++    }
++  }
++  if (token.size() >= 2 && token[0] == 'f') {
++    int fn = 0;
++    for (size_t i = 1; i < token.size(); ++i) {
++      if (!std::isdigit(static_cast<unsigned char>(token[i]))) {
++        fn = -1;
++        break;
++      }
++      fn = fn * 10 + (token[i] - '0');
++    }
++    if (fn >= 1 && fn <= 12) {
++      return static_cast<ui::KeyboardCode>(ui::VKEY_F1 + (fn - 1));
++    }
++  }
++  if (token == "tab") return ui::VKEY_TAB;
++  if (token == "space") return ui::VKEY_SPACE;
++  if (token == "enter" || token == "return") return ui::VKEY_RETURN;
++  if (token == "esc" || token == "escape") return ui::VKEY_ESCAPE;
++  if (token == "left" || token == "arrowleft") return ui::VKEY_LEFT;
++  if (token == "right" || token == "arrowright") return ui::VKEY_RIGHT;
++  if (token == "up" || token == "arrowup") return ui::VKEY_UP;
++  if (token == "down" || token == "arrowdown") return ui::VKEY_DOWN;
++  if (token == "home") return ui::VKEY_HOME;
++  if (token == "end") return ui::VKEY_END;
++  if (token == "pageup") return ui::VKEY_PRIOR;
++  if (token == "pagedown") return ui::VKEY_NEXT;
++  if (token == "back" || token == "backspace") return ui::VKEY_BACK;
++  if (token == "delete" || token == "del") return ui::VKEY_DELETE;
++  if (token == "insert" || token == "ins") return ui::VKEY_INSERT;
++  if (token == "minus") return ui::VKEY_OEM_MINUS;
++  if (token == "plus" || token == "equal") return ui::VKEY_OEM_PLUS;
++  return std::nullopt;
++}
++
++std::string FormatPersonalKeyToken(ui::KeyboardCode key) {
++  if (key >= ui::VKEY_A && key <= ui::VKEY_Z) {
++    return std::string(1, static_cast<char>('A' + (key - ui::VKEY_A)));
++  }
++  if (key >= ui::VKEY_0 && key <= ui::VKEY_9) {
++    return std::string(1, static_cast<char>('0' + (key - ui::VKEY_0)));
++  }
++  if (key >= ui::VKEY_F1 && key <= ui::VKEY_F12) {
++    return "F" + std::to_string(1 + (key - ui::VKEY_F1));
++  }
++  switch (key) {
++    case ui::VKEY_TAB:
++      return "Tab";
++    case ui::VKEY_SPACE:
++      return "Space";
++    case ui::VKEY_RETURN:
++      return "Enter";
++    case ui::VKEY_ESCAPE:
++      return "Esc";
++    case ui::VKEY_LEFT:
++      return "Left";
++    case ui::VKEY_RIGHT:
++      return "Right";
++    case ui::VKEY_UP:
++      return "Up";
++    case ui::VKEY_DOWN:
++      return "Down";
++    case ui::VKEY_HOME:
++      return "Home";
++    case ui::VKEY_END:
++      return "End";
++    case ui::VKEY_PRIOR:
++      return "PageUp";
++    case ui::VKEY_NEXT:
++      return "PageDown";
++    case ui::VKEY_BACK:
++      return "Backspace";
++    case ui::VKEY_DELETE:
++      return "Delete";
++    case ui::VKEY_INSERT:
++      return "Insert";
++    case ui::VKEY_OEM_MINUS:
++      return "-";
++    case ui::VKEY_OEM_PLUS:
++      return "=";
++    case ui::VKEY_OEM_4:
++      return "[";
++    case ui::VKEY_OEM_6:
++      return "]";
++    case ui::VKEY_OEM_5:
++      return "\\";
++    case ui::VKEY_OEM_1:
++      return ";";
++    case ui::VKEY_OEM_7:
++      return "'";
++    case ui::VKEY_OEM_COMMA:
++      return ",";
++    case ui::VKEY_OEM_PERIOD:
++      return ".";
++    case ui::VKEY_OEM_2:
++      return "/";
++    case ui::VKEY_OEM_3:
++      return "`";
++    default:
++      return "";
++  }
++}
++
++}  // namespace
++
++bool ParsePersonalAccelerator(std::string_view spec,
++                              ui::Accelerator* accelerator) {
++  if (!accelerator) {
++    return false;
++  }
++  int modifiers = ui::EF_NONE;
++  std::optional<ui::KeyboardCode> key;
++  size_t pos = 0;
++  while (pos <= spec.size()) {
++    const size_t next = spec.find('+', pos);
++    const std::string_view raw_part =
++        next == std::string_view::npos ? spec.substr(pos)
++                                       : spec.substr(pos, next - pos);
++    const std::string part = ToLowerAsciiTrimmed(raw_part);
++    if (!part.empty()) {
++      if (part == "ctrl" || part == "control") {
++        modifiers |= ui::EF_CONTROL_DOWN;
++      } else if (part == "alt") {
++        modifiers |= ui::EF_ALT_DOWN;
++      } else if (part == "shift") {
++        modifiers |= ui::EF_SHIFT_DOWN;
++      } else {
++        if (key.has_value()) {
++          return false;
++        }
++        key = ParsePersonalKeyToken(part);
++        if (!key.has_value()) {
++          return false;
++        }
++      }
++    } else if (spec.find('+', pos) != std::string_view::npos &&
++               next == pos + 0) {
++      // Handle trailing '+' key token like "Ctrl++".
++      if (next + 1 == spec.size()) {
++        if (key.has_value()) {
++          return false;
++        }
++        key = ui::VKEY_OEM_PLUS;
++        break;
++      }
++      return false;
++    }
++    if (next == std::string_view::npos) {
++      break;
++    }
++    pos = next + 1;
++  }
++  if (!key.has_value()) {
++    return false;
++  }
++  const bool is_function_key = (*key >= ui::VKEY_F1 && *key <= ui::VKEY_F12);
++  if (modifiers == ui::EF_NONE && !is_function_key) {
++    return false;
++  }
++  *accelerator = ui::Accelerator(*key, modifiers);
++  return true;
++}
++
++std::string FormatPersonalAccelerator(const ui::Accelerator& accelerator) {
++  std::string key = FormatPersonalKeyToken(accelerator.key_code());
++  if (key.empty()) {
++    return "";
++  }
++  std::string out;
++  if (accelerator.IsCtrlDown()) {
++    out += "Ctrl+";
++  }
++  if (accelerator.IsAltDown()) {
++    out += "Alt+";
++  }
++  if (accelerator.IsShiftDown()) {
++    out += "Shift+";
++  }
++  out += key;
++  return out;
++}
++
++std::optional<int> FindBuiltInAcceleratorConflict(
++    const ui::Accelerator& accelerator) {
++#if !BUILDFLAG(IS_MAC)
++  for (int std_cmd : {IDC_COPY, IDC_PASTE, IDC_CUT}) {
++    ui::Accelerator std_acc;
++    if (GetStandardAcceleratorForCommandId(std_cmd, &std_acc) &&
++        std_acc == accelerator) {
++      return std_cmd;
++    }
++  }
++#endif
++  for (const auto& entry : GetAcceleratorList()) {
++    if (ui::Accelerator(entry.keycode, entry.modifiers) == accelerator) {
++      return entry.command_id;
++    }
++  }
++  return std::nullopt;
++}
+--- a/chrome/browser/ui/accelerator_table.h
++++ b/chrome/browser/ui/accelerator_table.h
+@@ -6,6 +6,8 @@
+ #define CHROME_BROWSER_UI_ACCELERATOR_TABLE_H_
+ 
+ #include <optional>
++#include <string>
++#include <string_view>
+ #include <vector>
+ 
+ #include "ui/actions/action_id.h"
+@@ -65,4 +67,10 @@
+ // it (outside of app/custom-tab mode and fullscreen).
+ bool IsReservedCommand(int command_id);
+ 
++bool ParsePersonalAccelerator(std::string_view spec,
++                              ui::Accelerator* accelerator);
++std::string FormatPersonalAccelerator(const ui::Accelerator& accelerator);
++std::optional<int> FindBuiltInAcceleratorConflict(
++    const ui::Accelerator& accelerator);
++
+ #endif  // CHROME_BROWSER_UI_ACCELERATOR_TABLE_H_
+--- a/chrome/browser/ui/omnibox/chrome_omnibox_client.cc
++++ b/chrome/browser/ui/omnibox/chrome_omnibox_client.cc
+@@ -76,6 +76,7 @@
+ #include "chrome/browser/ui/omnibox/chrome_omnibox_navigation_observer.h"
+ #include "chrome/browser/ui/omnibox/omnibox_next_features.h"
+ #include "chrome/browser/ui/omnibox/omnibox_tab_helper.h"
++#include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_utils.h"
+ #include "chrome/browser/ui/views/frame/browser_view.h"
+ #include "chrome/browser/ui/views/omnibox/omnibox_popup_closer.h"
+ #include "chrome/browser/ui/views/search_engines/dse_reset_dialog.h"
+@@ -93,6 +94,7 @@
+ #include "components/omnibox/browser/omnibox_prefs.h"
+ #include "components/omnibox/browser/page_classification_functions.h"
+ #include "components/omnibox/browser/search_provider.h"
++#include "components/saved_tab_groups/public/types.h"
+ #include "components/omnibox/browser/zero_suggest_provider.h"
+ #include "components/omnibox/common/omnibox_feature_configs.h"
+ #include "components/omnibox/common/omnibox_features.h"
+@@ -962,6 +964,16 @@
+               text, "match", match, "alternative_nav_match",
+               alternative_nav_match);
+ 
++  if (match_type == omnibox::AutocompleteMatchType::kTabGroup &&
++      match.matching_tab_group_uuid.has_value()) {
++    if (browser_) {
++      tab_groups::SavedTabGroupUtils::OpenSavedTabGroup(
++          browser_, *match.matching_tab_group_uuid,
++          tab_groups::OpeningSource::kOpenedFromRevisitUi);
++    }
++    return;
++  }
++
+   std::string extra_headers;
+   for (const auto& header : match.extra_headers) {
+     base::StrAppend(&extra_headers,
+--- a/chrome/browser/ui/omnibox/omnibox_edit_model.cc
++++ b/chrome/browser/ui/omnibox/omnibox_edit_model.cc
+@@ -2625,12 +2625,8 @@
+     return;
+   }
+ 
+-  // Switch the window disposition to SWITCH_TO_TAB for open tab matches that
+-  // originated while in keyword mode.  This is to support the keyword mode
+-  // starter pack's tab search (@tabs) feature, which should open all
+-  // suggestions in the existing open tab.
++  // Switch the window disposition to SWITCH_TO_TAB for open tab matches.
+   bool is_open_tab_match =
+-      match.from_keyword &&
+       match.type == omnibox::AutocompleteMatchType::kOpenTab;
+   // Also switch the window disposition for tab switch actions. The action
+   // itself will already open with SWITCH_TO_TAB disposition, but the change
+--- a/chrome/browser/ui/toolbar/app_menu_model.cc
++++ b/chrome/browser/ui/toolbar/app_menu_model.cc
+@@ -2351,6 +2351,12 @@
+ #endif
+ #endif
+ 
++  AddItemWithIcon(
++      IDC_PERSONAL_OPEN_SETTINGS, u"Личные настройки",
++      ui::ImageModel::FromVectorIcon(
++          features::IsRoundedIconsEnabled() ? kSettingsIcon : kSettingsMenuOldIcon,
++          ui::kColorMenuIcon, kDefaultIconSize));
++
+   AddItemWithStringIdAndVectorIcon(
+       this, IDC_OPTIONS, IDS_SETTINGS,
+       features::IsRoundedIconsEnabled() ? kSettingsIcon : kSettingsMenuOldIcon);
+--- a/chrome/browser/ui/views/frame/browser_view.cc
++++ b/chrome/browser/ui/views/frame/browser_view.cc
+@@ -7,6 +7,7 @@
+ #include <stdint.h>
+ 
+ #include <algorithm>
++#include <array>
+ #include <memory>
+ #include <optional>
+ #include <set>
+@@ -1098,6 +1099,11 @@
+       prefs::kPersonalSidePanelOverlay,
+       base::BindRepeating(&BrowserView::UpdatePersonalTopBarPrefs,
+                           base::Unretained(this)));
++  auto reload_shortcuts = base::BindRepeating(
++      &BrowserView::ReloadPersonalAccelerators, base::Unretained(this));
++  registrar_.Add(prefs::kPersonalShortcutCarousel, reload_shortcuts);
++  registrar_.Add(prefs::kPersonalShortcutSidePanel, reload_shortcuts);
++  registrar_.Add(prefs::kPersonalShortcutSplitView, reload_shortcuts);
+   UpdateFullscreenAllowedFromPolicy(CanFullscreen());
+ 
+   WebUIContentsPreloadManager::GetInstance()->WarmupForBrowser(browser_.get());
+@@ -1570,7 +1576,13 @@
+     return true;
+   }
+ #endif
+-  // Else, we retrieve the accelerator information from the accelerator table.
++  // Else, we retrieve the accelerator information from the accelerator tables.
++  for (const auto& it : personal_accelerator_table_) {
++    if (it.second == cmd_id) {
++      *accelerator = it.first;
++      return true;
++    }
++  }
+   for (const auto& it : accelerator_table_) {
+     if (it.second == cmd_id) {
+       *accelerator = it.first;
+@@ -5814,6 +5826,47 @@
+         escape_released, ui::AcceleratorManager::kNormalPriority, this);
+   }
+ #endif
++
++  ReloadPersonalAccelerators();
++}
++
++void BrowserView::ReloadPersonalAccelerators() {
++  views::FocusManager* focus_manager = GetFocusManager();
++  if (!focus_manager) {
++    return;
++  }
++
++  for (const auto& [acc, cmd] : personal_accelerator_table_) {
++    if (accelerator_table_.find(acc) == accelerator_table_.end()) {
++      focus_manager->UnregisterAccelerator(acc, this);
++    }
++  }
++  personal_accelerator_table_.clear();
++
++  if (!GetProfile() || !GetProfile()->GetPrefs()) {
++    return;
++  }
++  PrefService* const prefs = GetProfile()->GetPrefs();
++  struct ShortcutPref {
++    const char* pref_name;
++    int command_id;
++  };
++  constexpr std::array<ShortcutPref, 3> kShortcuts = {{
++      {prefs::kPersonalShortcutCarousel, IDC_PERSONAL_TOGGLE_TAB_CAROUSEL},
++      {prefs::kPersonalShortcutSidePanel, IDC_PERSONAL_TOGGLE_SIDE_PANEL},
++      {prefs::kPersonalShortcutSplitView, IDC_PERSONAL_TOGGLE_SPLIT_VIEW},
++  }};
++  for (const auto& item : kShortcuts) {
++    ui::Accelerator accelerator;
++    if (ParsePersonalAccelerator(prefs->GetString(item.pref_name),
++                                 &accelerator)) {
++      personal_accelerator_table_[accelerator] = item.command_id;
++      if (accelerator_table_.find(accelerator) == accelerator_table_.end()) {
++        focus_manager->RegisterAccelerator(
++            accelerator, ui::AcceleratorManager::kNormalPriority, this);
++      }
++    }
++  }
+ }
+ 
+ int BrowserView::GetCommandIDForAppCommandID(int app_command_id) const {
+@@ -6068,6 +6121,12 @@
+ bool BrowserView::FindCommandIdForAccelerator(
+     const ui::Accelerator& accelerator,
+     int* command_id) const {
++  auto personal_iter = personal_accelerator_table_.find(accelerator);
++  if (personal_iter != personal_accelerator_table_.end()) {
++    *command_id = personal_iter->second;
++    return true;
++  }
++
+   auto iter = accelerator_table_.find(accelerator);
+   if (iter == accelerator_table_.end()) {
+     return false;
+--- a/chrome/browser/ui/views/frame/browser_view.h
++++ b/chrome/browser/ui/views/frame/browser_view.h
+@@ -981,6 +981,7 @@
+   // Copy the accelerator table from the app resources into something we can
+   // use.
+   void LoadAccelerators();
++  void ReloadPersonalAccelerators();
+ 
+   // Retrieves the command id for the specified Windows app command.
+   int GetCommandIDForAppCommandID(int app_command_id) const;
+@@ -1268,6 +1269,7 @@
+ 
+   // A mapping between accelerators and command IDs.
+   std::map<ui::Accelerator, int> accelerator_table_;
++  std::map<ui::Accelerator, int> personal_accelerator_table_;
+ 
+   // True if we have already been initialized.
+   bool initialized_ = false;
+--- a/chrome/browser/ui/webui/chrome_web_ui_configs.cc
++++ b/chrome/browser/ui/webui/chrome_web_ui_configs.cc
+@@ -341,6 +341,7 @@
+ #if BUILDFLAG(ENABLE_WEBUI_NTP)
+   map.AddWebUIConfig(std::make_unique<NewTabPageUIConfig>());
+   map.AddWebUIConfig(std::make_unique<NewTabPageThirdPartyUIConfig>());
++  map.AddWebUIConfig(std::make_unique<PersonalSettingsUIConfig>());
+   map.AddWebUIConfig(std::make_unique<CustomizeChromeUIConfig>());
+ #endif  // BUILDFLAG(ENABLE_WEBUI_NTP)
+ 
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn
+@@ -67,10 +67,13 @@
+ 
+   if (is_win) {
+     deps += [
++      "//chrome/app:command_ids",
+       "//chrome/browser/tab_group_sync:factories",
++      "//chrome/browser/ui:accelerator_table",
+       "//chrome/browser/ui/tabs/saved_tab_groups",
+       "//components/saved_tab_groups/public",
+       "//components/tabs:public",
++      "//ui/base",
+     ]
+   }
+ 
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
+@@ -36,6 +36,41 @@
+   bool is_open;
+ };
+ 
++struct PersonalToolbarVisibility {
++  bool back;
++  bool forward;
++  bool reload;
++  bool home;
++  bool split_tabs;
++  bool extensions;
++  bool downloads;
++  bool side_panel;
++  bool pin_top_bar;
++  bool app_menu;
++};
++
++struct PersonalShortcuts {
++  string carousel;
++  string side_panel;
++  string split_view;
++};
++
++struct PersonalSettingsState {
++  bool top_bar_pinned;
++  bool side_panel_overlay;
++  int32 tab_normal_width;
++  int32 tab_min_width;
++  PersonalToolbarVisibility toolbar;
++  PersonalShortcuts shortcuts;
++};
++
++struct ShortcutValidationResult {
++  bool valid;
++  string normalized;
++  string conflict_warning;
++  string error;
++};
++
+ // Used by the WebUI page to bootstrap bidirectional communication.
+ interface PageHandlerFactory {
+   // The WebUI page's |BrowserProxy| singleton calls this method when the page
+@@ -54,6 +89,12 @@
+   GetSavedGroups() => (array<GroupTile> groups);
+   OpenSavedGroup(string id) => (bool accepted);
+   CloseSavedGroup(string id) => (bool accepted);
++
++  GetPersonalSettings() => (PersonalSettingsState state);
++  SetPersonalSettings(PersonalSettingsState state)
++      => (PersonalSettingsState updated);
++  ValidatePersonalShortcut(string shortcut, string role)
++      => (ShortcutValidationResult result);
+ };
+ 
+ // WebUI-side handler for requests from the browser.
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+@@ -4,6 +4,7 @@
+ 
+ #include "chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h"
+ 
++#include <algorithm>
+ #include <utility>
+ #include <vector>
+ 
+@@ -35,12 +36,15 @@
+ 
+ #if BUILDFLAG(IS_WIN)
+ #include "base/scoped_observation.h"
++#include "base/strings/string_number_conversions.h"
+ #include "base/uuid.h"
+ #include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
++#include "chrome/browser/ui/accelerator_table.h"
+ #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_utils.h"
+ #include "components/saved_tab_groups/public/saved_tab_group.h"
+ #include "components/saved_tab_groups/public/tab_group_sync_service.h"
+ #include "components/tabs/public/tab_interface.h"
++#include "ui/base/accelerators/accelerator.h"
+ #endif
+ 
+ #if !BUILDFLAG(IS_ANDROID)
+@@ -246,11 +250,197 @@
+     page_->OnSavedGroupsChanged();
+   }
+ }
++
++namespace {
++
++new_tab_page_third_party::mojom::PersonalSettingsStatePtr BuildSettingsState(
++    PrefService* prefs) {
++  auto state = new_tab_page_third_party::mojom::PersonalSettingsState::New();
++  state->toolbar =
++      new_tab_page_third_party::mojom::PersonalToolbarVisibility::New();
++  state->shortcuts = new_tab_page_third_party::mojom::PersonalShortcuts::New();
++  if (!prefs) {
++    state->tab_normal_width = 232;
++    state->tab_min_width = 72;
++    return state;
++  }
++
++  state->top_bar_pinned = prefs->GetBoolean(prefs::kPersonalTopBarPinned);
++  state->side_panel_overlay =
++      prefs->GetBoolean(prefs::kPersonalSidePanelOverlay);
++  state->tab_normal_width = prefs->GetInteger(prefs::kPersonalTabNormalWidth);
++  state->tab_min_width = prefs->GetInteger(prefs::kPersonalTabMinWidth);
++
++  state->toolbar->back = prefs->GetBoolean(prefs::kPersonalShowBackButton);
++  state->toolbar->forward = prefs->GetBoolean(prefs::kShowForwardButton);
++  state->toolbar->reload = prefs->GetBoolean(prefs::kPersonalShowReloadButton);
++  state->toolbar->home = prefs->GetBoolean(prefs::kShowHomeButton);
++  state->toolbar->split_tabs =
++      prefs->GetBoolean(prefs::kPersonalShowSplitTabsButton);
++  state->toolbar->extensions =
++      prefs->GetBoolean(prefs::kPersonalShowExtensionsButton);
++  state->toolbar->downloads =
++      prefs->GetBoolean(prefs::kPersonalShowDownloadsButton);
++  state->toolbar->side_panel =
++      prefs->GetBoolean(prefs::kPersonalShowSidePanelButton);
++  state->toolbar->pin_top_bar =
++      prefs->GetBoolean(prefs::kPersonalShowPinTopBarButton);
++  state->toolbar->app_menu =
++      prefs->GetBoolean(prefs::kPersonalShowAppMenuButton);
++
++  state->shortcuts->carousel =
++      prefs->GetString(prefs::kPersonalShortcutCarousel);
++  state->shortcuts->side_panel =
++      prefs->GetString(prefs::kPersonalShortcutSidePanel);
++  state->shortcuts->split_view =
++      prefs->GetString(prefs::kPersonalShortcutSplitView);
++  return state;
++}
++
++}  // namespace
++
++void NewTabPageThirdPartyHandler::GetPersonalSettings(
++    GetPersonalSettingsCallback callback) {
++  std::move(callback).Run(
++      BuildSettingsState(profile_ ? profile_->GetPrefs() : nullptr));
++}
++
++void NewTabPageThirdPartyHandler::SetPersonalSettings(
++    new_tab_page_third_party::mojom::PersonalSettingsStatePtr state,
++    SetPersonalSettingsCallback callback) {
++  PrefService* prefs = profile_ ? profile_->GetPrefs() : nullptr;
++  if (prefs && state) {
++    const int normal_width = std::clamp(state->tab_normal_width, 120, 360);
++    const int min_width = std::clamp(state->tab_min_width, 48, normal_width);
++    prefs->SetBoolean(prefs::kPersonalTopBarPinned, state->top_bar_pinned);
++    prefs->SetBoolean(prefs::kPersonalSidePanelOverlay,
++                      state->side_panel_overlay);
++    prefs->SetInteger(prefs::kPersonalTabNormalWidth, normal_width);
++    prefs->SetInteger(prefs::kPersonalTabMinWidth, min_width);
++
++    if (state->toolbar) {
++      prefs->SetBoolean(prefs::kPersonalShowBackButton, state->toolbar->back);
++      prefs->SetBoolean(prefs::kShowForwardButton, state->toolbar->forward);
++      prefs->SetBoolean(prefs::kPersonalShowReloadButton,
++                        state->toolbar->reload);
++      prefs->SetBoolean(prefs::kShowHomeButton, state->toolbar->home);
++      prefs->SetBoolean(prefs::kPersonalShowSplitTabsButton,
++                        state->toolbar->split_tabs);
++      prefs->SetBoolean(prefs::kPersonalShowExtensionsButton,
++                        state->toolbar->extensions);
++      prefs->SetBoolean(prefs::kPersonalShowDownloadsButton,
++                        state->toolbar->downloads);
++      prefs->SetBoolean(prefs::kPersonalShowSidePanelButton,
++                        state->toolbar->side_panel);
++      prefs->SetBoolean(prefs::kPersonalShowPinTopBarButton,
++                        state->toolbar->pin_top_bar);
++      prefs->SetBoolean(prefs::kPersonalShowAppMenuButton,
++                        state->toolbar->app_menu);
++    }
++
++    if (state->shortcuts) {
++      ui::Accelerator acc;
++      if (ParsePersonalAccelerator(state->shortcuts->carousel, &acc)) {
++        prefs->SetString(prefs::kPersonalShortcutCarousel,
++                         FormatPersonalAccelerator(acc));
++      }
++      if (ParsePersonalAccelerator(state->shortcuts->side_panel, &acc)) {
++        prefs->SetString(prefs::kPersonalShortcutSidePanel,
++                         FormatPersonalAccelerator(acc));
++      }
++      if (ParsePersonalAccelerator(state->shortcuts->split_view, &acc)) {
++        prefs->SetString(prefs::kPersonalShortcutSplitView,
++                         FormatPersonalAccelerator(acc));
++      }
++    }
++  }
++  std::move(callback).Run(BuildSettingsState(prefs));
++}
++
++void NewTabPageThirdPartyHandler::ValidatePersonalShortcut(
++    const std::string& shortcut,
++    const std::string& role,
++    ValidatePersonalShortcutCallback callback) {
++  auto result =
++      new_tab_page_third_party::mojom::ShortcutValidationResult::New();
++  ui::Accelerator acc;
++  if (!ParsePersonalAccelerator(shortcut, &acc)) {
++    result->valid = false;
++    result->error =
++        "Неверный формат. Используйте модификатор (Ctrl, Alt, Shift) и "
++        "клавишу или F1–F12.";
++    std::move(callback).Run(std::move(result));
++    return;
++  }
++
++  result->valid = true;
++  result->normalized = FormatPersonalAccelerator(acc);
++
++  PrefService* prefs = profile_ ? profile_->GetPrefs() : nullptr;
++  if (prefs) {
++    struct Sibling {
++      const char* id;
++      const char* pref;
++      const char* title;
++    };
++    static constexpr Sibling kSiblings[] = {
++        {"carousel", prefs::kPersonalShortcutCarousel, "Карусель вкладок"},
++        {"side_panel", prefs::kPersonalShortcutSidePanel, "Боковая панель"},
++        {"split_view", prefs::kPersonalShortcutSplitView, "Split View"},
++    };
++    for (const auto& s : kSiblings) {
++      if (role == s.id) {
++        continue;
++      }
++      ui::Accelerator sibling_acc;
++      if (ParsePersonalAccelerator(prefs->GetString(s.pref), &sibling_acc) &&
++          sibling_acc == acc) {
++        result->conflict_warning =
++            std::string("Предупреждение: конфликт с личным действием «") +
++            s.title + "».";
++        std::move(callback).Run(std::move(result));
++        return;
++      }
++    }
++  }
++
++  if (std::optional<int> built_in = FindBuiltInAcceleratorConflict(acc)) {
++    result->conflict_warning =
++        "Предупреждение: перекрывает встроенное сочетание браузера (команда " +
++        base::NumberToString(*built_in) + ").";
++  }
++  std::move(callback).Run(std::move(result));
++}
+ #else
+ void NewTabPageThirdPartyHandler::CloseSavedGroup(
+     const std::string& id,
+     CloseSavedGroupCallback callback) {
+   std::move(callback).Run(false);
++}
++
++void NewTabPageThirdPartyHandler::GetPersonalSettings(
++    GetPersonalSettingsCallback callback) {
++  auto state = new_tab_page_third_party::mojom::PersonalSettingsState::New();
++  state->toolbar =
++      new_tab_page_third_party::mojom::PersonalToolbarVisibility::New();
++  state->shortcuts = new_tab_page_third_party::mojom::PersonalShortcuts::New();
++  std::move(callback).Run(std::move(state));
++}
++
++void NewTabPageThirdPartyHandler::SetPersonalSettings(
++    new_tab_page_third_party::mojom::PersonalSettingsStatePtr state,
++    SetPersonalSettingsCallback callback) {
++  GetPersonalSettings(std::move(callback));
++}
++
++void NewTabPageThirdPartyHandler::ValidatePersonalShortcut(
++    const std::string& shortcut,
++    const std::string& role,
++    ValidatePersonalShortcutCallback callback) {
++  auto result =
++      new_tab_page_third_party::mojom::ShortcutValidationResult::New();
++  result->valid = true;
++  std::move(callback).Run(std::move(result));
+ }
+ #endif
+ 
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
+@@ -60,6 +60,14 @@
+                       OpenSavedGroupCallback callback) override;
+   void CloseSavedGroup(const std::string& id,
+                        CloseSavedGroupCallback callback) override;
++  void GetPersonalSettings(GetPersonalSettingsCallback callback) override;
++  void SetPersonalSettings(
++      new_tab_page_third_party::mojom::PersonalSettingsStatePtr state,
++      SetPersonalSettingsCallback callback) override;
++  void ValidatePersonalShortcut(
++      const std::string& shortcut,
++      const std::string& role,
++      ValidatePersonalShortcutCallback callback) override;
+ 
+  private:
+ #if BUILDFLAG(IS_WIN)
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_ui.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_ui.cc
+@@ -264,3 +264,61 @@
+       ntp_tiles::MostVisitedSites::EnableTileTypesOptions().with_top_sites(
+           true));
+ }
++
++bool PersonalSettingsUIConfig::IsWebUIEnabled(
++    content::BrowserContext* browser_context) {
++  Profile* profile = Profile::FromBrowserContext(browser_context);
++  return !profile->IsOffTheRecord();
++}
++
++std::unique_ptr<content::WebUIController>
++PersonalSettingsUIConfig::CreateWebUIController(content::WebUI* web_ui,
++                                                const GURL& url) {
++  Profile* profile = Profile::FromWebUI(web_ui);
++  if (profile->IsGuestSession()) {
++    return std::make_unique<PageNotAvailableForGuestUI>(
++        web_ui, chrome::kChromeUIPersonalSettingsHost);
++  }
++  return std::make_unique<PersonalSettingsUI>(web_ui);
++}
++
++PersonalSettingsUI::PersonalSettingsUI(content::WebUI* web_ui)
++    : ui::MojoWebUIController(web_ui, /*enable_chrome_send=*/false),
++      page_factory_receiver_(this),
++      profile_(Profile::FromWebUI(web_ui)),
++      web_contents_(web_ui->GetWebContents()) {
++  content::WebUIDataSource* source = content::WebUIDataSource::CreateAndAdd(
++      profile_, chrome::kChromeUIPersonalSettingsHost);
++#if BUILDFLAG(IS_WIN)
++  webui::SetupWebUIDataSource(
++      source, kNewTabPageThirdPartyResources,
++      IDR_NEW_TAB_PAGE_THIRD_PARTY_PERSONAL_SETTINGS_HTML);
++#else
++  webui::SetupWebUIDataSource(
++      source, kNewTabPageThirdPartyResources,
++      IDR_NEW_TAB_PAGE_THIRD_PARTY_NEW_TAB_PAGE_THIRD_PARTY_HTML);
++#endif
++}
++
++WEB_UI_CONTROLLER_TYPE_IMPL(PersonalSettingsUI)
++
++PersonalSettingsUI::~PersonalSettingsUI() = default;
++
++void PersonalSettingsUI::BindInterface(
++    mojo::PendingReceiver<new_tab_page_third_party::mojom::PageHandlerFactory>
++        pending_receiver) {
++  if (page_factory_receiver_.is_bound()) {
++    page_factory_receiver_.reset();
++  }
++  page_factory_receiver_.Bind(std::move(pending_receiver));
++}
++
++void PersonalSettingsUI::CreatePageHandler(
++    mojo::PendingRemote<new_tab_page_third_party::mojom::Page> pending_page,
++    mojo::PendingReceiver<new_tab_page_third_party::mojom::PageHandler>
++        pending_page_handler) {
++  CHECK(pending_page.is_valid(), base::NotFatalUntil::M162);
++  page_handler_ = std::make_unique<NewTabPageThirdPartyHandler>(
++      std::move(pending_page_handler), std::move(pending_page), profile_,
++      web_contents_);
++}
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_ui.h
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_ui.h
+@@ -43,6 +43,49 @@
+       content::WebUI* web_ui,
+       const GURL& url) override;
+   bool IsWebUIEnabled(content::BrowserContext* browser_context) override;
++};
++
++class PersonalSettingsUI;
++
++class PersonalSettingsUIConfig
++    : public content::DefaultWebUIConfig<PersonalSettingsUI> {
++ public:
++  PersonalSettingsUIConfig()
++      : DefaultWebUIConfig(content::kChromeUIScheme,
++                           chrome::kChromeUIPersonalSettingsHost) {}
++
++  std::unique_ptr<content::WebUIController> CreateWebUIController(
++      content::WebUI* web_ui,
++      const GURL& url) override;
++  bool IsWebUIEnabled(content::BrowserContext* browser_context) override;
++};
++
++class PersonalSettingsUI
++    : public ui::MojoWebUIController,
++      public new_tab_page_third_party::mojom::PageHandlerFactory {
++ public:
++  explicit PersonalSettingsUI(content::WebUI* web_ui);
++  PersonalSettingsUI(const PersonalSettingsUI&) = delete;
++  PersonalSettingsUI& operator=(const PersonalSettingsUI&) = delete;
++  ~PersonalSettingsUI() override;
++
++  void BindInterface(
++      mojo::PendingReceiver<new_tab_page_third_party::mojom::PageHandlerFactory>
++          pending_receiver);
++
++ private:
++  void CreatePageHandler(
++      mojo::PendingRemote<new_tab_page_third_party::mojom::Page> pending_page,
++      mojo::PendingReceiver<new_tab_page_third_party::mojom::PageHandler>
++          pending_page_handler) override;
++
++  std::unique_ptr<NewTabPageThirdPartyHandler> page_handler_;
++  mojo::Receiver<new_tab_page_third_party::mojom::PageHandlerFactory>
++      page_factory_receiver_;
++  raw_ptr<Profile> profile_;
++  raw_ptr<content::WebContents> web_contents_;
++
++  WEB_UI_CONTROLLER_TYPE_DECL();
+ };
+ 
+ class NewTabPageThirdPartyUI
+--- a/chrome/common/webui_url_constants.h
++++ b/chrome/common/webui_url_constants.h
+@@ -229,6 +229,9 @@
+     "new-tab-page-third-party";
+ inline constexpr char kChromeUINewTabPageThirdPartyURL[] =
+     "chrome://new-tab-page-third-party/";
++inline constexpr char kChromeUIPersonalSettingsHost[] = "personal-settings";
++inline constexpr char kChromeUIPersonalSettingsURL[] =
++    "chrome://personal-settings/";
+ inline constexpr char kChromeUINewTabPageURL[] = "chrome://new-tab-page/";
+ const GURL& ChromeUINewTabPageURLAsGURL();
+ inline constexpr char kChromeUINewTabURL[] = "chrome://newtab/";
+--- a/components/omnibox/browser/autocomplete_classifier.cc
++++ b/components/omnibox/browser/autocomplete_classifier.cc
+@@ -59,6 +59,7 @@
+       // Custom search engines cannot be used on mobile.
+       AutocompleteProvider::Type::kKeyword |
+       AutocompleteProvider::Type::kOpenTab |
++      AutocompleteProvider::Type::kTabGroup |
+       AutocompleteProvider::Type::kFeaturedSearch |
+       // Most visited sites for desktop.
+       (omnibox_feature_configs::OmniboxUrlSuggestionsOnFocus::Get().enabled
+--- a/components/omnibox/browser/autocomplete_controller.cc
++++ b/components/omnibox/browser/autocomplete_controller.cc
+@@ -1552,13 +1552,11 @@
+     providers_.push_back(
+         base::MakeRefCounted<CrossDeviceTabProvider>(provider_client_.get()));
+   }
+-#if BUILDFLAG(IS_ANDROID)
+   if (provider_types &
+       static_cast<int>(AutocompleteProvider::Type::kTabGroup)) {
+     providers_.push_back(
+         base::MakeRefCounted<TabGroupProvider>(provider_client_.get()));
+   }
+-#endif
+ }
+ 
+ void AutocompleteController::UpdateResult(UpdateType update_type,
+--- a/components/omnibox/browser/remote_suggestions_service.cc
++++ b/components/omnibox/browser/remote_suggestions_service.cc
+@@ -497,8 +497,16 @@
+     CompletionCallback completion_callback) {
+   DCHECK(template_url);
+ 
+-  const GURL suggest_url =
++  GURL suggest_url =
+       EndpointUrl(*template_url, search_terms_args, search_terms_data);
++  if (suggest_url.is_valid() && suggest_url.has_query()) {
++    for (const char* param :
++         {"url", "cp", "psi", "pgcl", "oit", "oft", "oq", "aqs", "gs_rn",
++          "ccttl", "gs_lcrp"}) {
++      suggest_url =
++          net::AppendOrReplaceQueryParameter(suggest_url, param, std::nullopt);
++    }
++  }
+   if (!suggest_url.is_valid()) {
+     return nullptr;
+   }
+@@ -536,8 +544,7 @@
+   request->load_flags = net::LOAD_DO_NOT_SAVE_COOKIES;
+   // Set the SiteForCookies to the request URL's site to avoid cookie blocking.
+   request->site_for_cookies = net::SiteForCookies::FromUrl(suggest_url);
+-  // Add Chrome experiment state to the request headers.
+-  AddVariationHeaders(request.get(), is_off_the_record);
++  // Skip variation headers on suggest traffic for privacy.
+ 
+   // Create a unique identifier for the request.
+   const base::UnguessableToken request_id = base::UnguessableToken::Create();
+@@ -573,8 +580,16 @@
+     base::optional_ref<const base::TimeDelta> timeout) {
+   DCHECK(template_url);
+ 
+-  const GURL suggest_url =
++  GURL suggest_url =
+       EndpointUrl(*template_url, search_terms_args, search_terms_data);
++  if (suggest_url.is_valid() && suggest_url.has_query()) {
++    for (const char* param :
++         {"url", "cp", "psi", "pgcl", "oit", "oft", "oq", "aqs", "gs_rn",
++          "ccttl", "gs_lcrp"}) {
++      suggest_url =
++          net::AppendOrReplaceQueryParameter(suggest_url, param, std::nullopt);
++    }
++  }
+   if (!suggest_url.is_valid()) {
+     return nullptr;
+   }
+@@ -617,8 +632,7 @@
+   }
+   // Set the SiteForCookies to the request URL's site to avoid cookie blocking.
+   request->site_for_cookies = net::SiteForCookies::FromUrl(suggest_url);
+-  // Add Chrome experiment state to the request headers.
+-  AddVariationHeaders(request.get(), is_off_the_record);
++  // Skip variation headers on suggest traffic for privacy.
+ 
+   // Create a unique identifier for the request.
+   const base::UnguessableToken request_id = base::UnguessableToken::Create();
+--- a/components/omnibox/browser/search_provider.cc
++++ b/components/omnibox/browser/search_provider.cc
+@@ -932,58 +932,26 @@
+ std::unique_ptr<network::SimpleURLLoader> SearchProvider::CreateSuggestLoader(
+     const TemplateURL* template_url,
+     const AutocompleteInput& input) {
+-  if (!template_url) {
++  if (!template_url || input.IsZeroSuggest() || input.text().empty()) {
+     return nullptr;
+   }
+ 
++  // Send only the user's typed query for suggest requests without URL, cursor
++  // position, session token, or page classification telemetry.
+   TemplateURLRef::SearchTermsArgs search_term_args(input.text());
+-  search_term_args.input_type = input.type();
+-  search_term_args.cursor_position = input.cursor_position();
+-  search_term_args.page_classification = input.current_page_classification();
+-  search_term_args.request_source = input.request_source();
+-  // Session token and prefetch data required for answers.
+-  search_term_args.session_token =
+-      client()->GetTemplateURLService()->GetSessionToken();
+-  search_term_args.lens_overlay_suggest_inputs =
+-      input.lens_overlay_suggest_inputs();
+-  search_term_args.input_state = input.input_state();
+-  search_term_args.previous_query = input.previous_query();
+-  search_term_args.suggest_inventory = input.suggest_inventory();
+-  if (input.input_method().has_value()) {
+-    search_term_args.input_method = static_cast<int>(*input.input_method());
+-  }
+ 
+   const SearchTermsData& search_terms_data =
+       client()->GetTemplateURLService()->search_terms_data();
+ 
+-  // Send the current page URL if it is valid with an HTTP(S) scheme, it is not
+-  // the NTP URL, and the request eligiblility requirements are met.
+-  if (PageURLIsEligibleForSuggestRequest(input.current_url(),
+-                                         input.current_page_classification()) &&
+-      CanSendSuggestRequestWithPageURL(
+-          input.current_url(), input.current_page_classification(),
+-          template_url, search_terms_data, client())) {
+-    search_term_args.current_page_url = input.current_url().spec();
+-  }
+-
+   LogOmniboxSuggestRequest(RemoteRequestEvent::kRequestSent);
+ 
+-  // If the request is from omnibox focus, send empty search term args. The
+-  // purpose of such a request is to signal the server to warm up; no info
+-  // is required.
+-  // Request for suggestions in OTR contexts is not allowed; except for the Lens
+-  // searchboxes.
+   DCHECK(!client()->IsOffTheRecord() ||
+          omnibox::IsLensSearchbox(input.current_page_classification()));
+   return client()
+       ->GetRemoteSuggestionsService(/*create_if_necessary=*/true)
+       ->StartSuggestionsRequest(
+-          input.IsZeroSuggest() ? RemoteRequestType::kSearchWarmup
+-                                : RemoteRequestType::kSearch,
+-          client()->IsOffTheRecord(), template_url,
+-          input.IsZeroSuggest() ? TemplateURLRef::SearchTermsArgs()
+-                                : search_term_args,
+-          search_terms_data,
++          RemoteRequestType::kSearch, client()->IsOffTheRecord(), template_url,
++          search_term_args, search_terms_data,
+           base::BindOnce(&SearchProvider::OnURLLoadComplete,
+                          base::Unretained(this)));
+ }
+@@ -1114,13 +1082,7 @@
+   // answers after the first.
+ 
+ #if !BUILDFLAG(IS_IOS)
+-  // Only allow adding a location signaling suggestion on non-iOS, when the
+-  // feature is enabled, and the `GeolocationHeaderService` has a cached
+-  // location.
+-  bool can_add_location_signaling_suggestion =
+-      base::FeatureList::IsEnabled(omnibox::kInlineLocationSignaling) &&
+-      client()->GetGeolocationHeaderService() &&
+-      client()->GetGeolocationHeaderService()->HasCachedLocation();
++  bool can_add_location_signaling_suggestion = false;
+ #endif
+ 
+   matches_.clear();
+--- a/components/omnibox/browser/tab_group_provider.cc
++++ b/components/omnibox/browser/tab_group_provider.cc
+@@ -128,8 +128,9 @@
+ void TabGroupProvider::Start(const AutocompleteInput& input,
+                              bool minimal_changes) {
+   Stop(AutocompleteStopReason::kClobbered);
+-  if (!omnibox::IsAndroidHubOrTabSearch(input.current_page_classification()) ||
+-      client_->IsOffTheRecord()) {
++  matches_.clear();
++  if (client_->IsOffTheRecord() || !client_->GetTabGroupSyncService() ||
++      input.IsZeroSuggest() || input.text().empty()) {
+     return;
+   }
+ 
+@@ -172,7 +173,11 @@
+       contents_terms, match.contents.size(), ACMatchClassification::MATCH,
+       ACMatchClassification::NONE);
+   match.matching_tab_group_uuid = group.saved_guid();
+-  match.suggestion_group_id = omnibox::GROUP_MOBILE_OPEN_TABS;
++  match.destination_url =
++      GURL("chrome://saved-tab-group/" + group.saved_guid().AsLowercaseString());
++  if (omnibox::IsAndroidHubOrTabSearch(input.current_page_classification())) {
++    match.suggestion_group_id = omnibox::GROUP_MOBILE_OPEN_TABS;
++  }
+   match.image_dominant_color =
+       base::NumberToString(static_cast<int>(group.color()));
+ 
+--- a/components/omnibox/browser/zero_suggest_provider.cc
++++ b/components/omnibox/browser/zero_suggest_provider.cc
+@@ -290,68 +290,6 @@
+ // It does not check whether zero-suggest requests can be made. Those checks
+ // are done in GetResultTypeAndEligibility().
+ ResultType ResultTypeForInput(const AutocompleteInput& input) {
+-  const auto page_class = input.current_page_classification();
+-
+-  // Disallow non-zero-prefix inputs.
+-  if (!input.IsZeroSuggest()) {
+-    return ResultType::kNone;
+-  }
+-
+-  // Android Search Widget.
+-  if (page_class == OEP::ANDROID_SHORTCUTS_WIDGET) {
+-    return ResultType::kRemoteNoURL;
+-  }
+-
+-  // New Tab Page.
+-  if (omnibox::IsNTPPage(page_class)) {
+-    if (input.type() == OIT::EMPTY) {
+-      return ResultType::kRemoteNoURL;
+-    }
+-  }
+-
+-  // Omnibox Everywhere / Loomnibox.
+-  if (page_class == OEP::OMNIBOX_EVERYWHERE) {
+-    if (input.type() == OIT::EMPTY) {
+-      return ResultType::kRemoteNoURL;
+-    }
+-  }
+-
+-  // Composebox
+-  if (omnibox::IsComposebox(page_class)) {
+-    if (input.type() == OIT::EMPTY) {
+-      return ResultType::kRemoteNoURL;
+-    }
+-  }
+-
+-  // Lens unimodal, multimodal, and contextual searchboxes.
+-  if (omnibox::IsLensSearchbox(page_class)) {
+-    if (input.type() == OIT::EMPTY) {
+-      return ResultType::kRemoteNoURL;
+-    }
+-  }
+-
+-  // The following cases require sending the current page URL in the request.
+-  // Ensure the page URL is valid with an HTTP(S) scheme and is not the NTP URL.
+-  if (!BaseSearchProvider::PageURLIsEligibleForSuggestRequest(
+-          input.current_url(), page_class)) {
+-    return ResultType::kNone;
+-  }
+-
+-  // Open Web and Search Results Page.
+-  if (omnibox::IsOtherWebPage(page_class) ||
+-      omnibox::IsSearchResultsPage(page_class)) {
+-    if (input.type() == OIT::URL &&
+-        (is_ios || base::FeatureList::IsEnabled(
+-                       omnibox::kFocusTriggersWebAndSRPZeroSuggest))) {
+-      return ResultType::kRemoteSendURL;
+-    }
+-    if (input.type() == OIT::EMPTY &&
+-        (!is_ios ||
+-         base::FeatureList::IsEnabled(omnibox::kOnClobberSuggestIOS))) {
+-      return ResultType::kRemoteSendURL;
+-    }
+-  }
+-
+   return ResultType::kNone;
+ }
+ 
+@@ -524,6 +462,7 @@
+ 
+ void ZeroSuggestProvider::StartPrefetch(const AutocompleteInput& input) {
+   AutocompleteProvider::StartPrefetch(input);
++  return;
+ 
+   TRACE_EVENT0("omnibox", "ZeroSuggestProvider::StartPrefetch");
+ 
+--- /dev/null
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+@@ -0,0 +1,177 @@
++:root {
++  color-scheme: light dark;
++  --background: light-dark(#edf1ed, #181e1d);
++  --surface: light-dark(#f9fbf8, #252f2c);
++  --ink: light-dark(#213330, #e2ede8);
++  --muted: light-dark(#4d625c, #adc2b9);
++  --line: light-dark(#b4c2bc, #4b6059);
++  --accent: light-dark(#006955, #8fd6bd);
++  --warn: light-dark(#9a5b00, #f5b963);
++  --err: light-dark(#b3261e, #f2b8b5);
++  background: var(--background);
++  color: var(--ink);
++  font: 15px/1.45 'Segoe UI', sans-serif;
++}
++
++* { box-sizing: border-box; }
++
++body { margin: 0; }
++
++main {
++  width: min(820px, 100% - 40px);
++  margin: 32px auto 56px;
++  display: grid;
++  gap: 16px;
++}
++
++.page-header {
++  display: flex;
++  justify-content: space-between;
++  align-items: flex-start;
++  gap: 16px;
++}
++
++h1 {
++  margin: 0;
++  font-size: 26px;
++  line-height: 1.2;
++}
++
++.subtitle {
++  margin: 6px 0 0;
++  color: var(--muted);
++}
++
++.nav-link {
++  color: var(--accent);
++  text-decoration: none;
++  font-weight: 600;
++  padding: 8px 14px;
++  border: 1px solid var(--line);
++  border-radius: 10px;
++  background: var(--surface);
++  white-space: nowrap;
++}
++
++.card {
++  background: var(--surface);
++  border: 1px solid var(--line);
++  border-radius: 14px;
++  padding: 18px 20px;
++  display: grid;
++  gap: 12px;
++}
++
++.card h2 {
++  margin: 0;
++  font-size: 17px;
++}
++
++.toggle-row {
++  display: flex;
++  justify-content: space-between;
++  align-items: center;
++  gap: 16px;
++  cursor: pointer;
++}
++
++.field-grid {
++  display: grid;
++  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
++  gap: 12px;
++}
++
++.number-field {
++  display: grid;
++  gap: 6px;
++}
++
++input[type='number'],
++input[type='text'] {
++  font: inherit;
++  color: inherit;
++  background: var(--background);
++  border: 1px solid var(--line);
++  border-radius: 8px;
++  padding: 8px 10px;
++}
++
++.toolbar-toggles {
++  display: grid;
++  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
++  gap: 8px 12px;
++}
++
++.toggle-chip {
++  display: flex;
++  align-items: center;
++  gap: 8px;
++  cursor: pointer;
++}
++
++.hint {
++  margin: 0;
++  font-size: 13px;
++  color: var(--muted);
++}
++
++.shortcut-item {
++  display: grid;
++  gap: 6px;
++}
++
++.shortcut-row {
++  display: flex;
++  gap: 8px;
++}
++
++.shortcut-row input {
++  flex: 1;
++}
++
++button {
++  font: inherit;
++  color: inherit;
++  cursor: pointer;
++  border: 1px solid var(--line);
++  background: var(--background);
++  border-radius: 8px;
++  padding: 8px 14px;
++}
++
++button.primary {
++  background: var(--accent);
++  color: light-dark(#fff, #09261e);
++  border-color: transparent;
++  font-weight: 600;
++}
++
++.shortcut-msg {
++  margin: 0;
++  font-size: 13px;
++  min-height: 1.2em;
++}
++
++.shortcut-msg.warn {
++  color: var(--warn);
++}
++
++.shortcut-msg.err {
++  color: var(--err);
++}
++
++.shortcut-msg.ok {
++  color: var(--accent);
++}
++
++.status-banner {
++  margin: 0;
++  min-height: 1.4em;
++  color: var(--accent);
++  font-weight: 500;
++}
++
++.actions-bar {
++  display: flex;
++  justify-content: flex-end;
++}
+--- /dev/null
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
+@@ -0,0 +1,102 @@
++<!doctype html>
++<html lang="ru">
++<head>
++  <meta charset="utf-8">
++  <meta name="viewport" content="width=device-width, initial-scale=1">
++  <title>Личные настройки браузера</title>
++  <link rel="stylesheet" href="personal_settings.css">
++  <script type="module" src="personal_settings.js"></script>
++</head>
++<body>
++  <main>
++    <header class="page-header">
++      <div>
++        <h1>Личные настройки</h1>
++        <p class="subtitle">Верхняя панель, кнопки, размеры вкладок, боковая панель и горячие клавиши</p>
++      </div>
++      <a class="nav-link" href="chrome://newtab">На главную</a>
++    </header>
++
++    <p id="save-status" class="status-banner" role="status" aria-live="polite"></p>
++
++    <section class="card" aria-labelledby="layout-title">
++      <h2 id="layout-title">Панели и интерфейс</h2>
++      <label class="toggle-row">
++        <span>Закрепить верхнюю панель (вкладки и адресная строка)</span>
++        <input id="pref-top-bar-pinned" type="checkbox">
++      </label>
++      <label class="toggle-row">
++        <span>Боковая панель поверх страницы (без сдвига макета)</span>
++        <input id="pref-side-panel-overlay" type="checkbox">
++      </label>
++    </section>
++
++    <section class="card" aria-labelledby="tabs-title">
++      <h2 id="tabs-title">Размеры горизонтальных вкладок</h2>
++      <div class="field-grid">
++        <label class="number-field">
++          <span>Обычная ширина (120–360 px)</span>
++          <input id="pref-tab-normal-width" type="number" min="120" max="360" step="4">
++        </label>
++        <label class="number-field">
++          <span>Минимальная ширина (48–360 px)</span>
++          <input id="pref-tab-min-width" type="number" min="48" max="360" step="4">
++        </label>
++      </div>
++      <p class="hint">При переполнении вкладки сужаются до минимальной ширины, затем включается горизонтальная прокрутка с сохранением видимости активной вкладки.</p>
++    </section>
++
++    <section class="card" aria-labelledby="toolbar-title">
++      <h2 id="toolbar-title">Кнопки панели инструментов (фиксированный порядок)</h2>
++      <div class="toolbar-toggles">
++        <label class="toggle-chip"><input id="btn-back" type="checkbox"><span>Назад</span></label>
++        <label class="toggle-chip"><input id="btn-forward" type="checkbox"><span>Вперёд</span></label>
++        <label class="toggle-chip"><input id="btn-reload" type="checkbox"><span>Обновить</span></label>
++        <label class="toggle-chip"><input id="btn-home" type="checkbox"><span>Домой</span></label>
++        <label class="toggle-chip"><input id="btn-split-tabs" type="checkbox"><span>Split View</span></label>
++        <label class="toggle-chip"><input id="btn-extensions" type="checkbox"><span>Расширения</span></label>
++        <label class="toggle-chip"><input id="btn-downloads" type="checkbox"><span>Загрузки</span></label>
++        <label class="toggle-chip"><input id="btn-side-panel" type="checkbox"><span>Боковая панель</span></label>
++        <label class="toggle-chip"><input id="btn-pin-top-bar" type="checkbox"><span>Кнопка фиксации панели</span></label>
++        <label class="toggle-chip"><input id="btn-app-menu" type="checkbox"><span>Меню</span></label>
++      </div>
++    </section>
++
++    <section class="card" aria-labelledby="shortcuts-title">
++      <h2 id="shortcuts-title">Настраиваемые горячие клавиши</h2>
++      <p class="hint">Кликните в поле и нажмите новое сочетание (с Ctrl, Alt или Shift, либо F1–F12), или введите вручную.</p>
++
++      <div class="shortcut-item">
++        <label for="sc-carousel">Карусель вкладок</label>
++        <div class="shortcut-row">
++          <input id="sc-carousel" type="text" placeholder="Ctrl+Shift+Y">
++          <button type="button" data-reset="carousel" data-default="Ctrl+Shift+Y">Сброс</button>
++        </div>
++        <p id="sc-carousel-msg" class="shortcut-msg" role="status"></p>
++      </div>
++
++      <div class="shortcut-item">
++        <label for="sc-side-panel">Боковая панель</label>
++        <div class="shortcut-row">
++          <input id="sc-side-panel" type="text" placeholder="Ctrl+Shift+S">
++          <button type="button" data-reset="side_panel" data-default="Ctrl+Shift+S">Сброс</button>
++        </div>
++        <p id="sc-side-panel-msg" class="shortcut-msg" role="status"></p>
++      </div>
++
++      <div class="shortcut-item">
++        <label for="sc-split-view">Режим Split View</label>
++        <div class="shortcut-row">
++          <input id="sc-split-view" type="text" placeholder="Alt+Shift+N">
++          <button type="button" data-reset="split_view" data-default="Alt+Shift+N">Сброс</button>
++        </div>
++        <p id="sc-split-view-msg" class="shortcut-msg" role="status"></p>
++      </div>
++    </section>
++
++    <div class="actions-bar">
++      <button id="save-btn" type="button" class="primary">Сохранить изменения</button>
++    </div>
++  </main>
++</body>
++</html>
+--- /dev/null
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+@@ -0,0 +1,222 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++import type {PersonalSettingsState} from './new_tab_page_third_party.mojom-webui.js';
++import {browserProxyFactory} from './new_tab_page_third_party.mojom-webui.js';
++
++const {handler} = browserProxyFactory.getInstance();
++
++const elTopPinned = document.querySelector<HTMLInputElement>('#pref-top-bar-pinned')!;
++const elSideOverlay = document.querySelector<HTMLInputElement>('#pref-side-panel-overlay')!;
++const elTabNormal = document.querySelector<HTMLInputElement>('#pref-tab-normal-width')!;
++const elTabMin = document.querySelector<HTMLInputElement>('#pref-tab-min-width')!;
++
++const btnCheckboxes = {
++  back: document.querySelector<HTMLInputElement>('#btn-back')!,
++  forward: document.querySelector<HTMLInputElement>('#btn-forward')!,
++  reload: document.querySelector<HTMLInputElement>('#btn-reload')!,
++  home: document.querySelector<HTMLInputElement>('#btn-home')!,
++  splitTabs: document.querySelector<HTMLInputElement>('#btn-split-tabs')!,
++  extensions: document.querySelector<HTMLInputElement>('#btn-extensions')!,
++  downloads: document.querySelector<HTMLInputElement>('#btn-downloads')!,
++  sidePanel: document.querySelector<HTMLInputElement>('#btn-side-panel')!,
++  pinTopBar: document.querySelector<HTMLInputElement>('#btn-pin-top-bar')!,
++  appMenu: document.querySelector<HTMLInputElement>('#btn-app-menu')!,
++};
++
++const scInputs = {
++  carousel: {
++    role: 'carousel',
++    input: document.querySelector<HTMLInputElement>('#sc-carousel')!,
++    msg: document.querySelector<HTMLParagraphElement>('#sc-carousel-msg')!,
++  },
++  sidePanel: {
++    role: 'side_panel',
++    input: document.querySelector<HTMLInputElement>('#sc-side-panel')!,
++    msg: document.querySelector<HTMLParagraphElement>('#sc-side-panel-msg')!,
++  },
++  splitView: {
++    role: 'split_view',
++    input: document.querySelector<HTMLInputElement>('#sc-split-view')!,
++    msg: document.querySelector<HTMLParagraphElement>('#sc-split-view-msg')!,
++  },
++};
++
++const saveBtn = document.querySelector<HTMLButtonElement>('#save-btn')!;
++const saveStatus = document.querySelector<HTMLParagraphElement>('#save-status')!;
++
++function applyState(state: PersonalSettingsState): void {
++  elTopPinned.checked = state.topBarPinned;
++  elSideOverlay.checked = state.sidePanelOverlay;
++  elTabNormal.value = String(state.tabNormalWidth);
++  elTabMin.value = String(state.tabMinWidth);
++
++  btnCheckboxes.back.checked = state.toolbar.back;
++  btnCheckboxes.forward.checked = state.toolbar.forward;
++  btnCheckboxes.reload.checked = state.toolbar.reload;
++  btnCheckboxes.home.checked = state.toolbar.home;
++  btnCheckboxes.splitTabs.checked = state.toolbar.splitTabs;
++  btnCheckboxes.extensions.checked = state.toolbar.extensions;
++  btnCheckboxes.downloads.checked = state.toolbar.downloads;
++  btnCheckboxes.sidePanel.checked = state.toolbar.sidePanel;
++  btnCheckboxes.pinTopBar.checked = state.toolbar.pinTopBar;
++  btnCheckboxes.appMenu.checked = state.toolbar.appMenu;
++
++  scInputs.carousel.input.value = state.shortcuts.carousel;
++  scInputs.sidePanel.input.value = state.shortcuts.sidePanel;
++  scInputs.splitView.input.value = state.shortcuts.splitView;
++}
++
++async function validateField(
++    entry: {role: string; input: HTMLInputElement; msg: HTMLParagraphElement}):
++    Promise<boolean> {
++  const {result} = await handler.validatePersonalShortcut(
++      entry.input.value.trim(), entry.role);
++  entry.msg.className = 'shortcut-msg';
++  if (!result.valid) {
++    entry.msg.classList.add('err');
++    entry.msg.textContent = result.error || 'Некорректное сочетание клавиш';
++    return false;
++  }
++  if (result.normalized) {
++    entry.input.value = result.normalized;
++  }
++  const siblingMatches: string[] = [];
++  for (const other of Object.values(scInputs)) {
++    if (other !== entry &&
++        other.input.value.trim().toLowerCase() ===
++            entry.input.value.trim().toLowerCase()) {
++      siblingMatches.push(other.role);
++    }
++  }
++  if (siblingMatches.length > 0) {
++    entry.msg.classList.add('warn');
++    entry.msg.textContent =
++        'Предупреждение: совпадает с другим личным действием (' +
++        siblingMatches.join(', ') + ')';
++    return true;
++  }
++  if (result.conflictWarning) {
++    entry.msg.classList.add('warn');
++    entry.msg.textContent = result.conflictWarning;
++    return true;
++  }
++  entry.msg.classList.add('ok');
++  entry.msg.textContent = 'Сочетание свободно';
++  return true;
++}
++
++function keyEventToShortcut(e: KeyboardEvent): string|null {
++  if (e.key === 'Control' || e.key === 'Alt' || e.key === 'Shift' ||
++      e.key === 'Meta') {
++    return null;
++  }
++  const parts: string[] = [];
++  if (e.ctrlKey) parts.push('Ctrl');
++  if (e.altKey) parts.push('Alt');
++  if (e.shiftKey) parts.push('Shift');
++
++  let key = '';
++  if (/^Key([A-Z])$/.test(e.code)) {
++    key = e.code.slice(3);
++  } else if (/^Digit([0-9])$/.test(e.code)) {
++    key = e.code.slice(5);
++  } else if (/^F([1-9]|1[0-2])$/.test(e.key)) {
++    key = e.key;
++  } else if (e.key === 'Tab' || e.key === 'Escape' || e.key === 'Enter' ||
++             e.key === 'Home' || e.key === 'End' || e.key === 'PageUp' ||
++             e.key === 'PageDown' || e.key === 'Backspace' ||
++             e.key === 'Delete') {
++    key = e.key;
++  } else if (e.key === ' ') {
++    key = 'Space';
++  } else if (e.key.startsWith('Arrow')) {
++    key = e.key.slice(5);
++  } else if (e.key.length === 1) {
++    key = e.key.toUpperCase();
++  }
++  if (!key) return null;
++  parts.push(key);
++  return parts.join('+');
++}
++
++for (const entry of Object.values(scInputs)) {
++  entry.input.addEventListener('keydown', async (e: KeyboardEvent) => {
++    const combo = keyEventToShortcut(e);
++    if (!combo) return;
++    e.preventDefault();
++    entry.input.value = combo;
++    await validateField(entry);
++  });
++  entry.input.addEventListener('change', () => {
++    void validateField(entry);
++  });
++}
++
++document.querySelectorAll<HTMLButtonElement>('button[data-reset]').forEach((btn) => {
++  btn.addEventListener('click', async () => {
++    const role = btn.dataset['reset'];
++    const def = btn.dataset['default'] ?? '';
++    for (const entry of Object.values(scInputs)) {
++      if (entry.role === role) {
++        entry.input.value = def;
++        await validateField(entry);
++      }
++    }
++  });
++});
++
++async function saveAll(): Promise<void> {
++  const normal = Number(elTabNormal.value) || 232;
++  const min = Number(elTabMin.value) || 72;
++  const payload: PersonalSettingsState = {
++    topBarPinned: elTopPinned.checked,
++    sidePanelOverlay: elSideOverlay.checked,
++    tabNormalWidth: normal,
++    tabMinWidth: min,
++    toolbar: {
++      back: btnCheckboxes.back.checked,
++      forward: btnCheckboxes.forward.checked,
++      reload: btnCheckboxes.reload.checked,
++      home: btnCheckboxes.home.checked,
++      splitTabs: btnCheckboxes.splitTabs.checked,
++      extensions: btnCheckboxes.extensions.checked,
++      downloads: btnCheckboxes.downloads.checked,
++      sidePanel: btnCheckboxes.sidePanel.checked,
++      pinTopBar: btnCheckboxes.pinTopBar.checked,
++      appMenu: btnCheckboxes.appMenu.checked,
++    },
++    shortcuts: {
++      carousel: scInputs.carousel.input.value.trim(),
++      sidePanel: scInputs.sidePanel.input.value.trim(),
++      splitView: scInputs.splitView.input.value.trim(),
++    },
++  };
++  const {updated} = await handler.setPersonalSettings(payload);
++  applyState(updated);
++  for (const entry of Object.values(scInputs)) {
++    await validateField(entry);
++  }
++  saveStatus.textContent = 'Настройки сохранены и применены.';
++}
++
++saveBtn.addEventListener('click', () => {
++  void saveAll();
++});
++
++for (const cb of [elTopPinned, elSideOverlay, ...Object.values(btnCheckboxes)]) {
++  cb.addEventListener('change', () => {
++    void saveAll();
++  });
++}
++
++async function init(): Promise<void> {
++  const {state} = await handler.getPersonalSettings();
++  applyState(state);
++  for (const entry of Object.values(scInputs)) {
++    await validateField(entry);
++  }
++}
++
++void init();

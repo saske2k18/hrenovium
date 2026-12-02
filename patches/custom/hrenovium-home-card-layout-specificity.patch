@@ -1,0 +1,55 @@
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+@@ -1,7 +1,9 @@
+ :root {
+   color-scheme: light dark;
+   --background: light-dark(#dcdceb, #242338);
+-  --surface: light-dark(#f9f8ff, #323047);
++  --surface: color-mix(in oklab,
++      var(--custom-theme-tone, var(--theme-highlight)) 27%,
++      light-dark(#f9f8ff, #24232b));
+   --ink: light-dark(#201e35, #f6f4ff);
+   --muted: light-dark(#49465e, #d0cde2);
+   --line: light-dark(#9c97b5, #67627c);
+@@ -637,7 +639,11 @@
+   border-radius: 16px;
+ }
+ 
+-.mini-slot > a {
++.mini-slot.empty {
++  visibility: hidden;
++}
++
++.mini-slot > a:first-child {
+   gap: 5px;
+   padding-inline: 8px;
+ }
+@@ -675,7 +681,7 @@
+ }
+ 
+ @container (min-width: 355px) {
+-  .mini-slot > a {
++  .mini-slot > a:first-child {
+     flex-direction: row;
+     justify-content: flex-start;
+     gap: clamp(7px, 2.4cqi, 12px);
+@@ -1032,7 +1038,8 @@
+   padding: 6px;
+   border: 1px solid #fff6;
+   border-radius: 16px;
+-  background: #2f244e8f;
++  background: color-mix(in srgb,
++      var(--custom-theme-tone, var(--theme-base)) 76%, transparent);
+   backdrop-filter: blur(18px) saturate(1.25);
+ }
+ 
+@@ -1057,7 +1064,7 @@
+ .collections button:hover,
+ .collections button[aria-pressed='true'],
+ .collections a:hover {
+-  background: #fff3;
++  background: color-mix(in srgb, var(--theme-accent) 24%, transparent);
+ }
+ 
+ #grid,

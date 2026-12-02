@@ -1,0 +1,64 @@
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+@@ -1048,11 +1048,6 @@
+ for (const button of collectionButtons) {
+   button.addEventListener('click', () => void selectCollection(button.dataset['collection']!));
+ }
+-window.addEventListener('focus', () => {
+-  if (activeCollection !== 'pinned') {
+-    void selectCollection(activeCollection);
+-  }
+-});
+ 
+ const welcome = document.querySelector<HTMLDialogElement>('#welcome')!;
+ const welcomeKey = 'personal-new-tab.welcome.v1';
+diff --git a/ui/webui/resources/css/hrenovium_surfaces.css b/ui/webui/resources/css/hrenovium_surfaces.css
+--- a/ui/webui/resources/css/hrenovium_surfaces.css
++++ b/ui/webui/resources/css/hrenovium_surfaces.css
+@@ -48,17 +48,44 @@
+     --color-side-panel-content-background: var(--hrenovium-canvas);
+     --color-side-panel-card-background: var(--hrenovium-card);
+     --color-button-background-prominent: var(--hrenovium-accent);
++    --color-button-foreground-prominent: #ffffff;
++    --color-button-border: var(--hrenovium-line);
++    --color-button-foreground: var(--hrenovium-ink);
+     --color-sys-primary: var(--hrenovium-accent);
++    --color-sys-on-primary: #ffffff;
++    --color-sys-tonal-container: var(--hrenovium-accent);
++    --color-sys-on-tonal-container: #ffffff;
++    --color-settings-nav-menu-item-background: var(--hrenovium-accent);
++    --color-side-panel-filter-chip-background-selected: var(--hrenovium-accent);
++    --color-side-panel-filter-chip-foreground-selected: #ffffff;
++    --color-toggle-button-track-on: var(--hrenovium-accent);
++    --color-toggle-button-thumb-on: #ffffff;
++    --color-toggle-button-track-off: light-dark(#d1d1d6, #48484a);
++    --color-toggle-button-thumb-off: #ffffff;
++    --cr-toggle-bar-width: 36px;
++    --cr-toggle-knob-diameter: 16px;
++    --cr-toggle-bar-border: 0;
++    --cr-radio-button-checked-color: var(--hrenovium-accent);
++    --cr-radio-button-unchecked-color: var(--hrenovium-muted);
++    --color-radio-button-checked: var(--hrenovium-accent);
++    --color-radio-button-unchecked: var(--hrenovium-muted);
++    --cr-button-height: 34px;
++    --cr-primary-font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable', 'Segoe UI', sans-serif;
+     --md-background-color: var(--hrenovium-canvas);
+ 
+     background: var(--hrenovium-canvas);
+     color: var(--hrenovium-ink);
+   }
+ 
++  html:root cr-button {
++    border-radius: 10px !important;
++    font-family: inherit;
++  }
++
+   html:root cr-button.action-button,
+   html:root cr-button.floating-button {
+     --cr-button-background-color: var(--hrenovium-accent);
+-    border-radius: 12px;
++    border-radius: 10px !important;
+   }
+ 
+   html:root sp-footer cr-button {

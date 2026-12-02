@@ -1,0 +1,2259 @@
+--- a/chrome/app/chrome_command_ids.h
++++ b/chrome/app/chrome_command_ids.h
+@@ -568,6 +568,11 @@
+ #define IDC_PERSONAL_OPEN_SETTINGS 54044
+ #define IDC_PERSONAL_SHOW_DOWNLOADS_SIDE_PANEL 54045
+ #define IDC_PERSONAL_SHOW_SAVED_GROUPS_SIDE_PANEL 54046
++#define IDC_PERSONAL_COMMAND_PALETTE 54047
++#define IDC_PERSONAL_COPY_CLEAN_URL 54048
++#define IDC_PERSONAL_COPY_CLEAN_LINK 54049
++#define IDC_PERSONAL_DISCARD_BACKGROUND_TABS 54050
++#define IDC_PERSONAL_OPEN_IN_SANDBOX 54051
+ 
+ 
+ // NOTE: The last valid command value is 57343 (0xDFFF)
+--- a/chrome/common/pref_names.h
++++ b/chrome/common/pref_names.h
+@@ -658,6 +658,12 @@
+     "personal_browser.update.feed_dir";
+ inline constexpr char kPersonalLastUpdateLaunch[] =
+     "personal_browser.update.last_launch";
++inline constexpr char kPersonalShortcutCommandPalette[] =
++    "personal_browser.shortcuts.command_palette";
++inline constexpr char kPersonalConfirmWindowClose[] =
++    "personal_browser.confirm_window_close";
++inline constexpr char kPersonalQuietPermissions[] =
++    "personal_browser.privacy.quiet_permissions";
+ 
+ // An integer pref that records how many times a user hovers on a bookmark bar
+ // button.
+--- a/chrome/browser/ui/browser_ui_prefs.cc
++++ b/chrome/browser/ui/browser_ui_prefs.cc
+@@ -156,6 +156,10 @@
+   registry->RegisterStringPref(prefs::kPersonalImportTestRoot, "");
+   registry->RegisterStringPref(prefs::kPersonalUpdateFeedDir, "");
+   registry->RegisterStringPref(prefs::kPersonalLastUpdateLaunch, "");
++  registry->RegisterStringPref(prefs::kPersonalShortcutCommandPalette,
++                               "Ctrl+Shift+K");
++  registry->RegisterBooleanPref(prefs::kPersonalConfirmWindowClose, false);
++  registry->RegisterBooleanPref(prefs::kPersonalQuietPermissions, false);
+   registry->RegisterInt64Pref(prefs::kBookmarkBarHoverCount, 0);
+   registry->RegisterInt64Pref(prefs::kBookmarkBarNavigationCount, 0);
+   registry->RegisterTimePref(prefs::kBookmarkBarPreviousInitialRenderOnNtpTime,
+--- a/chrome/browser/ui/browser_commands.h
++++ b/chrome/browser/ui/browser_commands.h
+@@ -402,6 +402,13 @@
+     lens::LensOverlayInvocationSource invocation_source,
+     omnibox::ChromeAimEntryPoint entry_point);
+ 
++GURL StripPersonalTrackingParams(const GURL& url);
++void CopyPersonalCleanUrl(BrowserWindowInterface* browser,
++                          const GURL& optional_url = GURL());
++int DiscardPersonalBackgroundTabs(BrowserWindowInterface* browser);
++int CountPersonalDiscardedTabs(BrowserWindowInterface* browser);
++void OpenPersonalSandboxWindow(BrowserWindowInterface* browser);
++
+ }  // namespace chrome
+ 
+ #endif  // CHROME_BROWSER_UI_BROWSER_COMMANDS_H_
+--- a/chrome/browser/ui/browser_commands.cc
++++ b/chrome/browser/ui/browser_commands.cc
+@@ -3,6 +3,7 @@
+ // found in the LICENSE file.
+ 
+ #include "chrome/browser/ui/browser_commands.h"
++#include "components/performance_manager/public/user_tuning/prefs.h"
+ 
+ #include <algorithm>
+ #include <memory>
+@@ -3164,6 +3165,128 @@
+ #endif  // BUILDFLAG(ENABLE_LENS_DESKTOP_GOOGLE_BRANDED_FEATURES)
+ }
+ 
++GURL StripPersonalTrackingParams(const GURL& url) {
++  if (!url.is_valid() || !url.has_query()) {
++    return url;
++  }
++  std::string_view q = url.query();
++  std::string kept;
++  bool stripped = false;
++  size_t pos = 0;
++  while (pos <= q.size()) {
++    size_t amp = q.find('&', pos);
++    std::string_view part =
++        amp == std::string_view::npos ? q.substr(pos) : q.substr(pos, amp - pos);
++    size_t eq = part.find('=');
++    std::string key = base::ToLowerASCII(
++        eq == std::string_view::npos ? part : part.substr(0, eq));
++    bool drop = base::StartsWith(key, "utm_") ||
++                key == "fbclid" || key == "yclid" || key == "ysclid" ||
++                key == "gclid" || key == "dclid" || key == "msclkid" ||
++                key == "mc_cid" || key == "mc_eid" || key == "igshid" ||
++                key == "si" || key == "ref_src" || key == "_openstat";
++    if (drop) {
++      stripped = true;
++    } else if (!part.empty()) {
++      if (!kept.empty()) kept.push_back('&');
++      kept.append(part);
++    }
++    if (amp == std::string_view::npos) break;
++    pos = amp + 1;
++  }
++  if (!stripped) {
++    return url;
++  }
++  GURL::Replacements repl;
++  if (kept.empty()) {
++    repl.ClearQuery();
++  } else {
++    repl.SetQueryStr(kept);
++  }
++  return url.ReplaceComponents(repl);
++}
++
++void CopyPersonalCleanUrl(BrowserWindowInterface* browser,
++                          const GURL& optional_url) {
++  GURL source = optional_url;
++  if (!source.is_valid() && browser && browser->GetTabStripModel()) {
++    if (content::WebContents* wc =
++            browser->GetTabStripModel()->GetActiveWebContents()) {
++      source = wc->GetVisibleURL();
++    }
++  }
++  GURL cleaned = StripPersonalTrackingParams(source);
++  if (!cleaned.is_valid()) {
++    return;
++  }
++  ui::ScopedClipboardWriter scw(ui::ClipboardBuffer::kCopyPaste);
++  scw.WriteText(base::UTF8ToUTF16(cleaned.spec()));
++}
++
++int DiscardPersonalBackgroundTabs(BrowserWindowInterface* browser) {
++  if (!browser || !browser->GetTabStripModel()) {
++    return 0;
++  }
++  TabStripModel* const tsm = browser->GetTabStripModel();
++  PrefService* const prefs =
++      browser->GetProfile() ? browser->GetProfile()->GetPrefs() : nullptr;
++  int discarded = 0;
++  for (int i = 0; i < tsm->count(); ++i) {
++    if (i == tsm->active_index() || tsm->IsTabPinned(i)) {
++      continue;
++    }
++    content::WebContents* wc = tsm->GetWebContentsAt(i);
++    if (!wc || wc->WasDiscarded() || wc->IsCurrentlyAudible()) {
++      continue;
++    }
++    const GURL& url = wc->GetLastCommittedURL();
++    if (prefs && url.is_valid() && !url.GetHost().empty() &&
++        performance_manager::user_tuning::prefs::IsSiteInTabDiscardExceptionsList(
++            prefs, url.GetHost())) {
++      continue;
++    }
++    auto* unit =
++        resource_coordinator::TabLifecycleUnitExternal::FromWebContents(wc);
++    if (unit && unit->IsAutoDiscardable() &&
++        unit->DiscardTab(::mojom::LifecycleUnitDiscardReason::URGENT)) {
++      ++discarded;
++    }
++  }
++  return discarded;
++}
++
++int CountPersonalDiscardedTabs(BrowserWindowInterface* browser) {
++  if (!browser || !browser->GetTabStripModel()) {
++    return 0;
++  }
++  int sleeping = 0;
++  TabStripModel* const tsm = browser->GetTabStripModel();
++  for (int i = 0; i < tsm->count(); ++i) {
++    content::WebContents* wc = tsm->GetWebContentsAt(i);
++    if (wc && wc->WasDiscarded()) {
++      ++sleeping;
++    }
++  }
++  return sleeping;
++}
++
++void OpenPersonalSandboxWindow(BrowserWindowInterface* browser) {
++  if (!browser || !browser->GetProfile()) {
++    return;
++  }
++  GURL target("chrome://personal-new-tab");
++  if (browser->GetTabStripModel()) {
++    if (content::WebContents* wc =
++            browser->GetTabStripModel()->GetActiveWebContents()) {
++      const GURL& current = wc->GetVisibleURL();
++      if (current.SchemeIsHTTPOrHTTPS()) {
++        target = current;
++      }
++    }
++  }
++  OpenURLOffTheRecord(browser->GetProfile(), target);
++}
++
+ void ExecAskGoogleAboutThisPage(
+     BrowserWindowInterface* browser,
+     lens::LensOverlayInvocationSource invocation_source,
+--- a/chrome/browser/ui/browser_command_controller.cc
++++ b/chrome/browser/ui/browser_command_controller.cc
+@@ -98,6 +98,7 @@
+ #include "chrome/browser/ui/user_education/browser_user_education_interface.h"
+ #include "chrome/browser/ui/views/frame/browser_view.h"
+ #if BUILDFLAG(IS_WIN)
++#include "chrome/browser/ui/views/frame/personal_command_palette.h"
+ #include "chrome/browser/ui/views/frame/personal_tab_carousel.h"
+ #endif
+ #include "chrome/browser/ui/views/side_panel/tabs_from_other_devices/tabs_from_other_devices_side_panel_coordinator.h"
+@@ -1340,6 +1341,20 @@
+       TogglePersonalTabCarousel(BrowserView::GetBrowserViewForBrowser(browser_));
+ #endif
+       break;
++    case IDC_PERSONAL_COMMAND_PALETTE:
++#if BUILDFLAG(IS_WIN)
++      TogglePersonalCommandPalette(BrowserView::GetBrowserViewForBrowser(browser_));
++#endif
++      break;
++    case IDC_PERSONAL_COPY_CLEAN_URL:
++      chrome::CopyPersonalCleanUrl(browser_);
++      break;
++    case IDC_PERSONAL_DISCARD_BACKGROUND_TABS:
++      chrome::DiscardPersonalBackgroundTabs(browser_);
++      break;
++    case IDC_PERSONAL_OPEN_IN_SANDBOX:
++      chrome::OpenPersonalSandboxWindow(browser_);
++      break;
+     case IDC_SHOW_APP_MENU:
+       base::RecordAction(base::UserMetricsAction("Accel_Show_App_Menu"));
+       ShowAppMenu(browser_);
+@@ -2150,6 +2165,10 @@
+   command_updater_->UpdateCommandEnabled(IDC_PERSONAL_TOGGLE_TOP_BAR_PIN, true);
+   command_updater_->UpdateCommandEnabled(IDC_PERSONAL_OPEN_SETTINGS, true);
+   command_updater_->UpdateCommandEnabled(IDC_PERSONAL_TOGGLE_TAB_CAROUSEL, true);
++  command_updater_->UpdateCommandEnabled(IDC_PERSONAL_COMMAND_PALETTE, true);
++  command_updater_->UpdateCommandEnabled(IDC_PERSONAL_COPY_CLEAN_URL, true);
++  command_updater_->UpdateCommandEnabled(IDC_PERSONAL_DISCARD_BACKGROUND_TABS, true);
++  command_updater_->UpdateCommandEnabled(IDC_PERSONAL_OPEN_IN_SANDBOX, true);
+ 
+   if (browser_->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL) {
+     // Reading list commands.
+--- a/chrome/browser/renderer_context_menu/render_view_context_menu.cc
++++ b/chrome/browser/renderer_context_menu/render_view_context_menu.cc
+@@ -2225,6 +2225,10 @@
+                                   params_.link_url.SchemeIs(url::kMailToScheme)
+                                       ? IDS_CONTENT_CONTEXT_COPYEMAILADDRESS
+                                       : IDS_CONTENT_CONTEXT_COPYLINKLOCATION);
++  if (params_.link_url.SchemeIsHTTPOrHTTPS()) {
++    menu_model_.AddItem(IDC_PERSONAL_COPY_CLEAN_LINK,
++                        u"Копировать чистую ссылку");
++  }
+   if (features::IsMenuSimplificationEnabled() && !params_.has_image_contents) {
+     menu_model_.AddItemWithStringIdAndIcon(
+         IDC_CONTENT_CONTEXT_ADD_LINK_TO_READING_LIST,
+@@ -2632,6 +2636,10 @@
+     menu_model_.AddItemWithStringId(IDC_BACK, IDS_CONTENT_CONTEXT_BACK);
+     menu_model_.AddItemWithStringId(IDC_FORWARD, IDS_CONTENT_CONTEXT_FORWARD);
+     menu_model_.AddItemWithStringId(IDC_RELOAD, IDS_CONTENT_CONTEXT_RELOAD);
++    if (params_.page_url.SchemeIsHTTPOrHTTPS()) {
++      menu_model_.AddItem(IDC_PERSONAL_COPY_CLEAN_URL,
++                          u"Копировать чистый URL");
++    }
+     menu_model_.AddSeparator(ui::NORMAL_SEPARATOR);
+ 
+     // Save as & Print
+@@ -2700,6 +2708,10 @@
+   menu_model_.AddItemWithStringId(IDC_BACK, IDS_CONTENT_CONTEXT_BACK);
+   menu_model_.AddItemWithStringId(IDC_FORWARD, IDS_CONTENT_CONTEXT_FORWARD);
+   menu_model_.AddItemWithStringId(IDC_RELOAD, IDS_CONTENT_CONTEXT_RELOAD);
++  if (params_.page_url.SchemeIsHTTPOrHTTPS()) {
++    menu_model_.AddItem(IDC_PERSONAL_COPY_CLEAN_URL,
++                        u"Копировать чистый URL");
++  }
+   menu_model_.AddSeparator(ui::NORMAL_SEPARATOR);
+   if (!glic_below_search) {
+     MaybeAppendOpenGlicItem();
+@@ -3615,6 +3627,10 @@
+ 
+     case IDC_CONTENT_CONTEXT_COPYLINKLOCATION:
+       return params_.unfiltered_link_url.is_valid();
++    case IDC_PERSONAL_COPY_CLEAN_LINK:
++      return params_.link_url.SchemeIsHTTPOrHTTPS();
++    case IDC_PERSONAL_COPY_CLEAN_URL:
++      return params_.page_url.SchemeIsHTTPOrHTTPS();
+ 
+     case IDC_CONTENT_CONTEXT_ADD_LINK_TO_READING_LIST:
+       return params_.link_url.is_valid();
+@@ -4015,6 +4031,16 @@
+ 
+     case IDC_CONTENT_CONTEXT_COPYLINKLOCATION:
+       WriteURLToClipboard(params_.unfiltered_link_url, id);
++      break;
++    case IDC_PERSONAL_COPY_CLEAN_LINK:
++      WriteURLToClipboard(
++          chrome::StripPersonalTrackingParams(params_.unfiltered_link_url),
++          IDC_CONTENT_CONTEXT_COPYLINKLOCATION);
++      break;
++    case IDC_PERSONAL_COPY_CLEAN_URL:
++      WriteURLToClipboard(
++          chrome::StripPersonalTrackingParams(params_.page_url),
++          IDC_CONTENT_CONTEXT_COPYLINKLOCATION);
+       break;
+ 
+     case IDC_CONTENT_CONTEXT_ADD_LINK_TO_READING_LIST: {
+--- a/chrome/browser/ui/unload_controller.cc
++++ b/chrome/browser/ui/unload_controller.cc
+@@ -16,6 +16,9 @@
+ #include "chrome/browser/download/download_core_service_factory.h"
+ #include "chrome/browser/lifetime/application_lifetime_desktop.h"
+ #include "chrome/browser/lifetime/browser_shutdown.h"
++#include "chrome/browser/profiles/profile.h"
++#include "chrome/common/pref_names.h"
++#include "components/prefs/pref_service.h"
+ #include "chrome/browser/sessions/session_service_base.h"
+ #include "chrome/browser/sessions/session_service_lookup.h"
+ #include "chrome/browser/sessions/tab_restore_service_factory.h"
+@@ -1087,7 +1090,13 @@
+ }
+ 
+ bool UnloadController::CanCloseWithMultipleTabs() {
+-  if (!base::CommandLine::ForCurrentProcess()->HasSwitch("close-confirmation"))
++  const bool has_switch =
++      base::CommandLine::ForCurrentProcess()->HasSwitch("close-confirmation");
++  const bool confirm_pref =
++      browser_->GetProfile() && browser_->GetProfile()->GetPrefs() &&
++      browser_->GetProfile()->GetPrefs()->GetBoolean(
++          prefs::kPersonalConfirmWindowClose);
++  if (!has_switch && !confirm_pref)
+     return true;
+ 
+   if (browser_->tab_strip_model()->count() == 0)
+@@ -1103,27 +1112,26 @@
+   if (!g_browser_process->profile_manager())
+     return true;
+ 
+-  // Figure out how many windows are open total
+-  int total_window_count = 0;
+-  GlobalBrowserCollection::GetInstance()->ForEach([&total_window_count, this](BrowserWindowInterface* browser) {
+-    // Don't count this browser window or any other in the process of closing.
+-    // Window closing may be delayed, and windows that are in the process of
+-    // closing don't count against our totals.
+-    if (browser != browser_ && !browser->capabilities()->IsAttemptingToCloseBrowser()) {
+-      total_window_count++;
+-    }
+-    return true;
+-  });
+-
+-  const auto flag_value = base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII("close-confirmation");
+-  bool show_confirmation_last_window = flag_value == "last";
+-
+-  if (show_confirmation_last_window) {
+-    if (total_window_count >= 1 || browser_->tab_strip_model()->count() <= 1)
++  if (confirm_pref && !has_switch) {
++    if (browser_->tab_strip_model()->count() <= 1)
+       return true;
+   } else {
+-    if (total_window_count == 0)
++    int total_window_count = 0;
++    GlobalBrowserCollection::GetInstance()->ForEach([&total_window_count, this](BrowserWindowInterface* browser) {
++      if (browser != browser_ && !browser->capabilities()->IsAttemptingToCloseBrowser()) {
++        total_window_count++;
++      }
+       return true;
++    });
++    const auto flag_value = base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII("close-confirmation");
++    bool show_confirmation_last_window = flag_value == "last";
++    if (show_confirmation_last_window) {
++      if (total_window_count >= 1 || browser_->tab_strip_model()->count() <= 1)
++        return true;
++    } else {
++      if (total_window_count == 0)
++        return true;
++    }
+   }
+ 
+   close_multitab_confirmation_state_ = CancelDownloadConfirmationState::kWaitingForResponse;
+@@ -1131,12 +1139,13 @@
+   auto callback = base::BindOnce(&UnloadController::MultitabResponse,
+                                  weak_factory_.GetWeakPtr());
+   MessageBoxDialog::Show(browser_->GetWindow()->GetNativeWindow(),
+-                         u"Do you want to close this window?", std::u16string(),
+-                         chrome::MESSAGE_BOX_TYPE_QUESTION, u"Close", u"Cancel",
++                         confirm_pref && !has_switch ? u"Закрыть окно с несколькими вкладками?" : u"Do you want to close this window?",
++                         std::u16string(),
++                         chrome::MESSAGE_BOX_TYPE_QUESTION,
++                         confirm_pref && !has_switch ? u"Закрыть" : u"Close",
++                         confirm_pref && !has_switch ? u"Отмена" : u"Cancel",
+                          std::u16string(), std::move(callback));
+ 
+-  // Return false so the browser does not close.  We'll close if the user
+-  // confirms in the dialog.
+   return false;
+ }
+ 
+--- a/chrome/browser/ui/views/frame/BUILD.gn
++++ b/chrome/browser/ui/views/frame/BUILD.gn
+@@ -752,7 +752,12 @@
+ source_set("browser_view") {
+   sources = [ "browser_view.cc" ]
+   if (is_win) {
+-    sources += [ "personal_tab_carousel.cc", "personal_tab_carousel.h" ]
++    sources += [
++      "personal_command_palette.cc",
++      "personal_command_palette.h",
++      "personal_tab_carousel.cc",
++      "personal_tab_carousel.h",
++    ]
+   }
+   public_deps = [ ":browser_view_header" ]
+   deps = [
+@@ -947,6 +952,10 @@
+     "//components/prefs",
+     "//components/reading_list/core",
+     "//components/safe_browsing/core/browser/password_protection:password_protection_metrics_util",
++    "//chrome/browser/bookmarks",
++    "//chrome/browser/tab_group_sync:factories",
++    "//components/bookmarks/browser",
++    "//components/saved_tab_groups/public",
+     "//components/saved_tab_groups/public:features",
+     "//components/search",
+     "//components/sessions",
+--- a/chrome/browser/ui/views/frame/browser_view.cc
++++ b/chrome/browser/ui/views/frame/browser_view.cc
+@@ -4,6 +4,7 @@
+ 
+ #include "chrome/browser/ui/views/frame/browser_view.h"
+ #if BUILDFLAG(IS_WIN)
++#include "chrome/browser/ui/views/frame/personal_command_palette.h"
+ #include "chrome/browser/ui/views/frame/personal_tab_carousel.h"
+ #endif
+ 
+@@ -1136,6 +1137,7 @@
+   registrar_.Add(prefs::kPersonalShortcutCarousel, reload_shortcuts);
+   registrar_.Add(prefs::kPersonalShortcutSidePanel, reload_shortcuts);
+   registrar_.Add(prefs::kPersonalShortcutSplitView, reload_shortcuts);
++  registrar_.Add(prefs::kPersonalShortcutCommandPalette, reload_shortcuts);
+   UpdateFullscreenAllowedFromPolicy(CanFullscreen());
+ 
+   WebUIContentsPreloadManager::GetInstance()->WarmupForBrowser(browser_.get());
+@@ -5016,6 +5018,7 @@
+   LayoutSuperclass<views::View>(this);
+ #if BUILDFLAG(IS_WIN)
+   LayoutPersonalTabCarousel(this);
++  LayoutPersonalCommandPalette(this);
+ #endif
+ 
+   // TODO(jamescook): Why was this in the middle of layout code?
+@@ -5887,10 +5890,11 @@
+     const char* pref_name;
+     int command_id;
+   };
+-  constexpr std::array<ShortcutPref, 3> kShortcuts = {{
++  constexpr std::array<ShortcutPref, 4> kShortcuts = {{
+       {prefs::kPersonalShortcutCarousel, IDC_PERSONAL_TOGGLE_TAB_CAROUSEL},
+       {prefs::kPersonalShortcutSidePanel, IDC_PERSONAL_TOGGLE_SIDE_PANEL},
+       {prefs::kPersonalShortcutSplitView, IDC_PERSONAL_TOGGLE_SPLIT_VIEW},
++      {prefs::kPersonalShortcutCommandPalette, IDC_PERSONAL_COMMAND_PALETTE},
+   }};
+   for (const auto& item : kShortcuts) {
+     ui::Accelerator accelerator;
+--- a/chrome/browser/ui/views/side_panel/BUILD.gn
++++ b/chrome/browser/ui/views/side_panel/BUILD.gn
+@@ -110,9 +110,11 @@
+     "//chrome/browser/search",
+     "//chrome/browser/search/background",
+     "//chrome/browser/search_engines",
++    "//chrome/app:command_ids",
+     "//chrome/browser/tab_group_sync:factories",
+     "//chrome/browser/themes",
+     "//chrome/browser/ui:browser_actions",
++    "//chrome/browser/ui:browser_commands",
+     "//chrome/browser/ui:browser_element_identifiers",
+     "//chrome/browser/ui:browser_window_header",
+     "//chrome/browser/ui:ui_features",
+--- a/chrome/browser/ui/views/side_panel/personal/personal_side_panel_coordinators.cc
++++ b/chrome/browser/ui/views/side_panel/personal/personal_side_panel_coordinators.cc
+@@ -17,7 +17,10 @@
+ #include "base/uuid.h"
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
++#include "chrome/app/chrome_command_ids.h"
++#include "chrome/browser/ui/browser_commands.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
++#include "chrome/browser/ui/tabs/tab_strip_model.h"
+ #include "chrome/browser/ui/color/chrome_color_id.h"
+ #include "chrome/browser/ui/side_panel/side_panel_entry.h"
+ #include "chrome/browser/ui/side_panel/side_panel_registry.h"
+@@ -116,6 +119,38 @@
+     }
+     contents_container_->RemoveAllChildViews();
+ 
++    auto* mem_card = contents_container_->AddChildView(std::make_unique<views::View>());
++    mem_card->SetLayoutManager(std::make_unique<views::BoxLayout>(
++        views::BoxLayout::Orientation::kVertical, gfx::Insets(10), 6));
++    mem_card->SetBackground(views::CreateRoundedRectBackground(
++        kColorSidePanelCardBackground, 10));
++    const int total_tabs = browser_ && browser_->GetTabStripModel()
++                               ? browser_->GetTabStripModel()->count()
++                               : 0;
++    const int sleeping_tabs = chrome::CountPersonalDiscardedTabs(browser_);
++    auto* mem_label = mem_card->AddChildView(std::make_unique<views::Label>(
++        u"Спящих вкладок: " + base::NumberToString16(sleeping_tabs) +
++            u" из " + base::NumberToString16(total_tabs),
++        views::style::CONTEXT_LABEL, views::style::STYLE_BODY_3_EMPHASIS));
++    mem_label->SetHorizontalAlignment(gfx::ALIGN_LEFT);
++    auto* mem_actions = mem_card->AddChildView(std::make_unique<views::View>());
++    mem_actions->SetLayoutManager(std::make_unique<views::BoxLayout>(
++        views::BoxLayout::Orientation::kHorizontal, gfx::Insets(), 6));
++    auto* sleep_btn = mem_actions->AddChildView(std::make_unique<views::MdTextButton>(
++        base::BindRepeating(&SavedGroupsPanelView::OnSleepBackground,
++                            base::Unretained(this)),
++        u"Усыпить фоновые"));
++    sleep_btn->SetStyle(ui::ButtonStyle::kTonal);
++    sleep_btn->SetCustomPadding(gfx::Insets::VH(4, 10));
++    sleep_btn->SetCornerRadius(6);
++    auto* palette_btn = mem_actions->AddChildView(std::make_unique<views::MdTextButton>(
++        base::BindRepeating(&SavedGroupsPanelView::OnOpenPalette,
++                            base::Unretained(this)),
++        u"Палитра (Ctrl+Shift+K)"));
++    palette_btn->SetStyle(ui::ButtonStyle::kText);
++    palette_btn->SetCustomPadding(gfx::Insets::VH(4, 8));
++    palette_btn->SetCornerRadius(6);
++
+     if (!service_) {
+       auto* empty_label =
+           contents_container_->AddChildView(std::make_unique<views::Label>(
+@@ -235,6 +270,15 @@
+     tab_groups::SavedTabGroupUtils::RemoveGroupFromTabstrip(nullptr, local_id);
+   }
+ 
++  void OnSleepBackground() {
++    chrome::DiscardPersonalBackgroundTabs(browser_);
++    RebuildList();
++  }
++
++  void OnOpenPalette() {
++    chrome::ExecuteCommand(browser_, IDC_PERSONAL_COMMAND_PALETTE);
++  }
++
+   const raw_ptr<BrowserWindowInterface> browser_;
+   raw_ptr<tab_groups::TabGroupSyncService> service_ = nullptr;
+   raw_ptr<views::View> contents_container_ = nullptr;
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn
+@@ -97,6 +97,7 @@
+       "//chrome/browser/bookmarks",
+       "//chrome/browser/history",
+       "//chrome/browser/password_manager/factories",
++      "//chrome/browser/ui:browser_commands",
+       "//chrome/browser/ui:browser_tabstrip",
+       "//chrome/browser/ui/browser_window",
+       "//chrome/browser/ui/browser_window:create_browser_window",
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
+@@ -53,6 +53,7 @@
+   string carousel;
+   string side_panel;
+   string split_view;
++  string command_palette;
+ };
+ 
+ struct PersonalSettingsState {
+@@ -67,6 +68,12 @@
+   string tab_inactive_color;
+   bool strict_cookies;
+   array<string> trusted_cookie_domains;
++  bool memory_saver_enabled;
++  array<string> tab_discard_exceptions;
++  int32 open_tabs_count;
++  int32 sleeping_tabs_count;
++  bool confirm_window_close;
++  bool quiet_permissions;
+   PersonalToolbarVisibility toolbar;
+   PersonalShortcuts shortcuts;
+ };
+@@ -150,6 +157,13 @@
+       => (PersonalSettingsState updated);
+   RemoveTrustedCookieDomain(string domain)
+       => (PersonalSettingsState updated);
++  AddTabDiscardException(string domain)
++      => (PersonalSettingsState updated);
++  RemoveTabDiscardException(string domain)
++      => (PersonalSettingsState updated);
++  SleepBackgroundTabsNow()
++      => (int32 discarded_count, PersonalSettingsState updated);
++  OpenSandboxWindowNow() => (bool ok);
+   GetPersonalNtpState() => (PersonalNtpState state);
+   SavePersonalNtpState(string grid_json, bool show_groups) => (bool ok);
+   DetectImportProfiles() => (array<ImportProfileCandidate> profiles);
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
+@@ -75,6 +75,16 @@
+   void RemoveTrustedCookieDomain(
+       const std::string& domain,
+       RemoveTrustedCookieDomainCallback callback) override;
++  void AddTabDiscardException(
++      const std::string& domain,
++      AddTabDiscardExceptionCallback callback) override;
++  void RemoveTabDiscardException(
++      const std::string& domain,
++      RemoveTabDiscardExceptionCallback callback) override;
++  void SleepBackgroundTabsNow(
++      SleepBackgroundTabsNowCallback callback) override;
++  void OpenSandboxWindowNow(
++      OpenSandboxWindowNowCallback callback) override;
+   void GetPersonalNtpState(GetPersonalNtpStateCallback callback) override;
+   void SavePersonalNtpState(const std::string& grid_json,
+                             bool show_groups,
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+@@ -17,6 +17,11 @@
+ #if BUILDFLAG(IS_WIN)
+ #include "chrome/browser/lifetime/application_lifetime.h"
+ #include "chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.h"
++#include "chrome/browser/ui/browser_commands.h"
++#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
++#include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
++#include "chrome/browser/ui/tabs/tab_strip_model.h"
++#include "components/prefs/scoped_user_pref_update.h"
+ #include "chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.h"
+ #endif
+ 
+@@ -315,6 +320,36 @@
+   state->discard_minutes =
+       performance_manager::user_tuning::prefs::GetCurrentMemorySaverModeTimeBeforeDiscard(
+           g_browser_process->local_state()).InMinutes();
++  state->memory_saver_enabled =
++      performance_manager::user_tuning::prefs::GetCurrentMemorySaverModeState(
++          g_browser_process->local_state()) ==
++      performance_manager::user_tuning::prefs::MemorySaverModeState::kEnabled;
++  for (const auto [domain, ts] :
++       prefs->GetDict(
++           performance_manager::user_tuning::prefs::kTabDiscardingExceptionsWithTime)) {
++    if (!domain.empty()) {
++      state->tab_discard_exceptions.push_back(domain);
++    }
++  }
++  state->confirm_window_close =
++      prefs->GetBoolean(prefs::kPersonalConfirmWindowClose);
++  state->quiet_permissions =
++      prefs->GetBoolean(prefs::kPersonalQuietPermissions);
++  if (profile) {
++    if (auto* coll = ProfileBrowserCollection::GetForProfile(profile)) {
++      int total = 0;
++      int sleeping = 0;
++      coll->ForEach([&](BrowserWindowInterface* bwi) {
++        if (bwi && bwi->GetTabStripModel()) {
++          total += bwi->GetTabStripModel()->count();
++          sleeping += chrome::CountPersonalDiscardedTabs(bwi);
++        }
++        return true;
++      });
++      state->open_tabs_count = total;
++      state->sleeping_tabs_count = sleeping;
++    }
++  }
+   state->tab_normal_width = prefs->GetInteger(prefs::kPersonalTabNormalWidth);
+   state->tab_min_width = prefs->GetInteger(prefs::kPersonalTabMinWidth);
+   state->carousel_background =
+@@ -377,6 +412,8 @@
+       prefs->GetString(prefs::kPersonalShortcutSidePanel);
+   state->shortcuts->split_view =
+       prefs->GetString(prefs::kPersonalShortcutSplitView);
++  state->shortcuts->command_palette =
++      prefs->GetString(prefs::kPersonalShortcutCommandPalette);
+   return state;
+ }
+ 
+@@ -399,8 +436,17 @@
+     prefs->SetBoolean(prefs::kPersonalSidePanelOverlay,
+                       state->side_panel_overlay);
+     g_browser_process->local_state()->SetInteger(
++        performance_manager::user_tuning::prefs::kMemorySaverModeState,
++        static_cast<int>(state->memory_saver_enabled
++                             ? performance_manager::user_tuning::prefs::MemorySaverModeState::kEnabled
++                             : performance_manager::user_tuning::prefs::MemorySaverModeState::kDisabled));
++    g_browser_process->local_state()->SetInteger(
+         performance_manager::user_tuning::prefs::kMemorySaverModeTimeBeforeDiscardInMinutes,
+         std::clamp(state->discard_minutes, 1, 1440));
++    prefs->SetBoolean(prefs::kPersonalConfirmWindowClose,
++                      state->confirm_window_close);
++    prefs->SetBoolean(prefs::kPersonalQuietPermissions,
++                      state->quiet_permissions);
+     prefs->SetInteger(prefs::kPersonalTabNormalWidth, normal_width);
+     prefs->SetInteger(prefs::kPersonalTabMinWidth, min_width);
+     prefs->SetString(prefs::kPersonalCarouselBackground,
+@@ -438,6 +484,12 @@
+       hcsm->SetDefaultContentSetting(
+           ContentSettingsType::COOKIES,
+           state->strict_cookies ? CONTENT_SETTING_BLOCK : CONTENT_SETTING_ALLOW);
++      hcsm->SetDefaultContentSetting(
++          ContentSettingsType::NOTIFICATIONS,
++          state->quiet_permissions ? CONTENT_SETTING_BLOCK : CONTENT_SETTING_ASK);
++      hcsm->SetDefaultContentSetting(
++          ContentSettingsType::GEOLOCATION,
++          state->quiet_permissions ? CONTENT_SETTING_BLOCK : CONTENT_SETTING_ASK);
+     }
+ 
+     if (state->toolbar) {
+@@ -474,6 +526,10 @@
+         prefs->SetString(prefs::kPersonalShortcutSplitView,
+                          FormatPersonalAccelerator(acc));
+       }
++      if (ParsePersonalAccelerator(state->shortcuts->command_palette, &acc)) {
++        prefs->SetString(prefs::kPersonalShortcutCommandPalette,
++                         FormatPersonalAccelerator(acc));
++      }
+     }
+   }
+   std::move(callback).Run(BuildSettingsState(profile_, prefs));
+@@ -500,6 +556,58 @@
+   }
+   std::move(callback).Run(
+       BuildSettingsState(profile_, profile_ ? profile_->GetPrefs() : nullptr));
++}
++
++void NewTabPageThirdPartyHandler::AddTabDiscardException(
++    const std::string& domain,
++    AddTabDiscardExceptionCallback callback) {
++  const std::string host = NormalizeCookieDomain(domain);
++  if (!host.empty() && profile_ && profile_->GetPrefs()) {
++    performance_manager::user_tuning::prefs::AddSiteToTabDiscardExceptionsList(
++        profile_->GetPrefs(), host);
++  }
++  std::move(callback).Run(
++      BuildSettingsState(profile_, profile_ ? profile_->GetPrefs() : nullptr));
++}
++
++void NewTabPageThirdPartyHandler::RemoveTabDiscardException(
++    const std::string& domain,
++    RemoveTabDiscardExceptionCallback callback) {
++  const std::string host = NormalizeCookieDomain(domain);
++  if (!host.empty() && profile_ && profile_->GetPrefs()) {
++    ScopedDictPrefUpdate update(
++        profile_->GetPrefs(),
++        performance_manager::user_tuning::prefs::kTabDiscardingExceptionsWithTime);
++    update->Remove(host);
++  }
++  std::move(callback).Run(
++      BuildSettingsState(profile_, profile_ ? profile_->GetPrefs() : nullptr));
++}
++
++void NewTabPageThirdPartyHandler::SleepBackgroundTabsNow(
++    SleepBackgroundTabsNowCallback callback) {
++  int total_discarded = 0;
++  if (profile_) {
++    if (auto* coll = ProfileBrowserCollection::GetForProfile(profile_)) {
++      coll->ForEach([&](BrowserWindowInterface* bwi) {
++        total_discarded += chrome::DiscardPersonalBackgroundTabs(bwi);
++        return true;
++      });
++    }
++  }
++  std::move(callback).Run(
++      total_discarded,
++      BuildSettingsState(profile_, profile_ ? profile_->GetPrefs() : nullptr));
++}
++
++void NewTabPageThirdPartyHandler::OpenSandboxWindowNow(
++    OpenSandboxWindowNowCallback callback) {
++  if (!profile_) {
++    std::move(callback).Run(false);
++    return;
++  }
++  chrome::OpenURLOffTheRecord(profile_, GURL("chrome://personal-new-tab"));
++  std::move(callback).Run(true);
+ }
+ 
+ void NewTabPageThirdPartyHandler::RemoveTrustedCookieDomain(
+@@ -553,6 +661,7 @@
+         {"carousel", prefs::kPersonalShortcutCarousel, "Карусель вкладок"},
+         {"side_panel", prefs::kPersonalShortcutSidePanel, "Боковая панель"},
+         {"split_view", prefs::kPersonalShortcutSplitView, "Split View"},
++        {"command_palette", prefs::kPersonalShortcutCommandPalette, "Палитра команд"},
+     };
+     for (const auto& s : kSiblings) {
+       if (role == s.id) {
+@@ -712,6 +821,33 @@
+     const std::string& domain,
+     RemoveTrustedCookieDomainCallback callback) {
+   GetPersonalSettings(std::move(callback));
++}
++
++void NewTabPageThirdPartyHandler::AddTabDiscardException(
++    const std::string& domain,
++    AddTabDiscardExceptionCallback callback) {
++  GetPersonalSettings(std::move(callback));
++}
++
++void NewTabPageThirdPartyHandler::RemoveTabDiscardException(
++    const std::string& domain,
++    RemoveTabDiscardExceptionCallback callback) {
++  GetPersonalSettings(std::move(callback));
++}
++
++void NewTabPageThirdPartyHandler::SleepBackgroundTabsNow(
++    SleepBackgroundTabsNowCallback callback) {
++  GetPersonalSettings(base::BindOnce(
++      [](SleepBackgroundTabsNowCallback cb,
++         new_tab_page_third_party::mojom::PersonalSettingsStatePtr st) {
++        std::move(cb).Run(0, std::move(st));
++      },
++      std::move(callback)));
++}
++
++void NewTabPageThirdPartyHandler::OpenSandboxWindowNow(
++    OpenSandboxWindowNowCallback callback) {
++  std::move(callback).Run(false);
+ }
+ 
+ void NewTabPageThirdPartyHandler::ValidatePersonalShortcut(
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.cc
+@@ -1073,6 +1073,12 @@
+                       prefs->GetString(prefs::kPersonalShortcutSidePanel));
+     settings_dict.Set("shortcut_split_view",
+                       prefs->GetString(prefs::kPersonalShortcutSplitView));
++    settings_dict.Set("shortcut_command_palette",
++                      prefs->GetString(prefs::kPersonalShortcutCommandPalette));
++    settings_dict.Set("confirm_window_close",
++                      prefs->GetBoolean(prefs::kPersonalConfirmWindowClose));
++    settings_dict.Set("quiet_permissions",
++                      prefs->GetBoolean(prefs::kPersonalQuietPermissions));
+     settings_dict.Set("btn_back",
+                       prefs->GetBoolean(prefs::kPersonalShowBackButton));
+     settings_dict.Set("btn_forward", prefs->GetBoolean(prefs::kShowForwardButton));
+@@ -1272,6 +1278,9 @@
+                 copy_str("shortcut_carousel", prefs::kPersonalShortcutCarousel);
+                 copy_str("shortcut_side_panel", prefs::kPersonalShortcutSidePanel);
+                 copy_str("shortcut_split_view", prefs::kPersonalShortcutSplitView);
++                copy_str("shortcut_command_palette", prefs::kPersonalShortcutCommandPalette);
++                copy_bool("confirm_window_close", prefs::kPersonalConfirmWindowClose);
++                copy_bool("quiet_permissions", prefs::kPersonalQuietPermissions);
+                 copy_bool("btn_back", prefs::kPersonalShowBackButton);
+                 copy_bool("btn_forward", prefs::kShowForwardButton);
+                 copy_bool("btn_reload", prefs::kPersonalShowReloadButton);
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
+@@ -29,6 +29,10 @@
+         <span>Боковая панель поверх страницы (без сдвига макета)</span>
+         <input id="pref-side-panel-overlay" type="checkbox">
+       </label>
++      <label class="toggle-row">
++        <span>Запрашивать подтверждение при закрытии окна с несколькими вкладками</span>
++        <input id="pref-confirm-window-close" type="checkbox">
++      </label>
+     </section>
+ 
+     <section class="card" aria-labelledby="tabs-title">
+@@ -47,11 +51,24 @@
+     </section>
+ 
+     <section class="card" aria-labelledby="memory-title">
+-      <h2 id="memory-title">Память</h2>
++      <h2 id="memory-title">Память и сон вкладок</h2>
++      <label class="toggle-row">
++        <span>Включить автоусыпление неактивных вкладок (Memory Saver)</span>
++        <input id="pref-memory-saver" type="checkbox">
++      </label>
+       <label class="number-field">
+         <span>Выгружать неактивные вкладки через столько минут</span>
+         <input id="pref-discard-minutes" type="number" min="1" max="1440">
+       </label>
++      <div id="memory-stats" class="hint"></div>
++      <div class="inline-actions">
++        <button id="sleep-tabs-btn" type="button">Усыпить фоновые вкладки сейчас</button>
++      </div>
++      <div class="shortcut-row">
++        <input id="discard-domain-input" type="text" placeholder="Не усыплять домен (например, music.youtube.com)">
++        <button id="add-discard-domain-btn" type="button">Добавить</button>
++      </div>
++      <div id="discard-exceptions-list" class="chip-list"></div>
+     </section>
+ 
+     <section class="card" aria-labelledby="appearance-title">
+@@ -137,6 +154,15 @@
+         </div>
+         <p id="sc-split-view-msg" class="shortcut-msg" role="status"></p>
+       </div>
++
++      <div class="shortcut-item">
++        <label for="sc-command-palette">Палитра команд</label>
++        <div class="shortcut-row">
++          <input id="sc-command-palette" type="text" placeholder="Ctrl+Shift+K">
++          <button type="button" data-reset="command_palette" data-default="Ctrl+Shift+K">Сброс</button>
++        </div>
++        <p id="sc-command-palette-msg" class="shortcut-msg" role="status"></p>
++      </div>
+     </section>
+ 
+     <section class="card" aria-labelledby="privacy-title">
+@@ -145,6 +171,13 @@
+         <span>Строгий режим cookies (блокировать все cookies, кроме доверенных доменов)</span>
+         <input id="pref-strict-cookies" type="checkbox">
+       </label>
++      <label class="toggle-row">
++        <span>Тихий режим: по умолчанию запрещать уведомления и геолокацию</span>
++        <input id="pref-quiet-permissions" type="checkbox">
++      </label>
++      <div class="inline-actions">
++        <button id="open-sandbox-btn" type="button">Открыть изолированное окно</button>
++      </div>
+       <p class="hint">Сторонние отслеживающие cookies всегда заблокированы. Уведомления отключены по умолчанию; камера, микрофон и геолокация запрашиваются явно.</p>
+       <div class="shortcut-row">
+         <input id="cookie-domain-input" type="text" placeholder="Домен исключения (например, example.com)">
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+@@ -9,6 +9,15 @@
+ 
+ const elTopPinned = document.querySelector<HTMLInputElement>('#pref-top-bar-pinned')!;
+ const elSideOverlay = document.querySelector<HTMLInputElement>('#pref-side-panel-overlay')!;
++const elConfirmClose = document.querySelector<HTMLInputElement>('#pref-confirm-window-close')!;
++const elMemorySaver = document.querySelector<HTMLInputElement>('#pref-memory-saver')!;
++const memoryStats = document.querySelector<HTMLDivElement>('#memory-stats')!;
++const sleepTabsBtn = document.querySelector<HTMLButtonElement>('#sleep-tabs-btn')!;
++const discardDomainInput = document.querySelector<HTMLInputElement>('#discard-domain-input')!;
++const addDiscardDomainBtn = document.querySelector<HTMLButtonElement>('#add-discard-domain-btn')!;
++const discardExceptionsList = document.querySelector<HTMLDivElement>('#discard-exceptions-list')!;
++const elQuietPerms = document.querySelector<HTMLInputElement>('#pref-quiet-permissions')!;
++const openSandboxBtn = document.querySelector<HTMLButtonElement>('#open-sandbox-btn')!;
+ const elDiscardMinutes = document.querySelector<HTMLInputElement>('#pref-discard-minutes')!;
+ const elTabNormal = document.querySelector<HTMLInputElement>('#pref-tab-normal-width')!;
+ const elTabMin = document.querySelector<HTMLInputElement>('#pref-tab-min-width')!;
+@@ -71,6 +80,11 @@
+     input: document.querySelector<HTMLInputElement>('#sc-split-view')!,
+     msg: document.querySelector<HTMLParagraphElement>('#sc-split-view-msg')!,
+   },
++  commandPalette: {
++    role: 'command_palette',
++    input: document.querySelector<HTMLInputElement>('#sc-command-palette')!,
++    msg: document.querySelector<HTMLParagraphElement>('#sc-command-palette-msg')!,
++  },
+ };
+ 
+ const saveBtn = document.querySelector<HTMLButtonElement>('#save-btn')!;
+@@ -79,7 +93,12 @@
+ function applyState(state: PersonalSettingsState): void {
+   elTopPinned.checked = state.topBarPinned;
+   elSideOverlay.checked = state.sidePanelOverlay;
++  elConfirmClose.checked = state.confirmWindowClose;
++  elMemorySaver.checked = state.memorySaverEnabled;
+   elDiscardMinutes.value = String(state.discardMinutes);
++  memoryStats.textContent = `Открыто вкладок: ${state.openTabsCount} · Спит (выгружено): ${state.sleepingTabsCount}`;
++  renderDiscardExceptions(state.tabDiscardExceptions || []);
++  elQuietPerms.checked = state.quietPermissions;
+   elTabNormal.value = String(state.tabNormalWidth);
+   elTabMin.value = String(state.tabMinWidth);
+   elCarouselBg.value = state.carouselBackground === 'gradient' ? 'gradient' : 'wallpaper';
+@@ -106,6 +125,33 @@
+   scInputs.carousel.input.value = state.shortcuts.carousel;
+   scInputs.sidePanel.input.value = state.shortcuts.sidePanel;
+   scInputs.splitView.input.value = state.shortcuts.splitView;
++  scInputs.commandPalette.input.value = state.shortcuts.commandPalette;
++}
++
++function renderDiscardExceptions(domains: string[]): void {
++  discardExceptionsList.replaceChildren();
++  if (!domains.length) {
++    const empty = document.createElement('span');
++    empty.className = 'hint';
++    empty.textContent = 'Нет доменов в исключениях сна';
++    discardExceptionsList.appendChild(empty);
++    return;
++  }
++  for (const domain of domains) {
++    const chip = document.createElement('span');
++    chip.className = 'domain-chip';
++    const label = document.createElement('span');
++    label.textContent = domain;
++    const rm = document.createElement('button');
++    rm.type = 'button';
++    rm.textContent = 'Удалить';
++    rm.addEventListener('click', async () => {
++      const {updated} = await handler.removeTabDiscardException(domain);
++      applyState(updated);
++    });
++    chip.append(label, rm);
++    discardExceptionsList.appendChild(chip);
++  }
+ }
+ 
+ function renderTrustedCookieDomains(domains: string[]): void {
+@@ -239,7 +285,12 @@
+   const payload: PersonalSettingsState = {
+     topBarPinned: elTopPinned.checked,
+     sidePanelOverlay: elSideOverlay.checked,
++    confirmWindowClose: elConfirmClose.checked,
++    memorySaverEnabled: elMemorySaver.checked,
+     discardMinutes: Number(elDiscardMinutes.value) || 15,
++    tabDiscardExceptions: [],
++    openTabsCount: 0,
++    sleepingTabsCount: 0,
+     tabNormalWidth: normal,
+     tabMinWidth: min,
+     carouselBackground: elCarouselBg.value === 'gradient' ? 'gradient' : 'wallpaper',
+@@ -248,6 +299,7 @@
+     tabInactiveColor: elTabInactiveCustom.checked ? elTabInactiveColor.value : '',
+     strictCookies: elStrictCookies.checked,
+     trustedCookieDomains: [],
++    quietPermissions: elQuietPerms.checked,
+     toolbar: {
+       back: btnCheckboxes.back.checked,
+       forward: btnCheckboxes.forward.checked,
+@@ -264,6 +316,7 @@
+       carousel: scInputs.carousel.input.value.trim(),
+       sidePanel: scInputs.sidePanel.input.value.trim(),
+       splitView: scInputs.splitView.input.value.trim(),
++      commandPalette: scInputs.commandPalette.input.value.trim(),
+     },
+   };
+   const {updated} = await handler.setPersonalSettings(payload);
+@@ -279,7 +332,8 @@
+ });
+ 
+ for (const cb of [
+-       elTopPinned, elSideOverlay, elCarouselBg, elTopBarCustom, elStrictCookies,
++       elTopPinned, elSideOverlay, elConfirmClose, elMemorySaver, elCarouselBg,
++       elTopBarCustom, elStrictCookies, elQuietPerms,
+        elTabActiveCustom, elTabInactiveCustom, ...Object.values(btnCheckboxes),
+      ]) {
+   cb.addEventListener('change', () => {
+@@ -311,6 +365,24 @@
+   const {updated} = await handler.addTrustedCookieDomain(domain);
+   elCookieDomainInput.value = '';
+   applyState(updated);
++});
++
++addDiscardDomainBtn.addEventListener('click', async () => {
++  const domain = discardDomainInput.value.trim();
++  if (!domain) return;
++  const {updated} = await handler.addTabDiscardException(domain);
++  discardDomainInput.value = '';
++  applyState(updated);
++});
++
++sleepTabsBtn.addEventListener('click', async () => {
++  const {discardedCount, updated} = await handler.sleepBackgroundTabsNow();
++  applyState(updated);
++  saveStatus.textContent = `Усыплено фоновых вкладок: ${discardedCount}`;
++});
++
++openSandboxBtn.addEventListener('click', () => {
++  void handler.openSandboxWindowNow();
+ });
+ 
+ async function refreshDetectedProfiles(): Promise<void> {
+--- a/chrome/browser/resources/hrenovium_sites/manifest.json
++++ b/chrome/browser/resources/hrenovium_sites/manifest.json
+@@ -8,7 +8,8 @@
+     "bookmarks",
+     "declarativeNetRequest",
+     "contentSettings",
+-    "tabs"
++    "tabs",
++    "browsingData"
+   ],
+   "action": {
+     "default_popup": "popup.html",
+--- a/chrome/browser/resources/hrenovium_sites/worker.js
++++ b/chrome/browser/resources/hrenovium_sites/worker.js
+@@ -17,59 +17,157 @@
+   'chartbeat.com', 'newrelic.com', 'bam.nr-data.net', 'sentry.io',
+   'connect.facebook.net', 'pixel.facebook.com', 'bat.bing.com',
+ ];
++const trackingParams = [
++  'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content',
++  'utm_id', 'fbclid', 'yclid', 'ysclid', 'gclid', 'dclid', 'msclkid',
++  'mc_cid', 'mc_eid', 'igshid', 'si', 'ref_src', '_openstat',
++];
+ const resourceTypes = [
+   'sub_frame', 'stylesheet', 'script', 'image', 'font', 'object',
+   'xmlhttprequest', 'ping', 'media', 'websocket', 'other',
+ ];
+-const blockRule = {
+-  id: 1,
+-  priority: 1,
+-  action: {type: 'block'},
+-  condition: {
+-    requestDomains: blockedHosts,
+-    domainType: 'thirdParty',
+-    resourceTypes,
+-  },
+-};
+ 
+ function normalizeHosts(list) {
+   const out = [];
+   for (const item of Array.isArray(list) ? list : []) {
+     const clean = String(item || '').trim().toLowerCase();
+-    if (clean && !/[:\/@?#\\]/.test(clean)) {
++    if (clean && !/[:/@?#\\]/.test(clean)) {
+       out.push(clean);
+     }
+   }
+   return [...new Set(out)];
+ }
+ 
++function parseCustomFilterHosts(rawText) {
++  const anyParty = [];
++  const thirdPartyOnly = [];
++  for (const rawLine of String(rawText || '').split(/\r?\n/)) {
++    const line = rawLine.trim();
++    if (!line || line.startsWith('!') || line.startsWith('#') ||
++        line.startsWith('@@') || line.includes('##') || line.includes('#@#')) {
++      continue;
++    }
++    const hostsMatch = line.match(/^(?:0\.0\.0\.0|127\.0\.0\.1)\s+([a-z0-9.-]+)$/i);
++    if (hostsMatch) {
++      const host = hostsMatch[1].toLowerCase();
++      if (host !== 'localhost' && !host.endsWith('.local') && host.includes('.')) {
++        anyParty.push(host);
++      }
++      continue;
++    }
++    if (line.startsWith('||')) {
++      const rest = line.slice(2);
++      const caretIdx = rest.indexOf('^');
++      const host = (caretIdx >= 0 ? rest.slice(0, caretIdx) : rest.split('$')[0])
++          .toLowerCase();
++      if (host && /^[a-z0-9.-]+\.[a-z]{2,}$/.test(host)) {
++        if (/\$(?:.*,\s*)?third-party\b/i.test(line)) {
++          thirdPartyOnly.push(host);
++        } else {
++          anyParty.push(host);
++        }
++      }
++      continue;
++    }
++    if (/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(line)) {
++      anyParty.push(line.toLowerCase());
++    }
++  }
++  return {
++    anyParty: [...new Set(anyParty)].slice(0, 5000),
++    thirdPartyOnly: [...new Set(thirdPartyOnly)].slice(0, 5000),
++  };
++}
++
+ let updates = Promise.resolve();
+ function updateFilter() {
+   updates = updates.catch(console.error).then(async () => {
+-    const {blockAds, adExceptSites} = await chrome.storage.local.get({
+-      blockAds: true,
+-      adExceptSites: [],
+-    });
++    const {blockAds, adExceptSites, customFilterRules, stripTracking} =
++        await chrome.storage.local.get({
++          blockAds: true,
++          adExceptSites: [],
++          customFilterRules: '',
++          stripTracking: true,
++        });
++    const existing = await chrome.declarativeNetRequest.getDynamicRules();
++    const removeRuleIds = existing.map(r => r.id);
+     const addRules = [];
+     if (blockAds) {
+-      addRules.push(blockRule);
++      addRules.push({
++        id: 1,
++        priority: 1,
++        action: {type: 'block'},
++        condition: {
++          requestDomains: blockedHosts,
++          domainType: 'thirdParty',
++          resourceTypes,
++        },
++      });
++      const custom = parseCustomFilterHosts(customFilterRules);
++      if (custom.anyParty.length > 0) {
++        addRules.push({
++          id: 100,
++          priority: 1,
++          action: {type: 'block'},
++          condition: {
++            requestDomains: custom.anyParty,
++            resourceTypes,
++          },
++        });
++      }
++      if (custom.thirdPartyOnly.length > 0) {
++        addRules.push({
++          id: 101,
++          priority: 1,
++          action: {type: 'block'},
++          condition: {
++            requestDomains: custom.thirdPartyOnly,
++            domainType: 'thirdParty',
++            resourceTypes,
++          },
++        });
++      }
+       const allowHosts = normalizeHosts(adExceptSites);
+       if (allowHosts.length > 0) {
++        const allBlocked = [...new Set([
++          ...blockedHosts,
++          ...custom.anyParty,
++          ...custom.thirdPartyOnly,
++        ])];
+         addRules.push({
+           id: 2,
+           priority: 2,
+           action: {type: 'allow'},
+           condition: {
+-            requestDomains: blockedHosts,
++            requestDomains: allBlocked,
+             initiatorDomains: allowHosts,
+-            domainType: 'thirdParty',
+             resourceTypes,
+           },
+         });
+       }
+     }
++    if (blockAds && stripTracking) {
++      addRules.push({
++        id: 3,
++        priority: 1,
++        action: {
++          type: 'redirect',
++          redirect: {
++            transform: {
++              queryTransform: {
++                removeParams: trackingParams,
++              },
++            },
++          },
++        },
++        condition: {
++          urlFilter: '*',
++          resourceTypes: ['main_frame'],
++        },
++      });
++    }
+     await chrome.declarativeNetRequest.updateDynamicRules({
+-      removeRuleIds: [1, 2],
++      removeRuleIds,
+       addRules,
+     });
+   });
+@@ -79,8 +177,9 @@
+ chrome.runtime.onInstalled.addListener(updateFilter);
+ chrome.runtime.onStartup.addListener(updateFilter);
+ chrome.storage.onChanged.addListener((changes, area) => {
+-  if (area === 'local' && (changes.blockAds || changes.adExceptSites)) {
++  if (area === 'local' &&
++      (changes.blockAds || changes.adExceptSites ||
++       changes.customFilterRules || changes.stripTracking)) {
+     updateFilter();
+   }
+ });
+-
+--- a/chrome/browser/resources/hrenovium_sites/content.js
++++ b/chrome/browser/resources/hrenovium_sites/content.js
+@@ -1,11 +1,24 @@
+ (() => {
+-  const defaults = { slower: 'KeyS', faster: 'KeyD', rejectConsent: true, exceptSites: [] };
++  const defaults = {
++    slower: 'KeyS',
++    faster: 'KeyD',
++    resetSpeed: 'KeyR',
++    rememberVideoSpeed: true,
++    videoSpeedByHost: {},
++    rejectConsent: true,
++    blockAnnoyances: true,
++    exceptSites: [],
++    darkModeSites: [],
++  };
+   let config;
+   let observer;
+   let scheduled = false;
+   let badge;
+   let expiry;
++  let readerOverlay;
++  let darkStyle;
+   const rejected = new WeakSet();
++  const host = (location.hostname || '').toLowerCase();
+   const selectors = [
+     '#onetrust-banner-sdk #onetrust-reject-all-handler',
+     '#CybotCookiebotDialog #CybotCookiebotDialogBodyButtonDecline',
+@@ -16,6 +29,12 @@
+     '.cky-consent-container .cky-btn-reject',
+     '#tarteaucitronAllDenied2',
+   ];
++  const annoyanceSelectors = [
++    '#credential_picker_container',
++    '.fc-ab-root',
++    '.tp-modal',
++    '.tp-backdrop',
++  ];
+ 
+   function rejectRecognizedBanner() {
+     scheduled = false;
+@@ -27,13 +46,26 @@
+       rejected.add(button);
+       button.click();
+     }
++    if (config.blockAnnoyances && !config.exceptSites.includes(host)) {
++      let removed = false;
++      for (const selector of annoyanceSelectors) {
++        for (const node of document.querySelectorAll(selector)) {
++          node.remove();
++          removed = true;
++        }
++      }
++      if (removed && document.body &&
++          getComputedStyle(document.body).overflow === 'hidden') {
++        document.body.style.overflow = 'auto';
++      }
++    }
+   }
+ 
+   function configureConsent() {
+     observer?.disconnect();
+     observer = null;
+-    if (window !== window.top || !config.rejectConsent ||
+-        config.exceptSites.includes(location.hostname)) return;
++    if (window !== window.top || (!config.rejectConsent && !config.blockAnnoyances) ||
++        config.exceptSites.includes(host)) return;
+     observer = new MutationObserver(() => {
+       if (!scheduled) {
+         scheduled = true;
+@@ -43,6 +75,115 @@
+     observer.observe(document.documentElement, { childList: true, subtree: true,
+       attributes: true, attributeFilter: ['hidden', 'style', 'aria-hidden', 'class'] });
+     rejectRecognizedBanner();
++  }
++
++  function applyDarkMode() {
++    if (window !== window.top) return;
++    const enabled = Array.isArray(config?.darkModeSites) &&
++                    config.darkModeSites.includes(host);
++    if (!enabled) {
++      darkStyle?.remove();
++      darkStyle = null;
++      return;
++    }
++    if (!darkStyle) {
++      darkStyle = document.createElement('style');
++      darkStyle.id = 'hrenovium-soft-dark';
++      darkStyle.textContent =
++        'html { filter: invert(0.91) hue-rotate(180deg) !important; background: #121218 !important; }' +
++        'img, video, picture, canvas, svg, [style*="background-image"] { filter: invert(1) hue-rotate(180deg) !important; }';
++      document.documentElement.append(darkStyle);
++    }
++  }
++
++  function extractReadableRoot() {
++    const candidates = [
++      document.querySelector('article'),
++      document.querySelector('main'),
++      document.querySelector('[role="main"]'),
++    ].filter(Boolean);
++    for (const el of candidates) {
++      if ((el.innerText || '').trim().length >= 200) return el;
++    }
++    let best = document.body;
++    let bestScore = 0;
++    for (const p of document.querySelectorAll('p')) {
++      const box = p.parentElement;
++      if (!box) continue;
++      const len = (box.innerText || '').trim().length;
++      if (len > bestScore) { bestScore = len; best = box; }
++    }
++    return best || document.body;
++  }
++
++  function toggleReaderMode(force) {
++    if (window !== window.top) return false;
++    const wantOpen = force === undefined ? !readerOverlay : Boolean(force);
++    if (!wantOpen) {
++      readerOverlay?.remove();
++      readerOverlay = null;
++      return false;
++    }
++    if (readerOverlay) return true;
++    const overlay = document.createElement('div');
++    overlay.id = 'hrenovium-reader-overlay';
++    overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483646;overflow:auto;background:#191826;color:#eeecf8;padding:36px 20px;font:18px/1.68 system-ui,sans-serif';
++    const card = document.createElement('article');
++    card.style.cssText = 'max-width:700px;margin:0 auto;background:#222034;padding:28px 32px;border-radius:14px;border:1px solid #3c3858';
++    const bar = document.createElement('div');
++    bar.style.cssText = 'display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;gap:12px';
++    const h1 = document.createElement('h1');
++    h1.style.cssText = 'margin:0;font-size:24px;line-height:1.3';
++    h1.textContent = document.title || host;
++    const closeBtn = document.createElement('button');
++    closeBtn.type = 'button';
++    closeBtn.textContent = 'Закрыть (Esc)';
++    closeBtn.style.cssText = 'padding:6px 12px;border-radius:8px;border:1px solid #59527c;background:#312e49;color:#fff;cursor:pointer';
++    closeBtn.addEventListener('click', () => toggleReaderMode(false));
++    bar.append(h1, closeBtn);
++    const body = document.createElement('div');
++    const source = extractReadableRoot();
++    const paras = Array.from(source.querySelectorAll('h2, h3, p, li, pre, blockquote'))
++        .map(n => ({tag: n.tagName.toLowerCase(), text: (n.textContent || '').trim()}))
++        .filter(item => item.text.length > 0);
++    if (paras.length) {
++      for (const item of paras) {
++        const el = document.createElement(item.tag === 'li' ? 'p' : item.tag);
++        el.style.cssText = 'margin:0 0 12px;white-space:pre-wrap';
++        el.textContent = item.tag === 'li' ? '• ' + item.text : item.text;
++        body.append(el);
++      }
++    } else {
++      const p = document.createElement('p');
++      p.textContent = (source?.innerText || '').trim();
++      body.append(p);
++    }
++    card.append(bar, body);
++    overlay.append(card);
++    document.documentElement.append(overlay);
++    readerOverlay = overlay;
++    return true;
++  }
++
++  function applySavedSpeedToVideo(video) {
++    if (!config?.rememberVideoSpeed || !host) return;
++    const saved = config.videoSpeedByHost?.[host];
++    if (typeof saved === 'number' && saved >= 0.25 && saved <= 4.0 &&
++        Math.abs(video.playbackRate - saved) > 0.001) {
++      video.playbackRate = saved;
++    }
++  }
++
++  function persistVideoSpeed(rate) {
++    if (!config?.rememberVideoSpeed || !host) return;
++    const next = {...(config.videoSpeedByHost || {})};
++    if (Math.abs(rate - 1.0) < 0.001) {
++      delete next[host];
++    } else {
++      next[host] = Number(rate.toFixed(2));
++    }
++    config.videoSpeedByHost = next;
++    void chrome.storage.local.set({videoSpeedByHost: next});
+   }
+ 
+   function displayRate(video) {
+@@ -59,30 +200,64 @@
+     expiry = setTimeout(() => badge.remove(), 1200);
+   }
+ 
++  addEventListener('loadedmetadata', e => {
++    if (e.target instanceof HTMLVideoElement) applySavedSpeedToVideo(e.target);
++  }, true);
++
+   addEventListener('keydown', event => {
++    if (event.code === 'Escape' && readerOverlay) {
++      toggleReaderMode(false);
++      return;
++    }
+     if (!config || !event.isTrusted || event.isComposing || event.defaultPrevented ||
+         event.ctrlKey || event.altKey || event.metaKey || event.shiftKey ||
+         document.designMode === 'on' || event.composedPath().some(node =>
+           node instanceof HTMLElement && (node.isContentEditable ||
+             node.matches('input, textarea, select, [role="textbox"]')))) return;
+-    if (event.code !== config.faster && event.code !== config.slower) return;
++    const isSlower = event.code === config.slower;
++    const isFaster = event.code === config.faster;
++    const isReset = event.code === config.resetSpeed;
++    if (!isSlower && !isFaster && !isReset) return;
+     const videos = Array.from(document.querySelectorAll('video')).filter(v =>
+       v.getClientRects().length && v.checkVisibility({checkVisibilityCSS: true}));
+     const video = videos.find(v => !v.paused && !v.ended) || videos[0];
+     if (!video) return;
+-    const step = event.code === config.faster ? 5 : -5;
+-    video.playbackRate = Math.max(25, Math.min(400, Math.round(video.playbackRate * 100) + step)) / 100;
++    if (isReset) {
++      video.playbackRate = 1.0;
++    } else {
++      const step = isFaster ? 5 : -5;
++      video.playbackRate = Math.max(25, Math.min(400, Math.round(video.playbackRate * 100) + step)) / 100;
++    }
++    persistVideoSpeed(video.playbackRate);
+     event.preventDefault();
+     event.stopImmediatePropagation();
+     displayRate(video);
+   }, true);
+ 
++  chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
++    if (!msg || typeof msg !== 'object') return;
++    if (msg.type === 'toggleReader') {
++      const open = toggleReaderMode(msg.force);
++      sendResponse({open});
++    } else if (msg.type === 'queryReaderState') {
++      sendResponse({open: Boolean(readerOverlay)});
++    }
++  });
++
+   chrome.storage.onChanged.addListener((changes, area) => {
+     if (area !== 'local' || !config) return;
+     for (const key of Object.keys(defaults)) {
+       if (key in changes) config[key] = changes[key].newValue ?? defaults[key];
+     }
+-    if ('rejectConsent' in changes || 'exceptSites' in changes) configureConsent();
++    if ('rejectConsent' in changes || 'blockAnnoyances' in changes || 'exceptSites' in changes) {
++      configureConsent();
++    }
++    if ('darkModeSites' in changes) applyDarkMode();
+   });
+-  chrome.storage.local.get(defaults).then(data => { config = data; configureConsent(); });
++  chrome.storage.local.get(defaults).then(data => {
++    config = data;
++    configureConsent();
++    applyDarkMode();
++    for (const v of document.querySelectorAll('video')) applySavedSpeedToVideo(v);
++  });
+ })();
+--- a/chrome/browser/resources/hrenovium_sites/popup.html
++++ b/chrome/browser/resources/hrenovium_sites/popup.html
+@@ -43,10 +43,22 @@
+         <input id="site-cookies-allow" type="checkbox">
+         <span>Разрешить cookies для этого сайта (доверенный)</span>
+       </label>
++      <label class="switch">
++        <input id="site-dark" type="checkbox">
++        <span>Тёмный фильтр для этого сайта</span>
++      </label>
++      <label class="switch">
++        <input id="site-reader" type="checkbox">
++        <span>Режим чтения статьи</span>
++      </label>
++      <div class="links">
++        <button id="clear-site-data" type="button">Сбросить данные сайта</button>
++        <button id="open-isolated" type="button">В изолированном окне</button>
++      </div>
+       <output id="status" aria-live="polite"></output>
+     </section>
+     <div class="links">
+-      <button id="open-options" type="button">Реклама и видео</button>
++      <button id="open-options" type="button">Фильтры и видео</button>
+       <button id="open-privacy" type="button">Строгие cookies</button>
+     </div>
+   </main>
+--- a/chrome/browser/resources/hrenovium_sites/popup.js
++++ b/chrome/browser/resources/hrenovium_sites/popup.js
+@@ -4,27 +4,35 @@
+   const params = new URLSearchParams(location.search);
+   let host = (params.get('host') || '').trim().toLowerCase();
+   let origin = (params.get('origin') || '').trim();
+-  if (!host) {
+-    try {
+-      const [tab] = await chrome.tabs.query({active: true, currentWindow: true});
+-      if (tab && tab.url) {
+-        const parsed = new URL(tab.url);
++  let tabId = null;
++  let tabUrl = '';
++  try {
++    const [tab] = await chrome.tabs.query({active: true, currentWindow: true});
++    if (tab) {
++      tabId = tab.id ?? null;
++      tabUrl = tab.url || '';
++      if (!host && tabUrl) {
++        const parsed = new URL(tabUrl);
+         if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+           host = parsed.hostname.toLowerCase();
+           origin = parsed.origin;
+         }
+       }
+-    } catch {}
+-  }
+-  return {host, origin};
++    }
++  } catch {}
++  return {host, origin, tabId, tabUrl: tabUrl || (origin ? origin + '/' : '')};
+ }
+ 
+ async function init() {
+-  const {host, origin} = await resolveTarget();
++  const {host, origin, tabId, tabUrl} = await resolveTarget();
+   const hostEl = el('site-host');
+   const adsEl = el('site-ads');
+   const consentEl = el('site-consent');
+   const cookiesEl = el('site-cookies-allow');
++  const darkEl = el('site-dark');
++  const readerEl = el('site-reader');
++  const clearBtn = el('clear-site-data');
++  const isolatedBtn = el('open-isolated');
+   const statusEl = el('status');
+ 
+   if (!host) {
+@@ -32,6 +40,10 @@
+     adsEl.disabled = true;
+     consentEl.disabled = true;
+     cookiesEl.disabled = true;
++    darkEl.disabled = true;
++    readerEl.disabled = true;
++    clearBtn.disabled = true;
++    isolatedBtn.disabled = true;
+   } else {
+     hostEl.textContent = host;
+     const state = await chrome.storage.local.get({
+@@ -39,11 +51,24 @@
+       adExceptSites: [],
+       rejectConsent: true,
+       exceptSites: [],
++      darkModeSites: [],
+     });
+     const adExcept = Array.isArray(state.adExceptSites) ? state.adExceptSites : [];
+     const consentExcept = Array.isArray(state.exceptSites) ? state.exceptSites : [];
++    const darkSites = Array.isArray(state.darkModeSites) ? state.darkModeSites : [];
+     adsEl.checked = Boolean(state.blockAds) && !adExcept.includes(host);
+     consentEl.checked = Boolean(state.rejectConsent) && !consentExcept.includes(host);
++    darkEl.checked = darkSites.includes(host);
++
++    if (tabId !== null) {
++      chrome.tabs.sendMessage(tabId, {type: 'queryReaderState'}, res => {
++        if (!chrome.runtime.lastError && res) {
++          readerEl.checked = Boolean(res.open);
++        }
++      });
++    } else {
++      readerEl.disabled = true;
++    }
+ 
+     if (origin && chrome.contentSettings && chrome.contentSettings.cookies) {
+       chrome.contentSettings.cookies.get({primaryUrl: origin + '/'}, details => {
+@@ -94,6 +119,56 @@
+                 : 'Cookies заблокированы для ' + host;
+           });
+     });
++
++    darkEl.addEventListener('change', async () => {
++      const cur = await chrome.storage.local.get({darkModeSites: []});
++      const set = new Set(Array.isArray(cur.darkModeSites) ? cur.darkModeSites : []);
++      if (darkEl.checked) set.add(host); else set.delete(host);
++      await chrome.storage.local.set({darkModeSites: [...set]});
++      statusEl.value = darkEl.checked
++          ? 'Тёмный фильтр включён для ' + host
++          : 'Тёмный фильтр выключен';
++    });
++
++    readerEl.addEventListener('change', () => {
++      if (tabId === null) return;
++      chrome.tabs.sendMessage(tabId, {type: 'toggleReader', force: readerEl.checked}, res => {
++        if (!chrome.runtime.lastError && res) {
++          readerEl.checked = Boolean(res.open);
++          statusEl.value = res.open ? 'Режим чтения открыт' : 'Режим чтения закрыт';
++        }
++      });
++    });
++
++    clearBtn.addEventListener('click', () => {
++      if (!origin || !chrome.browsingData?.remove) {
++        statusEl.value = 'Очистка недоступна для этой страницы';
++        return;
++      }
++      chrome.browsingData.remove(
++          {origins: [origin]},
++          {
++            cookies: true,
++            localStorage: true,
++            indexedDB: true,
++            cacheStorage: true,
++            serviceWorkers: true,
++          },
++          () => {
++            if (chrome.runtime.lastError) {
++              statusEl.value = 'Не удалось очистить данные: ' + chrome.runtime.lastError.message;
++              return;
++            }
++            statusEl.value = 'Данные ' + host + ' очищены';
++            if (tabId !== null) chrome.tabs.reload(tabId);
++          });
++    });
++
++    isolatedBtn.addEventListener('click', () => {
++      if (tabUrl && chrome.windows?.create) {
++        chrome.windows.create({url: tabUrl, incognito: true});
++      }
++    });
+   }
+ 
+   el('open-options').addEventListener('click', () => {
+--- a/chrome/browser/resources/hrenovium_sites/options.html
++++ b/chrome/browser/resources/hrenovium_sites/options.html
+@@ -5,15 +5,23 @@
+ <link rel="stylesheet" href="options.css">
+ <main><h1>Сайты и видео</h1>
+ <form>
+-<section><h2>Приватность сайтов</h2>
++<section><h2>Приватность и фильтры</h2>
+ <label><input id="blockAds" type="checkbox"> Блокировать известные рекламные и отслеживающие домены</label>
++<label><input id="stripTracking" type="checkbox"> Автоматически вырезать трекинг-параметры (utm, fbclid, yclid...) при переходах</label>
+ <label for="adExceptSites">Исключения блокировщика рекламы и трекеров</label>
+-<textarea id="adExceptSites" rows="3" placeholder="Один домен в строке" spellcheck="false"></textarea>
++<textarea id="adExceptSites" rows="2" placeholder="Один домен в строке" spellcheck="false"></textarea>
++<label for="customFilterRules">Пользовательские фильтры (домены, hosts, ||domain.com^ / RU AdList)</label>
++<textarea id="customFilterRules" rows="4" placeholder="Пример: ||ads.example.com^ или 0.0.0.0 tracker.net" spellcheck="false"></textarea>
++<label for="customFilterFile">Загрузить список правил из файла (.txt)</label>
++<input id="customFilterFile" type="file" accept=".txt">
+ <label><input id="rejectConsent" type="checkbox"> Отклонять необязательные cookies в распознанных баннерах</label>
+-<label for="exceptSites">Сайты без автоотказа в баннерах cookies</label>
+-<textarea id="exceptSites" rows="3" placeholder="Один домен в строке" spellcheck="false"></textarea>
+-</section><section><h2>Скорость видео</h2>
++<label><input id="blockAnnoyances" type="checkbox"> Скрывать назойливые оверлеи подписки и блокировку прокрутки</label>
++<label for="exceptSites">Сайты без автоотказа в баннерах и оверлеях</label>
++<textarea id="exceptSites" rows="2" placeholder="Один домен в строке" spellcheck="false"></textarea>
++</section><section><h2>Скорость видео (шаг 0,05×)</h2>
+ <label for="slower">Замедлить на 0,05×</label><select id="slower"></select>
+ <label for="faster">Ускорить на 0,05×</label><select id="faster"></select>
++<label for="resetSpeed">Сброс скорости на 1,00×</label><select id="resetSpeed"></select>
++<label><input id="rememberVideoSpeed" type="checkbox"> Запоминать выбранную скорость отдельно для каждого сайта</label>
+ </section><button type="submit">Сохранить</button> <output aria-live="polite"></output>
+ </form></main><script src="options.js"></script></html>
+--- a/chrome/browser/resources/hrenovium_sites/options.js
++++ b/chrome/browser/resources/hrenovium_sites/options.js
+@@ -1,20 +1,44 @@
+ const el = id => document.getElementById(id);
+-const defaults = {slower: 'KeyS', faster: 'KeyD', exceptSites: [], adExceptSites: [], blockAds: true, rejectConsent: true};
++const defaults = {
++  slower: 'KeyS',
++  faster: 'KeyD',
++  resetSpeed: 'KeyR',
++  rememberVideoSpeed: true,
++  exceptSites: [],
++  adExceptSites: [],
++  customFilterRules: '',
++  blockAds: true,
++  stripTracking: true,
++  rejectConsent: true,
++  blockAnnoyances: true,
++};
+ async function init() {
+   const state = await chrome.storage.local.get(defaults);
+-  for (const id of ['slower', 'faster']) {
++  for (const id of ['slower', 'faster', 'resetSpeed']) {
+     for (const letter of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') el(id).add(new Option(letter, 'Key' + letter));
+     el(id).value = state[id];
+   }
+-  for (const id of ['blockAds', 'rejectConsent']) el(id).checked = state[id];
++  for (const id of ['blockAds', 'stripTracking', 'rejectConsent', 'blockAnnoyances', 'rememberVideoSpeed']) {
++    el(id).checked = state[id];
++  }
+   el('adExceptSites').value = (state.adExceptSites || []).join('\n');
++  el('customFilterRules').value = state.customFilterRules || '';
+   el('exceptSites').value = (state.exceptSites || []).join('\n');
+ }
++el('customFilterFile').addEventListener('change', async () => {
++  const file = el('customFilterFile').files?.[0];
++  if (!file) return;
++  const text = await file.text();
++  el('customFilterRules').value = text.slice(0, 512 * 1024);
++});
+ document.querySelector('form').addEventListener('submit', async e => {
+   e.preventDefault();
+   const status = document.querySelector('output');
+-  const slower = el('slower').value, faster = el('faster').value;
+-  if (slower === faster) { status.value = 'Выберите две разные клавиши.'; return; }
++  const slower = el('slower').value, faster = el('faster').value, resetSpeed = el('resetSpeed').value;
++  if (new Set([slower, faster, resetSpeed]).size < 3) {
++    status.value = 'Выберите три разные клавиши управления видео.';
++    return;
++  }
+   function parseDomainLines(raw) {
+     const hosts = [];
+     for (const item of raw.trim().split(/\s+/).filter(Boolean)) {
+@@ -28,8 +52,16 @@
+   if (!exceptSites || !adExceptSites) {
+     status.value = 'Введите только доменное имя сайта.'; return;
+   }
+-  await chrome.storage.local.set({slower, faster, exceptSites, adExceptSites,
+-    blockAds: el('blockAds').checked, rejectConsent: el('rejectConsent').checked});
++  await chrome.storage.local.set({
++    slower, faster, resetSpeed,
++    rememberVideoSpeed: el('rememberVideoSpeed').checked,
++    exceptSites, adExceptSites,
++    customFilterRules: el('customFilterRules').value,
++    blockAds: el('blockAds').checked,
++    stripTracking: el('stripTracking').checked,
++    rejectConsent: el('rejectConsent').checked,
++    blockAnnoyances: el('blockAnnoyances').checked,
++  });
+   status.value = 'Сохранено в этом профиле.';
+ });
+ init();
+diff --git a/chrome/browser/ui/views/frame/personal_command_palette.h b/chrome/browser/ui/views/frame/personal_command_palette.h
+new file mode 100644
+--- /dev/null
++++ b/chrome/browser/ui/views/frame/personal_command_palette.h
+@@ -0,0 +1,9 @@
++#ifndef CHROME_BROWSER_UI_VIEWS_FRAME_PERSONAL_COMMAND_PALETTE_H_
++#define CHROME_BROWSER_UI_VIEWS_FRAME_PERSONAL_COMMAND_PALETTE_H_
++
++class BrowserView;
++
++void TogglePersonalCommandPalette(BrowserView* browser_view);
++void LayoutPersonalCommandPalette(BrowserView* browser_view);
++
++#endif  // CHROME_BROWSER_UI_VIEWS_FRAME_PERSONAL_COMMAND_PALETTE_H_
+diff --git a/chrome/browser/ui/views/frame/personal_command_palette.cc b/chrome/browser/ui/views/frame/personal_command_palette.cc
+new file mode 100644
+--- /dev/null
++++ b/chrome/browser/ui/views/frame/personal_command_palette.cc
+@@ -0,0 +1,469 @@
++#include "chrome/browser/ui/views/frame/personal_command_palette.h"
++
++#include <algorithm>
++#include <functional>
++#include <memory>
++#include <string>
++#include <utility>
++#include <vector>
++
++#include "base/functional/bind.h"
++#include "base/i18n/case_conversion.h"
++#include "base/memory/raw_ptr.h"
++#include "base/strings/string_number_conversions.h"
++#include "base/strings/utf_string_conversions.h"
++#include "base/uuid.h"
++#include "chrome/app/chrome_command_ids.h"
++#include "chrome/browser/bookmarks/bookmark_model_factory.h"
++#include "chrome/browser/profiles/profile.h"
++#include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
++#include "chrome/browser/ui/browser.h"
++#include "chrome/browser/ui/browser_commands.h"
++#include "chrome/browser/ui/browser_tabstrip.h"
++#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
++#include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_utils.h"
++#include "chrome/browser/ui/tabs/tab_strip_model.h"
++#include "chrome/browser/ui/views/frame/browser_view.h"
++#include "components/bookmarks/browser/bookmark_model.h"
++#include "components/bookmarks/browser/bookmark_node.h"
++#include "components/saved_tab_groups/public/saved_tab_group.h"
++#include "components/saved_tab_groups/public/tab_group_sync_service.h"
++#include "components/saved_tab_groups/public/types.h"
++#include "content/public/browser/navigation_controller.h"
++#include "content/public/browser/web_contents.h"
++#include "ui/base/metadata/metadata_header_macros.h"
++#include "ui/base/metadata/metadata_impl_macros.h"
++#include "ui/compositor/layer.h"
++#include "ui/events/keycodes/keyboard_codes.h"
++#include "ui/gfx/geometry/insets.h"
++#include "ui/gfx/geometry/size.h"
++#include "ui/views/accessibility/view_accessibility.h"
++#include "ui/views/background.h"
++#include "ui/views/border.h"
++#include "ui/views/controls/button/button.h"
++#include "ui/views/controls/label.h"
++#include "ui/views/controls/textfield/textfield.h"
++#include "ui/views/controls/textfield/textfield_controller.h"
++#include "ui/views/layout/box_layout.h"
++#include "ui/views/layout/flex_layout.h"
++#include "ui/views/layout/flex_layout_types.h"
++#include "ui/views/view.h"
++#include "ui/views/view_class_properties.h"
++#include "ui/views/view_utils.h"
++#include "url/gurl.h"
++
++namespace {
++
++struct PaletteItem {
++  std::u16string category;
++  std::u16string title;
++  std::u16string detail;
++  base::OnceClosure action;
++};
++
++class PaletteRowButton : public views::Button {
++  METADATA_HEADER(PaletteRowButton, views::Button)
++
++ public:
++  PaletteRowButton(PressedCallback callback,
++                   const std::u16string& category,
++                   const std::u16string& title,
++                   const std::u16string& detail,
++                   bool selected)
++      : views::Button(std::move(callback)) {
++    auto* layout = SetLayoutManager(std::make_unique<views::FlexLayout>());
++    layout->SetOrientation(views::LayoutOrientation::kHorizontal);
++    layout->SetCrossAxisAlignment(views::LayoutAlignment::kCenter);
++    SetBorder(views::CreateEmptyBorder(gfx::Insets::VH(7, 12)));
++    SetBackground(views::CreateRoundedRectBackground(
++        selected ? SkColorSetRGB(74, 65, 118) : SkColorSetRGB(35, 32, 50), 8));
++
++    auto* cat_label = AddChildView(std::make_unique<views::Label>(category));
++    cat_label->SetHorizontalAlignment(gfx::ALIGN_LEFT);
++    cat_label->SetEnabledColor(SkColorSetRGB(190, 178, 255));
++    cat_label->SetProperty(views::kMarginsKey, gfx::Insets::TLBR(0, 0, 0, 10));
++
++    auto* title_label = AddChildView(std::make_unique<views::Label>(title));
++    title_label->SetHorizontalAlignment(gfx::ALIGN_LEFT);
++    title_label->SetEnabledColor(SkColorSetRGB(244, 242, 252));
++    title_label->SetProperty(
++        views::kFlexBehaviorKey,
++        views::FlexSpecification(views::MinimumFlexSizeRule::kScaleToZero,
++                                 views::MaximumFlexSizeRule::kUnbounded));
++
++    if (!detail.empty()) {
++      auto* detail_label = AddChildView(std::make_unique<views::Label>(detail));
++      detail_label->SetHorizontalAlignment(gfx::ALIGN_RIGHT);
++      detail_label->SetEnabledColor(SkColorSetRGB(168, 162, 194));
++      detail_label->SetProperty(views::kMarginsKey,
++                                gfx::Insets::TLBR(0, 10, 0, 0));
++    }
++    GetViewAccessibility().SetName(category + u" " + title);
++  }
++  ~PaletteRowButton() override = default;
++};
++
++BEGIN_METADATA(PaletteRowButton)
++END_METADATA
++
++class PersonalCommandPalette : public views::View,
++                               public views::TextfieldController {
++  METADATA_HEADER(PersonalCommandPalette, views::View)
++
++ public:
++  explicit PersonalCommandPalette(BrowserView* owner) : owner_(owner) {
++    SetPaintToLayer();
++    layer()->SetFillsBoundsOpaquely(false);
++    SetBackground(
++        views::CreateSolidBackground(SkColorSetARGB(120, 14, 13, 22)));
++    GetViewAccessibility().SetName(u"Палитра команд hrenovium");
++
++    panel_ = AddChildView(std::make_unique<views::View>());
++    panel_->SetLayoutManager(std::make_unique<views::BoxLayout>(
++        views::BoxLayout::Orientation::kVertical, gfx::Insets(14), 8));
++    panel_->SetBackground(views::CreateRoundedRectBackground(
++        SkColorSetRGB(28, 26, 42), 14));
++    panel_->SetBorder(views::CreateRoundedRectBorder(
++        1, 14, SkColorSetRGB(86, 78, 128)));
++
++    query_input_ = panel_->AddChildView(std::make_unique<views::Textfield>());
++    query_input_->SetPlaceholderText(
++        u"Поиск вкладок, сохранённых групп, закладок и действий...");
++    query_input_->SetController(this);
++    query_input_->SetCornerRadius(8);
++    query_input_->GetViewAccessibility().SetName(
++        u"Поиск в палитре команд");
++
++    results_container_ = panel_->AddChildView(std::make_unique<views::View>());
++    results_container_->SetLayoutManager(std::make_unique<views::BoxLayout>(
++        views::BoxLayout::Orientation::kVertical, gfx::Insets(), 4));
++
++    auto* hint = panel_->AddChildView(std::make_unique<views::Label>(
++        u"↑↓ — выбор · Enter — выполнить · Esc — закрыть"));
++    hint->SetHorizontalAlignment(gfx::ALIGN_LEFT);
++    hint->SetEnabledColor(SkColorSetRGB(158, 152, 184));
++  }
++
++  ~PersonalCommandPalette() override = default;
++
++  void Open() {
++    SetVisible(true);
++    LayoutPanel();
++    query_input_->SetText(u"");
++    selected_index_ = 0;
++    RebuildItems(u"");
++    query_input_->RequestFocus();
++  }
++
++  void Close() {
++    if (!GetVisible()) {
++      return;
++    }
++    SetVisible(false);
++    items_.clear();
++    if (results_container_) {
++      results_container_->RemoveAllChildViews();
++    }
++    if (owner_ && owner_->GetActiveWebContents()) {
++      owner_->GetActiveWebContents()->Focus();
++    }
++  }
++
++  void LayoutPanel() {
++    if (!panel_) {
++      return;
++    }
++    const int card_w = std::min(660, std::max(320, width() - 48));
++    const int card_h = std::min(430, std::max(240, height() - 48));
++    panel_->SetBounds((width() - card_w) / 2, 36, card_w, card_h);
++  }
++
++  // views::View:
++  void Layout(PassKey) override { LayoutPanel(); }
++
++  bool OnMousePressed(const ui::MouseEvent& event) override {
++    if (panel_ && !panel_->bounds().Contains(event.location())) {
++      Close();
++      return true;
++    }
++    return views::View::OnMousePressed(event);
++  }
++
++  // views::TextfieldController:
++  void ContentsChanged(views::Textfield* sender,
++                       const std::u16string& new_contents) override {
++    selected_index_ = 0;
++    RebuildItems(new_contents);
++  }
++
++  bool HandleKeyEvent(views::Textfield* sender,
++                      const ui::KeyEvent& key_event) override {
++    if (key_event.type() != ui::EventType::kKeyPressed) {
++      return false;
++    }
++    if (key_event.key_code() == ui::VKEY_ESCAPE) {
++      Close();
++      return true;
++    }
++    if (key_event.key_code() == ui::VKEY_DOWN && !items_.empty()) {
++      selected_index_ = (selected_index_ + 1) % items_.size();
++      RenderRows();
++      return true;
++    }
++    if (key_event.key_code() == ui::VKEY_UP && !items_.empty()) {
++      selected_index_ = (selected_index_ + items_.size() - 1) % items_.size();
++      RenderRows();
++      return true;
++    }
++    if (key_event.key_code() == ui::VKEY_RETURN && !items_.empty()) {
++      ActivateIndex(selected_index_);
++      return true;
++    }
++    return false;
++  }
++
++ private:
++  static bool MatchesQuery(const std::u16string& q,
++                           const std::u16string& a,
++                           const std::u16string& b) {
++    if (q.empty()) {
++      return true;
++    }
++    std::u16string hay = base::i18n::ToLower(a + u" " + b);
++    return hay.find(q) != std::u16string::npos;
++  }
++
++  void CollectBookmarks(const bookmarks::BookmarkNode* node,
++                        const std::u16string& query,
++                        BrowserWindowInterface* browser,
++                        size_t* budget) {
++    if (!node || *budget == 0 || items_.size() >= 8) {
++      return;
++    }
++    for (const auto& child : node->children()) {
++      if (*budget == 0 || items_.size() >= 8) {
++        return;
++      }
++      if (child->is_url()) {
++        std::u16string u16 = base::UTF8ToUTF16(child->url().spec());
++        if (MatchesQuery(query, child->GetTitle(), u16)) {
++          GURL url = child->url();
++          PaletteItem item;
++          item.category = u"Закладка";
++          item.title = child->GetTitle().empty() ? u16 : child->GetTitle();
++          item.detail = base::UTF8ToUTF16(url.GetHost());
++          item.action = base::BindOnce(
++              [](BrowserWindowInterface* b, const GURL& target) {
++                if (b) {
++                  chrome::AddTabAt(b, target, -1, true);
++                }
++              },
++              browser, url);
++          items_.push_back(std::move(item));
++        }
++        --(*budget);
++      } else {
++        CollectBookmarks(child.get(), query, browser, budget);
++      }
++    }
++  }
++
++  void RebuildItems(const std::u16string& raw_query) {
++    items_.clear();
++    BrowserWindowInterface* const browser =
++        owner_ ? owner_->browser() : nullptr;
++    Profile* const profile = browser ? browser->GetProfile() : nullptr;
++    const std::u16string query = base::i18n::ToLower(raw_query);
++
++    auto add_cmd = [&](std::u16string title, std::u16string detail, int cmd) {
++      if (items_.size() >= 8 || !MatchesQuery(query, title, detail)) {
++        return;
++      }
++      PaletteItem item;
++      item.category = u"Действие";
++      item.title = std::move(title);
++      item.detail = std::move(detail);
++      item.action = base::BindOnce(
++          [](BrowserWindowInterface* b, int c) {
++            if (b) {
++              chrome::ExecuteCommand(b, c);
++            }
++          },
++          browser, cmd);
++      items_.push_back(std::move(item));
++    };
++
++    // 1. Open tabs first when searching or browsing.
++    if (browser && browser->GetTabStripModel()) {
++      TabStripModel* const tsm = browser->GetTabStripModel();
++      for (int i = 0; i < tsm->count() && items_.size() < 8; ++i) {
++        content::WebContents* wc = tsm->GetWebContentsAt(i);
++        if (!wc) {
++          continue;
++        }
++        std::u16string title = wc->GetTitle();
++        std::u16string host = base::UTF8ToUTF16(wc->GetLastCommittedURL().GetHost());
++        if (MatchesQuery(query, title, base::UTF8ToUTF16(wc->GetVisibleURL().spec()))) {
++          PaletteItem item;
++          item.category = wc->WasDiscarded() ? u"Спит" : u"Вкладка";
++          item.title = title.empty() ? host : title;
++          item.detail = host;
++          item.action = base::BindOnce(
++              [](TabStripModel* m, int idx) {
++                if (m && idx >= 0 && idx < m->count()) {
++                  m->ActivateTabAt(idx);
++                }
++              },
++              tsm, i);
++          items_.push_back(std::move(item));
++        }
++      }
++    }
++
++    // 2. Quick browser actions.
++    add_cmd(u"Копировать чистый URL", u"без utm/fbclid/yclid",
++            IDC_PERSONAL_COPY_CLEAN_URL);
++    add_cmd(u"Усыпить фоновые вкладки", u"освободить RAM",
++            IDC_PERSONAL_DISCARD_BACKGROUND_TABS);
++    add_cmd(u"Открыть в изолированном окне", u"без утечки cookies",
++            IDC_PERSONAL_OPEN_IN_SANDBOX);
++    add_cmd(u"Split View (две вкладки рядом)", u"Alt+Shift+N",
++            IDC_PERSONAL_TOGGLE_SPLIT_VIEW);
++    add_cmd(u"Закрепить / скрыть верхнюю панель", u"",
++            IDC_PERSONAL_TOGGLE_TOP_BAR_PIN);
++    add_cmd(u"Показать / скрыть боковую панель", u"Ctrl+Shift+S",
++            IDC_PERSONAL_TOGGLE_SIDE_PANEL);
++    add_cmd(u"Карусель вкладок", u"Ctrl+Shift+Y",
++            IDC_PERSONAL_TOGGLE_TAB_CAROUSEL);
++    add_cmd(u"Восстановить закрытую вкладку или окно", u"Ctrl+Shift+T",
++            IDC_RESTORE_TAB);
++    add_cmd(u"Личные настройки hrenovium", u"chrome://personal-settings",
++            IDC_PERSONAL_OPEN_SETTINGS);
++
++    // 3. Saved tab groups.
++    if (profile && profile->IsRegularProfile() && items_.size() < 8) {
++      if (auto* service =
++              tab_groups::TabGroupSyncServiceFactory::GetForProfile(profile)) {
++        for (const auto& group : service->GetAllGroups()) {
++          if (items_.size() >= 8) {
++            break;
++          }
++          std::u16string title =
++              group.title().empty() ? u"Группа вкладок" : group.title();
++          if (MatchesQuery(query, title, u"группа")) {
++            PaletteItem item;
++            item.category = u"Группа";
++            item.title = title;
++            item.detail =
++                base::NumberToString16(group.saved_tabs().size()) + u" вкл.";
++            item.action = base::BindOnce(
++                [](BrowserWindowInterface* b, tab_groups::TabGroupSyncService* svc,
++                   base::Uuid gid) {
++                  if (b && svc) {
++                    tab_groups::SavedTabGroupUtils::OpenSavedTabGroup(
++                        b, gid, tab_groups::OpeningSource::kOpenedFromRevisitUi,
++                        svc);
++                  }
++                },
++                browser, service, group.saved_guid());
++            items_.push_back(std::move(item));
++          }
++        }
++      }
++    }
++
++    // 4. Bookmarks when query matches or space remains.
++    if (profile && !query.empty() && items_.size() < 8) {
++      if (bookmarks::BookmarkModel* bm =
++              BookmarkModelFactory::GetForBrowserContext(profile);
++          bm && bm->loaded()) {
++        size_t budget = 150;
++        CollectBookmarks(bm->bookmark_bar_node(), query, browser, &budget);
++        CollectBookmarks(bm->other_node(), query, browser, &budget);
++      }
++    }
++
++    if (selected_index_ >= items_.size()) {
++      selected_index_ = 0;
++    }
++    RenderRows();
++  }
++
++  void RenderRows() {
++    results_container_->RemoveAllChildViews();
++    if (items_.empty()) {
++      auto* empty = results_container_->AddChildView(
++          std::make_unique<views::Label>(u"Ничего не найдено"));
++      empty->SetEnabledColor(SkColorSetRGB(168, 162, 194));
++      return;
++    }
++    for (size_t i = 0; i < items_.size(); ++i) {
++      results_container_->AddChildView(std::make_unique<PaletteRowButton>(
++          base::BindRepeating(&PersonalCommandPalette::ActivateIndex,
++                              base::Unretained(this), i),
++          items_[i].category, items_[i].title, items_[i].detail,
++          i == selected_index_));
++    }
++  }
++
++  void ActivateIndex(size_t index) {
++    if (index >= items_.size()) {
++      return;
++    }
++    base::OnceClosure cb = std::move(items_[index].action);
++    Close();
++    if (cb) {
++      std::move(cb).Run();
++    }
++  }
++
++  raw_ptr<BrowserView> owner_;
++  raw_ptr<views::View> panel_ = nullptr;
++  raw_ptr<views::Textfield> query_input_ = nullptr;
++  raw_ptr<views::View> results_container_ = nullptr;
++  std::vector<PaletteItem> items_;
++  size_t selected_index_ = 0;
++};
++
++BEGIN_METADATA(PersonalCommandPalette)
++END_METADATA
++
++PersonalCommandPalette* FindPalette(BrowserView* owner) {
++  for (views::View* child : owner->children()) {
++    if (auto* view = views::AsViewClass<PersonalCommandPalette>(child)) {
++      return view;
++    }
++  }
++  return nullptr;
++}
++
++}  // namespace
++
++void TogglePersonalCommandPalette(BrowserView* browser_view) {
++  if (!browser_view || !browser_view->contents_container()) {
++    return;
++  }
++  auto* view = FindPalette(browser_view);
++  if (view && view->GetVisible()) {
++    view->Close();
++    return;
++  }
++  if (!view) {
++    view = browser_view->AddChildView(
++        std::make_unique<PersonalCommandPalette>(browser_view));
++  }
++  browser_view->ReorderChildView(view, browser_view->children().size() - 1);
++  view->SetBoundsRect(views::View::ConvertRectToTarget(
++      browser_view->contents_container(), browser_view,
++      browser_view->contents_container()->GetLocalBounds()));
++  view->Open();
++}
++
++void LayoutPersonalCommandPalette(BrowserView* browser_view) {
++  auto* view = FindPalette(browser_view);
++  if (view && view->GetVisible() && browser_view->contents_container()) {
++    view->SetBoundsRect(views::View::ConvertRectToTarget(
++        browser_view->contents_container(), browser_view,
++        browser_view->contents_container()->GetLocalBounds()));
++  }
++}

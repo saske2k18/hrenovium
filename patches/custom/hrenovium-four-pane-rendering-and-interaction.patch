@@ -1,0 +1,125 @@
+diff --git a/chrome/browser/ui/tabs/split_tab_metrics.cc b/chrome/browser/ui/tabs/split_tab_metrics.cc
+--- a/chrome/browser/ui/tabs/split_tab_metrics.cc
++++ b/chrome/browser/ui/tabs/split_tab_metrics.cc
+@@ -94,7 +94,10 @@
+                             const SplitTabId split_id) {
+   SplitTabData* split_data = tab_strip_model->GetSplitData(split_id);
+   std::vector<tabs::TabInterface*> split_tabs = split_data->ListTabs();
+-  CHECK(split_tabs.size() == 2);
++  // The upstream event describes a pair. Extra panes do not use that event.
++  if (split_tabs.size() != 2u) {
++    return;
++  }
+ 
+   int64_t split_event_id = base::RandUint64();
+ 
+@@ -112,7 +115,10 @@
+                             const SplitTabId split_id) {
+   SplitTabData* split_data = tab_strip_model->GetSplitData(split_id);
+   std::vector<tabs::TabInterface*> split_tabs = split_data->ListTabs();
+-  CHECK(split_tabs.size() == 2);
++  // The upstream event describes a pair. Extra panes do not use that event.
++  if (split_tabs.size() != 2u) {
++    return;
++  }
+ 
+   int64_t split_event_id = base::RandUint64();
+ 
+diff --git a/chrome/browser/ui/views/tabs/tab.cc b/chrome/browser/ui/views/tabs/tab.cc
+--- a/chrome/browser/ui/views/tabs/tab.cc
++++ b/chrome/browser/ui/views/tabs/tab.cc
+@@ -1558,8 +1558,7 @@
+   }
+ 
+   const std::vector<Tab*>& tabs_in_split = controller()->GetTabsInSplit(this);
+-  if (tabs_in_split.size() > 0) {
+-    CHECK(tabs_in_split.size() == 2);
++  if (tabs_in_split.size() == 2u) {
+     base::RecordAction(UserMetricsAction(this == tabs_in_split[0]
+                                              ? "CloseTab_StartTabInSplit"
+                                              : "CloseTab_EndTabInSplit"));
+diff --git a/chrome/browser/ui/views/tabs/common/split_tab_view.cc b/chrome/browser/ui/views/tabs/common/split_tab_view.cc
+--- a/chrome/browser/ui/views/tabs/common/split_tab_view.cc
++++ b/chrome/browser/ui/views/tabs/common/split_tab_view.cc
+@@ -152,27 +152,30 @@
+     return std::nullopt;
+   }
+ 
+-  CHECK_EQ(collection_node_->children().size(), 2ul);
+-
+-  const auto& start_node = collection_node_->children()[0];
+-  gfx::Point start_loc = views::View::ConvertPointToTarget(
+-      start_node->view(), this,
+-      start_node->view()->GetLocalBounds().CenterPoint());
+-  const auto& end_node = collection_node_->children()[1];
+-  gfx::Point end_loc = views::View::ConvertPointToTarget(
+-      end_node->view(), this, end_node->view()->GetLocalBounds().CenterPoint());
+-
+-  TabDragHandler& drag_handler =
+-      collection_node_->GetController()->GetDragHandler();
+-
+-  // Links can't be dropped between tabs in a split view so just determine the
+-  // closest tab to the drop point.
+-  if ((start_loc - loc_in_view).LengthSquared() <
+-      (end_loc - loc_in_view).LengthSquared()) {
+-    return drag_handler.GetLinkDropIndexForNode(*start_node, std::nullopt);
+-  } else {
+-    return drag_handler.GetLinkDropIndexForNode(*end_node, std::nullopt);
+-  }
++  const auto& children = collection_node_->children();
++  if (children.empty()) {
++    return std::nullopt;
++  }
++
++  // A link opens in the pane nearest the pointer.
++  const auto distance = [&](size_t index) {
++    auto* view = children[index]->view();
++    const gfx::Point center = views::View::ConvertPointToTarget(
++        view, this, view->GetLocalBounds().CenterPoint());
++    return (center - loc_in_view).LengthSquared();
++  };
++  size_t closest = 0;
++  auto closest_distance = distance(closest);
++  for (size_t i = 1; i < children.size(); ++i) {
++    const auto candidate = distance(i);
++    if (candidate < closest_distance) {
++      closest = i;
++      closest_distance = candidate;
++    }
++  }
++  return collection_node_->GetController()
++      ->GetDragHandler()
++      .GetLinkDropIndexForNode(*children[closest], std::nullopt);
+ }
+ 
+ double SplitTabView::GetHoverAnimationValue() const {
+@@ -280,7 +283,7 @@
+ 
+   // Layout children horizontally side-by-side in order.
+   int x = 0;
+-  int first_child_width = 0;
++  const int count = static_cast<int>(children.size());
+   for (size_t i = 0; i < children.size(); ++i) {
+     views::View* child = children[i];
+     gfx::Rect bounds = gfx::Rect(child->GetPreferredSize());
+@@ -289,15 +292,11 @@
+ 
+     // Fill available width evenly if bounded.
+     if (size_bounds.width().is_bounded()) {
+-      if (children.size() == 1) {
+-        bounds.set_width(size_bounds.width().value());
+-      } else {
+-        const int available_width = size_bounds.width().value() + tab_overlap;
+-        bounds.set_width(i == 0 ? std::floor(available_width / 2)
+-                                : available_width - first_child_width);
+-      }
+-    }
+-    first_child_width = bounds.width();
++      const int total =
++          size_bounds.width().value() + tab_overlap * (count - 1);
++      const int index = static_cast<int>(i);
++      bounds.set_width((index + 1) * total / count - index * total / count);
++    }
+     if (i < children.size() - 1) {
+       x += bounds.width() - tab_overlap;
+     } else {

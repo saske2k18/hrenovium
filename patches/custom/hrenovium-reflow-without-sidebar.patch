@@ -1,0 +1,54 @@
+--- a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
++++ b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
+@@ -452,8 +452,11 @@
+     BrowserLayoutParams& params) const {
+   HorizontalLayout layout;
+   // Start with some preliminary values.
++  // Auto-hide moves the toolbar and the content's top edge in the early
++  // layout branch, including when there is no side panel.
+   layout.force_top_container_to_top =
+-      layout_data_->tab_strip_type != TabStripType::kHorizontal;
++      layout_data_->tab_strip_type != TabStripType::kHorizontal ||
++      !delegate().IsPersonalTopBarPinned();
+ 
+   layout.is_split_view = delegate().IsActiveTabSplit();
+ 
+@@ -554,9 +557,7 @@
+             ? 0
+             : GetLayoutConstant(LayoutConstant::kSidePanelInset);
+ 
+-    if (delegate().IsPersonalSidePanelOverlay() ||
+-        (layout_data_->tab_strip_type == TabStripType::kHorizontal &&
+-         !delegate().IsPersonalTopBarPinned())) {
++    if (delegate().IsPersonalSidePanelOverlay()) {
+       layout.force_top_container_to_top = true;
+     }
+ 
+--- a/chrome/browser/ui/views/frame/browser_frame_view_win.cc
++++ b/chrome/browser/ui/views/frame/browser_frame_view_win.cc
+@@ -318,8 +318,8 @@
+                                                            : HTCLIENT;
+   }
+ 
+-  // A revealed toolbar overlays the client. Its caption controls keep
+-  // their native HT values ahead of the underlying web contents.
++  // The unpinned toolbar is laid out in the client. Keep its caption
++  // controls' native hit codes when they are visible.
+   if (!GetBrowserView()->IsPersonalTopBarPinned() &&
+       caption_button_container_->GetVisible()) {
+     const gfx::Point local =
+@@ -764,10 +764,12 @@
+   const bool personal_overlay = !GetBrowserView()->IsPersonalTopBarPinned() &&
+                                 !GetBrowserView()->ShouldDrawVerticalTabStrip() &&
+                                 GetBrowserView()->ShouldDrawTabStrip();
++  // These native buttons do not move with the toolbar. Expose them once
++  // its caption row can fully contain their drawing and hit targets.
+   caption_button_container_->SetVisible(
+       !hide_window_buttons &&
+-      (!personal_overlay || GetBrowserView()->IsPersonalTopBarRevealed() ||
+-       GetBrowserView()->GetPersonalTopBarShownRatio() > 0.0) &&
++      (!personal_overlay ||
++       GetBrowserView()->GetPersonalTopBarShownRatio() >= 1.0) &&
+       (!browser_widget()->IsFullscreen() ||
+        GetBrowserView()->IsWindowControlsOverlayEnabled()));
+ 

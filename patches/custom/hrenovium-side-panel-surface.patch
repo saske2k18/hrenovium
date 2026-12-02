@@ -1,0 +1,139 @@
+--- a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
++++ b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
+@@ -1190,7 +1190,7 @@
+ 
+     // Not all of the width may be visible on the screen.
+     const bool overlay_side_panel = delegate().IsPersonalSidePanelOverlay();
+-    constexpr int kOverlayMargin = 12;
++    constexpr int kOverlayMargin = 19;
+     const int margin = overlay_side_panel ? kOverlayMargin : 0;
+     const int target_width = horizontal_layout.side_panel_width;
+     const int visible_width =
+--- a/chrome/browser/ui/views/side_panel/side_panel.cc
++++ b/chrome/browser/ui/views/side_panel/side_panel.cc
+@@ -42,6 +42,7 @@
+ #include "ui/base/l10n/l10n_util.h"
+ #include "ui/base/metadata/metadata_impl_macros.h"
+ #include "ui/base/ui_base_features.h"
++#include "ui/color/color_id.h"
+ #include "ui/color/color_provider.h"
+ #include "ui/compositor/layer.h"
+ #include "ui/gfx/color_palette.h"
+@@ -54,6 +55,8 @@
+ #include "ui/gfx/geometry/rounded_corners_f.h"
+ #include "ui/gfx/geometry/skia_conversions.h"
+ #include "ui/gfx/scoped_canvas.h"
++#include "ui/gfx/skia_paint_util.h"
++#include "ui/native_theme/native_theme.h"
+ #include "ui/views/accessibility/view_accessibility.h"
+ #include "ui/views/background.h"
+ #include "ui/views/border.h"
+@@ -81,9 +84,42 @@
+ // This is how many units of the toolbar are essentially expected to be
+ // background.
+ constexpr int kOverlapFromToolbar = 4;
+-constexpr int kOverlayCardRadius = 18;
+-constexpr int kOverlaySideBottomPadding = 12;
+-constexpr int kOverlayHeaderTopPadding = 8;
++constexpr int kOverlayCardRadius = 26;
++constexpr int kOverlaySideBottomPadding = 15;
++constexpr int kOverlayHeaderTopPadding = 10;
++
++bool ShouldBlurPanel(const views::View& view) {
++  const auto* theme = view.GetNativeTheme();
++  return theme &&
++         theme->forced_colors() == ui::ColorProviderKey::ForcedColors::kNone &&
++         theme->preferred_contrast() ==
++             ui::NativeTheme::PreferredContrast::kNoPreference;
++}
++
++class FloatingPanelBackground : public views::Background {
++ public:
++  void Paint(gfx::Canvas* canvas, views::View* view) const override {
++    const auto* provider = view->GetColorProvider();
++    if (!provider) {
++      return;
++    }
++    const auto bounds = view->GetLocalBounds();
++    const SkColor base = provider->GetColor(kColorSidePanelBackground);
++    const SkColor frame = provider->GetColor(ui::kColorFrameActive);
++    cc::PaintFlags flags;
++    flags.setAntiAlias(true);
++    if (ShouldBlurPanel(*view)) {
++      const SkColor tint = color_utils::AlphaBlend(
++          frame, base, static_cast<SkAlpha>(68));
++      flags.setShader(gfx::CreateGradientShader(
++          gfx::Point(), gfx::Point(bounds.right(), bounds.bottom()),
++          SkColorSetA(tint, 235), SkColorSetA(base, 224)));
++    } else {
++      flags.setColor(base);
++    }
++    canvas->DrawRoundRect(bounds, kOverlayCardRadius, flags);
++  }
++};
+ 
+ SidePanel::HorizontalAlignment GetHorizontalAlignment(
+     PrefService* pref_service,
+@@ -759,12 +795,10 @@
+     layer()->SetRoundedCornerRadius(
+         gfx::RoundedCornersF(static_cast<float>(kOverlayCardRadius)));
+     layer()->SetIsFastRoundedCorner(true);
+-    layer()->SetBackgroundBlur(22.0f);
+-    const ui::ColorProvider* cp = GetColorProvider();
+-    const SkColor bg = cp ? cp->GetColor(kColorSidePanelBackground)
+-                          : SkColorSetRGB(245, 245, 247);
+-    SetBackground(views::CreateRoundedRectBackground(
+-        SkColorSetA(bg, 232), static_cast<float>(kOverlayCardRadius)));
++    layer()->SetBackgroundBlur(ShouldBlurPanel(*this) ? 24.0f : 0.0f);
++    if (!background()) {
++      SetBackground(std::make_unique<FloatingPanelBackground>());
++    }
+   } else {
+     SetBackground(nullptr);
+     if (layer()) {
+--- a/chrome/browser/ui/views/side_panel/side_panel_header_controller.cc
++++ b/chrome/browser/ui/views/side_panel/side_panel_header_controller.cc
+@@ -304,8 +304,8 @@
+          active_id == SidePanelEntryId::kHistoryClusters);
+     btn->SetStyle(is_active ? ui::ButtonStyle::kTonal
+                             : ui::ButtonStyle::kText);
+-    btn->SetCustomPadding(gfx::Insets::VH(6, 8));
+-    btn->SetCornerRadius(10);
++    btn->SetCustomPadding(gfx::Insets::VH(7, 8));
++    btn->SetCornerRadius(16);
+     btn->SetFocusBehavior(views::View::FocusBehavior::ALWAYS);
+     auto* added = row->AddChildView(std::move(btn));
+     layout->SetFlexForView(added, 1);
+--- a/chrome/browser/resources/side_panel/history/app.css
++++ b/chrome/browser/resources/side_panel/history/app.css
+@@ -18,7 +18,7 @@
+ form {
+   display: flex;
+   gap: 8px;
+-  padding: 12px 12px 4px;
++  padding: 13px 10px 6px;
+ }
+ 
+ input,
+@@ -26,7 +26,7 @@
+   font: inherit;
+   padding: 6px 10px;
+   border: 1px solid var(--color-sys-outline);
+-  border-radius: 12px;
++  border-radius: 18px;
+   background: var(--color-side-panel-card-background);
+   color: inherit;
+ }
+@@ -60,9 +60,9 @@
+ li a {
+   display: flex;
+   align-items: center;
+-  gap: 10px;
+-  padding: 8px;
+-  border-radius: 11px;
++  gap: 12px;
++  padding: 10px;
++  border-radius: 15px;
+   color: inherit;
+   text-decoration: none;
+ }

@@ -1,0 +1,1431 @@
+diff --git a/chrome/app/vector_icons/BUILD.gn b/chrome/app/vector_icons/BUILD.gn
+--- a/chrome/app/vector_icons/BUILD.gn
++++ b/chrome/app/vector_icons/BUILD.gn
+@@ -166,6 +166,20 @@
+     "history.icon",
+     "history_old.icon",
+     "home.icon",
++    "hrenovium_back.icon",
++    "hrenovium_downloads.icon",
++    "hrenovium_extensions.icon",
++    "hrenovium_forward.icon",
++    "hrenovium_home.icon",
++    "hrenovium_menu.icon",
++    "hrenovium_pin.icon",
++    "hrenovium_pin_off.icon",
++    "hrenovium_reload.icon",
++    "hrenovium_shield.icon",
++    "hrenovium_side_panel.icon",
++    "hrenovium_split.icon",
++    "hrenovium_stop.icon",
++    "hrenovium_update.icon",
+     "home_repair_service.icon",
+     "hotel_class.icon",
+     "hourglass.icon",
+diff --git a/chrome/browser/resources/extensions/manager.css b/chrome/browser/resources/extensions/manager.css
+--- a/chrome/browser/resources/extensions/manager.css
++++ b/chrome/browser/resources/extensions/manager.css
+@@ -87,3 +87,29 @@
+   width: 100%;
+ }
+ 
++<if expr="is_win">
++@media (forced-colors: none) {
++  extensions-toolbar {
++    backdrop-filter: var(--hrenovium-backdrop, blur(18px) saturate(115%));
++    background: var(--hrenovium-glass);
++    border: 1px solid var(--hrenovium-line);
++    border-radius: 19px;
++    box-shadow: var(--hrenovium-glass-shadow);
++    color: var(--hrenovium-ink);
++    display: block;
++    margin: 8px var(--hrenovium-edge-inset) 4px;
++    overflow: hidden;
++  }
++
++  #left extensions-sidebar {
++    background: var(--hrenovium-sidebar);
++    border: 1px solid var(--hrenovium-line);
++    border-radius: 18px;
++    box-shadow: var(--hrenovium-card-shadow);
++    margin-block: 12px;
++    margin-inline-start: var(--hrenovium-edge-inset);
++    max-height: calc(100% - 24px);
++  }
++}
++</if>
++
+diff --git a/chrome/browser/resources/extensions/manager.ts b/chrome/browser/resources/extensions/manager.ts
+--- a/chrome/browser/resources/extensions/manager.ts
++++ b/chrome/browser/resources/extensions/manager.ts
+@@ -214,12 +214,18 @@
+   override connectedCallback() {
+     super.connectedCallback();
+ 
++    // <if expr="is_win">
++    this.addThemedColors_();
++    ColorChangeUpdater.forDocument().start();
++    // </if>
++    // <if expr="not is_win">
+     const enableWebuiRefresh2026 =
+         loadTimeData.getString('webuiRefresh2026') !== '';
+     if (enableWebuiRefresh2026) {
+       this.addThemedColors_();
+       ColorChangeUpdater.forDocument().start();
+     }
++    // </if>
+ 
+     document.documentElement.classList.remove('loading');
+     document.fonts.load('bold 12px Roboto');
+diff --git a/chrome/browser/resources/extensions/toolbar.css b/chrome/browser/resources/extensions/toolbar.css
+--- a/chrome/browser/resources/extensions/toolbar.css
++++ b/chrome/browser/resources/extensions/toolbar.css
+@@ -26,8 +26,8 @@
+ }
+ 
+ #devDrawer {
+-  background: #fff;
+-  border-bottom: 1px solid var(--google-grey-300);
++  background: var(--hrenovium-surface, var(--cr-card-background-color, #fff));
++  border-bottom: 1px solid var(--hrenovium-line, var(--google-grey-300));
+   height: 0;
+   overflow-x: hidden;
+   overflow-y: auto;
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+@@ -615,19 +615,21 @@
+ }
+ 
+ #home-three-cols {
+-  flex: none;
++  flex: 1 1 auto;
++  min-height: 0;
+   width: 100%;
+   max-width: none;
+-  margin: 12px 0 0;
+-  align-items: start;
++  margin: 8px 0 0;
++  align-items: stretch;
+   gap: clamp(16px, 2vw, 24px);
+ }
+ 
+ .home-grid-col {
+-  display: grid;
+-  align-content: start;
++  display: flex;
++  flex-direction: column;
+   gap: 7px;
+   min-width: 0;
++  min-height: 0;
+ }
+ 
+ .home-grid-col h2 {
+@@ -642,18 +644,20 @@
+ 
+ .mini-tile-grid {
+   display: grid;
+-  grid-template-columns: repeat(2, minmax(0, 1fr));
+-  gap: 8px;
++  grid-template-columns: repeat(var(--bm-cols, 2), minmax(0, 1fr));
++  gap: var(--bm-gap, 8px);
+   list-style: none;
+   padding: 0;
+   margin: 0;
++  overflow: hidden;
+ }
+ 
+ .mini-tile-grid.dense-bookmarks {
+-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 168px), 1fr));
+-  max-height: min(52vh, 460px);
+-  overflow-y: auto;
+-  scrollbar-width: thin;
++  flex: 1 1 auto;
++  min-height: 0;
++  grid-template-columns: repeat(var(--bm-cols, 3), minmax(0, 1fr));
++  align-content: start;
++  overflow: hidden;
+ }
+ 
+ .slot.site-card {
+@@ -665,18 +669,18 @@
+   grid-template-columns: auto minmax(0, 1fr);
+   align-content: center;
+   justify-content: stretch;
+-  min-block-size: 64px;
+-  gap: 10px;
+-  padding: 8px 10px;
++  min-block-size: var(--bm-min-h, 64px);
++  gap: var(--bm-link-gap, 10px);
++  padding: var(--bm-pad-y, 8px) var(--bm-pad-x, 10px);
+ }
+ 
+ .slot.mini-slot > a.site-card-link:first-child {
+-  padding-inline-end: 10px;
++  padding-inline-end: var(--bm-pad-x, 10px);
+ }
+ 
+ .slot .site-card-link .site-mark {
+-  width: 40px;
+-  height: 40px;
++  width: var(--bm-mark, 40px);
++  height: var(--bm-mark, 40px);
+   border-radius: 10px;
+ }
+ 
+@@ -688,8 +692,8 @@
+ }
+ 
+ .slot .site-card-link .site-icon {
+-  width: 32px;
+-  height: 32px;
++  width: var(--bm-icon, 32px);
++  height: var(--bm-icon, 32px);
+ }
+ 
+ .site-labels {
+@@ -702,11 +706,17 @@
+   display: -webkit-box;
+   -webkit-box-orient: vertical;
+   -webkit-line-clamp: 2;
++  overflow: hidden;
+   overflow-wrap: anywhere;
+   white-space: normal;
+   text-align: start;
+-  font-size: 12.6px;
++  font-size: var(--bm-font, 12.6px);
+   font-weight: 650;
++}
++
++.mini-tile-grid.ultra-compact .site-card-link .site-name {
++  -webkit-line-clamp: 1;
++  line-height: 1.15;
+ }
+ 
+ .site-card-link .site-domain {
+@@ -714,8 +724,16 @@
+   text-overflow: ellipsis;
+   white-space: nowrap;
+   color: var(--muted);
+-  font-size: 10px;
++  font-size: var(--bm-subfont, 10px);
+   line-height: 1.25;
++}
++
++.mini-tile-grid.ultra-compact .site-domain {
++  display: none;
++}
++
++.mini-tile-grid.ultra-compact .site-name {
++  -webkit-line-clamp: 1;
+ }
+ 
+ .mini-slot-actions {
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+@@ -931,12 +931,72 @@
+       }
+       box.append(h, ol);
+       homeThreeColsEl.append(box);
++      if (isBookmarks) {
++        fitBookmarksGrid(ol, items.length);
++      }
+     }
+     if (urls.length) {
+       handler.ensureSiteIcons(urls);
+     }
+   } catch {}
+ }
++
++function fitBookmarksGrid(ol: HTMLOListElement, count: number) {
++  if (count <= 0) return;
++  const colWidth = ol.parentElement?.clientWidth || 360;
++  const rect = ol.getBoundingClientRect();
++  const topOffset = rect.top > 0 ? rect.top : 240;
++  const availH = Math.max(180, window.innerHeight - topOffset - 24);
++  ol.style.maxHeight = `${Math.floor(availH)}px`;
++
++  let bestCols = count > 10 ? 3 : 2;
++  let bestScale = 1.0;
++
++  const maxCols = Math.min(8, Math.max(2, Math.floor(colWidth / 74)));
++  let chosen = false;
++  for (let cols = 2; cols <= maxCols; cols++) {
++    const rows = Math.ceil(count / cols);
++    const rawScale = availH / (rows * 72);
++    if (rawScale >= 0.72) {
++      bestCols = cols;
++      bestScale = Math.min(1, rawScale);
++      chosen = true;
++      break;
++    }
++  }
++  if (!chosen) {
++    bestCols = maxCols;
++    const rows = Math.ceil(count / bestCols);
++    const estGap = 3;
++    const maxCardH = Math.max(18, (availH - Math.max(0, rows - 1) * estGap) / rows);
++    bestScale = Math.max(0.28, Math.min(1, maxCardH / 64));
++  }
++
++  const s = bestScale;
++  const rows = Math.ceil(count / bestCols);
++  const gap = Math.max(2, Math.round(8 * s));
++  const maxFitCardH = Math.max(18, Math.floor((availH - Math.max(0, rows - 1) * gap) / rows));
++  const minH = Math.min(maxFitCardH, Math.max(20, Math.round(64 * s)));
++
++  ol.style.setProperty('--bm-cols', String(bestCols));
++  ol.style.setProperty('--bm-gap', `${gap}px`);
++  ol.style.setProperty('--bm-min-h', `${minH}px`);
++  ol.style.setProperty('--bm-pad-y', `${Math.max(2, Math.round(8 * s))}px`);
++  ol.style.setProperty('--bm-pad-x', `${Math.max(4, Math.round(10 * s))}px`);
++  ol.style.setProperty('--bm-link-gap', `${Math.max(4, Math.round(10 * s))}px`);
++  ol.style.setProperty('--bm-mark', `${Math.max(16, Math.round(40 * s))}px`);
++  ol.style.setProperty('--bm-icon', `${Math.max(13, Math.round(32 * s))}px`);
++  ol.style.setProperty('--bm-font', `${Math.max(8.5, 12.6 * s).toFixed(1)}px`);
++  ol.style.setProperty('--bm-subfont', `${Math.max(7.2, 10 * s).toFixed(1)}px`);
++  ol.classList.toggle('ultra-compact', s < 0.78);
++}
++
++window.addEventListener('resize', () => {
++  const ol = homeThreeColsEl.querySelector<HTMLOListElement>('.home-grid-col:first-child .mini-tile-grid');
++  if (ol && !homeThreeColsEl.hidden) {
++    fitBookmarksGrid(ol, ol.children.length);
++  }
++});
+ void refreshHomeThreeCols();
+ 
+ function appendCollectionSites(sites: Array<{title: string; url: string}>) {
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+@@ -485,7 +485,7 @@
+ }
+ 
+ @media (forced-colors: none) {
+-  :root[data-personal-theme]:not([data-personal-theme='dusk'], [data-personal-theme='wallpaper']) {
++  :root[data-personal-theme]:not([data-personal-theme='dusk']) {
+     --background: color-mix(in oklab, var(--theme-base) 29%, light-dark(#f5f5f7, #1c1c1e));
+     --surface: color-mix(in oklab, var(--theme-highlight) 19%, light-dark(#fff, #2c2c2e));
+     --surface-alt: color-mix(in oklab, var(--theme-highlight) 13%, light-dark(#fbfbfd, #3a3a3c));
+@@ -502,3 +502,29 @@
+   height: 28px;
+   border-radius: 6px;
+ }
++
++.system-hub-grid {
++  display: grid;
++  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
++  gap: 10px;
++}
++
++.system-hub-tile {
++  display: flex;
++  align-items: center;
++  min-height: 44px;
++  padding: 10px 14px;
++  border-radius: 12px;
++  border: 1px solid light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.14));
++  background: var(--surface-alt);
++  color: var(--ink);
++  text-decoration: none;
++  font-size: 13px;
++  font-weight: 500;
++  transition: transform 0.14s ease, border-color 0.14s ease;
++}
++
++.system-hub-tile:hover {
++  transform: translateY(-1px);
++  border-color: var(--accent);
++}
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.html b/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
+@@ -24,6 +24,7 @@
+       <a href="#import-title">Импорт</a>
+       <a href="#backup-title">Резервная копия</a>
+       <a href="#updates-title">Обновления</a>
++      <a href="#system-hub-title">Системные</a>
+       <div class="nav-save-wrap">
+         <button id="save-btn" type="button" class="primary">Сохранить изменения</button>
+       </div>
+@@ -89,7 +90,7 @@
+         </div>
+         <div id="discard-exceptions-list" class="chip-list"></div>
+       </details>
+-      <span id="memory-title" hidden></span>
++      <span id="memory-title"></span>
+     </section>
+ 
+     <section class="card" aria-labelledby="appearance-title">
+@@ -269,7 +270,7 @@
+       <h2 id="browser-general-title">Общие настройки браузера</h2>
+       <p class="hint">Все системные разделы браузера оформлены в едином стиле Liquid Glass.</p>
+       <div class="quick-links-grid">
+-        <a class="nav-link" href="chrome://settings/search" target="_blank">Поиск по умолчанию (Brave)</a>
++        <a class="nav-link" href="chrome://settings/search" target="_blank">Поиск по умолчанию</a>
+         <a class="nav-link" href="chrome://password-manager" target="_blank">Пароли и ключи</a>
+         <a class="nav-link" href="chrome://settings/downloads" target="_blank">Загрузки и сохранения</a>
+         <a class="nav-link" href="chrome://settings/languages" target="_blank">Языки и перевод</a>
+@@ -337,6 +338,22 @@
+       </div>
+       <p id="update-status" class="shortcut-msg" role="status"></p>
+     </section>
++
++    <section class="card" aria-labelledby="system-hub-title">
++      <h2 id="system-hub-title">Системные параметры браузера</h2>
++      <p class="hint">Единый быстрый переход ко всем расширенным системным разделам в стиле HrenOvium.</p>
++      <div class="system-hub-grid">
++        <a class="system-hub-tile" href="chrome://settings/searchEngines">Поисковые системы</a>
++        <a class="system-hub-tile" href="chrome://settings/security">Сертификаты и безопасность</a>
++        <a class="system-hub-tile" href="chrome://settings/clearBrowserData">Очистка данных и кеша</a>
++        <a class="system-hub-tile" href="chrome://extensions">Расширения</a>
++        <a class="system-hub-tile" href="chrome://password-manager">Менеджер паролей</a>
++        <a class="system-hub-tile" href="chrome://settings/downloads">Папка загрузок</a>
++        <a class="system-hub-tile" href="chrome://settings/languages">Языки и орфография</a>
++        <a class="system-hub-tile" href="chrome://settings/system">Система и ускорение</a>
++        <a class="system-hub-tile" href="chrome://settings/help">О HrenOvium</a>
++      </div>
++    </section>
+     </main>
+   </div>
+ </body>
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+@@ -522,7 +522,7 @@
+ for (const ctrl of [elWallpaperDim, elWallpaperBlur, elWallpaperClock]) {
+   ctrl.addEventListener('change', async () => {
+     await handler.updateWallpaperOptions(
+-        true,
++        elTheme.value === 'wallpaper',
+         Number(elWallpaperDim.value),
+         Number(elWallpaperBlur.value) || 0,
+         elWallpaperClock.checked);
+diff --git a/chrome/browser/resources/password_manager/password_manager_app.ts b/chrome/browser/resources/password_manager/password_manager_app.ts
+--- a/chrome/browser/resources/password_manager/password_manager_app.ts
++++ b/chrome/browser/resources/password_manager/password_manager_app.ts
+@@ -168,12 +168,18 @@
+   override connectedCallback() {
+     super.connectedCallback();
+ 
++    // <if expr="is_win">
++    this.addThemedColors_();
++    ColorChangeUpdater.forDocument().start();
++    // </if>
++    // <if expr="not is_win">
+     const enableWebuiRefresh2026 =
+         loadTimeData.getString('webuiRefresh2026') !== '';
+     if (enableWebuiRefresh2026) {
+       this.addThemedColors_();
+       ColorChangeUpdater.forDocument().start();
+     }
++    // </if>
+ 
+     const narrowQuery = window.matchMedia('(max-width: 1300px)');
+     this.narrow_ = narrowQuery.matches;
+diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.css b/chrome/browser/resources/settings/settings_ui/settings_ui.css
+--- a/chrome/browser/resources/settings/settings_ui/settings_ui.css
++++ b/chrome/browser/resources/settings/settings_ui/settings_ui.css
+@@ -51,18 +51,27 @@
+ }
+ 
+ cr-toolbar {
+-  min-height: 56px;
++  min-height: 58px;
+   --cr-toolbar-center-basis: var(--settings-main-basis);
++  background: var(--hrenovium-glass, transparent);
++  backdrop-filter: blur(22px) saturate(1.35);
++  border-bottom: 1px solid var(--hrenovium-line, rgba(255, 255, 255, 0.12));
+ }
+ 
+ cr-toolbar:not([narrow]) {
+   --cr-toolbar-left-spacer-width: var(--settings-menu-width);
+ }
+ 
+-@media (prefers-color-scheme: light) {
+-  cr-toolbar {
+-    --iron-icon-fill-color: white;
+-  }
++#left settings-menu {
++  max-height: 100%;
++  overflow: auto;
++  overscroll-behavior: contain;
++  width: var(--settings-menu-width);
++  background: var(--hrenovium-sidebar, transparent);
++  backdrop-filter: blur(18px);
++  border-right: 1px solid var(--hrenovium-line, rgba(255, 255, 255, 0.1));
++  border-radius: 0 18px 18px 0;
++  padding-block: 10px;
+ }
+ 
+ #container {
+@@ -83,13 +92,6 @@
+   height: 100%;
+   position: sticky;
+   top: 0;
+-}
+-
+-#left settings-menu {
+-  max-height: 100%;
+-  overflow: auto;
+-  overscroll-behavior: contain;
+-  width: var(--settings-menu-width);
+ }
+ 
+ #left[collapsed] settings-menu {
+diff --git a/chrome/browser/themes/theme_service.cc b/chrome/browser/themes/theme_service.cc
+--- a/chrome/browser/themes/theme_service.cc
++++ b/chrome/browser/themes/theme_service.cc
+@@ -352,7 +352,7 @@
+           ui::AlphaBlend(ui::kColorSysOnSurface, kColorToolbar, 0x22);
+     }
+ #if BUILDFLAG(IS_WIN)
+-    if (!base_supplier_ && !key.user_color && !key.app_controller) {
++    if (!base_supplier_ && !key.app_controller) {
+       const SkColor fallback_accent =
+           dark_mode ? SkColorSetRGB(0x0a, 0x84, 0xff)
+                     : SkColorSetRGB(0x00, 0x71, 0xe3);
+@@ -372,9 +372,9 @@
+         mixer[ui::kColorButtonForegroundProminent] = {on_accent};
+       }
+       const SkColor surface = color_utils::AlphaBlend(
+-          tone, dark_mode ? SkColorSetRGB(0x2c, 0x2c, 0x2e)
+-                          : SkColorSetRGB(0xf5, 0xf5, 0xf7),
+-          synthesized ? 0.54f : (dark_mode ? 0.16f : 0.10f));
++          tone, dark_mode ? SkColorSetRGB(0x28, 0x28, 0x30)
++                          : SkColorSetRGB(0xf4, 0xf4, 0xf8),
++          synthesized ? 0.60f : (dark_mode ? 0.34f : 0.22f));
+       AddHrenOviumPopupColors(mixer, surface, accent, dark_mode);
+     }
+ #endif
+diff --git a/chrome/browser/ui/browser_tab_strip_model_delegate.cc b/chrome/browser/ui/browser_tab_strip_model_delegate.cc
+--- a/chrome/browser/ui/browser_tab_strip_model_delegate.cc
++++ b/chrome/browser/ui/browser_tab_strip_model_delegate.cc
+@@ -58,6 +58,7 @@
+ #include "components/split_tabs/split_tab_id.h"
+ #include "components/split_tabs/split_tab_visual_data.h"
+ #include "components/tab_groups/tab_group_id.h"
++#include "components/tabs/public/split_tab_data.h"
+ #include "components/tabs/public/tab_group.h"
+ #include "content/public/browser/site_instance.h"
+ #include "content/public/browser/web_contents.h"
+@@ -385,10 +386,48 @@
+     split_tabs::SplitTabCreatedSource source) {
+   if (indices.empty()) {
+     chrome::NewSplitTab(browser_, layout, source);
+-  } else {
+-    browser_->GetTabStripModel()->AddToNewSplit(
+-        indices, split_tabs::SplitTabVisualData(layout), source);
+-  }
++    return;
++  }
++  TabStripModel* const model = browser_->GetTabStripModel();
++  std::optional<split_tabs::SplitTabId> existing_split;
++  for (int idx : indices) {
++    if (model->ContainsIndex(idx)) {
++      if (auto s = model->GetSplitForTab(idx)) {
++        existing_split = s;
++        break;
++      }
++    }
++  }
++  if (!existing_split.has_value()) {
++    existing_split = model->GetSplitForTab(model->active_index());
++  }
++  if (existing_split.has_value()) {
++    split_tabs::SplitTabData* const split_data =
++        model->GetSplitData(*existing_split);
++    const split_tabs::SplitTabVisualData visual_data =
++        *split_data->visual_data();
++    std::vector<int> combined;
++    for (tabs::TabInterface* tab : split_data->ListTabs()) {
++      combined.push_back(model->GetIndexOfTab(tab));
++    }
++    for (int idx : indices) {
++      if (!model->ContainsIndex(idx) || model->GetSplitForTab(idx).has_value()) {
++        continue;
++      }
++      if (std::ranges::find(combined, idx) == combined.end() &&
++          combined.size() < 4) {
++        combined.push_back(idx);
++      }
++    }
++    if (combined.size() <= split_data->ListTabs().size()) {
++      return;
++    }
++    std::ranges::sort(combined);
++    model->RemoveSplit(*existing_split);
++    model->AddToNewSplit(combined, visual_data, source);
++    return;
++  }
++  model->AddToNewSplit(indices, split_tabs::SplitTabVisualData(layout), source);
+ }
+ 
+ void BrowserTabStripModelDelegate::OnGroupsDestruction(
+diff --git a/chrome/browser/ui/color/hrenovium_popup_colors.cc b/chrome/browser/ui/color/hrenovium_popup_colors.cc
+--- a/chrome/browser/ui/color/hrenovium_popup_colors.cc
++++ b/chrome/browser/ui/color/hrenovium_popup_colors.cc
+@@ -47,6 +47,15 @@
+   mixer[ui::kColorAppMenuProfileRowChipBackground] = {selection};
+   mixer[ui::kColorAppMenuProfileRowChipHovered] = {selection};
+   mixer[ui::kColorAppMenuRowBackgroundHovered] = {selection};
++  const SkColor webui_canvas =
++      color_utils::AlphaBlend(surface, dark ? SkColorSetRGB(0x18, 0x18, 0x20)
++                                            : SkColorSetRGB(0xf2, 0xf3, 0xf8),
++                              0.68f);
++  const SkColor webui_card =
++      color_utils::AlphaBlend(surface, dark ? SkColorSetRGB(0x24, 0x24, 0x2e)
++                                            : SK_ColorWHITE,
++                              0.52f);
++
+   mixer[kColorProfileMenuBackground] = {surface};
+   mixer[kColorProfileMenuIdentityInfoBackground] = {footer};
+   mixer[kColorProfileMenuIdentityInfoTitle] = {ink};
+@@ -55,4 +64,9 @@
+   mixer[kColorExtensionsMenuContainerBackground] = {footer};
+   mixer[kColorExtensionsMenuText] = {ink};
+   mixer[kColorExtensionsMenuSecondaryText] = {secondary};
++  mixer[kColorWebuiPageBackground] = {webui_canvas};
++  mixer[kColorSettingsWebuiPageBackground] = {webui_canvas};
++  mixer[kColorSidePanelContentBackground] = {webui_canvas};
++  mixer[kColorSidePanelCardBackground] = {webui_card};
++  mixer[ui::kColorSysPrimary] = {accent};
+ }
+diff --git a/chrome/browser/ui/views/extensions/extensions_toolbar_button.cc b/chrome/browser/ui/views/extensions/extensions_toolbar_button.cc
+--- a/chrome/browser/ui/views/extensions/extensions_toolbar_button.cc
++++ b/chrome/browser/ui/views/extensions/extensions_toolbar_button.cc
+@@ -7,6 +7,7 @@
+ #include "base/feature_list.h"
+ #include "base/metrics/user_metrics.h"
+ #include "base/metrics/user_metrics_action.h"
++#include "chrome/app/vector_icons/vector_icons.h"
+ #include "chrome/browser/ui/browser_element_identifiers.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+ #include "chrome/browser/ui/layout_constants.h"
+@@ -44,8 +45,7 @@
+   button_controller()->set_notify_action(
+       views::ButtonController::NotifyAction::kOnPress);
+ 
+-  SetVectorIcon(ExtensionsToolbarViewModel::GetToolbarButtonIcon(
+-      ExtensionsToolbarViewModel::ExtensionsToolbarButtonState::kDefault));
++  SetVectorIcon(kHrenoviumExtensionsIcon);
+ 
+   GetViewAccessibility().SetHasPopup(ax::mojom::HasPopup::kMenu);
+ 
+@@ -131,7 +131,7 @@
+   CHECK(base::FeatureList::IsEnabled(
+       extensions_features::kExtensionsMenuAccessControl));
+ 
+-  SetVectorIcon(ExtensionsToolbarViewModel::GetToolbarButtonIcon(state));
++  SetVectorIcon(kHrenoviumExtensionsIcon);
+   GetViewAccessibility().SetName(
+       ExtensionsToolbarViewModel::GetToolbarButtonAccessibleText(state));
+   UpdateCachedTooltipText(state);
+diff --git a/chrome/browser/ui/views/frame/personal_command_palette.cc b/chrome/browser/ui/views/frame/personal_command_palette.cc
+--- a/chrome/browser/ui/views/frame/personal_command_palette.cc
++++ b/chrome/browser/ui/views/frame/personal_command_palette.cc
+@@ -76,16 +76,16 @@
+     layout->SetCrossAxisAlignment(views::LayoutAlignment::kCenter);
+     SetBorder(views::CreateEmptyBorder(gfx::Insets::VH(7, 12)));
+     SetBackground(views::CreateRoundedRectBackground(
+-        selected ? SkColorSetRGB(74, 65, 118) : SkColorSetRGB(35, 32, 50), 8));
++        selected ? ui::kColorSysTonalContainer : ui::kColorMenuBackground, 10));
+ 
+     auto* cat_label = AddChildView(std::make_unique<views::Label>(category));
+     cat_label->SetHorizontalAlignment(gfx::ALIGN_LEFT);
+-    cat_label->SetEnabledColor(SkColorSetRGB(190, 178, 255));
++    cat_label->SetEnabledColor(ui::kColorSysPrimary);
+     cat_label->SetProperty(views::kMarginsKey, gfx::Insets::TLBR(0, 0, 0, 10));
+ 
+     auto* title_label = AddChildView(std::make_unique<views::Label>(title));
+     title_label->SetHorizontalAlignment(gfx::ALIGN_LEFT);
+-    title_label->SetEnabledColor(SkColorSetRGB(244, 242, 252));
++    title_label->SetEnabledColor(ui::kColorPrimaryForeground);
+     title_label->SetProperty(
+         views::kFlexBehaviorKey,
+         views::FlexSpecification(views::MinimumFlexSizeRule::kScaleToZero,
+@@ -94,7 +94,7 @@
+     if (!detail.empty()) {
+       auto* detail_label = AddChildView(std::make_unique<views::Label>(detail));
+       detail_label->SetHorizontalAlignment(gfx::ALIGN_RIGHT);
+-      detail_label->SetEnabledColor(SkColorSetRGB(168, 162, 194));
++      detail_label->SetEnabledColor(ui::kColorSecondaryForeground);
+       detail_label->SetProperty(views::kMarginsKey,
+                                 gfx::Insets::TLBR(0, 10, 0, 0));
+     }
+@@ -115,22 +115,22 @@
+     SetPaintToLayer();
+     layer()->SetFillsBoundsOpaquely(false);
+     SetBackground(
+-        views::CreateSolidBackground(SkColorSetARGB(120, 14, 13, 22)));
++        views::CreateSolidBackground(SkColorSetARGB(110, 10, 12, 20)));
+     GetViewAccessibility().SetName(u"Палитра команд HrenOvium");
+ 
+     panel_ = AddChildView(std::make_unique<views::View>());
+     panel_->SetLayoutManager(std::make_unique<views::BoxLayout>(
+         views::BoxLayout::Orientation::kVertical, gfx::Insets(14), 8));
+     panel_->SetBackground(views::CreateRoundedRectBackground(
+-        SkColorSetRGB(28, 26, 42), 14));
++        ui::kColorBubbleBackground, 18));
+     panel_->SetBorder(views::CreateRoundedRectBorder(
+-        1, 14, SkColorSetRGB(86, 78, 128)));
++        1, 18, ui::kColorSysOutline));
+ 
+     query_input_ = panel_->AddChildView(std::make_unique<views::Textfield>());
+     query_input_->SetPlaceholderText(
+         u"Поиск вкладок, сохранённых групп, закладок и действий...");
+     query_input_->SetController(this);
+-    query_input_->SetCornerRadius(8);
++    query_input_->SetCornerRadius(10);
+     query_input_->GetViewAccessibility().SetName(
+         u"Поиск в палитре команд");
+ 
+@@ -141,7 +141,7 @@
+     auto* hint = panel_->AddChildView(std::make_unique<views::Label>(
+         u"↑↓ — выбор · Enter — выполнить · Esc — закрыть"));
+     hint->SetHorizontalAlignment(gfx::ALIGN_LEFT);
+-    hint->SetEnabledColor(SkColorSetRGB(158, 152, 184));
++    hint->SetEnabledColor(ui::kColorSecondaryForeground);
+   }
+ 
+   ~PersonalCommandPalette() override = default;
+diff --git a/chrome/browser/ui/views/frame/personal_tab_carousel.cc b/chrome/browser/ui/views/frame/personal_tab_carousel.cc
+--- a/chrome/browser/ui/views/frame/personal_tab_carousel.cc
++++ b/chrome/browser/ui/views/frame/personal_tab_carousel.cc
+@@ -37,6 +37,7 @@
+ #include "third_party/skia/include/codec/SkWebpDecoder.h"
+ #include "third_party/skia/include/core/SkBitmap.h"
+ #include "third_party/skia/include/core/SkData.h"
++#include "third_party/skia/include/core/SkMatrix.h"
+ #include "ui/base/metadata/metadata_header_macros.h"
+ #include "ui/base/metadata/metadata_impl_macros.h"
+ #include "ui/base/resource/resource_bundle.h"
+@@ -288,14 +289,33 @@
+     return true;
+   }
+ 
++  void OnBlur() override {
++    views::View::OnBlur();
++    if (GetVisible()) {
++      Close(false);
++    }
++  }
++
+   bool OnMousePressed(const ui::MouseEvent& event) override {
++    if (event.IsMiddleMouseButton()) {
++      Close(false);
++      return true;
++    }
+     if (!event.IsOnlyLeftMouseButton()) {
+       return true;
+     }
+     const std::vector<int> paint_order = PaintOrderIndices();
+     for (auto it = paint_order.rbegin(); it != paint_order.rend(); ++it) {
+       const int index = *it;
+-      if (CardBoundsForIndex(index).Contains(event.location())) {
++      gfx::Rect hit = CardBoundsForIndex(index);
++      const bool is_selected = (index == selected_);
++      const float factor =
++          static_cast<float>(1.0 - (is_selected ? Expansion() : 0.0));
++      if (factor > 0.02f && hit.width() > 20) {
++        const int inset_x = static_cast<int>(hit.width() * 0.055f * factor);
++        hit.Inset(gfx::Insets::TLBR(0, inset_x, 0, 0));
++      }
++      if (hit.Contains(event.location())) {
+         selected_ = index;
+         Close(true);
+         return true;
+@@ -436,7 +456,7 @@
+         base_w + int(std::lround((width() - base_w) * zoom));
+     const int expanded_h =
+         base_h + int(std::lround((height() - base_h) * zoom));
+-    const int step_px = std::max(1, int(std::lround(width() * 0.27)));
++    const int step_px = std::max(1, int(std::lround(width() * 0.22)));
+     return {(width() - expanded_w) / 2 + int(std::lround(delta * step_px)),
+             (height() - expanded_h) / 2 - 12, expanded_w, expanded_h};
+   }
+@@ -571,28 +591,55 @@
+     content::WebContents* contents = entry.contents.get();
+     const gfx::Rect bounds = CardBoundsForIndex(index);
+     const bool is_selected = (index == selected_);
+-    const float tilt_deg =
+-        -4.5f * static_cast<float>(1.0 - (is_selected ? Expansion() : 0.0));
++    const float factor =
++        static_cast<float>(1.0 - (is_selected ? Expansion() : 0.0));
+     canvas->Save();
+-    if (std::abs(tilt_deg) > 0.05f) {
+-      const gfx::Point center = bounds.CenterPoint();
+-      canvas->Translate(gfx::Vector2d(center.x(), center.y()));
+-      canvas->sk_canvas()->rotate(tilt_deg);
+-      canvas->Translate(gfx::Vector2d(-center.x(), -center.y()));
+-    }
++    if (factor > 0.02f && bounds.width() > 20 && bounds.height() > 20) {
++      const float left = static_cast<float>(bounds.x());
++      const float top = static_cast<float>(bounds.y());
++      const float right = static_cast<float>(bounds.right());
++      const float bottom = static_cast<float>(bounds.bottom());
++      const float inset_x = bounds.width() * 0.055f * factor;
++      const float inset_y = bounds.height() * 0.095f * factor;
++      const SkPoint src[4] = {
++          {left, top}, {right, top}, {right, bottom}, {left, bottom}};
++      const SkPoint dst[4] = {{left + inset_x, top + inset_y},
++                              {right, top},
++                              {right, bottom},
++                              {left + inset_x, bottom - inset_y}};
++      if (auto persp = SkMatrix::PolyToPoly(src, dst)) {
++        canvas->sk_canvas()->concat(SkM44(*persp));
++      }
++    }
++
++    const auto* cp = GetColorProvider();
++    const SkColor card_bg =
++        cp ? (is_selected ? cp->GetColor(ui::kColorBubbleBackground)
++                          : cp->GetColor(kColorToolbar))
++           : (is_selected ? SkColorSetRGB(0x28, 0x25, 0x38)
++                          : SkColorSetRGB(0x20, 0x1e, 0x2d));
++    const SkColor accent_color =
++        cp ? cp->GetColor(ui::kColorSysPrimary)
++           : SkColorSetARGB(220, 201, 187, 255);
++    const SkColor outline_color =
++        cp ? SkColorSetA(cp->GetColor(ui::kColorSysOutline), 120)
++           : SkColorSetARGB(90, 255, 255, 255);
++    const SkColor fg_primary =
++        cp ? cp->GetColor(ui::kColorPrimaryForeground) : SK_ColorWHITE;
++    const SkColor fg_secondary =
++        cp ? cp->GetColor(ui::kColorSecondaryForeground)
++           : SkColorSetARGB(195, 198, 194, 222);
+ 
+     cc::PaintFlags fill;
+     fill.setAntiAlias(true);
+-    fill.setColor(is_selected ? SkColorSetRGB(0x28, 0x25, 0x38)
+-                              : SkColorSetRGB(0x20, 0x1e, 0x2d));
++    fill.setColor(card_bg);
+     canvas->DrawRoundRect(bounds, 22, fill);
+ 
+     cc::PaintFlags border;
+     border.setAntiAlias(true);
+     border.setStyle(cc::PaintFlags::kStroke_Style);
+     border.setStrokeWidth(is_selected ? 2.5f : 1.0f);
+-    border.setColor(is_selected ? SkColorSetARGB(220, 201, 187, 255)
+-                                : SkColorSetARGB(90, 255, 255, 255));
++    border.setColor(is_selected ? accent_color : outline_color);
+     canvas->DrawRoundRect(gfx::RectF(bounds), 22, border);
+ 
+     const gfx::ImageSkia image = ResolveCardImage(index, entry);
+@@ -611,7 +658,7 @@
+     } else if (preview_area.width() > 32 && preview_area.height() > 32) {
+       cc::PaintFlags stub;
+       stub.setAntiAlias(true);
+-      stub.setColor(SkColorSetARGB(90, 62, 58, 86));
++      stub.setColor(SkColorSetA(fg_secondary, 36));
+       canvas->DrawRoundRect(preview_area, 14, stub);
+       const std::u16string badge =
+           entry.is_discarded
+@@ -620,7 +667,7 @@
+                      ? u"Отложена до открытия"
+                      : u"Предпросмотр недоступен");
+       canvas->DrawStringRectWithFlags(
+-          badge, gfx::FontList(), SkColorSetARGB(200, 214, 210, 232),
++          badge, gfx::FontList(), fg_secondary,
+           gfx::Rect(preview_area.x() + 16, preview_area.CenterPoint().y() + 14,
+                     std::max(1, preview_area.width() - 32), 28),
+           gfx::Canvas::TEXT_ALIGN_CENTER);
+@@ -628,7 +675,7 @@
+         canvas->DrawStringRectWithFlags(
+             entry.domain, gfx::FontList().Derive(3, gfx::Font::NORMAL,
+                                                  gfx::Font::Weight::BOLD),
+-            SK_ColorWHITE,
++            fg_primary,
+             gfx::Rect(preview_area.x() + 16, preview_area.CenterPoint().y() - 22,
+                       std::max(1, preview_area.width() - 32), 30),
+             gfx::Canvas::TEXT_ALIGN_CENTER);
+@@ -652,12 +699,12 @@
+     canvas->DrawStringRect(
+         entry.title,
+         gfx::FontList().Derive(1, gfx::Font::NORMAL, gfx::Font::Weight::SEMIBOLD),
+-        SK_ColorWHITE, gfx::Rect(left, bounds.bottom() - 56, text_w, 24));
++        fg_primary, gfx::Rect(left, bounds.bottom() - 56, text_w, 24));
+     if (!entry.domain.empty()) {
+       canvas->DrawStringRect(
+           entry.domain, gfx::FontList().Derive(-1, gfx::Font::NORMAL,
+                                                gfx::Font::Weight::NORMAL),
+-          SkColorSetARGB(195, 198, 194, 222),
++          fg_secondary,
+           gfx::Rect(left, bounds.bottom() - 31, text_w, 20));
+     }
+     canvas->Restore();
+diff --git a/chrome/browser/ui/views/tabs/common/split_tab_view.cc b/chrome/browser/ui/views/tabs/common/split_tab_view.cc
+--- a/chrome/browser/ui/views/tabs/common/split_tab_view.cc
++++ b/chrome/browser/ui/views/tabs/common/split_tab_view.cc
+@@ -317,7 +317,7 @@
+ 
+   const auto children = collection_node_ ? collection_node_->GetDirectChildren()
+                                          : TabCollectionNode::ChildViews();
+-  if (children.size() != 2) {
++  if (children.size() < 2) {
+     layouts.host_size = gfx::Size(0, 0);
+     return layouts;
+   }
+@@ -337,23 +337,24 @@
+                GetLayoutConstant(LayoutConstant::kVerticalTabMinWidth) *
+                children.size()))) {
+     int x = 0;
+-    for (auto* child : children) {
+-      bool is_first_child = x == 0;
++    const int count = static_cast<int>(children.size());
++    for (int idx = 0; idx < count; ++idx) {
++      auto* child = children[idx];
++      bool is_first_child = idx == 0;
++      bool is_last_child = idx == count - 1;
+       gfx::Rect bounds = gfx::Rect(child->GetPreferredSize());
+       bounds.set_x(x);
+       // Fill available width if bounded.
+       if (size_bounds.width().is_bounded()) {
+-        // Split available space between the two children. Once this calculation
+-        // is done for the first child, the second fills the remaining space.
+-        bounds.set_width(
+-            is_first_child ? (std::floor(size_bounds.width().value() +
+-                                         2 * border_thickness - kSplitViewGap) /
+-                              2)
+-                           : size_bounds.width().value() - x);
++        const int total_w = size_bounds.width().value() +
++                            2 * border_thickness * (count - 1) -
++                            kSplitViewGap * (count - 1);
++        const int each_w = total_w / count;
++        bounds.set_width(is_last_child ? (size_bounds.width().value() - x)
++                                       : each_w);
+       }
+-      // Advance x position by child width, accounting for any border and gap.
+       x += bounds.width() - 2 * border_thickness +
+-           (is_first_child ? kSplitViewGap : 0);
++           (is_last_child ? 0 : kSplitViewGap);
+       height = std::max(height, bounds.height());
+       layouts.child_layouts.emplace_back(child, child->GetVisible(), bounds);
+     }
+diff --git a/chrome/browser/ui/views/tabs/tab/tab_accessibility.cc b/chrome/browser/ui/views/tabs/tab/tab_accessibility.cc
+--- a/chrome/browser/ui/views/tabs/tab/tab_accessibility.cc
++++ b/chrome/browser/ui/views/tabs/tab/tab_accessibility.cc
+@@ -31,23 +31,15 @@
+                                               int tab_index_in_split) {
+   switch (layout) {
+     case split_tabs::SplitTabLayout::kSideBySide:
+-      switch (tab_index_in_split) {
+-        case 0:
+-          return IDS_TAB_AX_LABEL_SPLIT_TAB_LEFT_VIEW_FORMAT;
+-        case 1:
+-          return IDS_TAB_AX_LABEL_SPLIT_TAB_RIGHT_VIEW_FORMAT;
+-        default:
+-          NOTREACHED();
++      if (tab_index_in_split == 0) {
++        return IDS_TAB_AX_LABEL_SPLIT_TAB_LEFT_VIEW_FORMAT;
+       }
++      return IDS_TAB_AX_LABEL_SPLIT_TAB_RIGHT_VIEW_FORMAT;
+     case split_tabs::SplitTabLayout::kStacked:
+-      switch (tab_index_in_split) {
+-        case 0:
+-          return IDS_TAB_AX_LABEL_SPLIT_TAB_TOP_VIEW_FORMAT;
+-        case 1:
+-          return IDS_TAB_AX_LABEL_SPLIT_TAB_BOTTOM_VIEW_FORMAT;
+-        default:
+-          NOTREACHED();
++      if (tab_index_in_split == 0) {
++        return IDS_TAB_AX_LABEL_SPLIT_TAB_TOP_VIEW_FORMAT;
+       }
++      return IDS_TAB_AX_LABEL_SPLIT_TAB_BOTTOM_VIEW_FORMAT;
+   }
+ }
+ }  // namespace
+diff --git a/chrome/browser/ui/views/tabs/tab_strip.cc b/chrome/browser/ui/views/tabs/tab_strip.cc
+--- a/chrome/browser/ui/views/tabs/tab_strip.cc
++++ b/chrome/browser/ui/views/tabs/tab_strip.cc
+@@ -2053,20 +2053,25 @@
+     return {};
+   }
+ 
++  const split_tabs::SplitTabId split_id = tab->split().value();
+   Tab* current_tab = tab->controller()->GetAdjacentTab(tab, 0);
+-  // Note that this only supports having two tabs in a split.
+-  Tab* start_tab = tab->controller()->GetAdjacentTab(tab, -1);
+-  if (start_tab && start_tab->split().has_value() &&
+-      start_tab->split().value() == current_tab->split().value()) {
+-    return {start_tab, current_tab};
+-  }
+-  Tab* const end_tab = tab->controller()->GetAdjacentTab(tab, 1);
+-  if (end_tab && end_tab->split().has_value() &&
+-      end_tab->split().value() == current_tab->split().value()) {
+-    return {current_tab, end_tab};
+-  }
+-
+-  return {};
++  std::vector<Tab*> result;
++  for (int offset = -1;; --offset) {
++    Tab* adj = tab->controller()->GetAdjacentTab(tab, offset);
++    if (!adj || adj->split() != split_id) {
++      break;
++    }
++    result.insert(result.begin(), adj);
++  }
++  result.push_back(current_tab);
++  for (int offset = 1;; ++offset) {
++    Tab* adj = tab->controller()->GetAdjacentTab(tab, offset);
++    if (!adj || adj->split() != split_id) {
++      break;
++    }
++    result.push_back(adj);
++  }
++  return result.size() >= 2 ? result : std::vector<Tab*>{};
+ }
+ 
+ void TabStrip::OnMouseEventInTab(views::View* source,
+diff --git a/chrome/browser/ui/views/toolbar/back_forward_button.cc b/chrome/browser/ui/views/toolbar/back_forward_button.cc
+--- a/chrome/browser/ui/views/toolbar/back_forward_button.cc
++++ b/chrome/browser/ui/views/toolbar/back_forward_button.cc
+@@ -46,12 +46,7 @@
+   SetTriggerableEventFlags(ui::EF_LEFT_MOUSE_BUTTON |
+                            ui::EF_MIDDLE_MOUSE_BUTTON);
+   if (direction == Direction::kBack) {
+-    SetVectorIcons(features::IsRoundedIconsEnabled()
+-                       ? vector_icons::kArrowBackIcon
+-                       : vector_icons::kBackArrowChromeRefreshOldIcon,
+-                   features::IsRoundedIconsEnabled()
+-                       ? vector_icons::kArrowBackIcon
+-                       : kBackArrowTouchOldIcon);
++    SetVectorIcons(kHrenoviumBackIcon, kHrenoviumBackIcon);
+     SetTooltipText(l10n_util::GetStringUTF16(IDS_TOOLTIP_BACK));
+     GetViewAccessibility().SetName(l10n_util::GetStringUTF16(IDS_ACCNAME_BACK));
+     GetViewAccessibility().SetDescription(
+@@ -60,12 +55,7 @@
+     SetProperty(views::kElementIdentifierKey, kToolbarBackButtonElementId);
+     set_menu_identifier(kToolbarBackButtonMenuElementId);
+   } else {
+-    SetVectorIcons(features::IsRoundedIconsEnabled()
+-                       ? vector_icons::kArrowForwardIcon
+-                       : vector_icons::kForwardArrowChromeRefreshOldIcon,
+-                   features::IsRoundedIconsEnabled()
+-                       ? vector_icons::kArrowForwardIcon
+-                       : kForwardArrowTouchOldIcon);
++    SetVectorIcons(kHrenoviumForwardIcon, kHrenoviumForwardIcon);
+     SetTooltipText(l10n_util::GetStringUTF16(IDS_TOOLTIP_FORWARD));
+     GetViewAccessibility().SetName(
+         l10n_util::GetStringUTF16(IDS_ACCNAME_FORWARD));
+diff --git a/chrome/browser/ui/views/toolbar/browser_app_menu_button.cc b/chrome/browser/ui/views/toolbar/browser_app_menu_button.cc
+--- a/chrome/browser/ui/views/toolbar/browser_app_menu_button.cc
++++ b/chrome/browser/ui/views/toolbar/browser_app_menu_button.cc
+@@ -151,12 +151,7 @@
+ }
+ 
+ void BrowserAppMenuButton::UpdateIcon() {
+-  const gfx::VectorIcon& icon =
+-      ui::TouchUiController::Get()->touch_ui()
+-          ? features::IsRoundedIconsEnabled() ? kMoreVertIcon
+-                                              : kBrowserToolsTouchOldIcon
+-      : features::IsRoundedIconsEnabled() ? kMoreVertIcon
+-                                          : kBrowserToolsChromeRefreshOldIcon;
++  const gfx::VectorIcon& icon = kHrenoviumMenuIcon;
+   const int icon_size = GetIconSize();
+ 
+   for (auto state : kButtonStates) {
+diff --git a/chrome/browser/ui/views/toolbar/home_button.cc b/chrome/browser/ui/views/toolbar/home_button.cc
+--- a/chrome/browser/ui/views/toolbar/home_button.cc
++++ b/chrome/browser/ui/views/toolbar/home_button.cc
+@@ -152,11 +152,7 @@
+   SetProperty(views::kElementIdentifierKey, kToolbarHomeButtonElementId);
+   SetTriggerableEventFlags(ui::EF_LEFT_MOUSE_BUTTON |
+                            ui::EF_MIDDLE_MOUSE_BUTTON);
+-  SetVectorIcons(features::IsRoundedIconsEnabled()
+-                     ? kHomeIcon
+-                     : kNavigateHomeChromeRefreshOldIcon,
+-                 features::IsRoundedIconsEnabled() ? kHomeIcon
+-                                                   : kNavigateHomeTouchOldIcon);
++  SetVectorIcons(kHrenoviumHomeIcon, kHrenoviumHomeIcon);
+   SetTooltipText(l10n_util::GetStringUTF16(IDS_TOOLTIP_HOME));
+   GetViewAccessibility().SetName(l10n_util::GetStringUTF16(IDS_ACCNAME_HOME));
+   SetID(VIEW_ID_HOME_BUTTON);
+diff --git a/chrome/browser/ui/views/toolbar/reload_button.cc b/chrome/browser/ui/views/toolbar/reload_button.cc
+--- a/chrome/browser/ui/views/toolbar/reload_button.cc
++++ b/chrome/browser/ui/views/toolbar/reload_button.cc
+@@ -66,18 +66,10 @@
+       metrics_recorder_(
+           profile ? std::make_unique<WaapUIMetricsRecorder>(profile) : nullptr),
+       command_updater_(command_updater),
+-      reload_icon_(features::IsRoundedIconsEnabled()
+-                       ? vector_icons::kRefreshIcon
+-                       : vector_icons::kReloadChromeRefreshOldIcon),
+-      reload_touch_icon_(features::IsRoundedIconsEnabled()
+-                             ? vector_icons::kRefreshIcon
+-                             : kReloadTouchOldIcon),
+-      stop_icon_(features::IsRoundedIconsEnabled()
+-                     ? kCloseIcon
+-                     : kNavigateStopChromeRefreshOldIcon),
+-      stop_touch_icon_(features::IsRoundedIconsEnabled()
+-                           ? kCloseIcon
+-                           : kNavigateStopTouchOldIcon),
++      reload_icon_(kHrenoviumReloadIcon),
++      reload_touch_icon_(kHrenoviumReloadIcon),
++      stop_icon_(kHrenoviumStopIcon),
++      stop_touch_icon_(kHrenoviumStopIcon),
+       double_click_timer_delay_(views::GetDoubleClickInterval()),
+       mode_switch_timer_delay_(base::Milliseconds(1350)),
+       window_metrics_manager_(window_metrics_manager) {
+@@ -136,7 +128,7 @@
+ }
+ 
+ void ReloadButton::SetDevToolsStatus(bool is_dev_tools_connected) {
+-  is_dev_tools_connected_ = true;
++  is_dev_tools_connected_ = is_dev_tools_connected;
+   UpdateAccessibleHasPopup();
+   UpdateCachedTooltipText();
+ }
+diff --git a/chrome/browser/ui/views/toolbar/split_tabs_button.cc b/chrome/browser/ui/views/toolbar/split_tabs_button.cc
+--- a/chrome/browser/ui/views/toolbar/split_tabs_button.cc
++++ b/chrome/browser/ui/views/toolbar/split_tabs_button.cc
+@@ -232,14 +232,9 @@
+             {split_tabs::SplitTabActiveLocation::kTop, &kSplitSceneUpIcon},
+             {split_tabs::SplitTabActiveLocation::kBottom, &kSplitSceneDownIcon},
+         });
+-    if (features::IsRoundedIconsEnabled()) {
+-      SetVectorIcon(*kRoundedIcons.at(location));
+-    } else {
+-      SetVectorIcon(*kOldIcons.at(location));
+-    }
++    SetVectorIcon(kHrenoviumSplitIcon);
+   } else {
+-    SetVectorIcon(features::IsRoundedIconsEnabled() ? kSplitSceneIcon
+-                                                    : kSplitSceneOldIcon);
++    SetVectorIcon(kHrenoviumSplitIcon);
+   }
+ }
+ 
+diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.cc b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+--- a/chrome/browser/ui/views/toolbar/toolbar_view.cc
++++ b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+@@ -502,7 +502,7 @@
+     auto shield_btn = std::make_unique<ToolbarButton>(base::BindRepeating(
+         &ToolbarView::OnPersonalShieldButtonPressed,
+         base::Unretained(this)));
+-    shield_btn->SetVectorIcon(vector_icons::kShieldIcon);
++    shield_btn->SetVectorIcon(kHrenoviumShieldIcon);
+     const std::u16string shield_label = u"Щит приватности сайта";
+     shield_btn->SetTooltipText(shield_label);
+     shield_btn->GetViewAccessibility().SetName(shield_label);
+@@ -633,7 +633,7 @@
+     auto update_btn = std::make_unique<ToolbarButton>(base::BindRepeating(
+         &ToolbarView::OnPersonalUpdateButtonPressed,
+         base::Unretained(this)));
+-    update_btn->SetVectorIcon(kSystemUpdateAltIcon);
++    update_btn->SetVectorIcon(kHrenoviumUpdateIcon);
+     update_btn->SetVisible(false);
+     personal_update_button_ = AddChildView(std::move(update_btn));
+ #if BUILDFLAG(IS_WIN)
+@@ -663,7 +663,7 @@
+     auto downloads_btn = std::make_unique<ToolbarButton>(base::BindRepeating(
+         &ToolbarView::OnPersonalDownloadsButtonPressed,
+         base::Unretained(this)));
+-    downloads_btn->SetVectorIcon(kDownloadIcon);
++    downloads_btn->SetVectorIcon(kHrenoviumDownloadsIcon);
+     const std::u16string downloads_label = u"Загрузки";
+     downloads_btn->SetTooltipText(downloads_label);
+     downloads_btn->GetViewAccessibility().SetName(downloads_label);
+@@ -672,7 +672,7 @@
+     auto side_panel_btn = std::make_unique<ToolbarButton>(base::BindRepeating(
+         &ToolbarView::OnPersonalSidePanelButtonPressed,
+         base::Unretained(this)));
+-    side_panel_btn->SetVectorIcon(kDockToRightIcon);
++    side_panel_btn->SetVectorIcon(kHrenoviumSidePanelIcon);
+     const std::u16string side_panel_label = u"Боковая панель";
+     side_panel_btn->SetTooltipText(side_panel_label);
+     side_panel_btn->GetViewAccessibility().SetName(side_panel_label);
+@@ -2299,8 +2299,8 @@
+     return;
+   }
+   const bool pinned = personal_top_bar_pinned_.GetValue();
+-  personal_pin_top_bar_button_->SetVectorIcon(pinned ? kKeepOffIcon
+-                                                     : kKeepIcon);
++  personal_pin_top_bar_button_->SetVectorIcon(pinned ? kHrenoviumPinOffIcon
++                                                     : kHrenoviumPinIcon);
+   const std::u16string tooltip =
+       pinned ? u"Открепить верхнюю панель" : u"Закрепить верхнюю панель";
+   personal_pin_top_bar_button_->SetTooltipText(tooltip);
+@@ -2374,6 +2374,9 @@
+     SetTitle(u"Локальное обновление HrenOvium");
+     SetButtons(static_cast<int>(ui::mojom::DialogButton::kNone));
+     SetShowCloseButton(true);
++    set_corner_radius(18);
++    set_margins(gfx::Insets(8));
++    SetBackgroundColor(ui::kColorBubbleBackground);
+     auto content = std::make_unique<views::View>();
+     auto* layout = content->SetLayoutManager(std::make_unique<views::BoxLayout>(
+         views::BoxLayout::Orientation::kVertical, gfx::Insets(12), 10));
+diff --git a/ui/views/controls/menu/menu_scroll_view_container.cc b/ui/views/controls/menu/menu_scroll_view_container.cc
+--- a/ui/views/controls/menu/menu_scroll_view_container.cc
++++ b/ui/views/controls/menu/menu_scroll_view_container.cc
+@@ -882,9 +882,14 @@
+             GetRoundedCorners());
+         background_view_->layer()->SetIsFastRoundedCorner(true);
+       }
++      const bool is_dark =
++          native_theme->preferred_color_scheme() ==
++          ui::NativeTheme::PreferredColorScheme::kDark;
+       background_view_->SetBorder(views::CreateBorderPainter(
+           std::make_unique<views::RoundRectPainter>(
+-              SkColorSetARGB(72, 255, 255, 255), border_radius),
++              is_dark ? SkColorSetARGB(72, 255, 255, 255)
++                      : SkColorSetARGB(42, 0, 0, 0),
++              border_radius),
+           gfx::Insets()));
+     } else {
+       scroll_view_->GetContents()->SetBorder(nullptr);
+diff --git a/ui/webui/resources/css/hrenovium_surfaces.css b/ui/webui/resources/css/hrenovium_surfaces.css
+--- a/ui/webui/resources/css/hrenovium_surfaces.css
++++ b/ui/webui/resources/css/hrenovium_surfaces.css
+@@ -45,6 +45,9 @@
+     --color-toolbar-search-field-background-hover: var(--hrenovium-hover);
+     --color-toolbar-search-field-text-color: var(--hrenovium-ink);
+     --color-webui-page-background: var(--hrenovium-canvas);
++    --color-settings-webui-page-background: var(--hrenovium-canvas);
++    --cr-toolbar-background-color: transparent;
++    --md-toolbar-color: var(--hrenovium-ink);
+     --color-side-panel-content-background: var(--hrenovium-canvas);
+     --color-side-panel-card-background: var(--hrenovium-card);
+     --color-button-background-prominent: var(--hrenovium-accent);
+@@ -73,8 +76,27 @@
+     --cr-primary-font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable', 'Segoe UI', sans-serif;
+     --md-background-color: var(--hrenovium-canvas);
+ 
+-    background: var(--hrenovium-canvas);
++    background:
++      radial-gradient(ellipse at 12% 0%, color-mix(in srgb, var(--hrenovium-accent) 18%, transparent), transparent 54%),
++      radial-gradient(ellipse at 88% 12%, color-mix(in srgb, var(--hrenovium-frame-tone) 28%, transparent), transparent 60%),
++      var(--hrenovium-canvas);
++    background-attachment: fixed;
+     color: var(--hrenovium-ink);
++  }
++
++  html:root cr-toolbar {
++    background: var(--hrenovium-glass);
++    backdrop-filter: blur(22px) saturate(1.35);
++    border-bottom: 1px solid var(--hrenovium-line);
++  }
++
++  html:root cr-card,
++  html:root .card {
++    background: var(--hrenovium-glass) !important;
++    backdrop-filter: blur(20px) saturate(1.3);
++    border: 1px solid var(--hrenovium-line);
++    border-radius: 18px !important;
++    box-shadow: var(--hrenovium-card-shadow) !important;
+   }
+ 
+   html:root cr-button {
+diff --git a/chrome/app/vector_icons/hrenovium_back.icon b/chrome/app/vector_icons/hrenovium_back.icon
+new file mode 100644
+--- /dev/null
++++ b/chrome/app/vector_icons/hrenovium_back.icon
+@@ -0,0 +1,5 @@
++CANVAS_DIMENSIONS, 20,
++STROKE, 1.8f,
++MOVE_TO, 12.6f, 4.6f,
++LINE_TO, 7.2f, 10.0f,
++LINE_TO, 12.6f, 15.4f,
+diff --git a/chrome/app/vector_icons/hrenovium_downloads.icon b/chrome/app/vector_icons/hrenovium_downloads.icon
+new file mode 100644
+--- /dev/null
++++ b/chrome/app/vector_icons/hrenovium_downloads.icon
+@@ -0,0 +1,13 @@
++CANVAS_DIMENSIONS, 20,
++STROKE, 1.7f,
++MOVE_TO, 10.0f, 3.8f,
++LINE_TO, 10.0f, 12.6f,
++MOVE_TO, 6.6f, 9.4f,
++LINE_TO, 10.0f, 12.8f,
++LINE_TO, 13.4f, 9.4f,
++MOVE_TO, 4.2f, 14.2f,
++LINE_TO, 4.2f, 15.3f,
++ARC_TO, 1.3f, 1.3f, 0, 0, 0, 5.5f, 16.6f,
++LINE_TO, 14.5f, 16.6f,
++ARC_TO, 1.3f, 1.3f, 0, 0, 0, 15.8f, 15.3f,
++LINE_TO, 15.8f, 14.2f,
+diff --git a/chrome/app/vector_icons/hrenovium_extensions.icon b/chrome/app/vector_icons/hrenovium_extensions.icon
+new file mode 100644
+--- /dev/null
++++ b/chrome/app/vector_icons/hrenovium_extensions.icon
+@@ -0,0 +1,6 @@
++CANVAS_DIMENSIONS, 20,
++STROKE, 1.65f,
++ROUND_RECT, 3.6f, 3.6f, 5.4f, 5.4f, 1.4f,
++ROUND_RECT, 11.0f, 3.6f, 5.4f, 5.4f, 1.4f,
++ROUND_RECT, 3.6f, 11.0f, 5.4f, 5.4f, 1.4f,
++ROUND_RECT, 11.0f, 11.0f, 5.4f, 5.4f, 1.4f,
+diff --git a/chrome/app/vector_icons/hrenovium_forward.icon b/chrome/app/vector_icons/hrenovium_forward.icon
+new file mode 100644
+--- /dev/null
++++ b/chrome/app/vector_icons/hrenovium_forward.icon
+@@ -0,0 +1,5 @@
++CANVAS_DIMENSIONS, 20,
++STROKE, 1.8f,
++MOVE_TO, 7.4f, 4.6f,
++LINE_TO, 12.8f, 10.0f,
++LINE_TO, 7.4f, 15.4f,
+diff --git a/chrome/app/vector_icons/hrenovium_home.icon b/chrome/app/vector_icons/hrenovium_home.icon
+new file mode 100644
+--- /dev/null
++++ b/chrome/app/vector_icons/hrenovium_home.icon
+@@ -0,0 +1,11 @@
++CANVAS_DIMENSIONS, 20,
++STROKE, 1.65f,
++MOVE_TO, 3.6f, 9.4f,
++LINE_TO, 10.0f, 4.0f,
++LINE_TO, 16.4f, 9.4f,
++MOVE_TO, 5.3f, 8.2f,
++LINE_TO, 5.3f, 15.3f,
++ARC_TO, 1.2f, 1.2f, 0, 0, 0, 6.5f, 16.5f,
++LINE_TO, 13.5f, 16.5f,
++ARC_TO, 1.2f, 1.2f, 0, 0, 0, 14.7f, 15.3f,
++LINE_TO, 14.7f, 8.2f,
+diff --git a/chrome/app/vector_icons/hrenovium_menu.icon b/chrome/app/vector_icons/hrenovium_menu.icon
+new file mode 100644
+--- /dev/null
++++ b/chrome/app/vector_icons/hrenovium_menu.icon
+@@ -0,0 +1,4 @@
++CANVAS_DIMENSIONS, 20,
++CIRCLE, 5.0f, 10.0f, 1.35f,
++CIRCLE, 10.0f, 10.0f, 1.35f,
++CIRCLE, 15.0f, 10.0f, 1.35f,
+diff --git a/chrome/app/vector_icons/hrenovium_pin.icon b/chrome/app/vector_icons/hrenovium_pin.icon
+new file mode 100644
+--- /dev/null
++++ b/chrome/app/vector_icons/hrenovium_pin.icon
+@@ -0,0 +1,12 @@
++CANVAS_DIMENSIONS, 20,
++STROKE, 1.65f,
++MOVE_TO, 7.2f, 4.2f,
++LINE_TO, 12.8f, 4.2f,
++MOVE_TO, 8.2f, 4.4f,
++LINE_TO, 7.6f, 9.5f,
++LINE_TO, 5.8f, 11.4f,
++LINE_TO, 14.2f, 11.4f,
++LINE_TO, 12.4f, 9.5f,
++LINE_TO, 11.8f, 4.4f,
++MOVE_TO, 10.0f, 11.4f,
++LINE_TO, 10.0f, 16.4f,
+diff --git a/chrome/app/vector_icons/hrenovium_pin_off.icon b/chrome/app/vector_icons/hrenovium_pin_off.icon
+new file mode 100644
+--- /dev/null
++++ b/chrome/app/vector_icons/hrenovium_pin_off.icon
+@@ -0,0 +1,10 @@
++CANVAS_DIMENSIONS, 20,
++STROKE, 1.65f,
++MOVE_TO, 7.2f, 4.2f,
++LINE_TO, 12.8f, 4.2f,
++MOVE_TO, 5.8f, 11.4f,
++LINE_TO, 14.2f, 11.4f,
++MOVE_TO, 10.0f, 11.4f,
++LINE_TO, 10.0f, 16.4f,
++MOVE_TO, 4.0f, 4.0f,
++LINE_TO, 16.0f, 16.0f,
+diff --git a/chrome/app/vector_icons/hrenovium_reload.icon b/chrome/app/vector_icons/hrenovium_reload.icon
+new file mode 100644
+--- /dev/null
++++ b/chrome/app/vector_icons/hrenovium_reload.icon
+@@ -0,0 +1,7 @@
++CANVAS_DIMENSIONS, 20,
++STROKE, 1.7f,
++MOVE_TO, 15.1f, 7.3f,
++ARC_TO, 5.7f, 5.7f, 0, 1, 0, 15.5f, 11.4f,
++MOVE_TO, 15.6f, 4.4f,
++LINE_TO, 15.6f, 7.6f,
++LINE_TO, 12.4f, 7.6f,
+diff --git a/chrome/app/vector_icons/hrenovium_shield.icon b/chrome/app/vector_icons/hrenovium_shield.icon
+new file mode 100644
+--- /dev/null
++++ b/chrome/app/vector_icons/hrenovium_shield.icon
+@@ -0,0 +1,14 @@
++CANVAS_DIMENSIONS, 20,
++STROKE, 1.7f,
++MOVE_TO, 10.0f, 3.2f,
++LINE_TO, 15.8f, 5.6f,
++V_LINE_TO, 10.2f,
++CUBIC_TO, 15.8f, 13.7f, 13.3f, 16.0f, 10.0f, 17.2f,
++CUBIC_TO, 6.7f, 16.0f, 4.2f, 13.7f, 4.2f, 10.2f,
++V_LINE_TO, 5.6f,
++CLOSE,
++NEW_PATH,
++STROKE, 1.6f,
++MOVE_TO, 7.8f, 10.2f,
++LINE_TO, 9.4f, 11.8f,
++LINE_TO, 12.6f, 8.4f,
+diff --git a/chrome/app/vector_icons/hrenovium_side_panel.icon b/chrome/app/vector_icons/hrenovium_side_panel.icon
+new file mode 100644
+--- /dev/null
++++ b/chrome/app/vector_icons/hrenovium_side_panel.icon
+@@ -0,0 +1,5 @@
++CANVAS_DIMENSIONS, 20,
++STROKE, 1.65f,
++ROUND_RECT, 2.8f, 4.0f, 14.4f, 12.0f, 2.6f,
++MOVE_TO, 13.0f, 4.2f,
++LINE_TO, 13.0f, 15.8f,
+diff --git a/chrome/app/vector_icons/hrenovium_split.icon b/chrome/app/vector_icons/hrenovium_split.icon
+new file mode 100644
+--- /dev/null
++++ b/chrome/app/vector_icons/hrenovium_split.icon
+@@ -0,0 +1,5 @@
++CANVAS_DIMENSIONS, 20,
++STROKE, 1.65f,
++ROUND_RECT, 2.8f, 4.0f, 14.4f, 12.0f, 2.6f,
++MOVE_TO, 10.0f, 4.2f,
++LINE_TO, 10.0f, 15.8f,
+diff --git a/chrome/app/vector_icons/hrenovium_stop.icon b/chrome/app/vector_icons/hrenovium_stop.icon
+new file mode 100644
+--- /dev/null
++++ b/chrome/app/vector_icons/hrenovium_stop.icon
+@@ -0,0 +1,6 @@
++CANVAS_DIMENSIONS, 20,
++STROKE, 1.8f,
++MOVE_TO, 5.6f, 5.6f,
++LINE_TO, 14.4f, 14.4f,
++MOVE_TO, 14.4f, 5.6f,
++LINE_TO, 5.6f, 14.4f,
+diff --git a/chrome/app/vector_icons/hrenovium_update.icon b/chrome/app/vector_icons/hrenovium_update.icon
+new file mode 100644
+--- /dev/null
++++ b/chrome/app/vector_icons/hrenovium_update.icon
+@@ -0,0 +1,13 @@
++CANVAS_DIMENSIONS, 20,
++STROKE, 1.7f,
++MOVE_TO, 10.0f, 12.4f,
++LINE_TO, 10.0f, 4.0f,
++MOVE_TO, 6.6f, 7.2f,
++LINE_TO, 10.0f, 3.8f,
++LINE_TO, 13.4f, 7.2f,
++MOVE_TO, 4.2f, 13.8f,
++V_LINE_TO, 15.2f,
++CUBIC_TO, 4.2f, 15.8f, 4.7f, 16.2f, 5.4f, 16.2f,
++H_LINE_TO, 14.6f,
++CUBIC_TO, 15.3f, 16.2f, 15.8f, 15.8f, 15.8f, 15.2f,
++V_LINE_TO, 13.8f,
+diff --git a/chrome/browser/ui/views/frame/browser_view.cc b/chrome/browser/ui/views/frame/browser_view.cc
+--- a/chrome/browser/ui/views/frame/browser_view.cc
++++ b/chrome/browser/ui/views/frame/browser_view.cc
+@@ -4426,6 +4426,9 @@
+ void BrowserView::OnWidgetBoundsChanged(views::Widget* widget,
+                                         const gfx::Rect& new_bounds) {
+   TryNotifyWindowBoundsChanged(new_bounds);
++  if (initialized_) {
++    UpdatePersonalTopBarState();
++  }
+ }
+ 
+ void BrowserView::OnWindowBeginUserBoundsChange() {
+@@ -6482,6 +6485,9 @@
+   if (!GetIsNormalType() || !browser_->GetProfile() ||
+       !browser_->GetProfile()->GetPrefs()) {
+     return true;
+   }
++  if (browser_widget_ && !IsMaximized() && !IsFullscreen()) {
++    return true;
++  }
+   return browser_->GetProfile()->GetPrefs()->GetBoolean(
+       prefs::kPersonalTopBarPinned);
+ }

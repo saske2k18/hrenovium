@@ -1,0 +1,462 @@
+--- a/chrome/installer/mini_installer/BUILD.gn
++++ b/chrome/installer/mini_installer/BUILD.gn
+@@ -46,6 +46,7 @@
+     "gdi32.lib",
+     "shell32.lib",
+     "user32.lib",
++    "version.lib",
+   ]
+   sources = [
+     "appid.h",
+--- a/chrome/installer/mini_installer/installer_ui.h
++++ b/chrome/installer/mini_installer/installer_ui.h
+@@ -32,7 +32,6 @@
+   InstallerProgress& operator=(const InstallerProgress&) = delete;
+ 
+   void SetStage(Stage stage);
+-  void PulseInstall();
+   void Finish(const ProcessExitResult& result);
+ 
+  private:
+@@ -44,7 +43,6 @@
+   HANDLE ready_event_ = nullptr;
+   HWND hwnd_ = nullptr;
+   volatile LONG stage_ = static_cast<LONG>(Stage::kPrepare);
+-  volatile LONG install_pulses_ = 0;
+   volatile LONG exit_code_ = 0;
+ };
+ 
+--- a/chrome/installer/mini_installer/mini_installer.cc
++++ b/chrome/installer/mini_installer/mini_installer.cc
+@@ -162,8 +162,7 @@
+                                     wchar_t* cmdline,
+                                     DWORD file_not_found_code,
+                                     DWORD path_not_found_code,
+-                                    DWORD generic_failure_code,
+-                                    InstallerProgress* progress = nullptr) {
++                                    DWORD generic_failure_code) {
+   STARTUPINFOW si = {sizeof(si)};
+   PROCESS_INFORMATION pi = {0};
+   if (!::CreateProcess(exe_path, cmdline, nullptr, nullptr, FALSE,
+@@ -190,12 +189,7 @@
+   ::CloseHandle(pi.hThread);
+ 
+   DWORD exit_code = SUCCESS_EXIT_CODE;
+-  DWORD wr = WAIT_TIMEOUT;
+-  while ((wr = ::WaitForSingleObject(pi.hProcess, 60)) == WAIT_TIMEOUT) {
+-    if (progress) {
+-      progress->PulseInstall();
+-    }
+-  }
++  const DWORD wr = ::WaitForSingleObject(pi.hProcess, INFINITE);
+   if (WAIT_OBJECT_0 != wr || !::GetExitCodeProcess(pi.hProcess, &exit_code)) {
+     // Note:  We've assumed that WAIT_OBJCT_0 != wr means a failure.  The call
+     // could return a different object but since we never spawn more than one
+@@ -466,8 +460,7 @@
+                            HMODULE module,
+                            const wchar_t* archive_name,
+                            const wchar_t* archive_type,
+-                           const wchar_t* setup_path,
+-                           InstallerProgress* progress = nullptr) {
++                           const wchar_t* setup_path) {
+   // Get the path to mini_installer.
+   PathString mini_installer_path;
+   DWORD len =
+@@ -512,7 +505,7 @@
+   return RunProcessAndWait(setup_exe.get(), cmd_line.get(),
+                            RUN_SETUP_FAILED_FILE_NOT_FOUND,
+                            RUN_SETUP_FAILED_PATH_NOT_FOUND,
+-                           RUN_SETUP_FAILED_COULD_NOT_CREATE_PROCESS, progress);
++                           RUN_SETUP_FAILED_COULD_NOT_CREATE_PROCESS);
+ }
+ 
+ // Deletes the files extracted by UnpackBinaryResources and the work directory
+@@ -761,10 +754,12 @@
+   if (exit_code.IsSuccess()) {
+     progress.SetStage(InstallerProgress::Stage::kInstall);
+     exit_code = RunSetup(configuration, module, archive_name.get(),
+-                         archive_type.get(), setup_path.get(), &progress);
+-  }
+-
+-  progress.SetStage(InstallerProgress::Stage::kCleanUp);
++                         archive_type.get(), setup_path.get());
++  }
++
++  if (exit_code.IsSuccess()) {
++    progress.SetStage(InstallerProgress::Stage::kCleanUp);
++  }
+   if (configuration.should_delete_extracted_files()) {
+     DeleteExtractedFiles(module, setup_path, base_path, max_delete_attempts);
+   }
+--- a/chrome/installer/mini_installer/installer_ui.cc
++++ b/chrome/installer/mini_installer/installer_ui.cc
+@@ -5,13 +5,13 @@
+ #include "chrome/installer/mini_installer/installer_ui.h"
+ 
+ #include <commctrl.h>
+-#include <shellapi.h>
++#include <shlobj.h>
+ #include <shobjidl.h>
++#include <winver.h>
+ 
+ #include "chrome/installer/mini_installer/mini_installer.h"
+ #include "chrome/installer/mini_installer/mini_installer_resource.h"
+ #include "chrome/installer/mini_installer/path_string.h"
+-#include "chrome/installer/mini_installer/regkey.h"
+ 
+ #ifndef DWMWA_USE_IMMERSIVE_DARK_MODE
+ #define DWMWA_USE_IMMERSIVE_DARK_MODE 20
+@@ -116,9 +116,7 @@
+   InstallerProgress::Stage stage = InstallerProgress::Stage::kPrepare;
+   int active_step = 0;
+   int failed_step = 0;
+-  int target_x10 = 500;
+-  int display_x10 = 500;
+-  int install_x10 = 2200;
++  int activity_tick = 0;
+   DWORD exit_code = 0;
+   bool can_close = true;
+ 
+@@ -255,15 +253,11 @@
+   }
+   if (state->stage == InstallerProgress::Stage::kFailed) {
+     state->taskbar->SetProgressState(state->hwnd, TBPF_ERROR);
+-    state->taskbar->SetProgressValue(
+-        state->hwnd, static_cast<ULONGLONG>(state->display_x10 / 100), 100);
++    state->taskbar->SetProgressValue(state->hwnd, 1, 1);
+   } else if (state->stage == InstallerProgress::Stage::kSucceeded) {
+-    state->taskbar->SetProgressValue(state->hwnd, 100, 100);
+     state->taskbar->SetProgressState(state->hwnd, TBPF_NOPROGRESS);
+   } else {
+-    state->taskbar->SetProgressState(state->hwnd, TBPF_NORMAL);
+-    state->taskbar->SetProgressValue(
+-        state->hwnd, static_cast<ULONGLONG>(state->display_x10 / 100), 100);
++    state->taskbar->SetProgressState(state->hwnd, TBPF_INDETERMINATE);
+   }
+ }
+ 
+@@ -300,47 +294,77 @@
+   }
+ }
+ 
+-bool TryLaunchAtEnvSubpath(const wchar_t* env_var, const wchar_t* subpath) {
++struct VersionTranslation {
++  WORD language;
++  WORD code_page;
++};
++
++bool IsHrenOviumExecutable(const wchar_t* path) {
++  DWORD ignored = 0;
++  const DWORD size = ::GetFileVersionInfoSizeW(path, &ignored);
++  if (!size) {
++    return false;
++  }
++  HANDLE heap = ::GetProcessHeap();
++  void* version_info = ::HeapAlloc(heap, 0, size);
++  if (!version_info) {
++    return false;
++  }
++
++  bool matches = false;
++  void* translations = nullptr;
++  UINT translation_size = 0;
++  if (::GetFileVersionInfoW(path, 0, size, version_info) &&
++      ::VerQueryValueW(version_info, L"\\VarFileInfo\\Translation",
++                       &translations, &translation_size)) {
++    const auto* entries = static_cast<const VersionTranslation*>(translations);
++    for (UINT i = 0; i < translation_size / sizeof(*entries); ++i) {
++      wchar_t query[64];
++      ::wsprintfW(query, L"\\StringFileInfo\\%04x%04x\\ProductName",
++                  static_cast<unsigned>(entries[i].language),
++                  static_cast<unsigned>(entries[i].code_page));
++      void* name = nullptr;
++      UINT length = 0;
++      if (::VerQueryValueW(version_info, query, &name, &length) &&
++          length == ARRAYSIZE(L"HrenOvium") &&
++          ::CompareStringOrdinal(static_cast<const wchar_t*>(name),
++                                 length - 1, L"HrenOvium", -1, TRUE) ==
++              CSTR_EQUAL) {
++        matches = true;
++        break;
++      }
++    }
++  }
++  ::HeapFree(heap, 0, version_info);
++  return matches;
++}
++
++bool FindHrenOviumInFolder(int folder, PathString* path) {
++  // The Chromium install mode retains this directory for existing profiles
++  // and installations. Verify ProductName before using its executable.
++  return SUCCEEDED(::SHGetFolderPathW(nullptr, folder, nullptr,
++                                      SHGFP_TYPE_CURRENT, path->get())) &&
++         path->append(L"\\Chromium\\Application\\chrome.exe") &&
++         IsHrenOviumExecutable(path->get());
++}
++
++bool LaunchInstalledHrenOvium() {
+   PathString path;
+-  DWORD len = ::GetEnvironmentVariableW(
+-      env_var, path.get(), static_cast<DWORD>(path.capacity()));
+-  if (!len || len >= path.capacity()) {
++  if (!FindHrenOviumInFolder(CSIDL_LOCAL_APPDATA, &path) &&
++      !FindHrenOviumInFolder(CSIDL_PROGRAM_FILES, &path)) {
+     return false;
+   }
+-  if (!path.append(subpath)) {
++
++  STARTUPINFOW startup = {};
++  startup.cb = sizeof(startup);
++  PROCESS_INFORMATION process = {};
++  if (!::CreateProcessW(path.get(), nullptr, nullptr, nullptr, FALSE, 0,
++                        nullptr, nullptr, &startup, &process)) {
+     return false;
+   }
+-  if (::GetFileAttributesW(path.get()) == INVALID_FILE_ATTRIBUTES) {
+-    return false;
+-  }
+-  HINSTANCE res = ::ShellExecuteW(nullptr, L"open", path.get(), nullptr,
+-                                  nullptr, SW_SHOWNORMAL);
+-  return reinterpret_cast<INT_PTR>(res) > 32;
+-}
+-
+-void LaunchInstalledHrenOvium() {
+-  if (TryLaunchAtEnvSubpath(L"LOCALAPPDATA",
+-                            L"\\Chromium\\Application\\chrome.exe")) {
+-    return;
+-  }
+-  if (TryLaunchAtEnvSubpath(L"ProgramFiles",
+-                            L"\\Chromium\\Application\\chrome.exe")) {
+-    return;
+-  }
+-  PathString reg_path;
+-  constexpr wchar_t kAppPathsKey[] =
+-      L"Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\chrome.exe";
+-  if ((RegKey::ReadSZValue(HKEY_CURRENT_USER, kAppPathsKey, nullptr,
+-                           reg_path.get(), reg_path.capacity()) ||
+-       RegKey::ReadSZValue(HKEY_LOCAL_MACHINE, kAppPathsKey, nullptr,
+-                           reg_path.get(), reg_path.capacity())) &&
+-      ::GetFileAttributesW(reg_path.get()) != INVALID_FILE_ATTRIBUTES) {
+-    ::ShellExecuteW(nullptr, L"open", reg_path.get(), nullptr, nullptr,
+-                    SW_SHOWNORMAL);
+-    return;
+-  }
+-  ::ShellExecuteW(nullptr, L"open", L"chrome.exe", nullptr, nullptr,
+-                  SW_SHOWNORMAL);
++  ::CloseHandle(process.hThread);
++  ::CloseHandle(process.hProcess);
++  return true;
+ }
+ 
+ COLORREF LerpColor(COLORREF c0, COLORREF c1, int num, int den) {
+@@ -440,28 +464,15 @@
+ 
+ void DrawPillProgressBar(HDC hdc,
+                          const RECT& track,
+-                         int permille_x10,
++                         int activity_tick,
+                          InstallerProgress::Stage stage) {
+   const int height = track.bottom - track.top;
+   const int width = track.right - track.left;
+ 
+   FillRoundRect(hdc, track, height, kColorTrackBg, kColorTrackBorder);
+ 
+-  if (permille_x10 <= 0) {
+-    return;
+-  }
+-  int clamped = permille_x10;
+-  if (clamped > 10000) {
+-    clamped = 10000;
+-  }
+-  int fill_w = ::MulDiv(width, clamped, 10000);
+-  if (fill_w < height) {
+-    fill_w = height;
+-  }
+-  if (fill_w > width) {
+-    fill_w = width;
+-  }
+-
++  int fill_w = width;
++  int start = 0;
+   COLORREF c0 = kColorAccentRose;
+   COLORREF c1 = kColorAccentViolet;
+   if (stage == InstallerProgress::Stage::kSucceeded) {
+@@ -470,10 +481,14 @@
+   } else if (stage == InstallerProgress::Stage::kFailed) {
+     c0 = kColorErrorStart;
+     c1 = kColorError;
+-  }
+-
++  } else {
++    fill_w = width / 4;
++    start = ::MulDiv(width + fill_w, activity_tick, 80) - fill_w;
++  }
++
++  const int fill_left = track.left + start;
+   HRGN clip = ::CreateRoundRectRgn(track.left + 1, track.top + 1,
+-                                   track.left + fill_w, track.bottom,
++                                   track.right - 1, track.bottom,
+                                    height, height);
+   if (!clip) {
+     return;
+@@ -483,7 +498,7 @@
+   for (int x = 0; x < fill_w; ++x) {
+     COLORREF col = LerpColor(c0, c1, x, fill_w > 1 ? fill_w - 1 : 1);
+     ::SetDCBrushColor(hdc, col);
+-    RECT col_rc = {track.left + x, track.top + 1, track.left + x + 1,
++    RECT col_rc = {fill_left + x, track.top + 1, fill_left + x + 1,
+                    track.bottom};
+     ::FillRect(hdc, &col_rc, static_cast<HBRUSH>(::GetStockObject(DC_BRUSH)));
+   }
+@@ -583,30 +598,18 @@
+   switch (stage) {
+     case InstallerProgress::Stage::kPrepare:
+       state->active_step = 0;
+-      state->target_x10 = 500;
+       break;
+     case InstallerProgress::Stage::kExtract:
+       state->active_step = 1;
+-      if (state->target_x10 < 1800) {
+-        state->target_x10 = 1800;
+-      }
+       break;
+     case InstallerProgress::Stage::kInstall:
+       state->active_step = 2;
+-      if (state->target_x10 < 2200) {
+-        state->target_x10 = 2200;
+-      }
+-      state->install_x10 = state->target_x10;
+       break;
+     case InstallerProgress::Stage::kCleanUp:
+       state->active_step = 3;
+-      if (state->target_x10 < 9500) {
+-        state->target_x10 = 9500;
+-      }
+       break;
+     case InstallerProgress::Stage::kSucceeded:
+       state->active_step = 4;
+-      state->target_x10 = 10000;
+       state->can_close = true;
+       UpdateClosePermissions(state->hwnd, true);
+       if (state->btn_left) {
+@@ -622,10 +625,6 @@
+       state->failed_step = state->active_step < kStageCount
+                                ? state->active_step
+                                : kStageCount - 1;
+-      if (state->display_x10 < 1200) {
+-        state->display_x10 = 1200;
+-      }
+-      state->target_x10 = state->display_x10;
+       state->can_close = true;
+       UpdateClosePermissions(state->hwnd, true);
+       if (state->btn_right) {
+@@ -719,7 +718,7 @@
+   wchar_t stage_buf[128];
+   const wchar_t* headline = GetStageHeadline(state->stage, state->exit_code,
+                                              stage_buf, ARRAYSIZE(stage_buf));
+-  RECT stage_rc = {Scale(44, d), Scale(94, d), card_rc.right - Scale(76, d),
++  RECT stage_rc = {Scale(44, d), Scale(94, d), card_rc.right - Scale(20, d),
+                    Scale(116, d)};
+   COLORREF head_color = kColorTextPrimary;
+   if (state->stage == InstallerProgress::Stage::kSucceeded) {
+@@ -730,22 +729,9 @@
+   DrawWizardText(hdc, state->font_heading, head_color, headline, &stage_rc,
+                  DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+ 
+-  wchar_t pct_buf[16];
+-  ::wsprintfW(pct_buf, L"%d%%", state->display_x10 / 100);
+-  RECT pct_rc = {card_rc.right - Scale(72, d), Scale(94, d),
+-                 card_rc.right - Scale(20, d), Scale(116, d)};
+-  COLORREF pct_color = kColorPercent;
+-  if (state->stage == InstallerProgress::Stage::kSucceeded) {
+-    pct_color = kColorSuccess;
+-  } else if (state->stage == InstallerProgress::Stage::kFailed) {
+-    pct_color = kColorError;
+-  }
+-  DrawWizardText(hdc, state->font_heading, pct_color, pct_buf, &pct_rc,
+-                 DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+-
+   RECT bar_rc = {Scale(44, d), Scale(124, d), card_rc.right - Scale(20, d),
+                  Scale(136, d)};
+-  DrawPillProgressBar(hdc, bar_rc, state->display_x10, state->stage);
++  DrawPillProgressBar(hdc, bar_rc, state->activity_tick, state->stage);
+ 
+   DrawHorizontalDivider(hdc, Scale(44, d), card_rc.right - Scale(20, d),
+                         Scale(152, d), kColorDivider);
+@@ -988,43 +974,13 @@
+       return 0;
+     }
+ 
+-    case WM_TIMER: {
+-      if (wparam == kAnimTimerId && state->mode == WizardMode::kProgress) {
+-        bool dirty = false;
+-        if (state->stage == InstallerProgress::Stage::kInstall &&
+-            state->install_x10 < 9200) {
+-          int step = (9200 - state->install_x10) / 55;
+-          if (step < 12) {
+-            step = 12;
+-          }
+-          state->install_x10 += step;
+-          if (state->install_x10 > 9200) {
+-            state->install_x10 = 9200;
+-          }
+-          if (state->target_x10 < state->install_x10) {
+-            state->target_x10 = state->install_x10;
+-          }
+-        }
+-        if (state->display_x10 < state->target_x10) {
+-          int diff = state->target_x10 - state->display_x10;
+-          int delta = diff > 9 ? diff / 3 : diff;
+-          if (state->stage == InstallerProgress::Stage::kSucceeded &&
+-              delta < 350) {
+-            delta = diff < 350 ? diff : 350;
+-          }
+-          state->display_x10 += delta;
+-          if (state->display_x10 > state->target_x10) {
+-            state->display_x10 = state->target_x10;
+-          }
+-          dirty = true;
+-        }
+-        if (dirty) {
+-          UpdateTaskbarProgress(state);
+-          ::InvalidateRect(hwnd, nullptr, FALSE);
+-        }
++    case WM_TIMER:
++      if (wparam == kAnimTimerId && state->mode == WizardMode::kProgress &&
++          !state->can_close) {
++        state->activity_tick = (state->activity_tick + 1) % 80;
++        ::InvalidateRect(hwnd, nullptr, FALSE);
+       }
+       return 0;
+-    }
+ 
+     case WM_COMMAND: {
+       const int id = LOWORD(wparam);
+@@ -1041,8 +997,14 @@
+         }
+       } else if (state->can_close) {
+         if (id == kIdLaunch) {
+-          LaunchInstalledHrenOvium();
+-          ::DestroyWindow(hwnd);
++          if (LaunchInstalledHrenOvium()) {
++            ::DestroyWindow(hwnd);
++          } else {
++            ::MessageBoxW(
++                hwnd,
++                L"Не удалось открыть установленный HrenOvium. Его можно найти в меню «Пуск».",
++                kTitle, MB_OK | MB_ICONWARNING);
++          }
+           return 0;
+         }
+         if (id == kIdClose || id == kIdCancel) {
+@@ -1279,10 +1241,6 @@
+   }
+ }
+ 
+-void InstallerProgress::PulseInstall() {
+-  ::InterlockedIncrement(&install_pulses_);
+-}
+-
+ void InstallerProgress::Finish(const ProcessExitResult& result) {
+   if (!interactive_) {
+     return;

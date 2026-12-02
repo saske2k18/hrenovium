@@ -1,0 +1,85 @@
+diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.ts b/chrome/browser/resources/settings/settings_ui/settings_ui.ts
+--- a/chrome/browser/resources/settings/settings_ui/settings_ui.ts
++++ b/chrome/browser/resources/settings/settings_ui/settings_ui.ts
+@@ -102,6 +102,10 @@
+   override connectedCallback() {
+     super.connectedCallback();
+ 
++    // <if expr="is_win">
++    this.addThemedColors_();
++    ColorChangeUpdater.forDocument().start();
++    // <else>
+     const enableThemedColors =
+         loadTimeData.getString('webuiRefresh2026') !== '' ||
+         loadTimeData.getString('settingsRefresh2026') !== '';
+@@ -109,6 +113,7 @@
+       this.addThemedColors_();
+       ColorChangeUpdater.forDocument().start();
+     }
++    // </if>
+     document.documentElement.classList.remove('loading');
+ 
+     // Preload bold Roboto so it doesn't load and flicker the first time used.
+diff --git a/chrome/browser/resources/bookmarks/app.ts b/chrome/browser/resources/bookmarks/app.ts
+--- a/chrome/browser/resources/bookmarks/app.ts
++++ b/chrome/browser/resources/bookmarks/app.ts
+@@ -96,12 +96,17 @@
+   override connectedCallback() {
+     super.connectedCallback();
+ 
++    // <if expr="is_win">
++    this.addThemedColors_();
++    ColorChangeUpdater.forDocument().start();
++    // <else>
+     const enableWebuiRefresh2026 =
+         loadTimeData.getString('webuiRefresh2026') !== '';
+     if (enableWebuiRefresh2026) {
+       this.addThemedColors_();
+       ColorChangeUpdater.forDocument().start();
+     }
++    // </if>
+     document.documentElement.classList.remove('loading');
+ 
+     // These events are added to the document because capture doesn't work
+diff --git a/chrome/browser/resources/downloads/manager.ts b/chrome/browser/resources/downloads/manager.ts
+--- a/chrome/browser/resources/downloads/manager.ts
++++ b/chrome/browser/resources/downloads/manager.ts
+@@ -130,12 +130,17 @@
+     this.toggleAttribute('loading', true);
+     document.documentElement.classList.remove('loading');
+ 
++    // <if expr="is_win">
++    this.addThemedColors_();
++    ColorChangeUpdater.forDocument().start();
++    // <else>
+     const enableWebuiRefresh2026 =
+         loadTimeData.getString('webuiRefresh2026') !== '';
+     if (enableWebuiRefresh2026) {
+       this.addThemedColors_();
+       ColorChangeUpdater.forDocument().start();
+     }
++    // </if>
+ 
+     this.listenerIds_ = [
+       this.browserProxy_.callbackRouter.clearAll.addListener(
+diff --git a/chrome/browser/resources/history/app.ts b/chrome/browser/resources/history/app.ts
+--- a/chrome/browser/resources/history/app.ts
++++ b/chrome/browser/resources/history/app.ts
+@@ -292,12 +292,17 @@
+     // </if>
+ 
+     // <if expr="not is_android">
++    // <if expr="is_win">
++    this.addThemedColors_();
++    ColorChangeUpdater.forDocument().start();
++    // <else>
+     const enableWebuiRefresh2026 =
+         loadTimeData.getString('webuiRefresh2026') !== '';
+     if (enableWebuiRefresh2026) {
+       this.addThemedColors_();
+       ColorChangeUpdater.forDocument().start();
+     }
++    // </if>
+     // </if>
+ 
+     this.eventTracker_.add(document, 'click', onDocumentClick);

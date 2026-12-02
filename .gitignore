@@ -1,0 +1,9 @@
+dist/
+updates/
+.agents/
+*.log
+*.tmp
+__pycache__/
+.venv/
+*.key
+*.pem

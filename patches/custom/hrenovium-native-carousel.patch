@@ -1,0 +1,397 @@
+--- a/chrome/browser/ui/views/frame/browser_view.cc
++++ b/chrome/browser/ui/views/frame/browser_view.cc
+@@ -3,6 +3,9 @@
+ // found in the LICENSE file.
+ 
+ #include "chrome/browser/ui/views/frame/browser_view.h"
++#if BUILDFLAG(IS_WIN)
++#include "chrome/browser/ui/views/frame/personal_tab_carousel.h"
++#endif
+ 
+ #include <stdint.h>
+ 
+@@ -911,6 +914,21 @@
+       return;
+     }
+     const ui::MouseEvent* mouse = event.AsMouseEvent();
++#if BUILDFLAG(IS_WIN)
++    if (event.type() == ui::EventType::kMousePressed) {
++      if (mouse->IsMiddleMouseButton() && mouse->GetClickCount() == 2) {
++        auto* content = browser_view_->contents_container();
++        gfx::Point local(mouse->root_location());
++        if (content) {
++          views::View::ConvertPointFromWidget(content, &local);
++          if (content->GetLocalBounds().Contains(local)) {
++            TogglePersonalTabCarousel(browser_view_);
++          }
++        }
++      }
++      return;
++    }
++#endif
+     browser_view_->HandlePersonalTopBarPointerEvent(
+         mouse->root_location(),
+         event.type() == ui::EventType::kMouseExited);
+@@ -4982,6 +5000,9 @@
+   }
+ 
+   LayoutSuperclass<views::View>(this);
++#if BUILDFLAG(IS_WIN)
++  LayoutPersonalTabCarousel(this);
++#endif
+ 
+   // TODO(jamescook): Why was this in the middle of layout code?
+   toolbar_->location_bar()->UpdateFocusBehavior(IsToolbarVisible());
+@@ -5234,7 +5255,8 @@
+         std::make_unique<PersonalTopBarEventObserver>(this);
+     personal_top_bar_event_monitor_ = views::EventMonitor::CreateWindowMonitor(
+         personal_top_bar_event_observer_.get(), GetWidget()->GetNativeWindow(),
+-        {ui::EventType::kMouseMoved, ui::EventType::kMouseExited});
++        {ui::EventType::kMouseMoved, ui::EventType::kMouseExited,
++         ui::EventType::kMousePressed});
+   }
+ 
+   // At this point a ToolbarButtonProvider must have been set. It is set only
+--- a/chrome/browser/ui/browser_command_controller.cc
++++ b/chrome/browser/ui/browser_command_controller.cc
+@@ -97,6 +97,9 @@
+ #include "chrome/browser/ui/ui_features.h"
+ #include "chrome/browser/ui/user_education/browser_user_education_interface.h"
+ #include "chrome/browser/ui/views/frame/browser_view.h"
++#if BUILDFLAG(IS_WIN)
++#include "chrome/browser/ui/views/frame/personal_tab_carousel.h"
++#endif
+ #include "chrome/browser/ui/views/side_panel/tabs_from_other_devices/tabs_from_other_devices_side_panel_coordinator.h"
+ #include "chrome/browser/ui/web_applications/app_browser_controller.h"
+ #include "chrome/browser/ui/web_applications/web_app_dialog_utils.h"
+@@ -1333,6 +1336,9 @@
+       ShowSingletonTabOverwritingNTP(browser_, GURL("chrome://personal-settings"));
+       break;
+     case IDC_PERSONAL_TOGGLE_TAB_CAROUSEL:
++#if BUILDFLAG(IS_WIN)
++      TogglePersonalTabCarousel(BrowserView::GetBrowserViewForBrowser(browser_));
++#endif
+       break;
+     case IDC_SHOW_APP_MENU:
+       base::RecordAction(base::UserMetricsAction("Accel_Show_App_Menu"));
+--- a/chrome/browser/ui/views/frame/BUILD.gn
++++ b/chrome/browser/ui/views/frame/BUILD.gn
+@@ -751,6 +751,9 @@
+ 
+ source_set("browser_view") {
+   sources = [ "browser_view.cc" ]
++  if (is_win) {
++    sources += [ "personal_tab_carousel.cc", "personal_tab_carousel.h" ]
++  }
+   public_deps = [ ":browser_view_header" ]
+   deps = [
+     ":app_menu_button",
+@@ -1017,6 +1020,9 @@
+   if (is_win) {
+     deps += [
+       "//chrome/browser/taskbar",
++      "//chrome/browser/ui/thumbnails",
++      "//components/favicon/content",
++      "//ui/gfx/codec",
+       "//chrome/browser/win:jumplist",
+       "//ui/native_theme",
+     ]
+--- /dev/null
++++ b/chrome/browser/ui/views/frame/personal_tab_carousel.h
+@@ -0,0 +1,9 @@
++#ifndef CHROME_BROWSER_UI_VIEWS_FRAME_PERSONAL_TAB_CAROUSEL_H_
++#define CHROME_BROWSER_UI_VIEWS_FRAME_PERSONAL_TAB_CAROUSEL_H_
++
++class BrowserView;
++
++void TogglePersonalTabCarousel(BrowserView* browser_view);
++void LayoutPersonalTabCarousel(BrowserView* browser_view);
++
++#endif  // CHROME_BROWSER_UI_VIEWS_FRAME_PERSONAL_TAB_CAROUSEL_H_
+--- /dev/null
++++ b/chrome/browser/ui/views/frame/personal_tab_carousel.cc
+@@ -0,0 +1,284 @@
++#include "chrome/browser/ui/views/frame/personal_tab_carousel.h"
++
++#include <algorithm>
++#include <cmath>
++#include <map>
++#include <vector>
++
++#include "base/time/time.h"
++#include "base/timer/timer.h"
++#include "chrome/browser/ui/browser.h"
++#include "chrome/browser/ui/color/chrome_color_id.h"
++#include "chrome/browser/ui/tabs/tab_strip_model.h"
++#include "chrome/browser/ui/thumbnails/thumbnail_tab_helper.h"
++#include "chrome/browser/ui/views/frame/browser_view.h"
++#include "components/favicon/content/content_favicon_driver.h"
++#include "content/public/browser/web_contents.h"
++#include "ui/base/metadata/metadata_header_macros.h"
++#include "ui/base/metadata/metadata_impl_macros.h"
++#include "ui/color/color_provider.h"
++#include "ui/gfx/animation/animation.h"
++#include "ui/gfx/canvas.h"
++#include "ui/gfx/codec/jpeg_codec.h"
++#include "ui/gfx/color_utils.h"
++#include "ui/gfx/skia_paint_util.h"
++#include "ui/views/accessibility/view_accessibility.h"
++#include "ui/views/view_class_properties.h"
++#include "ui/views/view_utils.h"
++
++namespace {
++class PersonalTabCarousel : public views::View {
++  METADATA_HEADER(PersonalTabCarousel, views::View)
++
++ public:
++  explicit PersonalTabCarousel(BrowserView* owner) : owner_(owner) {
++    SetFocusBehavior(FocusBehavior::ALWAYS);
++    SetPaintToLayer();
++    SetProperty(views::kViewIgnoredByLayoutKey, true);
++    GetViewAccessibility().SetRole(ax::mojom::Role::kListBox);
++    GetViewAccessibility().SetName(u"Карусель вкладок");
++  }
++
++  void Open() {
++    TabStripModel* model = owner_->browser()->GetTabStripModel();
++    if (!model->count()) {
++      return;
++    }
++    cards_.clear();
++    for (int index = 0; index < model->count(); ++index) {
++      auto* contents = model->GetWebContentsAt(index);
++      cards_.push_back(contents->GetWeakPtr());
++    }
++    selected_ = model->active_index();
++    SetVisible(true);
++    RequestFocus();
++    if (gfx::Animation::ShouldRenderRichAnimation()) {
++      opened_ = base::TimeTicks::Now();
++      timer_.Start(FROM_HERE, base::Milliseconds(16), this,
++                   &PersonalTabCarousel::Animate);
++    }
++    SchedulePaint();
++  }
++
++  void Close(bool select) {
++    auto contents = cards_[selected_];
++    timer_.Stop();
++    cards_.clear();
++    previews_.clear();
++    SetVisible(false);
++    auto* model = owner_->browser()->GetTabStripModel();
++    int index = contents ? model->GetIndexOfWebContents(contents.get()) : -1;
++    if (select && index >= 0) {
++      model->ActivateTabAt(index);
++    }
++    if (auto* active = model->GetActiveWebContents()) {
++      active->Focus();
++    }
++  }
++
++  bool OnKeyPressed(const ui::KeyEvent& event) override {
++    switch (event.key_code()) {
++      case ui::VKEY_LEFT:
++        Step(-1);
++        return true;
++      case ui::VKEY_RIGHT:
++        Step(1);
++        return true;
++      case ui::VKEY_RETURN:
++      case ui::VKEY_SPACE:
++        Close(true);
++        return true;
++      case ui::VKEY_ESCAPE:
++        Close(false);
++        return true;
++      default:
++        return false;
++    }
++  }
++
++  bool OnMouseWheel(const ui::MouseWheelEvent& event) override {
++    int delta = event.y_offset() ? event.y_offset() : event.x_offset();
++    if (delta) {
++      Step(delta < 0 ? 1 : -1);
++    }
++    return true;
++  }
++
++  bool OnMousePressed(const ui::MouseEvent& event) override {
++    if (!event.IsOnlyLeftMouseButton()) {
++      return true;
++    }
++    for (int i = std::max(0, selected_ - 1);
++         i <= std::min(int(cards_.size()) - 1, selected_ + 1); ++i) {
++      if (CardBounds(i).Contains(event.location())) {
++        selected_ = i;
++        Close(true);
++        return true;
++      }
++    }
++    Close(false);
++    return true;
++  }
++
++  void OnPaint(gfx::Canvas* canvas) override {
++    if (cards_.empty()) {
++      return;
++    }
++    cc::PaintFlags fill;
++    const auto base_color = GetColorProvider()->GetColor(kColorToolbar);
++    fill.setShader(gfx::CreateGradientShader(
++        gfx::Point(), gfx::Point(width(), height()),
++        color_utils::AlphaBlend(SkColorSetRGB(0x33, 0x29, 0x54), base_color,
++                                static_cast<SkAlpha>(220)),
++        color_utils::AlphaBlend(SkColorSetRGB(0xb6, 0x77, 0x82), base_color,
++                                static_cast<SkAlpha>(220))));
++    canvas->DrawRect(GetLocalBounds(), fill);
++    for (int i : {selected_ - 1, selected_ + 1, selected_}) {
++      if (i < 0 || i >= int(cards_.size())) {
++        continue;
++      }
++      DrawCard(canvas, i);
++    }
++  }
++
++ private:
++  void Step(int direction) {
++    selected_ =
++        (selected_ + direction + int(cards_.size())) % int(cards_.size());
++    std::erase_if(previews_, [this](const auto& e) {
++      return std::abs(e.first - selected_) > 1;
++    });
++    if (cards_[selected_]) {
++      GetViewAccessibility().AnnounceText(cards_[selected_]->GetTitle());
++    }
++    SchedulePaint();
++  }
++
++  double Expansion() const {
++    if (opened_.is_null()) {
++      return 0;
++    }
++    return std::clamp(
++        1.0 - (base::TimeTicks::Now() - opened_).InMillisecondsF() / 180.0, 0.0,
++        1.0);
++  }
++
++  void Animate() {
++    if (Expansion() == 0) {
++      timer_.Stop();
++    }
++    SchedulePaint();
++  }
++
++  gfx::Rect CardBounds(int i) const {
++    const int w = std::max(1, width() * 64 / 100);
++    const int h = std::max(1, height() * 68 / 100);
++    const double zoom = i == selected_ ? Expansion() : 0;
++    const int expanded_w = w + std::lround((width() - w) * zoom);
++    const int expanded_h = h + std::lround((height() - h) * zoom);
++    return {(width() - expanded_w) / 2 + (i - selected_) * (w + 22),
++            (height() - expanded_h) / 2, expanded_w, expanded_h};
++  }
++
++  void DrawCard(gfx::Canvas* canvas, int index) {
++    auto contents = cards_[index];
++    if (!contents) {
++      return;
++    }
++    auto bounds = CardBounds(index);
++    cc::PaintFlags fill;
++    fill.setAntiAlias(true);
++    fill.setColor(SkColorSetRGB(0x2d, 0x2a, 0x3b));
++    canvas->DrawRoundRect(bounds, 20, fill);
++    auto [it, inserted] = previews_.try_emplace(index);
++    if (inserted) {
++      auto* model = owner_->browser()->GetTabStripModel();
++      int current = model->GetIndexOfWebContents(contents.get());
++      if (current >= 0) {
++        auto* helper = ThumbnailTabHelper::From(model->GetTabAtIndex(current));
++        if (helper) {
++          auto data = helper->thumbnail()->data();
++          if (data) {
++            auto bitmap = gfx::JPEGCodec::Decode(data->data);
++            if (!bitmap.drawsNothing()) {
++              it->second = gfx::ImageSkia::CreateFrom1xBitmap(bitmap);
++            }
++          }
++        }
++      }
++    }
++    const auto& image = it->second;
++    if (!image.isNull() && bounds.height() > 60 && bounds.width() > 24) {
++      double scale = std::min((bounds.width() - 24.0) / image.width(),
++                              (bounds.height() - 60.0) / image.height());
++      int w = int(image.width() * scale), h = int(image.height() * scale);
++      canvas->DrawImageInt(image, 0, 0, image.width(), image.height(),
++                           bounds.CenterPoint().x() - w / 2,
++                           bounds.y() + (bounds.height() - 48 - h) / 2, w, h,
++                           true);
++    }
++    int left = bounds.x() + 16;
++    if (auto* driver =
++            favicon::ContentFaviconDriver::FromWebContents(contents.get())) {
++      auto icon = driver->GetFavicon();
++      if (!icon.IsEmpty()) {
++        canvas->DrawImageInt(icon.AsImageSkia(), 0, 0, icon.Width(),
++                             icon.Height(), left, bounds.bottom() - 36, 20, 20,
++                             true);
++        left += 30;
++      }
++    }
++    canvas->DrawStringRect(
++        contents->GetTitle(), gfx::FontList(), SK_ColorWHITE,
++        gfx::Rect(left, bounds.bottom() - 49,
++                  std::max(1, bounds.right() - 16 - left), 44));
++  }
++
++  raw_ptr<BrowserView> owner_;
++  std::vector<base::WeakPtr<content::WebContents>> cards_;
++  std::map<int, gfx::ImageSkia> previews_;
++  int selected_ = 0;
++  base::TimeTicks opened_;
++  base::RepeatingTimer timer_;
++};
++
++BEGIN_METADATA(PersonalTabCarousel)
++END_METADATA
++
++PersonalTabCarousel* FindCarousel(BrowserView* owner) {
++  for (views::View* child : owner->children()) {
++    if (auto* view = views::AsViewClass<PersonalTabCarousel>(child)) {
++      return view;
++    }
++  }
++  return nullptr;
++}
++}  // namespace
++
++void TogglePersonalTabCarousel(BrowserView* owner) {
++  if (!owner || !owner->contents_container()) {
++    return;
++  }
++  auto* view = FindCarousel(owner);
++  if (view && view->GetVisible()) {
++    view->Close(false);
++    return;
++  }
++  if (!view) {
++    view = owner->AddChildView(std::make_unique<PersonalTabCarousel>(owner));
++  }
++  owner->ReorderChildView(view, owner->children().size() - 1);
++  view->SetBoundsRect(views::View::ConvertRectToTarget(
++      owner->contents_container(), owner,
++      owner->contents_container()->GetLocalBounds()));
++  view->Open();
++}
++
++void LayoutPersonalTabCarousel(BrowserView* owner) {
++  auto* view = FindCarousel(owner);
++  if (view && view->GetVisible() && owner->contents_container()) {
++    view->SetBoundsRect(views::View::ConvertRectToTarget(
++        owner->contents_container(), owner,
++        owner->contents_container()->GetLocalBounds()));
++  }
++}

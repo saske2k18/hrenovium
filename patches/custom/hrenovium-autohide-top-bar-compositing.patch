@@ -1,0 +1,54 @@
+diff --git a/chrome/browser/ui/views/frame/browser_view.cc b/chrome/browser/ui/views/frame/browser_view.cc
+--- a/chrome/browser/ui/views/frame/browser_view.cc
++++ b/chrome/browser/ui/views/frame/browser_view.cc
+@@ -6694,22 +6694,10 @@
+     if (!top_container_->layer()) {
+       top_container_->SetPaintToLayer();
+       top_container_->layer()->SetFillsBoundsOpaquely(false);
+-    }
+-#if BUILDFLAG(IS_WIN)
+-    if (GetWidget()) {
+-      auto* theme_service = ThemeServiceFactory::GetForProfile(GetProfile());
+-      const auto* native_theme = GetNativeTheme();
+-      const bool glass =
+-          theme_service && native_theme &&
+-          theme_service->AllowsPersonalGlass(theme_service->GetThemeSupplier()) &&
+-          !theme_service->GetUserColor() &&
+-          native_theme->preferred_contrast() ==
+-              ui::NativeTheme::PreferredContrast::kNoPreference &&
+-          native_theme->forced_colors() ==
+-              ui::ColorProviderKey::ForcedColors::kNone;
+-      top_container_->layer()->SetBackgroundBlur(glass ? 12.0f : 0.0f);
+-    }
+-#endif
++      // The toolbar and bookmarks move in a single clipped compositor layer.
++      // Backdrop blur would sample a different area as the page resizes.
++      top_container_->layer()->SetMasksToBounds(true);
++    }
+     if (!horizontal_tab_strip_region_view_->layer()) {
+       horizontal_tab_strip_region_view_->SetPaintToLayer();
+       horizontal_tab_strip_region_view_->layer()->SetFillsBoundsOpaquely(false);
+diff --git a/chrome/browser/ui/views/frame/browser_frame_view_win.cc b/chrome/browser/ui/views/frame/browser_frame_view_win.cc
+--- a/chrome/browser/ui/views/frame/browser_frame_view_win.cc
++++ b/chrome/browser/ui/views/frame/browser_frame_view_win.cc
+@@ -691,9 +691,17 @@
+   const gfx::Rect dip_titlebar_rect(
+       0, static_cast<int>(y / scale), width(),
+       std::max(0, titlebar_height - static_cast<int>(y / scale)));
+-  if (!GetBrowserView()->PaintPersonalTopBarBackground(canvas, this,
+-                                                       dip_titlebar_rect,
+-                                                       scale)) {
++  bool painted_personal_background;
++  {
++    gfx::ScopedCanvas dip_canvas(canvas);
++    // The titlebar border above is painted in pixels, but the personal
++    // backdrop and its clip use coordinates in DIPs.
++    canvas->Scale(scale, scale);
++    painted_personal_background =
++        GetBrowserView()->PaintPersonalTopBarBackground(
++            canvas, this, dip_titlebar_rect, scale);
++  }
++  if (!painted_personal_background) {
+     flags.setColor(titlebar_color);
+     canvas->DrawRect(titlebar_rect, flags);
+   }

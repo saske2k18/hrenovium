@@ -1,0 +1,24 @@
+--- a/chrome/installer/mini_installer/installer_ui.cc
++++ b/chrome/installer/mini_installer/installer_ui.cc
+@@ -79,9 +79,9 @@
+ };
+ 
+ const wchar_t* const kConfirmBullets[3] = {
+-    L"Чистая установка для текущего пользователя",
+-    L"Ваши профили, закладки и данные не затрагиваются",
+-    L"Автоматическая настройка ярлыков и удаление временных файлов",
++    L"Установка или обновление браузера",
++    L"Сохранение профилей и закладок",
++    L"Ярлыки и очистка временных файлов",
+ };
+ 
+ enum class WizardMode {
+@@ -709,7 +709,7 @@
+                    row_y + Scale(20, d)};
+       DrawWizardText(hdc, state->font_body, kColorTextStepDone,
+                      kConfirmBullets[i], &b_rc,
+-                     DT_LEFT | DT_VCENTER | DT_SINGLELINE);
++                     DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+     }
+     return;
+   }

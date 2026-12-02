@@ -1,0 +1,156 @@
+diff --git a/tools/gritsettings/resource_ids.spec b/tools/gritsettings/resource_ids.spec
+--- a/tools/gritsettings/resource_ids.spec
++++ b/tools/gritsettings/resource_ids.spec
+@@ -641,7 +641,7 @@
+     "includes": [4420],
+   },
+   "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/new_tab_page_third_party/resources.grd": {
+-    "META": {"sizes": {"includes": [10]}},
++    "META": {"sizes": {"includes": [15]}},
+     "includes": [4440],
+   },
+   "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/new_tab_shared/resources.grd": {
+diff --git a/extensions/browser/api/scripting/scripting_api.cc b/extensions/browser/api/scripting/scripting_api.cc
+--- a/extensions/browser/api/scripting/scripting_api.cc
++++ b/extensions/browser/api/scripting/scripting_api.cc
+@@ -13,12 +13,14 @@
+ #include "base/types/optional_util.h"
+ #include "content/public/browser/navigation_controller.h"
+ #include "content/public/browser/navigation_entry.h"
++#include "extensions/browser/component_extension_resource_manager.h"
+ #include "extensions/browser/extension_api_frame_id_map.h"
+ #include "extensions/browser/extension_file_task_runner.h"
+ #include "extensions/browser/extension_registry.h"
+ #include "extensions/browser/extension_system.h"
+ #include "extensions/browser/extension_user_script_loader.h"
+ #include "extensions/browser/extension_util.h"
++#include "extensions/browser/extensions_browser_client.h"
+ #include "extensions/browser/load_and_localize_file.h"
+ #include "extensions/browser/script_executor.h"
+ #include "extensions/browser/scripting_constants.h"
+@@ -40,10 +42,38 @@
+ #include "extensions/common/user_script.h"
+ #include "extensions/common/utils/content_script_utils.h"
+ #include "extensions/common/utils/extension_types_utils.h"
++#include "ui/base/resource/resource_bundle.h"
+ 
+ namespace extensions {
+ 
+ namespace {
++
++// Dynamic scripts shipped in the browser .pak have no on-disk extension file.
++void PreloadComponentContentScripts(const Extension& extension,
++                                    const UserScriptList& scripts) {
++  if (!Manifest::IsComponentLocation(extension.location())) {
++    return;
++  }
++  const ComponentExtensionResourceManager* resources =
++      ExtensionsBrowserClient::Get()->GetComponentExtensionResourceManager();
++  if (!resources) {
++    return;
++  }
++  auto preload = [resources](const UserScript::ContentList& files) {
++    for (const auto& file : files) {
++      int id = 0;
++      if (resources->IsComponentExtensionResource(
++              file->extension_root(), file->relative_path(), &id)) {
++        file->set_content(ui::ResourceBundle::GetSharedInstance()
++                              .LoadDataResourceString(id));
++      }
++    }
++  };
++  for (const auto& script : scripts) {
++    preload(script->js_scripts());
++    preload(script->css_scripts());
++  }
++}
+ 
+ constexpr char kEmptyMatchesError[] =
+     "Script with ID '*' must specify 'matches'.";
+@@ -685,6 +715,7 @@
+   // made immediately following this one.
+   loader->AddPendingDynamicScriptIDs(std::move(new_script_ids));
+ 
++  PreloadComponentContentScripts(*extension(), parsed_scripts);
+   GetExtensionFileTaskRunner()->PostTaskAndReplyWithResult(
+       FROM_HERE,
+       base::BindOnce(&scripting::ValidateParsedScriptsOnFileThread,
+@@ -904,6 +935,7 @@
+   // made immediately following this one.
+   loader->AddPendingDynamicScriptIDs(std::move(ids_to_update));
+ 
++  PreloadComponentContentScripts(*extension(), parsed_scripts);
+   GetExtensionFileTaskRunner()->PostTaskAndReplyWithResult(
+       FROM_HERE,
+       base::BindOnce(&scripting::ValidateParsedScriptsOnFileThread,
+diff --git a/extensions/common/utils/content_script_utils.cc b/extensions/common/utils/content_script_utils.cc
+--- a/extensions/common/utils/content_script_utils.cc
++++ b/extensions/common/utils/content_script_utils.cc
+@@ -103,6 +103,7 @@
+ // Otherwise, decrement `remaining_length` by the script file's size.
+ bool IsScriptValid(const base::FilePath& path,
+                    const base::FilePath& relative_path,
++                   std::string_view preloaded_content,
+                    size_t max_script_length,
+                    int file_not_read_error_id,
+                    std::string* error,
+@@ -115,6 +116,20 @@
+       base::UTF16ToUTF8(relative_path.LossyDisplayName()));
+   if (remaining_length == 0u) {
+     warnings->push_back(std::move(script_file_too_large_warning));
++    return true;
++  }
++
++  if (!preloaded_content.empty()) {
++    if (preloaded_content.size() > max_script_length) {
++      warnings->push_back(std::move(script_file_too_large_warning));
++      return true;
++    }
++    if (!base::IsStringUTF8(preloaded_content)) {
++      *error = l10n_util::GetStringFUTF8(IDS_EXTENSION_BAD_FILE_ENCODING,
++                                         relative_path.LossyDisplayName());
++      return false;
++    }
++    remaining_length -= preloaded_content.size();
+     return true;
+   }
+ 
+@@ -454,7 +469,8 @@
+           symlink_policy);
+       size_t max_script_length =
+           std::min(remaining_scripts_length, GetMaxScriptLength());
+-      if (!IsScriptValid(path, js_script->relative_path(), max_script_length,
++      if (!IsScriptValid(path, js_script->relative_path(),
++                         js_script->GetContent(), max_script_length,
+                          IDS_EXTENSION_LOAD_JAVASCRIPT_FAILED, error, warnings,
+                          remaining_scripts_length)) {
+         return false;
+@@ -478,7 +494,8 @@
+           symlink_policy);
+       size_t max_script_length =
+           std::min(remaining_scripts_length, GetMaxScriptLength());
+-      if (!IsScriptValid(path, css_script->relative_path(), max_script_length,
++      if (!IsScriptValid(path, css_script->relative_path(),
++                         css_script->GetContent(), max_script_length,
+                          IDS_EXTENSION_LOAD_CSS_FAILED, error, warnings,
+                          remaining_scripts_length)) {
+         return false;
+diff --git a/chrome/browser/themes/theme_service.cc b/chrome/browser/themes/theme_service.cc
+--- a/chrome/browser/themes/theme_service.cc
++++ b/chrome/browser/themes/theme_service.cc
+@@ -358,8 +358,13 @@
+                     : SkColorSetRGB(0x00, 0x71, 0xe3);
+       const SkColor tone = top_bar.value_or(fallback_accent);
+       const SkColor accent = wallpaper_accent_.value_or(
+-          color_utils::AlphaBlend(dark_mode ? SK_ColorWHITE : SK_ColorBLACK,
+-                                  tone, dark_mode ? 0.54f : 0.66f));
++          synthesized ? color_utils::AlphaBlend(
++                            dark_mode ? SK_ColorWHITE : SK_ColorBLACK, tone,
++                            dark_mode ? 0.54f : 0.66f)
++                      : fallback_accent);
++      if (synthesized) {
++        mixer[ui::kColorSysPrimary] = {accent};
++      }
+       const SkColor surface = color_utils::AlphaBlend(
+           tone, dark_mode ? SkColorSetRGB(0x2c, 0x2c, 0x2e)
+                           : SkColorSetRGB(0xf5, 0xf5, 0xf7),

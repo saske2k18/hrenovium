@@ -1,0 +1,20 @@
+# Changelog
+
+## 158.0.8127.88-1.1 (Revision 2)
+### Added
+- Twenty redesigned built-in wallpapers and four science themes with matching browser palettes. All wallpapers are packaged at 6144×3456.
+- Automatic update notice on new tabs, with a 24-hour snooze and installation on confirmation.
+- Public stable update channel (`personal_local_updater.cc`) with Ed25519 manifest signature verification, SHA-256 package verification, HrenOvium build-revision comparison, and rollback protection.
+- Release manifest signing helper (`scripts/sign-release-manifest.py`).
+- Public repository licensing and notices (`LICENSE`, `NOTICE`, `THIRD_PARTY_NOTICES.md`, `BUILD.md`, `.gitignore`).
+
+### Fixed
+- **Windowed mode top bar**: Keep the top bar and window caption buttons (`Minimize`, `Maximize`, `Close`) always visible when the browser window is not maximized (`!IsMaximized() && !IsFullscreen()`).
+- **Split View (3 and 4 panes)**: Fixed `NOTREACHED()` crash in `tab_accessibility.cc` for 3rd/4th split panes and `CHECK(!tab->IsSplit())` crash when adding a 3rd/4th tab via context menu; fixed `TabStrip::GetTabsInSplit`, `SplitTabView::CalculateVerticalLayout`, `MultiContentsView::SwapContentsInSplitView`, and session restore for 2-4 panes.
+- **New Tab bookmark grid**: Expanded the bookmarks grid to the bottom of the screen and dynamically scaled columns, tile height, icons, and font sizes down without ever showing a scrollbar.
+- **Unified Liquid Glass theme**: Applied HrenOvium theme colors and glass surfaces consistently to `chrome://settings`, `chrome://extensions`, `chrome://password-manager`, `chrome://personal-settings`, `PersonalCommandPalette`, `PersonalTabCarousel`, `PersonalUpdateConfirmBubble`, and adaptive menu borders.
+- **Toolbar icons**: Unified custom HrenOvium vector icons (`hrenovium_*.icon`) across all toolbar buttons and states, and fixed `ReloadButton::SetDevToolsStatus`.
+- **Tab Carousel**: Added pseudo-3D perspective tilt (`SkM44`), perspective-aware hit-testing, `OnBlur()` auto-close, and theme-adaptive card colors.
+
+## 158.0.8127.88-1.1 (Revision 1)
+- Initial HrenOvium release based on ungoogled-chromium 158.0.8127.88-1.1.

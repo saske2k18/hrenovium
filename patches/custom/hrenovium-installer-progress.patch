@@ -1,0 +1,327 @@
+--- a/chrome/installer/mini_installer/BUILD.gn
++++ b/chrome/installer/mini_installer/BUILD.gn
+@@ -41,7 +41,10 @@
+ 
+ source_set("lib") {
+   inputs = [ "mini_installer.ico" ]
+-  libs = [ "user32.lib" ]
++  libs = [
++    "comctl32.lib",
++    "user32.lib",
++  ]
+   sources = [
+     "appid.h",
+     "chrome_appid.cc",
+@@ -53,6 +56,8 @@
+     "delete_with_retry.h",
+     "enumerate_resources.cc",
+     "enumerate_resources.h",
++    "installer_ui.cc",
++    "installer_ui.h",
+     "memory_range.h",
+     "mini_file.cc",
+     "mini_file.h",
+--- a/chrome/installer/mini_installer/mini_installer.cc
++++ b/chrome/installer/mini_installer/mini_installer.cc
+@@ -47,6 +47,7 @@
+ #include "chrome/installer/mini_installer/decompress.h"
+ #include "chrome/installer/mini_installer/delete_with_retry.h"
+ #include "chrome/installer/mini_installer/enumerate_resources.h"
++#include "chrome/installer/mini_installer/installer_ui.h"
+ #include "chrome/installer/mini_installer/memory_range.h"
+ #include "chrome/installer/mini_installer/mini_file.h"
+ #include "chrome/installer/mini_installer/mini_installer_constants.h"
+@@ -721,22 +722,19 @@
+   }
+ 
+   const bool interactive = configuration.argument_count() == 1;
+-  if (interactive &&
+-      ::MessageBoxW(nullptr, L"Установить HrenOvium для текущего пользователя?",
+-                    L"HrenOvium C", MB_OKCANCEL | MB_ICONQUESTION) != IDOK) {
++  if (interactive && !ConfirmInteractiveInstallation(module)) {
+     return ProcessExitResult(ERROR_CANCELLED);
+   }
++  InstallerProgress progress(module, interactive);
+ 
+   // First get a path where we can extract payload
+   PathString base_path;
+   if (!GetWorkDir(module, &base_path, &exit_code)) {
+-    if (interactive) {
+-      ::MessageBoxW(nullptr, L"Не удалось создать папку для распаковки рядом с установщиком.",
+-                    L"HrenOvium C", MB_OK | MB_ICONERROR);
+-    }
++    progress.Finish(exit_code);
+     return exit_code;
+   }
+ 
++  progress.SetStage(InstallerProgress::Stage::kExtract);
+   int max_delete_attempts = 0;
+   PathString setup_path;
+   PathString archive_name;
+@@ -752,10 +750,12 @@
+   ::SetProcessWorkingSetSize(::GetCurrentProcess(), (SIZE_T)-1, (SIZE_T)-1);
+ 
+   if (exit_code.IsSuccess()) {
++    progress.SetStage(InstallerProgress::Stage::kInstall);
+     exit_code = RunSetup(configuration, module, archive_name.get(),
+                          archive_type.get(), setup_path.get());
+   }
+ 
++  progress.SetStage(InstallerProgress::Stage::kCleanUp);
+   if (configuration.should_delete_extracted_files()) {
+     DeleteExtractedFiles(module, setup_path, base_path, max_delete_attempts);
+   }
+@@ -774,17 +774,7 @@
+   }
+ #endif
+ 
+-  if (interactive) {
+-    wchar_t message[128];
+-    if (exit_code.IsSuccess()) {
+-      ::MessageBoxW(nullptr, L"HrenOvium установлен.", L"HrenOvium C",
+-                    MB_OK | MB_ICONINFORMATION);
+-    } else {
+-      ::wsprintfW(message, L"Установка HrenOvium не завершена. Код ошибки %lu.",
+-                  exit_code.exit_code);
+-      ::MessageBoxW(nullptr, message, L"HrenOvium C", MB_OK | MB_ICONERROR);
+-    }
+-  }
++  progress.Finish(exit_code);
+   return exit_code;
+ }
+ 
+--- /dev/null
++++ b/chrome/installer/mini_installer/installer_ui.cc
+@@ -0,0 +1,172 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "chrome/installer/mini_installer/installer_ui.h"
++
++#include <commctrl.h>
++
++#include "chrome/installer/mini_installer/mini_installer.h"
++#include "chrome/installer/mini_installer/mini_installer_resource.h"
++
++namespace mini_installer {
++namespace {
++
++constexpr wchar_t kTitle[] = L"HrenOvium C";
++
++const wchar_t* GetStageText(InstallerProgress::Stage stage) {
++  switch (stage) {
++    case InstallerProgress::Stage::kPrepare:
++      return L"Этап 1 из 4 · Подготовка временной папки.";
++    case InstallerProgress::Stage::kExtract:
++      return L"Этап 2 из 4 · Распаковка файлов браузера.";
++    case InstallerProgress::Stage::kInstall:
++      return L"Этап 3 из 4 · Установка браузера и создание ярлыков.";
++    case InstallerProgress::Stage::kCleanUp:
++      return L"Этап 4 из 4 · Завершение установки.";
++    case InstallerProgress::Stage::kSucceeded:
++    case InstallerProgress::Stage::kFailed:
++      return L"";
++  }
++}
++
++void InitializeDialog(HMODULE module, TASKDIALOGCONFIG* config) {
++  config->cbSize = sizeof(*config);
++  config->hInstance = module;
++  config->pszWindowTitle = kTitle;
++  config->pszMainIcon = MAKEINTRESOURCEW(IDI_MINI_INSTALLER);
++  config->cxWidth = 262;
++}
++
++}  // namespace
++
++bool ConfirmInteractiveInstallation(HMODULE module) {
++  const TASKDIALOG_BUTTON buttons[] = {
++      {IDOK, L"Установить"},
++      {IDCANCEL, L"Отмена"},
++  };
++  TASKDIALOGCONFIG config = {};
++  InitializeDialog(module, &config);
++  config.dwFlags = TDF_ALLOW_DIALOG_CANCELLATION;
++  config.pszMainInstruction = L"Установить HrenOvium";
++  config.pszContent = L"Браузер будет установлен для текущего пользователя.";
++  config.pButtons = buttons;
++  config.cButtons = ARRAYSIZE(buttons);
++  config.nDefaultButton = IDOK;
++  int button = IDCANCEL;
++  if (SUCCEEDED(::TaskDialogIndirect(&config, &button, nullptr, nullptr))) {
++    return button == IDOK;
++  }
++  return ::MessageBoxW(nullptr,
++                       L"Установить HrenOvium для текущего пользователя?",
++                       kTitle, MB_OKCANCEL | MB_ICONQUESTION) == IDOK;
++}
++
++InstallerProgress::InstallerProgress(HMODULE module, bool interactive)
++    : module_(module), interactive_(interactive) {
++  if (interactive_) {
++    thread_ = ::CreateThread(nullptr, 0, &InstallerProgress::ShowOnDialogThread,
++                             this, 0, nullptr);
++  }
++}
++
++void InstallerProgress::SetStage(Stage stage) {
++  ::InterlockedExchange(&stage_, static_cast<LONG>(stage));
++}
++
++void InstallerProgress::Finish(const ProcessExitResult& result) {
++  if (!interactive_) {
++    return;
++  }
++  exit_code_ = result.exit_code;
++  SetStage(result.IsSuccess() ? Stage::kSucceeded : Stage::kFailed);
++
++  DWORD status = ERROR_GEN_FAILURE;
++  if (thread_) {
++    ::WaitForSingleObject(thread_, INFINITE);
++    ::GetExitCodeThread(thread_, &status);
++    ::CloseHandle(thread_);
++    thread_ = nullptr;
++  }
++  if (status == ERROR_SUCCESS) {
++    return;
++  }
++
++  if (result.IsSuccess()) {
++    ::MessageBoxW(nullptr, L"HrenOvium установлен.", kTitle,
++                  MB_OK | MB_ICONINFORMATION);
++  } else {
++    wchar_t message[128];
++    ::wsprintfW(message, L"Установка не завершена. Код ошибки: %lu.",
++                result.exit_code);
++    ::MessageBoxW(nullptr, message, kTitle, MB_OK | MB_ICONERROR);
++  }
++}
++
++DWORD WINAPI InstallerProgress::ShowOnDialogThread(void* context) {
++  auto& progress = *static_cast<InstallerProgress*>(context);
++  TASKDIALOGCONFIG config = {};
++  InitializeDialog(progress.module_, &config);
++  config.dwFlags = TDF_SHOW_MARQUEE_PROGRESS_BAR | TDF_CALLBACK_TIMER;
++  config.pszMainInstruction = L"Установка HrenOvium";
++  config.pszContent = GetStageText(Stage::kPrepare);
++  config.dwCommonButtons = TDCBF_CLOSE_BUTTON;
++  config.pfCallback = &InstallerProgress::OnDialogCallback;
++  config.lpCallbackData = reinterpret_cast<LONG_PTR>(&progress);
++  return SUCCEEDED(::TaskDialogIndirect(&config, nullptr, nullptr, nullptr))
++             ? ERROR_SUCCESS
++             : ERROR_GEN_FAILURE;
++}
++
++HRESULT CALLBACK InstallerProgress::OnDialogCallback(
++    HWND dialog,
++    UINT notification,
++    WPARAM /*wparam*/,
++    LPARAM /*lparam*/,
++    LONG_PTR context) {
++  auto& progress = *reinterpret_cast<InstallerProgress*>(context);
++  if (notification == TDN_CREATED) {
++    ::SendMessageW(dialog, TDM_ENABLE_BUTTON, IDCLOSE, FALSE);
++    ::SendMessageW(dialog, TDM_SET_PROGRESS_BAR_MARQUEE, TRUE, 40);
++  }
++  if (notification == TDN_BUTTON_CLICKED &&
++      progress.displayed_ != Stage::kSucceeded &&
++      progress.displayed_ != Stage::kFailed) {
++    return S_FALSE;
++  }
++  if (notification != TDN_TIMER) {
++    return S_OK;
++  }
++  const auto stage = static_cast<Stage>(
++      ::InterlockedCompareExchange(&progress.stage_, 0, 0));
++  if (stage == progress.displayed_) {
++    return S_OK;
++  }
++  progress.displayed_ = stage;
++  if (stage != Stage::kSucceeded && stage != Stage::kFailed) {
++    ::SendMessageW(dialog, TDM_SET_ELEMENT_TEXT, TDE_CONTENT,
++                   reinterpret_cast<LPARAM>(GetStageText(stage)));
++    return S_OK;
++  }
++
++  TASKDIALOGCONFIG result = {};
++  InitializeDialog(progress.module_, &result);
++  result.dwFlags = TDF_ALLOW_DIALOG_CANCELLATION;
++  result.dwCommonButtons = TDCBF_CLOSE_BUTTON;
++  wchar_t message[128];
++  if (stage == Stage::kSucceeded) {
++    result.pszMainInstruction = L"HrenOvium установлен";
++    result.pszContent = L"Откройте браузер из меню «Пуск».";
++  } else {
++    result.pszMainInstruction = L"Установка не завершена";
++    ::wsprintfW(message, L"Код ошибки: %lu.", progress.exit_code_);
++    result.pszContent = message;
++    result.hInstance = nullptr;
++    result.pszMainIcon = TD_ERROR_ICON;
++  }
++  ::SendMessageW(dialog, TDM_NAVIGATE_PAGE, 0,
++                 reinterpret_cast<LPARAM>(&result));
++  return S_OK;
++}
++
++}  // namespace mini_installer
+--- /dev/null
++++ b/chrome/installer/mini_installer/installer_ui.h
+@@ -0,0 +1,57 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef CHROME_INSTALLER_MINI_INSTALLER_INSTALLER_UI_H_
++#define CHROME_INSTALLER_MINI_INSTALLER_INSTALLER_UI_H_
++
++#include <windows.h>
++
++namespace mini_installer {
++
++struct ProcessExitResult;
++
++bool ConfirmInteractiveInstallation(HMODULE module);
++
++// The dialog thread stays responsive while the caller extracts the archive and
++// waits for setup.exe. Call Finish once before the object is destroyed.
++class InstallerProgress {
++ public:
++  enum class Stage : LONG {
++    kPrepare,
++    kExtract,
++    kInstall,
++    kCleanUp,
++    kSucceeded,
++    kFailed,
++  };
++
++  InstallerProgress(HMODULE module, bool interactive);
++  InstallerProgress(const InstallerProgress&) = delete;
++  InstallerProgress& operator=(const InstallerProgress&) = delete;
++
++  void SetStage(Stage stage);
++  void Finish(const ProcessExitResult& result);
++
++ private:
++  static DWORD WINAPI ShowOnDialogThread(void* context);
++  static HRESULT CALLBACK OnDialogCallback(HWND dialog,
++                                         UINT notification,
++                                         WPARAM wparam,
++                                         LPARAM lparam,
++                                         LONG_PTR context);
++
++  HMODULE module_;
++  bool interactive_;
++  HANDLE thread_ = nullptr;
++  volatile LONG stage_ = static_cast<LONG>(Stage::kPrepare);
++
++  // Only the dialog thread uses this field. The exit code is published to it
++  // by the interlocked write of the final stage.
++  Stage displayed_ = Stage::kPrepare;
++  DWORD exit_code_ = 0;
++};
++
++}  // namespace mini_installer
++
++#endif  // CHROME_INSTALLER_MINI_INSTALLER_INSTALLER_UI_H_

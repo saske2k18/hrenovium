@@ -1,0 +1,92 @@
+diff --git a/chrome/browser/ui/views/frame/browser_view.cc b/chrome/browser/ui/views/frame/browser_view.cc
+--- a/chrome/browser/ui/views/frame/browser_view.cc
++++ b/chrome/browser/ui/views/frame/browser_view.cc
+@@ -977,25 +977,21 @@
+ #if BUILDFLAG(IS_WIN)
+     if (event.type() == ui::EventType::kMousePressed) {
+       if (mouse->IsMiddleMouseButton()) {
+-        auto* content = browser_view_->contents_container();
+-        gfx::Point local(mouse->root_location());
++        const gfx::Point pt = mouse->location();
+         const base::TimeTicks now = event.time_stamp();
+         const bool rapid_repeat =
+             !last_middle_press_.is_null() &&
+-            (now - last_middle_press_) <= base::Milliseconds(450) &&
+-            (mouse->root_location() - last_middle_pos_).LengthSquared() <=
+-                64;
++            (now - last_middle_press_) <= base::Milliseconds(500) &&
++            (pt - last_middle_pos_).LengthSquared() <= 144;
+         if (mouse->GetClickCount() == 2 || rapid_repeat) {
+           last_middle_press_ = base::TimeTicks();
+-          if (content) {
+-            views::View::ConvertPointFromWidget(content, &local);
+-            if (content->GetLocalBounds().Contains(local)) {
+-              TogglePersonalTabCarousel(browser_view_);
+-            }
++          auto* top = browser_view_->top_container();
++          if (!top || pt.y() >= top->bounds().bottom()) {
++            TogglePersonalTabCarousel(browser_view_);
+           }
+         } else {
+           last_middle_press_ = now;
+-          last_middle_pos_ = mouse->root_location();
++          last_middle_pos_ = pt;
+         }
+       }
+       return;
+diff --git a/chrome/browser/ui/views/frame/personal_tab_carousel.cc b/chrome/browser/ui/views/frame/personal_tab_carousel.cc
+--- a/chrome/browser/ui/views/frame/personal_tab_carousel.cc
++++ b/chrome/browser/ui/views/frame/personal_tab_carousel.cc
+@@ -414,7 +414,7 @@
+     std::vector<int> indices;
+     const int n = int(cards_.size());
+     for (int i = 0; i < n; ++i) {
+-      if (std::abs(VisualDelta(i)) <= 1.8) {
++      if (std::abs(VisualDelta(i)) <= 3.2) {
+         indices.push_back(i);
+       }
+     }
+@@ -426,15 +426,15 @@
+ 
+   gfx::Rect CardBoundsForIndex(int index) const {
+     const double delta = VisualDelta(index);
+-    const double focus = std::max(0.0, 1.0 - std::abs(delta) * 0.16);
+-    const int base_w = std::max(1, int(std::lround(width() * 0.58 * focus)));
+-    const int base_h = std::max(1, int(std::lround(height() * 0.66 * focus)));
++    const double focus = std::max(0.45, 1.0 - std::abs(delta) * 0.12);
++    const int base_w = std::max(1, int(std::lround(width() * 0.44 * focus)));
++    const int base_h = std::max(1, int(std::lround(height() * 0.64 * focus)));
+     const double zoom = (index == selected_) ? Expansion() : 0.0;
+     const int expanded_w =
+         base_w + int(std::lround((width() - base_w) * zoom));
+     const int expanded_h =
+         base_h + int(std::lround((height() - base_h) * zoom));
+-    const int step_px = std::max(1, int(std::lround(width() * 0.56)));
++    const int step_px = std::max(1, int(std::lround(width() * 0.27)));
+     return {(width() - expanded_w) / 2 + int(std::lround(delta * step_px)),
+             (height() - expanded_h) / 2 - 12, expanded_w, expanded_h};
+   }
+@@ -569,6 +569,15 @@
+     content::WebContents* contents = entry.contents.get();
+     const gfx::Rect bounds = CardBoundsForIndex(index);
+     const bool is_selected = (index == selected_);
++    const float tilt_deg =
++        -4.5f * static_cast<float>(1.0 - (is_selected ? Expansion() : 0.0));
++    canvas->Save();
++    if (std::abs(tilt_deg) > 0.05f) {
++      const gfx::Point center = bounds.CenterPoint();
++      canvas->Translate(gfx::Vector2d(center.x(), center.y()));
++      canvas->sk_canvas()->rotate(tilt_deg);
++      canvas->Translate(gfx::Vector2d(-center.x(), -center.y()));
++    }
+ 
+     cc::PaintFlags fill;
+     fill.setAntiAlias(true);
+@@ -649,6 +658,7 @@
+           SkColorSetARGB(195, 198, 194, 222),
+           gfx::Rect(left, bounds.bottom() - 31, text_w, 20));
+     }
++    canvas->Restore();
+   }
+ 
+   void PaintFooterHint(gfx::Canvas* canvas) {

@@ -1,0 +1,256 @@
+--- a/components/performance_manager/public/user_tuning/prefs.h
++++ b/components/performance_manager/public/user_tuning/prefs.h
+@@ -38,7 +38,7 @@
+ inline constexpr char kMemorySaverModeTimeBeforeDiscardInMinutes[] =
+     "performance_tuning.high_efficiency_mode.time_before_discard_in_minutes";
+ 
+-constexpr int kDefaultMemorySaverModeTimeBeforeDiscardInMinutes = 120;
++constexpr int kDefaultMemorySaverModeTimeBeforeDiscardInMinutes = 15;
+ 
+ enum class MemorySaverModeAggressiveness {
+   kConservative = 0,
+--- a/components/performance_manager/user_tuning/prefs.cc
++++ b/components/performance_manager/user_tuning/prefs.cc
+@@ -32,7 +32,7 @@
+       kMemorySaverModeTimeBeforeDiscardInMinutes,
+       kDefaultMemorySaverModeTimeBeforeDiscardInMinutes);
+   registry->RegisterIntegerPref(
+-      kMemorySaverModeState, static_cast<int>(MemorySaverModeState::kDisabled));
++      kMemorySaverModeState, static_cast<int>(MemorySaverModeState::kEnabled));
+   registry->RegisterIntegerPref(
+       kMemorySaverModeAggressiveness,
+       static_cast<int>(MemorySaverModeAggressiveness::kMedium));
+@@ -165,7 +165,6 @@
+                              static_cast<int>(MemorySaverModeState::kEnabled));
+   }
+ 
+-  pref_service->ClearPref(kMemorySaverModeTimeBeforeDiscardInMinutes);
+ }
+ 
+ bool IsSiteInTabDiscardExceptionsList(PrefService* pref_service,
+--- a/chrome/browser/performance_manager/policies/memory_saver_mode_policy.h
++++ b/chrome/browser/performance_manager/policies/memory_saver_mode_policy.h
+@@ -44,6 +44,7 @@
+ 
+   void OnMemorySaverModeChanged(bool enabled);
+   base::TimeDelta GetTimeBeforeDiscardForTesting() const;
++  void SetDiscardTimeout(base::TimeDelta timeout);
+   void SetMode(user_tuning::prefs::MemorySaverModeAggressiveness mode);
+ 
+   // Returns true if Memory Saver mode is enabled, false otherwise. Useful to
+@@ -63,6 +64,7 @@
+   int GetMaxNumRevisitsForCurrentMode() const;
+ 
+   bool memory_saver_mode_enabled_ = false;
++  std::optional<base::TimeDelta> discard_timeout_;
+ 
+   std::map<const TabPageDecorator::TabHandle*, base::OneShotTimer>
+       active_discard_timers_;
+--- a/chrome/browser/performance_manager/policies/memory_saver_mode_policy.cc
++++ b/chrome/browser/performance_manager/policies/memory_saver_mode_policy.cc
+@@ -120,6 +120,10 @@
+   return GetTimeBeforeDiscardForCurrentMode();
+ }
+ 
++void MemorySaverModePolicy::SetDiscardTimeout(base::TimeDelta timeout) {
++  discard_timeout_ = timeout;
++}
++
+ void MemorySaverModePolicy::SetMode(MemorySaverModeAggressiveness mode) {
+   mode_ = mode;
+   if (memory_saver_mode_enabled_) {
+@@ -158,7 +162,7 @@
+     TabRevisitTracker::StateBundle state =
+         revisit_tracker->GetStateForTabHandle(tab_handle);
+ 
+-    if (state.num_revisits > GetMaxNumRevisitsForCurrentMode()) {
++    if (!discard_timeout_ && state.num_revisits > GetMaxNumRevisitsForCurrentMode()) {
+       // Don't start the discard timer if the tab has been revisited more times
+       // than the max allowable for the current mode. It's impossible for
+       // `num_revisits` to decrease. This condition is only checked here (not in
+@@ -219,6 +223,9 @@
+ 
+ base::TimeDelta MemorySaverModePolicy::GetTimeBeforeDiscardForCurrentMode()
+     const {
++  if (discard_timeout_) {
++    return *discard_timeout_;
++  }
+   switch (mode_) {
+     case MemorySaverModeAggressiveness::kConservative:
+       return base::Hours(6);
+--- a/chrome/browser/performance_manager/user_tuning/user_performance_tuning_manager.cc
++++ b/chrome/browser/performance_manager/user_tuning/user_performance_tuning_manager.cc
+@@ -248,7 +248,11 @@
+       base::BindRepeating(
+           &UserPerformanceTuningManager::OnMemorySaverAggressivenessPrefChanged,
+           base::Unretained(this)));
+-  // Make sure the initial state of the pref is passed on to the policy.
++  pref_change_registrar_.Add(
++      prefs::kMemorySaverModeTimeBeforeDiscardInMinutes,
++      base::BindRepeating(
++          &UserPerformanceTuningManager::OnMemorySaverAggressivenessPrefChanged,
++          base::Unretained(this)));
+   OnMemorySaverAggressivenessPrefChanged();
+ 
+   pref_change_registrar_.Add(
+@@ -282,6 +286,10 @@
+ void UserPerformanceTuningManager::OnMemorySaverAggressivenessPrefChanged() {
+   prefs::MemorySaverModeAggressiveness mode =
+       prefs::GetCurrentMemorySaverMode(pref_change_registrar_.prefs());
++  if (auto* policy = policies::MemorySaverModePolicy::GetInstance()) {
++    policy->SetDiscardTimeout(prefs::GetCurrentMemorySaverModeTimeBeforeDiscard(
++        pref_change_registrar_.prefs()));
++  }
+   memory_saver_mode_delegate_->SetMode(mode);
+ }
+ 
+--- a/chrome/browser/sessions/session_restore_delegate.cc
++++ b/chrome/browser/sessions/session_restore_delegate.cc
+@@ -97,7 +97,9 @@
+   web_contents_vector.reserve(tabs.size());
+   for (const auto& tab : tabs) {
+     CHECK(tab.contents());
+-    web_contents_vector.push_back(tab.contents());
++    if (tab.is_active()) {
++      web_contents_vector.push_back(tab.contents());
++    }
+   }
+   performance_manager::policies::ScheduleLoadForRestoredTabs(
+       std::move(web_contents_vector));
+--- a/chrome/browser/prefs/session_startup_pref.cc
++++ b/chrome/browser/prefs/session_startup_pref.cc
+@@ -66,7 +66,7 @@
+ 
+ // static
+ SessionStartupPref::Type SessionStartupPref::GetDefaultStartupType() {
+-#if BUILDFLAG(IS_CHROMEOS)
++#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_WIN)
+   return SessionStartupPref::LAST;
+ #else
+ #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
+--- a/chrome/browser/download/download_prefs.cc
++++ b/chrome/browser/download/download_prefs.cc
+@@ -354,7 +354,7 @@
+     user_prefs::PrefRegistrySyncable* registry) {
+   registry->RegisterBooleanPref(
+       prefs::kPromptForDownload,
+-      true,
++      false,
+       user_prefs::PrefRegistrySyncable::SYNCABLE_PREF);
+   registry->RegisterStringPref(prefs::kDownloadExtensionsToOpen, std::string());
+   registry->RegisterListPref(prefs::kDownloadExtensionsToOpenByPolicy, {});
+--- a/components/content_settings/core/browser/content_settings_registry.cc
++++ b/components/content_settings/core/browser/content_settings_registry.cc
+@@ -156,7 +156,7 @@
+            PermissionSettingsInfo::EXCEPTIONS_ON_SECURE_ORIGINS_ONLY);
+ 
+   Register(ContentSettingsType::NOTIFICATIONS, "notifications",
+-           CONTENT_SETTING_ASK, WebsiteSettingsInfo::UNSYNCABLE,
++           CONTENT_SETTING_BLOCK, WebsiteSettingsInfo::UNSYNCABLE,
+            /*allowlisted_primary_schemes=*/{},
+            /*valid_settings=*/
+            {CONTENT_SETTING_ALLOW, CONTENT_SETTING_BLOCK, CONTENT_SETTING_ASK},
+--- a/chrome/browser/ui/color/material_chrome_color_mixer.cc
++++ b/chrome/browser/ui/color/material_chrome_color_mixer.cc
+@@ -598,4 +598,17 @@
+ 
+   ApplyChromeRefresh2026ColorOverrides(mixer);
+   ApplyChromeSettingsRefresh2026ColorOverrides(mixer);
++#if BUILDFLAG(IS_WIN)
++  if (!key.custom_theme && !key.user_color &&
++      key.contrast_mode == ui::ColorProviderKey::ContrastMode::kNormal &&
++      key.forced_colors == ui::ColorProviderKey::ForcedColors::kNone) {
++    const bool dark_mode = key.color_mode == ui::ColorProviderKey::ColorMode::kDark;
++    mixer[ui::kColorFrameActive] = {dark_mode ? SkColorSetRGB(0x29, 0x26, 0x3c)
++                                              : SkColorSetRGB(0xdc, 0xd9, 0xed)};
++    mixer[kColorToolbar] = {dark_mode ? SkColorSetRGB(0x37, 0x34, 0x49)
++                                      : SkColorSetRGB(0xf6, 0xf4, 0xfc)};
++    mixer[kColorToolbarContentAreaSeparator] =
++        ui::AlphaBlend(ui::kColorSysOnSurface, kColorToolbar, 0x22);
++  }
++#endif
+ }
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
+@@ -59,6 +59,7 @@
+   bool top_bar_pinned;
+   bool side_panel_overlay;
+   int32 tab_normal_width;
++  int32 discard_minutes = 15;
+   int32 tab_min_width;
+   PersonalToolbarVisibility toolbar;
+   PersonalShortcuts shortcuts;
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+@@ -38,6 +38,8 @@
+ #include "base/scoped_observation.h"
+ #include "base/strings/string_number_conversions.h"
+ #include "base/uuid.h"
++#include "chrome/browser/browser_process.h"
++#include "components/performance_manager/public/user_tuning/prefs.h"
+ #include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
+ #include "chrome/browser/ui/accelerator_table.h"
+ #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_utils.h"
+@@ -269,6 +271,9 @@
+   state->top_bar_pinned = prefs->GetBoolean(prefs::kPersonalTopBarPinned);
+   state->side_panel_overlay =
+       prefs->GetBoolean(prefs::kPersonalSidePanelOverlay);
++  state->discard_minutes =
++      performance_manager::user_tuning::prefs::GetCurrentMemorySaverModeTimeBeforeDiscard(
++          g_browser_process->local_state()).InMinutes();
+   state->tab_normal_width = prefs->GetInteger(prefs::kPersonalTabNormalWidth);
+   state->tab_min_width = prefs->GetInteger(prefs::kPersonalTabMinWidth);
+ 
+@@ -316,6 +321,9 @@
+     prefs->SetBoolean(prefs::kPersonalTopBarPinned, state->top_bar_pinned);
+     prefs->SetBoolean(prefs::kPersonalSidePanelOverlay,
+                       state->side_panel_overlay);
++    g_browser_process->local_state()->SetInteger(
++        performance_manager::user_tuning::prefs::kMemorySaverModeTimeBeforeDiscardInMinutes,
++        std::clamp(state->discard_minutes, 1, 1440));
+     prefs->SetInteger(prefs::kPersonalTabNormalWidth, normal_width);
+     prefs->SetInteger(prefs::kPersonalTabMinWidth, min_width);
+ 
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
+@@ -44,6 +44,14 @@
+         </label>
+       </div>
+       <p class="hint">При переполнении вкладки сужаются до минимальной ширины, затем включается горизонтальная прокрутка с сохранением видимости активной вкладки.</p>
++    </section>
++
++    <section class="card" aria-labelledby="memory-title">
++      <h2 id="memory-title">Память</h2>
++      <label class="number-field">
++        <span>Выгружать неактивные вкладки через столько минут</span>
++        <input id="pref-discard-minutes" type="number" min="1" max="1440">
++      </label>
+     </section>
+ 
+     <section class="card" aria-labelledby="toolbar-title">
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+@@ -9,6 +9,7 @@
+ 
+ const elTopPinned = document.querySelector<HTMLInputElement>('#pref-top-bar-pinned')!;
+ const elSideOverlay = document.querySelector<HTMLInputElement>('#pref-side-panel-overlay')!;
++const elDiscardMinutes = document.querySelector<HTMLInputElement>('#pref-discard-minutes')!;
+ const elTabNormal = document.querySelector<HTMLInputElement>('#pref-tab-normal-width')!;
+ const elTabMin = document.querySelector<HTMLInputElement>('#pref-tab-min-width')!;
+ 
+@@ -49,6 +50,7 @@
+ function applyState(state: PersonalSettingsState): void {
+   elTopPinned.checked = state.topBarPinned;
+   elSideOverlay.checked = state.sidePanelOverlay;
++  elDiscardMinutes.value = String(state.discardMinutes);
+   elTabNormal.value = String(state.tabNormalWidth);
+   elTabMin.value = String(state.tabMinWidth);
+ 
+@@ -173,6 +175,7 @@
+   const payload: PersonalSettingsState = {
+     topBarPinned: elTopPinned.checked,
+     sidePanelOverlay: elSideOverlay.checked,
++    discardMinutes: Number(elDiscardMinutes.value) || 15,
+     tabNormalWidth: normal,
+     tabMinWidth: min,
+     toolbar: {

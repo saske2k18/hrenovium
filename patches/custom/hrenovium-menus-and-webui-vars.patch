@@ -1,0 +1,904 @@
+diff --git a/chrome/browser/resources/hrenovium_sites/import.html b/chrome/browser/resources/hrenovium_sites/import.html
+index 08f655d..cef7db0 100644
+--- a/chrome/browser/resources/hrenovium_sites/import.html
++++ b/chrome/browser/resources/hrenovium_sites/import.html
+@@ -10,7 +10,7 @@
+ <input type="file" id="bookmarks" accept=".html,.htm,text/html"><button id="import" disabled>Перенести закладки</button>
+ <p role="status" id="result"></p></section>
+ <section id="password-step" hidden><h2>Сохранённые пароли</h2>
+-<p>В том же профиле исходного браузера откройте его менеджер паролей и экспортируйте CSV с подтверждением владельца. В hrenovium выберите этот файл в менеджере паролей. Там появится число импортированных записей и список ошибок.</p>
++<p>В том же профиле исходного браузера откройте его менеджер паролей и экспортируйте CSV с подтверждением владельца. В HrenOvium выберите этот файл в менеджере паролей. Там появится число импортированных записей и список ошибок.</p>
+ <a href="chrome://password-manager/settings?import=true" target="_blank">Открыть импорт паролей</a>
+ <p>После проверки удалите незашифрованный CSV, если он больше не нужен.</p>
+ </section></main><script src="import.js"></script></html>
+diff --git a/chrome/browser/resources/hrenovium_sites/options.css b/chrome/browser/resources/hrenovium_sites/options.css
+index 62daa9d..785e7b8 100644
+--- a/chrome/browser/resources/hrenovium_sites/options.css
++++ b/chrome/browser/resources/hrenovium_sites/options.css
+@@ -1,9 +1,139 @@
+-:root { color-scheme: light dark; font: 16px system-ui; }
+-body { margin: 0; background: light-dark(#f2f1f6, #1c1c26); color: light-dark(#262330, #f4f0ff); }
+-main { max-width: 40rem; margin: auto; padding: 6vh 5vw; }
+-section { border-radius: 20px; padding: 20px 24px; margin: 18px 0; background: light-dark(#fff, #302d3a); }
+-h2 { font-size: 1.15rem; margin-top: 0; }
+-label { display: block; margin: 14px 0 7px; }
+-textarea, select, button { padding: 8px 12px; border-radius: 10px; font: inherit; }
+-textarea { box-sizing: border-box; width: 100%; }
+-button { cursor: pointer; }
++:root {
++  color-scheme: light dark;
++  font: 15px/1.45 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
++  --dusk-bg: light-dark(
++    linear-gradient(145deg, #f3eef9 0%, #ebe3f5 48%, #e4dbf0 100%),
++    linear-gradient(145deg, #1a1626 0%, #241f35 50%, #171422 100%)
++  );
++  --dusk-card: light-dark(rgba(255, 253, 255, 0.72), rgba(42, 38, 58, 0.68));
++  --dusk-border: light-dark(rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0.14));
++  --dusk-rim: light-dark(rgba(104, 82, 152, 0.16), rgba(255, 255, 255, 0.10));
++  --dusk-ink: light-dark(#241f33, #f3efff);
++  --dusk-muted: light-dark(#5f5677, #bfb7d9);
++  --dusk-accent: light-dark(#6d4cd1, #b196ff);
++  --dusk-accent-soft: light-dark(rgba(109, 76, 209, 0.14), rgba(177, 150, 255, 0.18));
++  --dusk-input: light-dark(rgba(255, 255, 255, 0.78), rgba(26, 23, 38, 0.72));
++}
++* { box-sizing: border-box; }
++body {
++  margin: 0;
++  min-height: 100vh;
++  background: var(--dusk-bg);
++  color: var(--dusk-ink);
++}
++main {
++  max-width: 42rem;
++  margin: auto;
++  padding: 5vh 5vw;
++}
++h1 {
++  font-size: 1.5rem;
++  font-weight: 650;
++  margin: 0 0 18px;
++  letter-spacing: -0.01em;
++}
++section {
++  border-radius: 20px;
++  padding: 20px 24px;
++  margin: 16px 0;
++  background: var(--dusk-card);
++  border: 1px solid var(--dusk-border);
++  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 12px 30px rgba(24, 18, 42, 0.12);
++  backdrop-filter: blur(18px) saturate(1.25);
++}
++h2 {
++  font-size: 1.05rem;
++  font-weight: 620;
++  margin: 0 0 14px;
++  color: var(--dusk-ink);
++}
++label {
++  display: block;
++  margin: 14px 0 7px;
++  color: var(--dusk-ink);
++}
++label.toggle, label.switch {
++  display: flex;
++  align-items: center;
++  gap: 12px;
++  margin: 10px 0;
++  cursor: pointer;
++}
++input[type="checkbox"] {
++  appearance: none;
++  -webkit-appearance: none;
++  flex: 0 0 auto;
++  position: relative;
++  width: 40px;
++  height: 24px;
++  margin: 0;
++  border-radius: 999px;
++  background: light-dark(rgba(120, 110, 145, 0.28), rgba(255, 255, 255, 0.18));
++  border: 1px solid light-dark(rgba(95, 80, 130, 0.22), rgba(255, 255, 255, 0.18));
++  cursor: pointer;
++  vertical-align: middle;
++  transition: background-color 180ms ease, border-color 180ms ease;
++}
++input[type="checkbox"]::after {
++  content: "";
++  position: absolute;
++  top: 2px;
++  left: 2px;
++  width: 18px;
++  height: 18px;
++  border-radius: 50%;
++  background: #ffffff;
++  box-shadow: 0 1px 3px rgba(18, 12, 34, 0.35);
++  transition: transform 180ms ease;
++}
++input[type="checkbox"]:checked {
++  background: var(--dusk-accent);
++  border-color: transparent;
++}
++input[type="checkbox"]:checked::after {
++  transform: translateX(16px);
++}
++input[type="checkbox"]:disabled {
++  opacity: 0.45;
++  cursor: not-allowed;
++}
++input[type="checkbox"]:focus-visible,
++button:focus-visible,
++select:focus-visible,
++textarea:focus-visible {
++  outline: 2px solid var(--dusk-accent);
++  outline-offset: 2px;
++}
++textarea, select, input[type="file"] {
++  padding: 9px 12px;
++  border-radius: 12px;
++  border: 1px solid var(--dusk-rim);
++  background: var(--dusk-input);
++  color: var(--dusk-ink);
++  font: inherit;
++}
++textarea { width: 100%; resize: vertical; }
++button {
++  padding: 9px 16px;
++  border-radius: 999px;
++  border: 1px solid var(--dusk-rim);
++  background: var(--dusk-accent-soft);
++  color: var(--dusk-ink);
++  font: inherit;
++  font-weight: 550;
++  cursor: pointer;
++  transition: background-color 150ms ease, transform 120ms ease;
++}
++button[type="submit"] {
++  background: var(--dusk-accent);
++  border-color: transparent;
++  color: #ffffff;
++}
++button:hover:not(:disabled) { filter: brightness(1.06); }
++button:active:not(:disabled) { transform: scale(0.98); }
++button:disabled { opacity: 0.45; cursor: not-allowed; }
++output, #result {
++  color: var(--dusk-muted);
++  font-size: 0.92rem;
++}
++a { color: var(--dusk-accent); }
+diff --git a/chrome/browser/resources/hrenovium_sites/options.html b/chrome/browser/resources/hrenovium_sites/options.html
+index 0123dec..b3e5ab5 100644
+--- a/chrome/browser/resources/hrenovium_sites/options.html
++++ b/chrome/browser/resources/hrenovium_sites/options.html
+@@ -6,22 +6,22 @@
+ <main><h1>Сайты и видео</h1>
+ <form>
+ <section><h2>Приватность и фильтры</h2>
+-<label><input id="blockAds" type="checkbox"> Блокировать известные рекламные и отслеживающие домены</label>
+-<label><input id="stripTracking" type="checkbox"> Автоматически вырезать трекинг-параметры (utm, fbclid, yclid...) при переходах</label>
++<label class="toggle"><input id="blockAds" type="checkbox"><span>Блокировать известные рекламные и отслеживающие домены</span></label>
++<label class="toggle"><input id="stripTracking" type="checkbox"><span>Автоматически вырезать трекинг-параметры (utm, fbclid, yclid...) при переходах</span></label>
+ <label for="adExceptSites">Исключения блокировщика рекламы и трекеров</label>
+ <textarea id="adExceptSites" rows="2" placeholder="Один домен в строке" spellcheck="false"></textarea>
+ <label for="customFilterRules">Пользовательские фильтры (домены, hosts, ||domain.com^ / RU AdList)</label>
+ <textarea id="customFilterRules" rows="4" placeholder="Пример: ||ads.example.com^ или 0.0.0.0 tracker.net" spellcheck="false"></textarea>
+ <label for="customFilterFile">Загрузить список правил из файла (.txt)</label>
+ <input id="customFilterFile" type="file" accept=".txt">
+-<label><input id="rejectConsent" type="checkbox"> Отклонять необязательные cookies в распознанных баннерах</label>
+-<label><input id="blockAnnoyances" type="checkbox"> Скрывать назойливые оверлеи подписки и блокировку прокрутки</label>
++<label class="toggle"><input id="rejectConsent" type="checkbox"><span>Отклонять необязательные cookies в распознанных баннерах</span></label>
++<label class="toggle"><input id="blockAnnoyances" type="checkbox"><span>Скрывать назойливые оверлеи подписки и блокировку прокрутки</span></label>
+ <label for="exceptSites">Сайты без автоотказа в баннерах и оверлеях</label>
+ <textarea id="exceptSites" rows="2" placeholder="Один домен в строке" spellcheck="false"></textarea>
+ </section><section><h2>Скорость видео (шаг 0,05×)</h2>
+ <label for="slower">Замедлить на 0,05×</label><select id="slower"></select>
+ <label for="faster">Ускорить на 0,05×</label><select id="faster"></select>
+ <label for="resetSpeed">Сброс скорости на 1,00×</label><select id="resetSpeed"></select>
+-<label><input id="rememberVideoSpeed" type="checkbox"> Запоминать выбранную скорость отдельно для каждого сайта</label>
++<label class="toggle"><input id="rememberVideoSpeed" type="checkbox"><span>Запоминать выбранную скорость отдельно для каждого сайта</span></label>
+ </section><button type="submit">Сохранить</button> <output aria-live="polite"></output>
+ </form></main><script src="options.js"></script></html>
+diff --git a/chrome/browser/resources/hrenovium_sites/popup.html b/chrome/browser/resources/hrenovium_sites/popup.html
+index 1159d84..a7c295b 100644
+--- a/chrome/browser/resources/hrenovium_sites/popup.html
++++ b/chrome/browser/resources/hrenovium_sites/popup.html
+@@ -5,32 +5,83 @@
+   <title>Защита сайта · HrenOvium</title>
+   <link rel="stylesheet" href="options.css">
+   <style>
+-    main { max-width: 340px; min-width: 300px; margin: 12px; gap: 10px; }
+-    h1 { font-size: 16px; margin: 0 0 2px; }
++    body { min-height: auto; }
++    main {
++      max-width: 360px;
++      min-width: 320px;
++      margin: 0;
++      padding: 14px;
++      display: grid;
++      gap: 10px;
++    }
++    .header-row {
++      display: flex;
++      align-items: flex-start;
++      justify-content: space-between;
++      gap: 8px;
++    }
++    h1 { font-size: 16px; margin: 0 0 6px; }
+     .host-pill {
+       display: inline-block;
+       padding: 4px 10px;
+       border-radius: 999px;
+-      background: light-dark(#e5e2f3, #3c3952);
+-      font-size: 13px;
++      background: var(--dusk-accent-soft);
++      border: 1px solid var(--dusk-rim);
++      font-size: 12px;
+       font-weight: 600;
+-      margin-bottom: 6px;
+       word-break: break-all;
+     }
+-    section { padding: 10px 12px; display: grid; gap: 8px; }
+-    label.switch { display: flex; gap: 8px; align-items: center; margin: 0; font-size: 13px; }
+-    .links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+-    .links button { font-size: 12px; padding: 6px 10px; }
+-    output { font-size: 12px; color: light-dark(#5342a9, #c9bbff); min-height: 1.2em; }
++    .shield-badge {
++      flex: 0 0 auto;
++      padding: 4px 10px;
++      border-radius: 999px;
++      font-size: 11px;
++      font-weight: 650;
++      background: light-dark(rgba(46, 155, 95, 0.16), rgba(92, 214, 148, 0.2));
++      color: light-dark(#15693b, #90f2bd);
++      border: 1px solid light-dark(rgba(46, 155, 95, 0.26), rgba(144, 242, 189, 0.28));
++    }
++    .shield-badge .badge-off { display: none; }
++    main:has(#site-ads:not(:checked)) .shield-badge,
++    main:has(#site-consent:not(:checked)) .shield-badge,
++    main:has(#site-ads:disabled) .shield-badge {
++      background: light-dark(rgba(214, 140, 36, 0.16), rgba(255, 193, 94, 0.18));
++      color: light-dark(#8a5205, #ffd085);
++      border-color: light-dark(rgba(214, 140, 36, 0.28), rgba(255, 208, 133, 0.28));
++    }
++    main:has(#site-ads:not(:checked)) .shield-badge .badge-on,
++    main:has(#site-consent:not(:checked)) .shield-badge .badge-on,
++    main:has(#site-ads:disabled) .shield-badge .badge-on { display: none; }
++    main:has(#site-ads:not(:checked)) .shield-badge .badge-off,
++    main:has(#site-consent:not(:checked)) .shield-badge .badge-off,
++    main:has(#site-ads:disabled) .shield-badge .badge-off { display: inline; }
++    section {
++      margin: 0;
++      padding: 12px 14px;
++      display: grid;
++      gap: 9px;
++    }
++    section h2 { font-size: 13px; margin: 0 0 2px; color: var(--dusk-muted); }
++    label.switch { margin: 0; font-size: 13px; gap: 10px; }
++    .links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
++    .links button { font-size: 12px; padding: 6px 11px; }
++    output { font-size: 12px; color: var(--dusk-accent); min-height: 1.2em; }
+   </style>
+ </head>
+ <body>
+   <main>
+-    <div>
+-      <h1>Щит приватности</h1>
+-      <div id="site-host" class="host-pill">...</div>
++    <div class="header-row">
++      <div>
++        <h1>Щит приватности</h1>
++        <div id="site-host" class="host-pill">...</div>
++      </div>
++      <span class="shield-badge" aria-live="polite">
++        <span class="badge-on">Щит активен</span>
++        <span class="badge-off">Ослаблен</span>
++      </span>
+     </div>
+     <section id="site-controls">
++      <h2>Приватность и защита</h2>
+       <label class="switch">
+         <input id="site-ads" type="checkbox">
+         <span>Блокировать рекламу и трекеры на этом сайте</span>
+@@ -43,6 +94,13 @@
+         <input id="site-cookies-allow" type="checkbox">
+         <span>Разрешить cookies для этого сайта (доверенный)</span>
+       </label>
++      <div class="links">
++        <button id="clear-site-data" type="button">Сбросить данные сайта</button>
++        <button id="open-isolated" type="button">В изолированном окне</button>
++      </div>
++    </section>
++    <section>
++      <h2>Чтение и вид</h2>
+       <label class="switch">
+         <input id="site-dark" type="checkbox">
+         <span>Тёмный фильтр для этого сайта</span>
+@@ -51,12 +109,8 @@
+         <input id="site-reader" type="checkbox">
+         <span>Режим чтения статьи</span>
+       </label>
+-      <div class="links">
+-        <button id="clear-site-data" type="button">Сбросить данные сайта</button>
+-        <button id="open-isolated" type="button">В изолированном окне</button>
+-      </div>
+-      <output id="status" aria-live="polite"></output>
+     </section>
++    <output id="status" aria-live="polite"></output>
+     <div class="links">
+       <button id="open-options" type="button">Фильтры и видео</button>
+       <button id="open-privacy" type="button">Строгие cookies</button>
+@@ -64,4 +118,4 @@
+   </main>
+   <script src="popup.js"></script>
+ </body>
+-</html>
++</html>
+\ No newline at end of file
+diff --git a/chrome/browser/resources/hrenovium_sites/worker.js b/chrome/browser/resources/hrenovium_sites/worker.js
+index 888db62..aee2455 100644
+--- a/chrome/browser/resources/hrenovium_sites/worker.js
++++ b/chrome/browser/resources/hrenovium_sites/worker.js
+@@ -19,8 +19,13 @@ const blockedHosts = [
+ ];
+ const trackingParams = [
+   'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content',
+-  'utm_id', 'fbclid', 'yclid', 'ysclid', 'gclid', 'dclid', 'msclkid',
+-  'mc_cid', 'mc_eid', 'igshid', 'si', 'ref_src', '_openstat',
++  'utm_id', 'utm_name', 'utm_reader', 'utm_referrer', 'utm_pubreferrer',
++  'utm_social', 'utm_social-type', 'utm_viz_id', 'utm_brand',
++  'utm_creative_format', 'utm_marketing_tactic',
++  'fbclid', 'gclid', 'dclid', 'gbraid', 'wbraid', 'yclid', 'ysclid',
++  'mc_cid', 'mc_eid', 'igshid', 'igsh', '_hsenc', '_hsmi', 'mkt_tok',
++  'vero_conv', 'vero_id', 's_kwcid', 'msclkid', 'rb_clickid', 'spm',
++  'si', 'ref_src', 'ref_url', '_openstat',
+ ];
+ const resourceTypes = [
+   'sub_frame', 'stylesheet', 'script', 'image', 'font', 'object',
+diff --git a/chrome/browser/ui/color/win/native_chrome_color_mixer_win.cc b/chrome/browser/ui/color/win/native_chrome_color_mixer_win.cc
+index e8105e3..a7f3066 100644
+--- a/chrome/browser/ui/color/win/native_chrome_color_mixer_win.cc
++++ b/chrome/browser/ui/color/win/native_chrome_color_mixer_win.cc
+@@ -277,6 +277,38 @@ void AddNativeNonHighContrastColors(ui::ColorMixer& mixer,
+         ui::AlphaBlend(ui::kColorSysBase, ui::kColorSysHeaderInactive, 0x66);
+     mixer[ui::kColorSysHeaderContainerInactive] = {ui::kColorSysBase};
+   }
++
++  if (key.contrast_mode == ui::ColorProviderKey::ContrastMode::kNormal &&
++      key.forced_colors == ui::ColorProviderKey::ForcedColors::kNone &&
++      !key.custom_theme && !key.user_color) {
++    const bool dark_mode =
++        key.color_mode == ui::ColorProviderKey::ColorMode::kDark;
++    const SkColor dusk_surface = dark_mode ? SkColorSetRGB(0x28, 0x24, 0x36)
++                                           : SkColorSetRGB(0xf7, 0xf3, 0xfa);
++    const SkColor dusk_accent = dark_mode ? SkColorSetRGB(0xb8, 0x9b, 0xeb)
++                                          : SkColorSetRGB(0x7c, 0x5c, 0xa8);
++    const SkColor win_accent =
++        ui::AccentColorObserver::Get()->accent_color().value_or(dusk_accent);
++    const SkColor tinted_accent = color_utils::AlphaBlend(
++        win_accent, dusk_accent, static_cast<SkAlpha>(0x70));
++    const SkColor surface = color_utils::AlphaBlend(
++        tinted_accent, dusk_surface,
++        static_cast<SkAlpha>(dark_mode ? 0x16 : 0x12));
++    const SkColor border =
++        dark_mode
++            ? SkColorSetARGB(0x42, 0xff, 0xff, 0xff)
++            : SkColorSetA(
++                  color_utils::AlphaBlend(tinted_accent,
++                                          SkColorSetRGB(0x3a, 0x30, 0x4d),
++                                          static_cast<SkAlpha>(0x40)),
++                  0x38);
++    mixer[ui::kColorMenuBackground] = {surface};
++    mixer[ui::kColorDialogBackground] = {surface};
++    mixer[ui::kColorBubbleBackground] = {surface};
++    mixer[ui::kColorBubbleBorder] = {border};
++    mixer[ui::kColorMenuItemBackgroundSelected] =
++        ui::AlphaBlend(tinted_accent, surface, dark_mode ? 0x48 : 0x2e);
++  }
+ }
+ 
+ }  // namespace
+diff --git a/chrome/browser/ui/views/chrome_layout_provider.cc b/chrome/browser/ui/views/chrome_layout_provider.cc
+index 6ee376f..b04d098 100644
+--- a/chrome/browser/ui/views/chrome_layout_provider.cc
++++ b/chrome/browser/ui/views/chrome_layout_provider.cc
+@@ -328,15 +328,15 @@ views::ShapeSysTokens GetShapeSysToken(views::ShapeContextToken id) {
+   static constexpr auto shape_token_map =
+       base::MakeFixedFlatMap<views::ShapeContextToken, views::ShapeSysTokens>({
+           {kExtensionsMenuButtonRadius, views::ShapeSysTokens::kXSmall},
+-          {kFindBarViewRadius, views::ShapeSysTokens::kSmall},
+-          {kSidePanelContentRadius, views::ShapeSysTokens::kSmall},
++          {kFindBarViewRadius, views::ShapeSysTokens::kMediumSmall},
++          {kSidePanelContentRadius, views::ShapeSysTokens::kMediumSmall},
+           {kRecentActivityContainerRadius, views::ShapeSysTokens::kSmall},
+           {kActionAppMenuFooterButtonCornerRadius,
+            views::ShapeSysTokens::kSmall},
+           {kFeatureFirstRunInfoBoxRoundedBorderRadius,
+            views::ShapeSysTokens::kMediumSmall},
+           {kActionAppMenuContainerCornerRadius,
+-           views::ShapeSysTokens::kMediumSmall},
++           views::ShapeSysTokens::kMedium},
+           {kActionAppMenuBlockEntryCornerRadius,
+            views::ShapeSysTokens::kMediumSmall},
+           {kOmniboxExpandedRadius, views::ShapeSysTokens::kMedium},
+diff --git a/chrome/browser/ui/views/frame/custom_corners_background.cc b/chrome/browser/ui/views/frame/custom_corners_background.cc
+index 1fa319b..2b45558 100644
+--- a/chrome/browser/ui/views/frame/custom_corners_background.cc
++++ b/chrome/browser/ui/views/frame/custom_corners_background.cc
+@@ -421,7 +421,7 @@ void CustomCornersBackground::Paint(gfx::Canvas* canvas,
+     const auto* colors = view_->GetColorProvider();
+     const bool overlay = !browser_view->IsPersonalTopBarPinned() &&
+         !browser_view->IsFullscreen() && !browser_view->ShouldDrawVerticalTabStrip();
+-    const SkAlpha opacity = overlay ? 224 : SK_AlphaOPAQUE;
++    const SkAlpha opacity = overlay ? 226 : 240;
+     const SkColor rose = SkColorSetA(colors->GetColor(ui::kColorFrameActive), opacity);
+     const SkColor lavender = SkColorSetA(colors->GetColor(kColorToolbar), opacity);
+     cc::PaintFlags paint;
+@@ -433,7 +433,7 @@ void CustomCornersBackground::Paint(gfx::Canvas* canvas,
+     gfx::ScopedCanvas glass(canvas);
+     canvas->ClipPath(path, true);
+     canvas->DrawRect(gfx::RectF(0, 0, rect.width(), 1),
+-                     SkColorSetARGB(86, 255, 255, 255));
++                     SkColorSetARGB(90, 255, 255, 255));
+   } else
+ #endif
+   {
+diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/browser/ui/views/location_bar/location_bar_view.cc
+index 5a4f868..140265d 100644
+--- a/chrome/browser/ui/views/location_bar/location_bar_view.cc
++++ b/chrome/browser/ui/views/location_bar/location_bar_view.cc
+@@ -135,6 +135,7 @@
+ #include "ui/base/ui_base_features.h"
+ #include "ui/color/color_id.h"
+ #include "ui/color/color_provider.h"
++#include "ui/color/color_provider_key.h"
+ #include "ui/compositor/layer.h"
+ #include "ui/compositor/paint_recorder.h"
+ #include "ui/events/event.h"
+@@ -146,6 +147,7 @@
+ #include "ui/gfx/text_utils.h"
+ #include "ui/gfx/vector_icon_types.h"
+ #include "ui/menus/simple_menu_model.h"
++#include "ui/native_theme/native_theme.h"
+ #include "ui/views/accessibility/view_accessibility.h"
+ #include "ui/views/background.h"
+ #include "ui/views/border.h"
+@@ -1438,6 +1440,22 @@ void LocationBarView::RefreshBackground() {
+     border_color = color_provider->GetColor(kColorLocationBarBorderOnMismatch);
+   }
+ 
++#if BUILDFLAG(IS_WIN)
++  const bool forced_colors =
++      GetNativeTheme()->forced_colors() !=
++      ui::ColorProviderKey::ForcedColors::kNone;
++  const bool use_glass = !is_popup_mode_ && !high_contrast && !forced_colors;
++  if (use_glass) {
++    background_color_ = SkColorSetA(
++        background_color_, input_in_progress || is_caret_visible ? 242 : 206);
++    if (border_color == SK_ColorTRANSPARENT) {
++      border_color = (is_caret_visible || opacity > 0.0)
++                         ? color_provider->GetColor(kColorLocationBarBorder)
++                         : SkColorSetARGB(78, 255, 255, 255);
++    }
++  }
++#endif
++
+   if (is_popup_mode_) {
+     SetBackground(views::CreateSolidBackground(background_color_));
+   } else {
+@@ -1447,9 +1465,14 @@ void LocationBarView::RefreshBackground() {
+         /*antialias=*/true, /*should_border_scale=*/true));
+   }
+ 
+-  // Keep the views::Textfield in sync. It needs an opaque background to
+-  // correctly enable subpixel AA.
++  // Keep the views::Textfield in sync. Transparent background suppresses
++  // subpixel AA and avoids painting an opaque rectangle over the glass pill.
++#if BUILDFLAG(IS_WIN)
++  omnibox_view_->SetBackgroundColor(use_glass ? SK_ColorTRANSPARENT
++                                              : background_color_);
++#else
+   omnibox_view_->SetBackgroundColor(background_color_);
++#endif
+ 
+   // The divider between indicators and request chips should have the same color
+   // as the omnibox.
+diff --git a/chrome/browser/ui/views/omnibox/rounded_omnibox_results_frame.cc b/chrome/browser/ui/views/omnibox/rounded_omnibox_results_frame.cc
+index 199b252..d75a002 100644
+--- a/chrome/browser/ui/views/omnibox/rounded_omnibox_results_frame.cc
++++ b/chrome/browser/ui/views/omnibox/rounded_omnibox_results_frame.cc
+@@ -25,7 +25,10 @@
+ #include "ui/base/metadata/metadata_impl_macros.h"
+ #include "ui/base/pointer/touch_ui_controller.h"
+ #include "ui/compositor/layer.h"
++#include "ui/gfx/canvas.h"
+ #include "ui/gfx/geometry/rounded_corners_f.h"
++#include "ui/native_theme/native_theme.h"
++#include "ui/views/background.h"
+ #include "ui/views/bubble/bubble_border.h"
+ #include "ui/views/layout/layout_provider.h"
+ #include "ui/views/metadata/view_factory.h"
+@@ -42,6 +45,30 @@
+ 
+ namespace {
+ 
++bool ShouldUseGlassResultsFrame(const ui::NativeTheme* native_theme) {
++#if BUILDFLAG(IS_WIN)
++  return native_theme &&
++         native_theme->preferred_contrast() ==
++             ui::NativeTheme::PreferredContrast::kNoPreference &&
++         native_theme->forced_colors() ==
++             ui::ColorProviderKey::ForcedColors::kNone;
++#else
++  return false;
++#endif
++}
++
++class TranslucentResultsBackground : public views::Background {
++ public:
++  void Paint(gfx::Canvas* canvas, views::View* view) const override {
++    SkColor color =
++        view->GetColorProvider()->GetColor(kColorOmniboxResultsBackground);
++    if (ShouldUseGlassResultsFrame(view->GetNativeTheme())) {
++      color = SkColorSetA(color, 232);
++    }
++    canvas->DrawColor(color);
++  }
++};
++
+ #if !defined(USE_AURA)
+ 
+ struct WidgetEventPair {
+@@ -248,7 +275,7 @@ RoundedOmniboxResultsFrame::RoundedOmniboxResultsFrame(
+   // Skipped entirely when the WebUI paints the background itself.
+   std::unique_ptr<views::Background> background;
+   if (!draw_shadow_in_webui_) {
+-    background = views::CreateSolidBackground(kColorOmniboxResultsBackground);
++    background = std::make_unique<TranslucentResultsBackground>();
+   }
+   // Host the contents in its own View to simplify layout and customization.
+   auto contents_host_builder =
+@@ -271,6 +298,12 @@ RoundedOmniboxResultsFrame::RoundedOmniboxResultsFrame(
+                 view->layer()->SetRoundedCornerRadius(
+                     gfx::RoundedCornersF(corner_radius));
+                 view->layer()->SetIsFastRoundedCorner(true);
++#if BUILDFLAG(IS_WIN)
++                if (ShouldUseGlassResultsFrame(view->GetNativeTheme())) {
++                  view->layer()->SetBackgroundBlur(22.0f);
++                  view->layer()->SetBackdropFilterQuality(0.33f);
++                }
++#endif
+               },
+               corner_radius, masks_to_bounds, draw_shadow_in_webui_))
+           .AddChild(views::Builder<TopBackgroundView>(
+@@ -330,7 +363,16 @@ gfx::Insets RoundedOmniboxResultsFrame::GetLocationBarAlignmentInsets() {
+ // Popups that paint their own shadow reserve this margin as `body` padding.
+ // LINT.IfChange(ShadowInsets)
+ gfx::Insets RoundedOmniboxResultsFrame::GetShadowInsets() {
++#if BUILDFLAG(IS_WIN)
++  const std::optional<bool> draw_stroke =
++      ShouldUseGlassResultsFrame(ui::NativeTheme::GetInstanceForNativeUi())
++          ? std::optional<bool>(true)
++          : std::nullopt;
++  return views::BubbleBorder::GetBorderAndShadowInsets(kDefaultElevation,
++                                                       draw_stroke);
++#else
+   return views::BubbleBorder::GetBorderAndShadowInsets(kDefaultElevation);
++#endif
+ }
+ // LINT.ThenChange(//chrome/browser/resources/omnibox_popup/omnibox_popup_document_style.css:ShadowMargin)
+ 
+@@ -372,6 +414,9 @@ void RoundedOmniboxResultsFrame::SetElevation(int elevation) {
+   border->set_rounded_corners(gfx::RoundedCornersF(corner_radius));
+   if (elevation > 0) {
+     border->set_md_shadow_elevation(elevation);
++    if (ShouldUseGlassResultsFrame(GetNativeTheme())) {
++      border->set_draw_border_stroke(true);
++    }
+   }
+   SetBorder(std::move(border));
+ }
+diff --git a/ui/views/bubble/bubble_border.cc b/ui/views/bubble/bubble_border.cc
+index d9469da..3adbc6a 100644
+--- a/ui/views/bubble/bubble_border.cc
++++ b/ui/views/bubble/bubble_border.cc
+@@ -12,6 +12,7 @@
+ #include "base/check.h"
+ #include "base/check_op.h"
+ #include "base/no_destructor.h"
++#include "build/build_config.h"
+ #include "cc/paint/paint_flags.h"
+ #include "third_party/skia/include/core/SkBlendMode.h"
+ #include "third_party/skia/include/core/SkClipOp.h"
+@@ -213,8 +214,12 @@ const gfx::ShadowValues& GetShadowValues(
+ bool ShouldDrawStrokeForArgs(const std::optional<bool>& draw_border_stroke,
+                              const std::optional<int>& elevation,
+                              BubbleBorder::Shadow shadow_type) {
++#if BUILDFLAG(IS_WIN)
++  return draw_border_stroke.value_or(shadow_type != BubbleBorder::NO_SHADOW);
++#else
+   return draw_border_stroke.value_or(!elevation.has_value() &&
+                                      shadow_type != BubbleBorder::NO_SHADOW);
++#endif
+ }
+ 
+ const cc::PaintFlags& GetBorderAndShadowFlags(
+diff --git a/ui/views/controls/menu/menu_config.cc b/ui/views/controls/menu/menu_config.cc
+index a711c50..dc56779 100644
+--- a/ui/views/controls/menu/menu_config.cc
++++ b/ui/views/controls/menu/menu_config.cc
+@@ -87,8 +87,9 @@ void MenuConfig::InitCommon() {
+   reserve_dedicated_arrow_column = false;
+   menu_horizontal_border_size = 0;
+   submenu_horizontal_overlap = 0;
+-  item_vertical_margin = 6;
+-  item_horizontal_border_padding = 12;
++  item_vertical_margin = 7;
++  item_horizontal_border_padding = 14;
++  item_corner_radius = 8;
+   arrow_size = 16;
+   separator_height = 17;
+   separator_spacing_height = 4;
+diff --git a/ui/views/controls/menu/menu_config_win.cc b/ui/views/controls/menu/menu_config_win.cc
+index a2dae07..7d49d85 100644
+--- a/ui/views/controls/menu/menu_config_win.cc
++++ b/ui/views/controls/menu/menu_config_win.cc
+@@ -25,6 +25,8 @@ void MenuConfig::InitPlatform() {
+   separator_upper_height = 5;
+   separator_lower_height = 7;
+ 
++  item_corner_radius = 8;
++  rounded_menu_vertical_border_size = 6;
+   use_bubble_border = corner_radius > 0;
+ }
+ 
+diff --git a/ui/views/controls/menu/menu_scroll_view_container.cc b/ui/views/controls/menu/menu_scroll_view_container.cc
+index 6181777..2e5c122 100644
+--- a/ui/views/controls/menu/menu_scroll_view_container.cc
++++ b/ui/views/controls/menu/menu_scroll_view_container.cc
+@@ -25,12 +25,14 @@
+ #include "ui/base/metadata/metadata_impl_macros.h"
+ #include "ui/color/color_id.h"
+ #include "ui/color/color_provider.h"
++#include "ui/color/color_provider_key.h"
+ #include "ui/color/color_variant.h"
+ #include "ui/compositor/layer.h"
+ #include "ui/compositor/layer_tree_owner.h"
+ #include "ui/gfx/canvas.h"
+ #include "ui/gfx/color_palette.h"
+ #include "ui/gfx/geometry/rounded_corners_f.h"
++#include "ui/native_theme/native_theme.h"
+ #include "ui/views/accessibility/view_accessibility.h"
+ #include "ui/views/background.h"
+ #include "ui/views/border.h"
+@@ -389,14 +391,23 @@ MenuScrollViewContainer::MenuScrollViewContainer(SubmenuView* content_view)
+                                     ->use_ash_system_ui_layout()) {
+   SetUseDefaultFillLayout(true);
+   background_view_ = AddChildView(std::make_unique<View>());
++#if BUILDFLAG(IS_WIN)
++  if (use_ash_system_ui_layout_ || ShouldApplyBackgroundBlur()) {
++#else
+   if (use_ash_system_ui_layout_) {
+-    // Enable background blur for ChromeOS system context menu.
++#endif
++    // Enable background blur for translucent system/glass menus.
+     background_view_->SetPaintToLayer();
+     auto* background_layer = background_view_->layer();
+     background_layer->SetName("MenuScrollViewContainer:Background");
+     if (ShouldApplyBackgroundBlur()) {
+       background_layer->SetFillsBoundsOpaquely(false);
++#if BUILDFLAG(IS_WIN)
++      background_layer->SetBackgroundBlur(
++          use_ash_system_ui_layout_ ? kBackgroundBlurSigma : 24.0f);
++#else
+       background_layer->SetBackgroundBlur(kBackgroundBlurSigma);
++#endif
+       background_layer->SetBackdropFilterQuality(kBackgroundBlurQuality);
+     }
+   }
+@@ -608,8 +619,8 @@ void MenuScrollViewContainer::OnPaintBackground(gfx::Canvas* canvas) {
+     return;
+   }
+ 
+-  // ChromeOS system UI menu uses 'background_view_' to paint background.
+-  if (use_ash_system_ui_layout_ && background_view_->background()) {
++  // Blurred menus use 'background_view_' to paint their background.
++  if (background_view_->background()) {
+     return;
+   }
+ 
+@@ -721,6 +732,8 @@ void MenuScrollViewContainer::CreateBorder() {
+ void MenuScrollViewContainer::CreateDefaultBorder() {
+   // Update the background, which relies on the border. First set it to null
+   // to avoid dangling pointers, and then update it.
++  background_view_->SetBackground(nullptr);
++  background_view_->SetBorder(nullptr);
+   SetBackground(nullptr);
+   DCHECK_EQ(arrow_, BubbleBorder::NONE);
+   int corner_radius = GetCornerRadius();
+@@ -842,7 +855,49 @@ void MenuScrollViewContainer::CreateBubbleBorder() {
+         GetRoundedCorners(), HighlightBorder::Type::kHighlightBorderOnShadow));
+ #endif
+   } else {
++#if BUILDFLAG(IS_WIN)
++    const auto* const native_theme = GetNativeTheme();
++    const bool win_glass =
++        ShouldApplyBackgroundBlur() && native_theme &&
++        native_theme->preferred_contrast() ==
++            ui::NativeTheme::PreferredContrast::kNoPreference &&
++        native_theme->forced_colors() ==
++            ui::ColorProviderKey::ForcedColors::kNone;
++    if (win_glass) {
++      scroll_view_->GetContents()->SetBorder(
++          CreateEmptyBorder(std::exchange(additional_insets_, {})));
++      SetBackground(nullptr);
++      const auto* const color_provider = GetColorProvider();
++      const ui::ColorVariant bg =
++          color_provider
++              ? ui::ColorVariant(SkColorSetA(color_provider->GetColor(id), 228))
++              : ui::ColorVariant(id);
++      background_view_->SetBackground(
++          CreateRoundedRectBackground(bg, background_rounded_corners_));
++      if (background_view_->layer()) {
++        background_view_->layer()->SetBackgroundBlur(24.0f);
++        background_view_->layer()->SetBackdropFilterQuality(
++            kBackgroundBlurQuality);
++        background_view_->layer()->SetRoundedCornerRadius(
++            GetRoundedCorners());
++        background_view_->layer()->SetIsFastRoundedCorner(true);
++      }
++      background_view_->SetBorder(views::CreateBorderPainter(
++          std::make_unique<views::RoundRectPainter>(
++              SkColorSetARGB(72, 255, 255, 255), border_radius),
++          gfx::Insets()));
++    } else {
++      scroll_view_->GetContents()->SetBorder(nullptr);
++      if (background_view_->layer()) {
++        background_view_->layer()->SetBackgroundBlur(0.0f);
++      }
++      background_view_->SetBackground(nullptr);
++      background_view_->SetBorder(nullptr);
++      SetBackground(std::make_unique<BubbleBackground>(bubble_border.get()));
++    }
++#else
+     SetBackground(std::make_unique<BubbleBackground>(bubble_border.get()));
++#endif
+   }
+   SetBorder(std::move(bubble_border));
+ }
+diff --git a/ui/views/layout/layout_provider.cc b/ui/views/layout/layout_provider.cc
+index b334571..3159cb9 100644
+--- a/ui/views/layout/layout_provider.cc
++++ b/ui/views/layout/layout_provider.cc
+@@ -209,7 +209,7 @@ ShapeSysTokens GetShapeSysToken(ShapeContextToken id) {
+           {ShapeContextTokens::kBadgeRadius, ShapeSysTokens::kXSmall},
+           {ShapeContextTokens::kButtonRadius, ShapeSysTokens::kFull},
+           {ShapeContextTokens::kComboboxRadius, ShapeSysTokens::kSmall},
+-          {ShapeContextTokens::kDialogRadius, ShapeSysTokens::kMediumSmall},
++          {ShapeContextTokens::kDialogRadius, ShapeSysTokens::kMedium},
+           {ShapeContextTokens::kMenuRadius, ShapeSysTokens::kMediumSmall},
+           {ShapeContextTokens::kMenuAuxRadius, ShapeSysTokens::kMediumSmall},
+           {ShapeContextTokens::kMenuTouchRadius, ShapeSysTokens::kMediumSmall},
+@@ -249,11 +249,11 @@ int LayoutProvider::GetCornerRadiusMetric(ShapeSysTokens token,
+     case ShapeSysTokens::kXSmall:
+       return 4;
+     case ShapeSysTokens::kSmall:
+-      return 8;
++      return 10;
+     case ShapeSysTokens::kMediumSmall:
+-      return 12;
++      return 14;
+     case ShapeSysTokens::kMedium:
+-      return 16;
++      return 18;
+     case ShapeSysTokens::kLarge:
+       return 24;
+     case ShapeSysTokens::kFull:
+diff --git a/ui/views/window/dialog_delegate.cc b/ui/views/window/dialog_delegate.cc
+index b1149cc..298a3a7 100644
+--- a/ui/views/window/dialog_delegate.cc
++++ b/ui/views/window/dialog_delegate.cc
+@@ -373,6 +373,9 @@ std::unique_ptr<FrameView> DialogDelegate::CreateDialogFrameView(
+   const BubbleBorder::Shadow kShadow = BubbleBorder::DIALOG_SHADOW;
+   std::unique_ptr<BubbleBorder> border =
+       std::make_unique<BubbleBorder>(BubbleBorder::FLOAT, kShadow);
++  if (kShadow != BubbleBorder::NO_SHADOW) {
++    border->set_draw_border_stroke(true);
++  }
+ 
+   DialogDelegate* delegate = widget->widget_delegate()->AsDialogDelegate();
+   std::unique_ptr<views::BubbleFrameView> frame;
+@@ -390,6 +393,8 @@ std::unique_ptr<FrameView> DialogDelegate::CreateDialogFrameView(
+     LayoutProvider* provider = LayoutProvider::Get();
+     frame = std::make_unique<BubbleFrameView>(
+         provider->GetInsetsMetric(INSETS_DIALOG_TITLE), gfx::Insets());
++    border->set_rounded_corners(gfx::RoundedCornersF(
++        provider->GetCornerRadiusMetric(views::ShapeContextTokens::kDialogRadius)));
+   }
+   frame->SetBubbleBorder(std::move(border));
+   return frame;
+diff --git a/ui/webui/resources/cr_elements/cr_shared_vars.css b/ui/webui/resources/cr_elements/cr_shared_vars.css
+index e52b8b5..8724143 100644
+--- a/ui/webui/resources/cr_elements/cr_shared_vars.css
++++ b/ui/webui/resources/cr_elements/cr_shared_vars.css
+@@ -103,7 +103,7 @@ html {
+   --google-yellow-700-rgb: 240, 147, 0;  /* #f09300 */
+   --google-yellow-700: rgb(var(--google-yellow-700-rgb));
+ 
+-  --cr-card-background-color: white;
++  --cr-card-background-color: rgba(251, 248, 255, 0.9);
+ 
+   /* Vars to help define --cr-elevation-* vars. Components should use the
+    * --cr-elevation-* variables instead of these colors directly. */
+@@ -129,7 +129,7 @@ html {
+   --cr-form-field-label-color: var(--google-grey-700);
+   --cr-hairline-rgb: 0, 0, 0;
+   --cr-iph-anchor-highlight-color: rgba(var(--google-blue-600-rgb), 0.1);
+-  --cr-menu-background-color: white;
++  --cr-menu-background-color: rgba(251, 248, 255, 0.94);
+   --cr-menu-background-focus-color: var(--google-grey-400);
+   --cr-menu-shadow: var(--cr-elevation-2);
+   --cr-separator-color: rgba(0, 0, 0, .06);
+@@ -185,7 +185,7 @@ html {
+   --cr-toolbar-height: 56px;
+ 
+   /** MD Refresh Styles */
+-  --cr-card-border-radius: 8px;
++  --cr-card-border-radius: 16px;
+   --cr-disabled-opacity: .38;
+   --cr-form-field-bottom-spacing: 16px;
+   --cr-form-field-label-font-size: .625rem;
+@@ -209,10 +209,10 @@ html {
+   --cr-fallback-color-neutral-container: rgb(242, 242, 242);
+   --cr-fallback-color-neutral-outline: rgb(199, 199, 199);
+ 
+-  --cr-fallback-color-surface: rgb(255, 255, 255);
+-  --cr-fallback-color-surface1: rgb(248, 250, 253);
+-  --cr-fallback-color-surface2: rgb(243, 246, 252);
+-  --cr-fallback-color-surface3: rgb(239, 243, 250);
++  --cr-fallback-color-surface: rgb(250, 247, 253);
++  --cr-fallback-color-surface1: rgb(246, 242, 251);
++  --cr-fallback-color-surface2: rgb(241, 236, 248);
++  --cr-fallback-color-surface3: rgb(237, 231, 246);
+   --cr-fallback-color-surface4: rgb(237, 242, 250);
+   --cr-fallback-color-surface5: rgb(234, 240, 249);
+   --cr-fallback-color-on-surface-rgb: 31, 31, 31;
+@@ -247,7 +247,7 @@ html {
+   --cr-fallback-color-state-ripple-primary_: rgba(
+       var(--cr-fallback-color-state-ripple-primary-rgb_), 0.32);
+ 
+-  --cr-fallback-color-base-container: rgb(236, 239, 247);
++  --cr-fallback-color-base-container: rgb(238, 233, 246);
+ 
+   --cr-fallback-color-disabled-background: rgba(
+       var(--cr-fallback-color-on-surface-rgb), .12);
+@@ -314,10 +314,10 @@ html[webui-refresh-2026] {
+     --cr-fallback-color-on-secondary-container: rgb(194, 231, 255);
+     --cr-fallback-color-neutral-container: rgb(40, 40, 40);
+     --cr-fallback-color-neutral-outline: rgb(117, 117, 117);
+-    --cr-fallback-color-surface: rgb(31, 31, 31);
+-    --cr-fallback-color-surface1: rgb(39, 40, 42);
+-    --cr-fallback-color-surface2: rgb(45, 47, 49);
+-    --cr-fallback-color-surface3: rgb(51, 52, 56);
++    --cr-fallback-color-surface: rgb(32, 29, 43);
++    --cr-fallback-color-surface1: rgb(39, 36, 52);
++    --cr-fallback-color-surface2: rgb(45, 41, 59);
++    --cr-fallback-color-surface3: rgb(51, 47, 67);
+     --cr-fallback-color-surface4: rgb(52, 54, 58);
+     --cr-fallback-color-surface5: rgb(56, 58, 62);
+     --cr-fallback-color-on-surface-rgb: 227, 227, 227;
+@@ -339,14 +339,14 @@ html[webui-refresh-2026] {
+     --cr-fallback-color-state-ripple-neutral-on-subtle_: rgba(
+         var(--cr-fallback-color-state-on-subtle-rgb_), .16);
+     --cr-fallback-color-state-ripple-primary-rgb_: 76, 141, 246;
+-    --cr-fallback-color-base-container: rgba(40, 40, 40, 1);
++    --cr-fallback-color-base-container: rgba(42, 38, 56, 1);
+ 
+-    --cr-card-background-color: var(--google-grey-900-white-4-percent);
++    --cr-card-background-color: rgba(42, 38, 56, 0.88);
+     --cr-focused-item-color: var(--google-grey-800);
+     --cr-form-field-label-color: var(--dark-secondary-color);
+     --cr-hairline-rgb: 255, 255, 255;
+     --cr-iph-anchor-highlight-color: rgba(var(--google-grey-100-rgb), 0.1);
+-    --cr-menu-background-color: var(--google-grey-900);
++    --cr-menu-background-color: rgba(36, 33, 48, 0.92);
+     --cr-menu-background-focus-color: var(--google-grey-700);
+     --cr-menu-background-sheen: rgba(255, 255, 255, .06);  /* Only dark mode. */
+     --cr-menu-shadow: rgba(0, 0, 0, .3) 0 1px 2px 0,
