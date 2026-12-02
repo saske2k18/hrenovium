@@ -1,0 +1,2 @@
+patches/**/*.patch text eol=lf
+patches/custom/series text eol=lf
