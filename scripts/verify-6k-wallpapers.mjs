@@ -80,6 +80,8 @@ try {
     'getComputedStyle(document.querySelector("#wallpaper-backdrop")).backgroundImage.includes("wallpaper-neuro.webp")'),
     'selected science wallpaper on new tab');
   if (process.argv[3]) {
+    await evaluate(page, 'document.querySelector("#welcome[open] #welcome-skip-btn")?.click()');
+    await evaluate(page, '(async () => { const image = new Image(); image.src = "wallpaper-neuro.webp"; await image.decode(); })()');
     const screenshot = await page.send('Page.captureScreenshot', {format: 'png'});
     await writeFile(process.argv[3], Buffer.from(screenshot.data, 'base64'));
   }

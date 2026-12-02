@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/saske2k18/hrenovium/releases/latest"><strong>↓ Скачать для Windows</strong></a>
+  <a href="https://github.com/saske2k18/hrenovium/releases/latest/download/HrenOvium-setup-x64.exe"><strong>↓ Скачать установщик для Windows</strong></a>
   &nbsp;·&nbsp;
   <a href="#темы">Темы</a>
   &nbsp;·&nbsp;
@@ -24,6 +24,10 @@
 </p>
 
 ---
+
+<p align="center">
+  <img src="docs/showcase/new-tab.webp" alt="Новая вкладка HrenOvium с темой Нейронаука" width="100%">
+</p>
 
 ## Темы
 
