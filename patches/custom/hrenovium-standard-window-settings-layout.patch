@@ -1,0 +1,994 @@
+diff --git a/ui/webui/resources/css/hrenovium_surfaces.css b/ui/webui/resources/css/hrenovium_surfaces.css
+--- a/ui/webui/resources/css/hrenovium_surfaces.css
++++ b/ui/webui/resources/css/hrenovium_surfaces.css
+@@ -6,6 +6,15 @@
+  * high-contrast palette and error/permission colors in charge. */
+ @media (forced-colors: none) {
+   html:root {
++    --hrenovium-shell: 1100px;
++    --hrenovium-rail: 190px;
++    --hrenovium-gap: 28px;
++    --hrenovium-gutter: max(18px, calc((100% - var(--hrenovium-shell)) / 2));
++    --hrenovium-nav-fill: linear-gradient(155deg, #fff5, transparent 65%),
++        var(--hrenovium-accent);
++    --hrenovium-outline: 1px solid var(--hrenovium-line);
++    --hrenovium-rail-edge: inset 0 1px var(--hrenovium-rim);
++    --hrenovium-flat-card: inset 0 0 0 1px var(--hrenovium-line);
+     --hrenovium-ink: light-dark(#182035, #f1f4fb);
+     --hrenovium-muted: light-dark(#4b5970, #b9c5d8);
+     --hrenovium-frame-tone: var(--color-toolbar, light-dark(#ecf0f8, #273148));
+@@ -13,10 +22,10 @@
+         var(--hrenovium-frame-tone));
+     --hrenovium-accent: color-mix(in oklab, var(--color-sys-primary,
+         light-dark(#245db7, #94b5ff)) 45%, light-dark(#245db7, #94b5ff));
+-    --hrenovium-canvas: color-mix(in oklab, var(--hrenovium-frame-tone) 23%,
++    --hrenovium-canvas: color-mix(in oklab, var(--hrenovium-frame-tone) 12%,
+         light-dark(#eef2f8, #171c26));
+     --hrenovium-glass: color-mix(in srgb, var(--hrenovium-card) 87%, transparent);
+-    --hrenovium-card: color-mix(in oklab, var(--hrenovium-tab-tone) 20%,
++    --hrenovium-card: color-mix(in oklab, var(--hrenovium-tab-tone) 12%,
+         light-dark(#fff, #292e3a));
+     --hrenovium-sidebar: color-mix(in srgb, var(--hrenovium-card) 94%, transparent);
+     --hrenovium-control: color-mix(in oklab, var(--hrenovium-frame-tone) 19%,
+@@ -41,8 +50,14 @@
+     --color-checkbox-check: var(--hrenovium-on-accent);
+ 
+     --cr-card-background-color: var(--hrenovium-card);
+-    --cr-card-border-radius: 18px;
+-    --cr-card-shadow: var(--hrenovium-card-shadow);
++    --cr-card-border-radius: 16px;
++    --cr-dialog-background-color: var(--hrenovium-card);
++    --cr-dialog-border-radius: 16px;
++    --cr-dialog-title-font-size: 15px;
++    --cr-form-field-label-font-size: 12.5px;
++    --cr-input-background-color: var(--hrenovium-control);
++    --cr-input-border-radius: 8px;
++    --cr-card-shadow: var(--hrenovium-flat-card);
+     --cr-focus-outline-color: var(--hrenovium-accent);
+     --cr-primary-text-color: var(--hrenovium-ink);
+     --cr-secondary-text-color: var(--hrenovium-muted);
+@@ -81,15 +96,11 @@
+     --cr-radio-button-unchecked-color: var(--hrenovium-muted);
+     --color-radio-button-checked: var(--hrenovium-accent);
+     --color-radio-button-unchecked: var(--hrenovium-muted);
+-    --cr-button-height: 34px;
++    --cr-button-height: 32px;
+     --cr-primary-font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable', 'Segoe UI', sans-serif;
+     --md-background-color: var(--hrenovium-canvas);
+ 
+-    background:
+-      radial-gradient(ellipse at 12% 0%, color-mix(in srgb, var(--hrenovium-accent) 10%, transparent), transparent 54%),
+-      radial-gradient(ellipse at 88% 12%, color-mix(in srgb, var(--hrenovium-frame-tone) 18%, transparent), transparent 60%),
+-      var(--hrenovium-canvas);
+-    background-attachment: fixed;
++    background: var(--hrenovium-canvas);
+     color: var(--hrenovium-ink);
+   }
+ 
+@@ -103,8 +114,8 @@
+   html:root .card {
+     background: var(--hrenovium-card) !important;
+     border: 1px solid var(--hrenovium-line);
+-    border-radius: 18px !important;
+-    box-shadow: var(--hrenovium-card-shadow) !important;
++    border-radius: 16px !important;
++    box-shadow: none !important;
+   }
+ 
+   html:root cr-button {
+diff --git a/ui/webui/resources/cr_elements/cr_toolbar/cr_toolbar.css b/ui/webui/resources/cr_elements/cr_toolbar/cr_toolbar.css
+--- a/ui/webui/resources/cr_elements/cr_toolbar/cr_toolbar.css
++++ b/ui/webui/resources/cr_elements/cr_toolbar/cr_toolbar.css
+@@ -143,3 +143,50 @@
+   height: 24px;
+   width: 24px;
+ }
++
++@media (forced-colors: none) {
++  :host {
++    align-items: var(--hrenovium-toolbar-align, center);
++    flex-direction: var(--hrenovium-toolbar-flow, row);
++    gap: var(--hrenovium-toolbar-gap, normal);
++  }
++
++  h1 {
++    font-size: var(--hrenovium-toolbar-title-size, 170%);
++    margin-block: var(--hrenovium-toolbar-title-margin, revert);
++  }
++
++  #leftSpacer {
++    padding-inline-start: var(--hrenovium-toolbar-title-inset, 18px);
++    width: var(--hrenovium-toolbar-title-width,
++        var(--cr-toolbar-left-spacer-width, auto));
++  }
++
++  :host(:not([narrow])) #leftSpacer {
++    padding-inline-start: var(--hrenovium-toolbar-title-inset, 21px);
++  }
++
++  :host(:not([narrow])) #centeredContent {
++    flex: var(--hrenovium-toolbar-flex, 1 1 var(--cr-toolbar-center-basis, 0));
++  }
++
++  :host(:not([narrow])) #leftContent {
++    flex: var(--hrenovium-toolbar-flex, 1 1 var(--cr-toolbar-field-margin, 0));
++  }
++
++  :host(:not([narrow])) picture {
++    display: var(--hrenovium-toolbar-logo, initial);
++  }
++
++  :host(:not([narrow])) #rightContent {
++    flex: var(--hrenovium-toolbar-flex, 1 1 0);
++  }
++
++  #rightContent {
++    text-align: var(--hrenovium-toolbar-actions-align, end);
++  }
++
++  #rightSpacer {
++    padding-inline-end: var(--hrenovium-toolbar-right-padding, 12px);
++  }
++}
+diff --git a/ui/webui/resources/cr_elements/cr_toolbar/cr_toolbar_search_field.css b/ui/webui/resources/cr_elements/cr_toolbar/cr_toolbar_search_field.css
+--- a/ui/webui/resources/cr_elements/cr_toolbar/cr_toolbar_search_field.css
++++ b/ui/webui/resources/cr_elements/cr_toolbar/cr_toolbar_search_field.css
+@@ -264,3 +264,9 @@
+   position: relative;
+   z-index: 2;
+ }
++
++@media (forced-colors: none) {
++  :host {
++    border-radius: var(--hrenovium-search-radius, 24px);
++  }
++}
+diff --git a/ui/webui/resources/cr_elements/cr_dialog/cr_dialog.css b/ui/webui/resources/cr_elements/cr_dialog/cr_dialog.css
+--- a/ui/webui/resources/cr_elements/cr_dialog/cr_dialog.css
++++ b/ui/webui/resources/cr_elements/cr_dialog/cr_dialog.css
+@@ -163,3 +163,10 @@
+     border-top: var(--cr-dialog-body-border-top);
+   }
+ }
++
++@media (forced-colors: none) {
++  dialog {
++    border: var(--hrenovium-outline, 0);
++    max-width: var(--hrenovium-dialog-max-width, calc(100vw - 32px));
++  }
++}
+diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.css b/chrome/browser/resources/settings/settings_ui/settings_ui.css
+--- a/chrome/browser/resources/settings/settings_ui/settings_ui.css
++++ b/chrome/browser/resources/settings/settings_ui/settings_ui.css
+@@ -142,3 +142,94 @@
+   }
+ }
+ </if>
++
++<if expr="is_win">
++@media (forced-colors: none) {
++  @media (width >= 980px) {
++    :host {
++      position: relative;
++      --settings-menu-width: var(--hrenovium-rail);
++      --cr-centered-card-max-width: 100%;
++      --cr-centered-card-width-percentage: 100%;
++      --cr-section-padding: 0px;
++    }
++
++    #container {
++      display: grid;
++      grid-template-columns: var(--hrenovium-rail) minmax(0, 1fr);
++      grid-template-rows: minmax(0, 1fr);
++      gap: var(--hrenovium-gap);
++      padding-block: 34px 18px;
++      width: min(var(--hrenovium-shell), 100% - 36px);
++      margin-inline: auto;
++    }
++
++    #scrollableShadow,
++    #right {
++      display: none;
++    }
++
++    #left:not([hidden]) {
++      height: fit-content;
++      max-height: 100%;
++      min-height: 84px;
++      padding: 78px 10px 10px;
++      box-sizing: border-box;
++      background: var(--hrenovium-sidebar);
++      border: var(--hrenovium-outline);
++      border-radius: 16px;
++      box-shadow: var(--hrenovium-rail-edge);
++    }
++
++    #left settings-menu {
++      width: 100%;
++      margin: 0;
++      padding: 0;
++      background: transparent;
++      border: 0;
++      box-shadow: none;
++      backdrop-filter: none;
++      max-height: calc(100vh - 132px);
++    }
++
++    #toolbar {
++      --hrenovium-toolbar-align: stretch;
++      --hrenovium-toolbar-flow: column;
++      --hrenovium-toolbar-gap: 5px;
++      --hrenovium-toolbar-flex: none;
++      --hrenovium-toolbar-title-size: 15px;
++      --hrenovium-toolbar-title-margin: 0;
++      --hrenovium-toolbar-title-width: 100%;
++      --hrenovium-toolbar-title-inset: 0;
++      --hrenovium-toolbar-logo: none;
++      --hrenovium-toolbar-actions-align: start;
++      --hrenovium-toolbar-right-padding: 0;
++      --hrenovium-search-radius: 8px;
++      --cr-toolbar-field-width: 100%;
++      --cr-toolbar-field-max-width: 100%;
++      background: transparent;
++      border: 0;
++      box-shadow: none;
++      backdrop-filter: none;
++      position: absolute;
++      inset-inline-start: var(--hrenovium-gutter);
++      inset-block-start: 34px;
++      width: var(--hrenovium-rail);
++      margin: 0;
++      padding: 11px 10px 0;
++      height: auto;
++      z-index: 2;
++    }
++
++    #toolbar::part(search-field) {
++      height: 29px;
++      margin: 0;
++    }
++
++    #main {
++      min-width: 0;
++      padding-block-start: 0;
++    }
++  }
++}
++</if>
+diff --git a/chrome/browser/resources/settings/settings_menu/settings_menu.css b/chrome/browser/resources/settings/settings_menu/settings_menu.css
+--- a/chrome/browser/resources/settings/settings_menu/settings_menu.css
++++ b/chrome/browser/resources/settings/settings_menu/settings_menu.css
+@@ -121,3 +121,50 @@
+   }
+ }
+ </if>
++
++<if expr="is_win">
++@media (forced-colors: none) {
++  :host-context([settings-refresh-2026]) {
++    .cr-nav-menu-item {
++      --cr-nav-menu-item-background-color-selected: var(--hrenovium-accent);
++      --cr-nav-menu-item-color: var(--hrenovium-ink);
++      --cr-nav-menu-item-color-selected: var(--hrenovium-on-accent);
++      --cr-nav-menu-item-icon-color-selected: var(--hrenovium-on-accent);
++      box-sizing: border-box;
++      border-radius: 8px;
++      font-size: 13px;
++      font-weight: 500;
++      line-height: 18px;
++      min-height: 31px;
++      margin: 2px 0;
++      padding: 6px 9px;
++    }
++
++    .cr-nav-menu-item:is([selected], .selected, [aria-current]) {
++      background: var(--hrenovium-nav-fill);
++      color: var(--hrenovium-on-accent);
++    }
++
++    .cr-nav-menu-item cr-icon {
++      flex: none;
++      width: 15px;
++      height: 15px;
++      margin-inline-end: 8px;
++    }
++  }
++
++  #menu {
++    min-width: 0;
++    padding: 0;
++  }
++
++  .menu-label {
++    white-space: normal;
++    overflow-wrap: anywhere;
++  }
++
++  .menu-separator {
++    margin: 4px 0;
++  }
++}
++</if>
+diff --git a/chrome/browser/resources/settings/settings_page/settings_section.css b/chrome/browser/resources/settings/settings_page/settings_section.css
+--- a/chrome/browser/resources/settings/settings_page/settings_section.css
++++ b/chrome/browser/resources/settings/settings_page/settings_section.css
+@@ -74,3 +74,32 @@
+     border: var(--cr-border-hcm);
+   }
+ }
++
++<if expr="is_win">
++@media (forced-colors: none) {
++  :host-context([settings-refresh-2026]) {
++    &:host {
++      margin-block-end: 12px;
++      background: var(--hrenovium-card);
++      border: var(--hrenovium-outline);
++      border-radius: 16px;
++    }
++
++    #card {
++      background: transparent;
++      border-radius: 0 0 16px 16px;
++      box-shadow: none;
++      row-gap: 0;
++    }
++
++    #title,
++    #header .title {
++      padding: 14px 18px 4px;
++      margin: 0;
++      font-size: 14px;
++      font-weight: 650;
++      line-height: 20px;
++    }
++  }
++}
++</if>
+diff --git a/chrome/browser/resources/settings/settings_shared_lit.css b/chrome/browser/resources/settings/settings_shared_lit.css
+--- a/chrome/browser/resources/settings/settings_shared_lit.css
++++ b/chrome/browser/resources/settings/settings_shared_lit.css
+@@ -422,3 +422,21 @@
+   }
+ }
+ </if>
++
++<if expr="is_win">
++@media (forced-colors: none) {
++  :host-context([settings-refresh-2026]) {
++    --cr-section-min-height: 36px;
++    --cr-card-border-radius: 16px;
++    --cr-separator-line: 1px solid var(--hrenovium-line);
++
++    .cr-row,
++    cr-link-row,
++    .settings-box,
++    settings-toggle-button {
++      border-radius: 0;
++      min-height: 36px;
++    }
++  }
++}
++</if>
+diff --git a/chrome/browser/resources/history/app.css b/chrome/browser/resources/history/app.css
+--- a/chrome/browser/resources/history/app.css
++++ b/chrome/browser/resources/history/app.css
+@@ -154,3 +154,67 @@
+   }
+ }
+ </if>
++
++<if expr="is_win">
++@media (forced-colors: none) {
++  @media (width >= 980px) {
++    :host {
++      position: relative;
++      --side-bar-width: var(--hrenovium-rail);
++      --cluster-max-width: 100%;
++    }
++
++    #main-container {
++      width: min(var(--hrenovium-shell), 100% - 36px);
++      margin-inline: auto;
++      gap: var(--hrenovium-gap);
++      padding-block: 34px 18px;
++    }
++
++    #toolbar {
++      --hrenovium-toolbar-align: stretch;
++      --hrenovium-toolbar-flow: column;
++      --hrenovium-toolbar-gap: 5px;
++      --hrenovium-toolbar-flex: none;
++      --hrenovium-toolbar-title-size: 15px;
++      --hrenovium-toolbar-title-margin: 0;
++      --hrenovium-toolbar-title-width: 100%;
++      --hrenovium-toolbar-title-inset: 0;
++      --hrenovium-toolbar-logo: none;
++      --hrenovium-toolbar-actions-align: start;
++      --hrenovium-toolbar-right-padding: 0;
++      --hrenovium-search-radius: 8px;
++      --cr-toolbar-field-width: 100%;
++      --cr-toolbar-field-max-width: 100%;
++      background: transparent;
++      border: 0;
++      box-shadow: none;
++      backdrop-filter: none;
++      position: absolute;
++      inset-inline-start: var(--hrenovium-gutter);
++      inset-block-start: 34px;
++      width: var(--hrenovium-rail);
++      margin: 0;
++      padding: 11px 10px 0;
++      height: auto;
++      z-index: 2;
++    }
++
++    #contentSideBar:not([hidden]) {
++      align-self: flex-start;
++      box-sizing: border-box;
++      border-radius: 16px;
++      margin: 0;
++      min-height: 90px;
++      height: auto;
++      max-height: 100%;
++      padding: 78px 10px 10px;
++      box-shadow: var(--hrenovium-rail-edge);
++    }
++
++    #content {
++      padding: 0;
++    }
++  }
++}
++</if>
+diff --git a/chrome/browser/resources/history/side_bar.css b/chrome/browser/resources/history/side_bar.css
+--- a/chrome/browser/resources/history/side_bar.css
++++ b/chrome/browser/resources/history/side_bar.css
+@@ -90,3 +90,37 @@
+   margin-inline-end: 0;
+   margin-inline-start: 9px;
+ }
++
++<if expr="is_win">
++@media (forced-colors: none) {
++  .cr-nav-menu-item {
++    --cr-nav-menu-item-background-color-selected: var(--hrenovium-accent);
++    --cr-nav-menu-item-color: var(--hrenovium-ink);
++    --cr-nav-menu-item-color-selected: var(--hrenovium-on-accent);
++    --cr-nav-menu-item-icon-color-selected: var(--hrenovium-on-accent);
++    box-sizing: border-box;
++    border-radius: 8px;
++    font-size: 13px;
++    font-weight: 500;
++    line-height: 18px;
++    min-height: 31px;
++    margin: 2px 0;
++    padding: 6px 9px;
++  }
++
++  .cr-nav-menu-item:is([selected], .selected, [aria-current]) {
++    background: var(--hrenovium-nav-fill);
++    color: var(--hrenovium-on-accent);
++  }
++
++  .cr-nav-menu-item cr-icon {
++    flex: none;
++    width: 15px;
++    height: 15px;
++    margin-inline-end: 8px;
++  }
++  #menu {
++    padding-block: 0;
++  }
++}
++</if>
+diff --git a/chrome/browser/resources/history/history_list.css b/chrome/browser/resources/history/history_list.css
+--- a/chrome/browser/resources/history/history_list.css
++++ b/chrome/browser/resources/history/history_list.css
+@@ -31,3 +31,16 @@
+ .chunk {
+   overflow-clip-margin: 8px;
+ }
++
++<if expr="is_win">
++@media (forced-colors: none) {
++  :host([is-empty]) {
++    padding: 18px;
++    margin: 0;
++    min-height: 96px;
++    background: var(--hrenovium-card);
++    border: var(--hrenovium-outline);
++    border-radius: 16px;
++  }
++}
++</if>
+diff --git a/chrome/browser/resources/downloads/manager.css b/chrome/browser/resources/downloads/manager.css
+--- a/chrome/browser/resources/downloads/manager.css
++++ b/chrome/browser/resources/downloads/manager.css
+@@ -140,3 +140,77 @@
+ }
+ </if>
+ 
++
++<if expr="is_win">
++@media (forced-colors: none) {
++  #no-downloads {
++    text-align: start;
++    justify-content: flex-start;
++    flex: none;
++    font-size: 13px;
++    margin: 12px 0;
++    padding: 16px 18px;
++    min-height: 80px;
++    background: var(--hrenovium-card);
++    border: var(--hrenovium-outline);
++    border-radius: 16px;
++  }
++
++  #no-downloads .illustration {
++    display: none;
++  }
++
++  @media (width >= 980px) {
++    :host {
++      position: relative;
++      display: flex;
++      flex-direction: row;
++      align-items: flex-start;
++      gap: var(--hrenovium-gap);
++      padding-inline: var(--hrenovium-gutter);
++      padding-block-start: 34px;
++      box-sizing: border-box;
++    }
++
++    #toolbar {
++      --hrenovium-toolbar-align: stretch;
++      --hrenovium-toolbar-flow: column;
++      --hrenovium-toolbar-gap: 5px;
++      --hrenovium-toolbar-flex: none;
++      --hrenovium-toolbar-title-size: 15px;
++      --hrenovium-toolbar-title-margin: 0;
++      --hrenovium-toolbar-title-width: 100%;
++      --hrenovium-toolbar-title-inset: 0;
++      --hrenovium-toolbar-logo: none;
++      --hrenovium-toolbar-actions-align: start;
++      --hrenovium-toolbar-right-padding: 0;
++      --hrenovium-search-radius: 8px;
++      --cr-toolbar-field-width: 100%;
++      --cr-toolbar-field-max-width: 100%;
++      flex: 0 0 var(--hrenovium-rail);
++      min-width: 0;
++      padding: 10px;
++      margin: 0;
++      box-sizing: border-box;
++      border-radius: 16px;
++      background: var(--hrenovium-sidebar);
++      box-shadow: var(--hrenovium-rail-edge);
++    }
++
++    #mainContainer {
++      min-width: 0;
++    }
++
++    #no-downloads {
++      margin-block-start: 0;
++    }
++
++    downloads-item,
++    #downloadsList,
++    cr-toast-manager {
++      --downloads-card-width: 100%;
++      --downloads-card-margin: 0px;
++    }
++  }
++}
++</if>
+diff --git a/chrome/browser/resources/downloads/toolbar.css b/chrome/browser/resources/downloads/toolbar.css
+--- a/chrome/browser/resources/downloads/toolbar.css
++++ b/chrome/browser/resources/downloads/toolbar.css
+@@ -23,3 +23,13 @@
+ #clearAll {
+   white-space: nowrap;
+ }
++
++<if expr="is_win">
++@media (forced-colors: none) {
++  @media (width >= 980px) {
++    cr-toolbar {
++      height: auto;
++    }
++  }
++}
++</if>
+diff --git a/chrome/browser/resources/history/history_toolbar.css b/chrome/browser/resources/history/history_toolbar.css
+--- a/chrome/browser/resources/history/history_toolbar.css
++++ b/chrome/browser/resources/history/history_toolbar.css
+@@ -37,3 +37,13 @@
+ cr-toolbar-selection-overlay[show] {
+   opacity: 1;
+ }
++
++<if expr="is_win">
++@media (forced-colors: none) {
++  @media (width >= 980px) {
++    cr-toolbar {
++      height: auto;
++    }
++  }
++}
++</if>
+diff --git a/chrome/browser/resources/bookmarks/app.css b/chrome/browser/resources/bookmarks/app.css
+--- a/chrome/browser/resources/bookmarks/app.css
++++ b/chrome/browser/resources/bookmarks/app.css
+@@ -130,3 +130,35 @@
+   }
+ }
+ </if>
++
++<if expr="is_win">
++@media (forced-colors: none) {
++  @media (width >= 980px) {
++    :host {
++      --min-sidebar-width: var(--hrenovium-rail);
++      --splitter-width: var(--hrenovium-gap);
++    }
++
++    #main-container {
++      width: min(var(--hrenovium-shell), 100% - 36px);
++      margin-inline: auto;
++    }
++
++    bookmarks-toolbar {
++      width: min(var(--hrenovium-shell), 100% - 36px);
++      margin-inline: auto;
++      box-sizing: border-box;
++      margin-block: 34px 12px;
++      border-radius: 16px;
++    }
++
++    #sidebar {
++      margin: 0;
++      align-self: flex-start;
++      max-height: 100%;
++      border-radius: 16px;
++      box-shadow: var(--hrenovium-rail-edge);
++    }
++  }
++}
++</if>
+diff --git a/chrome/browser/resources/bookmarks/folder_node.css b/chrome/browser/resources/bookmarks/folder_node.css
+--- a/chrome/browser/resources/bookmarks/folder_node.css
++++ b/chrome/browser/resources/bookmarks/folder_node.css
+@@ -145,3 +145,37 @@
+   }
+ }
+ </if>
++
++<if expr="is_win">
++@media (forced-colors: none) {
++  .cr-nav-menu-item {
++    --cr-nav-menu-item-background-color-selected: var(--hrenovium-accent);
++    --cr-nav-menu-item-color: var(--hrenovium-ink);
++    --cr-nav-menu-item-color-selected: var(--hrenovium-on-accent);
++    --cr-nav-menu-item-icon-color-selected: var(--hrenovium-on-accent);
++    box-sizing: border-box;
++    border-radius: 8px;
++    font-size: 13px;
++    font-weight: 500;
++    line-height: 18px;
++    min-height: 31px;
++    margin: 2px 0;
++    padding: 6px 9px;
++  }
++
++  .cr-nav-menu-item:is([selected], .selected, [aria-current]) {
++    background: var(--hrenovium-nav-fill);
++    color: var(--hrenovium-on-accent);
++  }
++
++  .cr-nav-menu-item cr-icon {
++    flex: none;
++    width: 15px;
++    height: 15px;
++    margin-inline-end: 8px;
++  }
++  .cr-nav-menu-item {
++    margin-inline: 5px;
++  }
++}
++</if>
+diff --git a/chrome/browser/resources/bookmarks/list.css b/chrome/browser/resources/bookmarks/list.css
+--- a/chrome/browser/resources/bookmarks/list.css
++++ b/chrome/browser/resources/bookmarks/list.css
+@@ -58,3 +58,20 @@
+   }
+ }
+ </if>
++
++<if expr="is_win">
++@media (forced-colors: none) {
++  @media (width >= 980px) {
++    :host {
++      padding: 0 0 18px;
++    }
++
++    .card {
++      max-width: none;
++      border-radius: 16px;
++      border: var(--hrenovium-outline);
++      box-shadow: none;
++    }
++  }
++}
++</if>
+diff --git a/chrome/browser/resources/extensions/manager.css b/chrome/browser/resources/extensions/manager.css
+--- a/chrome/browser/resources/extensions/manager.css
++++ b/chrome/browser/resources/extensions/manager.css
+@@ -113,3 +113,47 @@
+ }
+ </if>
+ 
++
++<if expr="is_win">
++@media (forced-colors: none) {
++  @media (width >= 980px) {
++    #container {
++      width: min(var(--hrenovium-shell), 100% - 36px);
++      margin-inline: auto;
++      gap: var(--hrenovium-gap);
++    }
++
++    extensions-toolbar {
++      width: min(var(--hrenovium-shell), 100% - 36px);
++      margin-inline: auto;
++      box-sizing: border-box;
++      margin-block: 34px 12px;
++      border-radius: 16px;
++    }
++
++    #left {
++      height: auto;
++      max-height: 100%;
++      min-width: 0;
++      flex: 0 0 var(--hrenovium-rail);
++    }
++
++    #left extensions-sidebar {
++      width: auto;
++      margin: 0;
++      padding: 10px;
++      border-radius: 16px;
++      box-shadow: var(--hrenovium-rail-edge);
++    }
++
++    #right {
++      display: none;
++    }
++
++    #viewManager {
++      flex: 1 1 auto;
++      min-width: 0;
++    }
++  }
++}
++</if>
+diff --git a/chrome/browser/resources/extensions/sidebar.css b/chrome/browser/resources/extensions/sidebar.css
+--- a/chrome/browser/resources/extensions/sidebar.css
++++ b/chrome/browser/resources/extensions/sidebar.css
+@@ -75,3 +75,34 @@
+   hyphens: auto;
+ }
+ 
++
++<if expr="is_win">
++@media (forced-colors: none) {
++  .cr-nav-menu-item {
++    --cr-nav-menu-item-background-color-selected: var(--hrenovium-accent);
++    --cr-nav-menu-item-color: var(--hrenovium-ink);
++    --cr-nav-menu-item-color-selected: var(--hrenovium-on-accent);
++    --cr-nav-menu-item-icon-color-selected: var(--hrenovium-on-accent);
++    box-sizing: border-box;
++    border-radius: 8px;
++    font-size: 13px;
++    font-weight: 500;
++    line-height: 18px;
++    min-height: 31px;
++    margin: 2px 0;
++    padding: 6px 9px;
++  }
++
++  .cr-nav-menu-item:is([selected], .selected, [aria-current]) {
++    background: var(--hrenovium-nav-fill);
++    color: var(--hrenovium-on-accent);
++  }
++
++  .cr-nav-menu-item cr-icon {
++    flex: none;
++    width: 15px;
++    height: 15px;
++    margin-inline-end: 8px;
++  }
++}
++</if>
+diff --git a/chrome/browser/resources/extensions/item_list.css b/chrome/browser/resources/extensions/item_list.css
+--- a/chrome/browser/resources/extensions/item_list.css
++++ b/chrome/browser/resources/extensions/item_list.css
+@@ -120,3 +120,30 @@
+    * is clickable. */
+   z-index: 1;
+ }
++
++<if expr="is_win">
++@media (forced-colors: none) {
++  @media (width >= 980px) {
++    #content-wrapper {
++      margin: 0;
++      max-width: none;
++    }
++
++    .items-container {
++      grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr));
++      justify-content: stretch;
++      max-width: none;
++    }
++
++    .empty-list-message {
++      margin: 0;
++      text-align: start;
++      padding: 16px 18px;
++      border: var(--hrenovium-outline);
++      border-radius: 16px;
++      background: var(--hrenovium-card);
++      font-size: 13px;
++    }
++  }
++}
++</if>
+diff --git a/chrome/browser/resources/password_manager/password_manager_app.html b/chrome/browser/resources/password_manager/password_manager_app.html
+--- a/chrome/browser/resources/password_manager/password_manager_app.html
++++ b/chrome/browser/resources/password_manager/password_manager_app.html
+@@ -93,6 +93,78 @@
+       background: var(--hrenovium-glass);
+       backdrop-filter: var(--hrenovium-backdrop);
+       box-shadow: var(--hrenovium-glass-shadow);
++    }
++  }
++  @media (forced-colors: none) {
++    @media (width >= 1301px) {
++      :host {
++        position: relative;
++        --side-bar-width: var(--hrenovium-rail);
++        --cr-centered-card-max-width: 100%;
++        --cr-centered-card-width-percentage: 100%;
++      }
++
++      #container {
++        display: grid;
++        grid-template-columns: var(--hrenovium-rail) minmax(0, 1fr);
++        gap: var(--hrenovium-gap);
++        padding-block-start: 34px;
++      width: min(var(--hrenovium-shell), 100% - 36px);
++      margin-inline: auto;
++      }
++
++      #toolbar {
++      --hrenovium-toolbar-align: stretch;
++      --hrenovium-toolbar-flow: column;
++      --hrenovium-toolbar-gap: 5px;
++      --hrenovium-toolbar-flex: none;
++      --hrenovium-toolbar-title-size: 15px;
++      --hrenovium-toolbar-title-margin: 0;
++      --hrenovium-toolbar-title-width: 100%;
++      --hrenovium-toolbar-title-inset: 0;
++      --hrenovium-toolbar-logo: none;
++      --hrenovium-toolbar-actions-align: start;
++      --hrenovium-toolbar-right-padding: 0;
++      --hrenovium-search-radius: 8px;
++      --cr-toolbar-field-width: 100%;
++      --cr-toolbar-field-max-width: 100%;
++      background: transparent;
++      border: 0;
++      box-shadow: none;
++      backdrop-filter: none;
++      position: absolute;
++      inset-inline-start: var(--hrenovium-gutter);
++      inset-block-start: 34px;
++      width: var(--hrenovium-rail);
++      margin: 0;
++      padding: 11px 10px 0;
++      height: auto;
++      z-index: 2;
++      }
++
++      #sidebar:not([hidden]) {
++        box-sizing: border-box;
++        height: auto;
++        padding: 78px 10px 10px;
++        min-height: 110px;
++        background: var(--hrenovium-sidebar);
++        border: var(--hrenovium-outline);
++        border-radius: 16px;
++        box-shadow: var(--hrenovium-rail-edge);
++      }
++
++      #content {
++        min-width: 0;
++      }
++
++      #content * {
++        min-width: 0;
++      }
++
++      #space-holder,
++      #scrollableShadow {
++        display: none;
++      }
+     }
+   }
+ </style>
+diff --git a/chrome/browser/resources/password_manager/side_bar.html b/chrome/browser/resources/password_manager/side_bar.html
+--- a/chrome/browser/resources/password_manager/side_bar.html
++++ b/chrome/browser/resources/password_manager/side_bar.html
+@@ -22,6 +22,45 @@
+       background: var(--hrenovium-sidebar);
+       backdrop-filter: var(--hrenovium-backdrop);
+       box-shadow: var(--hrenovium-card-shadow);
++    }
++  }
++  @media (forced-colors: none) {
++    @media (width >= 1301px) {
++      cr-menu-selector {
++        width: auto;
++        margin: 0;
++        padding: 0;
++        border: 0;
++        background: transparent;
++        backdrop-filter: none;
++        box-shadow: none;
++      }
++    }
++    .cr-nav-menu-item {
++      --cr-nav-menu-item-background-color-selected: var(--hrenovium-accent);
++      --cr-nav-menu-item-color: var(--hrenovium-ink);
++      --cr-nav-menu-item-color-selected: var(--hrenovium-on-accent);
++      --cr-nav-menu-item-icon-color-selected: var(--hrenovium-on-accent);
++      box-sizing: border-box;
++      border-radius: 8px;
++      font-size: 13px;
++      font-weight: 500;
++      line-height: 18px;
++      min-height: 31px;
++      margin: 2px 0;
++      padding: 6px 9px;
++    }
++
++    .cr-nav-menu-item:is([selected], .selected, [aria-current]) {
++      background: var(--hrenovium-nav-fill);
++      color: var(--hrenovium-on-accent);
++    }
++
++    .cr-nav-menu-item cr-icon {
++      flex: none;
++      width: 15px;
++      height: 15px;
++      margin-inline-end: 8px;
+     }
+   }
+ </style>
+diff --git a/chrome/browser/resources/password_manager/toolbar.html b/chrome/browser/resources/password_manager/toolbar.html
+--- a/chrome/browser/resources/password_manager/toolbar.html
++++ b/chrome/browser/resources/password_manager/toolbar.html
+@@ -16,6 +16,13 @@
+     margin-top: 6px;
+     width: 24px;
+   }
++  @media (forced-colors: none) {
++    @media (width >= 1301px) {
++      cr-toolbar {
++        height: auto;
++      }
++    }
++  }
+ </style>
+ <cr-toolbar id="mainToolbar" on-keydown="onKeyDown_"
+     page-name="[[pageName]]" clear-label="$i18n{clearSearch}"

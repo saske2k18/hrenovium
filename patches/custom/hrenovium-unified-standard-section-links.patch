@@ -1,0 +1,128 @@
+diff --git a/chrome/browser/resources/settings/settings_main/settings_main.ts b/chrome/browser/resources/settings/settings_main/settings_main.ts
+--- a/chrome/browser/resources/settings/settings_main/settings_main.ts
++++ b/chrome/browser/resources/settings/settings_main/settings_main.ts
+@@ -84,6 +84,7 @@
+       pageVisibility_: {type: Object},
+       lastRoute_: {type: Object},
+       routes_: {type: Object},
++      unifiedOverview_: {type: Boolean},
+ 
+       /**
+        * Whether a search operation is in progress or previous search results
+@@ -113,6 +114,7 @@
+   private topLevelEquivalentRoute_: Route = getTopLevelRoute();
+   private currentQuery_: string = '';
+   private hasSearched_: boolean = false;
++  private accessor unifiedOverview_: boolean = false;
+   private renderedRoutes_: Set<Route> = new Set();
+ 
+   override connectedCallback() {
+@@ -156,6 +158,9 @@
+ 
+   override async currentRouteChanged(route: Route) {
+     this.pendingViewSwitching_ = new PromiseResolver();
++    this.unifiedOverview_ = route === routes.BASIC &&
++        loadTimeData.valueExists('unifiedHrenoviumSettings') &&
++        loadTimeData.getBoolean('unifiedHrenoviumSettings');
+ 
+     if (routes.ADVANCED && routes.ADVANCED.contains(route)) {
+       // Load the lazy module immediately, don't wait for requestIdleCallback()
+@@ -187,10 +192,6 @@
+     assert(sectionElement);
+     await this.$.switcher.switchView(
+         sectionElement.id, 'no-animation', 'no-animation');
+-    if (this.shouldShowUnifiedOverview_() && route !== routes.BASIC &&
+-        !this.inSearchMode_) {
+-      sectionElement.scrollIntoView({block: 'start'});
+-    }
+     this.pendingViewSwitching_.resolve();
+   }
+ 
+@@ -301,10 +302,12 @@
+   }
+ 
+   private shouldShowUnifiedOverview_(): boolean {
+-    return loadTimeData.valueExists('unifiedHrenoviumSettings') &&
+-        loadTimeData.getBoolean('unifiedHrenoviumSettings') &&
+-        !!this.lastRoute_ && !this.lastRoute_.isSubpage() &&
+-        !this.lastRoute_.isNavigableDialog;
++    return this.unifiedOverview_;
++  }
++
++  scrollToOverviewSection(section: string) {
++    this.$.switcher.querySelector('#' + CSS.escape(section))?.scrollIntoView(
++        {block: 'start'});
+   }
+ 
+   protected showPage_(
+diff --git a/chrome/browser/resources/settings/settings_menu/settings_menu.ts b/chrome/browser/resources/settings/settings_menu/settings_menu.ts
+--- a/chrome/browser/resources/settings/settings_menu/settings_menu.ts
++++ b/chrome/browser/resources/settings/settings_menu/settings_menu.ts
+@@ -159,6 +159,11 @@
+ 
+     const route = Router.getInstance().getRouteForPath(path);
+     assert(route, `settings-menu encountered invalid path '${path}'`);
++    if (loadTimeData.valueExists('unifiedHrenoviumSettings') &&
++        loadTimeData.getBoolean('unifiedHrenoviumSettings')) {
++      this.fire('overview-section-selected', {section: route.section});
++      return;
++    }
+     Router.getInstance().navigateTo(
+         route, /* dynamicParams */ undefined, /* removeSearch */ true);
+   }
+diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.html b/chrome/browser/resources/settings/settings_ui/settings_ui.html
+--- a/chrome/browser/resources/settings/settings_ui/settings_ui.html
++++ b/chrome/browser/resources/settings/settings_ui/settings_ui.html
+@@ -18,7 +18,8 @@
+       <div slot="body">
+         <cr-lazy-render-lit id="drawerMenu"
+             .template="${() => html`
+-              <settings-menu @iron-activate="${this.onIronActivate_}">
++              <settings-menu @iron-activate="${this.onIronActivate_}"
++                  @overview-section-selected="${this.onOverviewSectionSelected_}">
+               </settings-menu>
+             `}">
+         </cr-lazy-render-lit>
+@@ -37,6 +38,7 @@
+           </nav>
+         ` : ''}
+         <settings-menu id="leftMenu"
++            @overview-section-selected="${this.onOverviewSectionSelected_}"
+             .collapsed="${this.getLeftMenuCollapsed_()}"
+             @iron-activate="${this.onIronActivate_}">
+         </settings-menu>
+diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.ts b/chrome/browser/resources/settings/settings_ui/settings_ui.ts
+--- a/chrome/browser/resources/settings/settings_ui/settings_ui.ts
++++ b/chrome/browser/resources/settings/settings_ui/settings_ui.ts
+@@ -237,7 +237,7 @@
+ 
+   override currentRouteChanged(route: Route) {
+     if (this.unifiedSettings_) {
+-      this.showPersonalControls_ = !route.isSubpage() && !route.isNavigableDialog;
++      this.showPersonalControls_ = route === routes.BASIC;
+     }
+     this.$.scrollableShadow.classList.toggle(
+         'force-on', route === routes.PRIVACY_GUIDE || route.depth > 1);
+@@ -286,6 +286,22 @@
+       this.openPersonalSection_(select.value);
+       select.selectedIndex = 0;
+     }
++  }
++
++  protected onOverviewSectionSelected_(event: CustomEvent<{section: string}>) {
++    if (!this.showPersonalControls_ || this.lastSearchQuery_) {
++      Router.getInstance().navigateTo(routes.BASIC, undefined, true);
++    }
++    if (location.hash) {
++      history.replaceState(history.state, '', location.pathname + location.search);
++    }
++    this.pendingPersonalSection_ = '';
++    for (const link of this.shadowRoot.querySelectorAll('#personalLinks a')) {
++      link.removeAttribute('aria-current');
++    }
++    void this.$.main.updateComplete.then(() => {
++      this.$.main.scrollToOverviewSection(event.detail.section);
++    });
+   }
+ 
+   private openPersonalSection_(id: string) {

@@ -1,0 +1,81 @@
+diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.css b/chrome/browser/resources/settings/settings_ui/settings_ui.css
+--- a/chrome/browser/resources/settings/settings_ui/settings_ui.css
++++ b/chrome/browser/resources/settings/settings_ui/settings_ui.css
+@@ -215,6 +215,7 @@
+       inset-inline-start: var(--hrenovium-gutter);
+       inset-block-start: 34px;
+       width: var(--hrenovium-rail);
++      box-sizing: border-box;
+       margin: 0;
+       padding: 11px 10px 0;
+       height: auto;
+diff --git a/chrome/browser/resources/history/app.css b/chrome/browser/resources/history/app.css
+--- a/chrome/browser/resources/history/app.css
++++ b/chrome/browser/resources/history/app.css
+@@ -194,6 +194,7 @@
+       inset-inline-start: var(--hrenovium-gutter);
+       inset-block-start: 34px;
+       width: var(--hrenovium-rail);
++      box-sizing: border-box;
+       margin: 0;
+       padding: 11px 10px 0;
+       height: auto;
+diff --git a/chrome/browser/resources/password_manager/password_manager_app.html b/chrome/browser/resources/password_manager/password_manager_app.html
+--- a/chrome/browser/resources/password_manager/password_manager_app.html
++++ b/chrome/browser/resources/password_manager/password_manager_app.html
+@@ -136,6 +136,7 @@
+       inset-inline-start: var(--hrenovium-gutter);
+       inset-block-start: 34px;
+       width: var(--hrenovium-rail);
++      box-sizing: border-box;
+       margin: 0;
+       padding: 11px 10px 0;
+       height: auto;
+diff --git a/ui/webui/resources/cr_elements/cr_dialog/cr_dialog.css b/ui/webui/resources/cr_elements/cr_dialog/cr_dialog.css
+--- a/ui/webui/resources/cr_elements/cr_dialog/cr_dialog.css
++++ b/ui/webui/resources/cr_elements/cr_dialog/cr_dialog.css
+@@ -167,6 +167,6 @@
+ @media (forced-colors: none) {
+   dialog {
+     border: var(--hrenovium-outline, 0);
+-    max-width: var(--hrenovium-dialog-max-width, calc(100vw - 32px));
++    max-width: var(--hrenovium-dialog-max-width, initial);
+   }
+ }
+diff --git a/ui/webui/resources/css/hrenovium_surfaces.css b/ui/webui/resources/css/hrenovium_surfaces.css
+--- a/ui/webui/resources/css/hrenovium_surfaces.css
++++ b/ui/webui/resources/css/hrenovium_surfaces.css
+@@ -53,6 +53,7 @@
+     --cr-card-border-radius: 16px;
+     --cr-dialog-background-color: var(--hrenovium-card);
+     --cr-dialog-border-radius: 16px;
++    --hrenovium-dialog-max-width: calc(100vw - 32px);
+     --cr-dialog-title-font-size: 15px;
+     --cr-form-field-label-font-size: 12.5px;
+     --cr-input-background-color: var(--hrenovium-control);
+diff --git a/chrome/browser/resources/bookmarks/folder_node.css b/chrome/browser/resources/bookmarks/folder_node.css
+--- a/chrome/browser/resources/bookmarks/folder_node.css
++++ b/chrome/browser/resources/bookmarks/folder_node.css
+@@ -160,7 +160,8 @@
+     line-height: 18px;
+     min-height: 31px;
+     margin: 2px 0;
+-    padding: 6px 9px;
++    padding-block: 4px;
++    padding-inline-end: 8px;
+   }
+ 
+   .cr-nav-menu-item:is([selected], .selected, [aria-current]) {
+diff --git a/chrome/browser/resources/history/app.css b/chrome/browser/resources/history/app.css
+--- a/chrome/browser/resources/history/app.css
++++ b/chrome/browser/resources/history/app.css
+@@ -162,6 +162,9 @@
+       position: relative;
+       --side-bar-width: var(--hrenovium-rail);
+       --cluster-max-width: 100%;
++      --card-max-width: 100%;
++      --card-padding-side: 0px;
++      --first-card-padding-top: 0px;
+     }
+ 
+     #main-container {

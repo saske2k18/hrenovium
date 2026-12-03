@@ -1,0 +1,85 @@
+diff --git a/chrome/browser/resources/hrenovium_sites/options.css b/chrome/browser/resources/hrenovium_sites/options.css
+--- a/chrome/browser/resources/hrenovium_sites/options.css
++++ b/chrome/browser/resources/hrenovium_sites/options.css
+@@ -1,15 +1,15 @@
+ :root {
+   color-scheme: light dark;
+   font: 14px/1.45 -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+-  --dusk-bg: light-dark(#f5f5f7, #1c1c1e);
+-  --dusk-card: light-dark(#ffffff, #2c2c2e);
++  --dusk-bg: light-dark(#eef2f8, #171c26);
++  --dusk-card: light-dark(#ffffff, #292e3a);
+   --dusk-border: light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.1));
+-  --dusk-rim: light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.12));
++  --dusk-rim: light-dark(rgba(0, 0, 0, 0.08), rgba(215, 230, 255, 0.23));
+   --dusk-ink: light-dark(#1d1d1f, #f5f5f7);
+-  --dusk-muted: light-dark(#6e6e73, #98989d);
+-  --dusk-accent: light-dark(#0071e3, #0a84ff);
+-  --dusk-accent-soft: light-dark(rgba(0, 113, 227, 0.12), rgba(10, 132, 255, 0.2));
+-  --dusk-input: light-dark(#fbfbfd, #3a3a3c);
++  --dusk-muted: light-dark(#4b5970, #b9c5d8);
++  --dusk-accent: light-dark(#245db7, #94b5ff);
++  --dusk-accent-soft: light-dark(rgba(0, 113, 227, 0.12), rgba(148, 181, 255, 0.2));
++  --dusk-input: light-dark(#f4f7fc, #363b45);
+ }
+ * { box-sizing: border-box; }
+ body {
+@@ -35,8 +35,7 @@
+   margin: 16px 0;
+   background: var(--dusk-card);
+   border: 1px solid var(--dusk-border);
+-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 12px 30px rgba(24, 18, 42, 0.12);
+-  backdrop-filter: blur(18px) saturate(1.25);
++  box-shadow: inset 0 1px var(--dusk-rim), 0 3px 12px #0f172a24;
+ }
+ h2 {
+   font-size: 1.05rem;
+@@ -124,7 +123,7 @@
+ button[type="submit"] {
+   background: var(--dusk-accent);
+   border-color: transparent;
+-  color: #ffffff;
++  color: light-dark(#fff, #101b32);
+ }
+ button:hover:not(:disabled) { filter: brightness(1.06); }
+ button:active:not(:disabled) { transform: scale(0.98); }
+@@ -134,3 +133,27 @@
+   font-size: 0.92rem;
+ }
+ a { color: var(--dusk-accent); }
++
++@media (forced-colors: none) {
++  input[type="checkbox"],
++  button:not(:disabled) {
++    background-image: linear-gradient(150deg, var(--dusk-rim), transparent 65%);
++    box-shadow: inset 0 1px var(--dusk-rim);
++  }
++
++  input[type="checkbox"]::after {
++    background: linear-gradient(#fff, #e5ecf8);
++  }
++}
++
++@media (forced-colors: active) {
++  input[type="checkbox"] {
++    appearance: auto;
++    width: auto;
++    height: auto;
++  }
++
++  input[type="checkbox"]::after {
++    display: none;
++  }
++}
+diff --git a/chrome/browser/resources/hrenovium_sites/popup.html b/chrome/browser/resources/hrenovium_sites/popup.html
+--- a/chrome/browser/resources/hrenovium_sites/popup.html
++++ b/chrome/browser/resources/hrenovium_sites/popup.html
+@@ -7,7 +7,7 @@
+   <style>
+     body {
+       min-height: auto;
+-      background: light-dark(rgba(245, 245, 247, 0.94), rgba(28, 28, 32, 0.94));
++      background: var(--dusk-bg);
+     }
+     main {
+       max-width: 360px;

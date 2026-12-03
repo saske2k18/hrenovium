@@ -1,0 +1,74 @@
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+@@ -446,6 +446,9 @@
+ }
+ 
+ .wallpaper-controls {
++  display: grid;
++  gap: 12px;
++  min-width: 0;
+   margin: 6px 0;
+   padding: 10px 12px;
+   border-radius: 12px;
+@@ -552,11 +555,6 @@
+   align-self: end;
+ }
+ 
+-.wallpaper-controls {
+-  display: grid;
+-  gap: 12px;
+-  min-width: 0;
+-}
+ 
+ .wallpaper-controls .file-picker-row {
+   display: flex;
+@@ -610,19 +608,24 @@
+     box-shadow: inset 0 1px var(--glass-rim);
+   }
+ 
+-  button:not(.theme-swatch), .file-picker-btn, .nav-link {
++  button:not(.theme-swatch),
++  .file-picker-btn,
++  .nav-link {
+     background: var(--glass-button);
+     border-color: var(--glass-rim);
+     box-shadow: inset 0 1px var(--glass-sheen);
+   }
+ 
+-  button.primary, .settings-nav a[aria-current='location'] {
++  button.primary,
++  .settings-nav a[aria-current='location'] {
+     color: var(--on-accent);
+     background: var(--glass-selected);
+     box-shadow: inset 0 1px #fff5;
+   }
+ 
+-  button:enabled:hover, .file-picker-btn:hover, .nav-link:hover {
++  button:enabled:hover,
++  .file-picker-btn:hover,
++  .nav-link:hover {
+     border-color: var(--accent);
+   }
+ 
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+@@ -1314,13 +1314,15 @@
+     box-shadow: inset 0 1px var(--rim), 0 16px 48px #0005;
+   }
+ 
+-  .welcome-section, .welcome-field select {
++  .welcome-section,
++  .welcome-field select {
+     background: var(--surface);
+     border-color: var(--line);
+     color: inherit;
+   }
+ 
+-  .welcome-actions button, .welcome-link-btn {
++  .welcome-actions button,
++  .welcome-link-btn {
+     background: linear-gradient(150deg, var(--wash), transparent 65%),
+         var(--glass);
+     border-color: var(--line);

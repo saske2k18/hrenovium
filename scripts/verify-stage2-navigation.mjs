@@ -205,10 +205,14 @@ try {
   const s1 = await launch('chrome://newtab/');
   await waitFor(() => evaluate(s1.page, `(() => {
     const a = document.querySelector('#personal-settings-link');
-    return a && a.getAttribute('href') === 'chrome://personal-settings';
+    return a && a.getAttribute('href') === 'chrome://settings/#layout-title';
   })()`), 'personal settings link on NTP');
 
   await evaluate(s1.page, 'document.querySelector("#personal-settings-link").click()');
+  await waitFor(() => evaluate(s1.page,
+      'location.host === "settings" && location.hash === "#layout-title"'),
+  'NTP opens the unified Settings page');
+  await s1.page.send('Page.navigate', {url: 'chrome://personal-settings/'});
   await waitFor(() => evaluate(s1.page, `
     location.href.startsWith('chrome://personal-settings') &&
     document.querySelector('#pref-tab-normal-width')?.value === '232'
@@ -232,7 +236,7 @@ try {
     sidePanel: 'Ctrl+Shift+S',
     splitView: 'Alt+Shift+N',
   });
-  console.log('PASS: NTP link opens chrome://personal-settings with expected Stage 2 defaults');
+  console.log('PASS: NTP opens unified Settings and the legacy URL retains Stage 2 preferences');
 
   // Shortcut validation & conflict warnings
   await evaluate(s1.page, `(() => {

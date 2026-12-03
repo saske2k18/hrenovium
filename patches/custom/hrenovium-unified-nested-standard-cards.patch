@@ -1,0 +1,108 @@
+diff --git a/ui/webui/resources/cr_elements/cr_view_manager/cr_view_manager.css b/ui/webui/resources/cr_elements/cr_view_manager/cr_view_manager.css
+--- a/ui/webui/resources/cr_elements/cr_view_manager/cr_view_manager.css
++++ b/ui/webui/resources/cr_elements/cr_view_manager/cr_view_manager.css
+@@ -25,3 +25,7 @@
+ :host ::slotted(.closing) {
+   display: block;
+ }
++
++:host(:not([show-all])) ::slotted(.active:not(.closing)) {
++  position: var(--cr-view-manager-active-position, absolute);
++}
+diff --git a/chrome/browser/resources/settings/settings_main/settings_main.html b/chrome/browser/resources/settings/settings_main/settings_main.html
+--- a/chrome/browser/resources/settings/settings_main/settings_main.html
++++ b/chrome/browser/resources/settings/settings_main/settings_main.html
+@@ -11,7 +11,8 @@
+   </settings-reset-profile-banner>
+ ` : ''}
+ 
+-<cr-view-manager id="switcher" ?show-all="${this.shouldShowAll_()}">
++<cr-view-manager id="switcher" ?show-all="${this.shouldShowAll_()}"
++    ?unified-overview="${this.shouldShowUnifiedOverview_()}">
+   ${this.showPage_(this.pageVisibility_?.people) ? html`
+     <div slot="view" id="people">
+       ${this.renderPlugin_(this.routes_.PEOPLE) ? html`
+diff --git a/chrome/browser/resources/settings/settings_main/settings_main.css b/chrome/browser/resources/settings/settings_main/settings_main.css
+--- a/chrome/browser/resources/settings/settings_main/settings_main.css
++++ b/chrome/browser/resources/settings/settings_main/settings_main.css
+@@ -43,6 +43,11 @@
+ }
+ 
+ <if expr="is_win">
++/* Keep active views inside nested settings sections in the page flow. */
++#switcher[unified-overview] > [slot=view] {
++  --cr-view-manager-active-position: static;
++}
++
+ :host-context([unified-hrenovium-settings]) cr-view-manager > [slot='view'] {
+   scroll-margin-block-start: 14px;
+ }
+diff --git a/chrome/browser/resources/settings/settings_main/settings_main.ts b/chrome/browser/resources/settings/settings_main/settings_main.ts
+--- a/chrome/browser/resources/settings/settings_main/settings_main.ts
++++ b/chrome/browser/resources/settings/settings_main/settings_main.ts
+@@ -162,7 +162,8 @@
+         loadTimeData.valueExists('unifiedHrenoviumSettings') &&
+         loadTimeData.getBoolean('unifiedHrenoviumSettings');
+ 
+-    if (routes.ADVANCED && routes.ADVANCED.contains(route)) {
++    if (this.unifiedOverview_ ||
++        (routes.ADVANCED && routes.ADVANCED.contains(route))) {
+       // Load the lazy module immediately, don't wait for requestIdleCallback()
+       // to fire. No-op if it has already fired.
+       ensureLazyLoaded();
+@@ -304,10 +305,13 @@
+-  private shouldShowUnifiedOverview_(): boolean {
++  protected shouldShowUnifiedOverview_(): boolean {
+     return this.unifiedOverview_;
+   }
+ 
+-  scrollToOverviewSection(section: string) {
+-    this.$.switcher.querySelector('#' + CSS.escape(section))?.scrollIntoView(
+-        {block: 'start'});
++  async scrollToOverviewSection(section: string) {
++    await ensureLazyLoaded();
++    if (this.shouldShowUnifiedOverview_()) {
++      this.$.switcher.querySelector('#' + CSS.escape(section))?.scrollIntoView(
++          {block: 'start'});
++    }
+   }
+ 
+   protected showPage_(
+diff --git a/chrome/browser/resources/settings/privacy_page/privacy_page_index.ts b/chrome/browser/resources/settings/privacy_page/privacy_page_index.ts
+--- a/chrome/browser/resources/settings/privacy_page/privacy_page_index.ts
++++ b/chrome/browser/resources/settings/privacy_page/privacy_page_index.ts
+@@ -236,6 +236,9 @@
+       case routes.PRIVACY:
+         return this.getDefaultViews_();
+       case routes.BASIC:
++        if (this.isUnifiedOverview_()) {
++          return this.getDefaultViews_();
++        }
+         // <if expr="is_chromeos">
+         if (getTopLevelRoute() === routes.PRIVACY) {
+           // On CrOS guest mode the "Privacy" section should be displayed when
+@@ -325,8 +328,15 @@
+     return visibility !== false;
+   }
+ 
++  private isUnifiedOverview_(): boolean {
++    return this.currentRoute === routes.BASIC &&
++        loadTimeData.valueExists('unifiedHrenoviumSettings') &&
++        loadTimeData.getBoolean('unifiedHrenoviumSettings');
++  }
++
+   private renderView_(route: Route): boolean {
+     return this.inSearchMode ||
++        (route === routes.PRIVACY && this.isUnifiedOverview_()) ||
+         (!!this.currentRoute && this.currentRoute === route);
+   }
+ 
+@@ -340,7 +350,7 @@
+     }
+     // </if>
+ 
+-    return this.inSearchMode ||
++    return this.inSearchMode || this.isUnifiedOverview_() ||
+         (!!this.currentRoute &&
+          (this.currentRoute === routes.PRIVACY ||
+           this.isRouteHostedWithinPrivacyView_(this.currentRoute)));

@@ -1,0 +1,63 @@
+diff --git a/ui/webui/resources/cr_elements/cr_shared_style_lit.css b/ui/webui/resources/cr_elements/cr_shared_style_lit.css
+--- a/ui/webui/resources/cr_elements/cr_shared_style_lit.css
++++ b/ui/webui/resources/cr_elements/cr_shared_style_lit.css
+@@ -64,7 +64,7 @@
+   height: inherit;
+   margin: 0 auto;
+   max-width: var(--cr-centered-card-max-width);
+-  min-width: 550px;
++  min-width: var(--cr-centered-card-min-width, 550px);
+   position: relative;
+   width: calc(100% * var(--cr-centered-card-width-percentage));
+ }
+diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.ts b/chrome/browser/resources/settings/settings_ui/settings_ui.ts
+--- a/chrome/browser/resources/settings/settings_ui/settings_ui.ts
++++ b/chrome/browser/resources/settings/settings_ui/settings_ui.ts
+@@ -398,11 +398,12 @@
+   }
+ 
+   protected getLeftMenuHidden_(): boolean {
+-    return this.narrow_ && !this.isSettingsRefresh2026_;
++    return this.narrow_ &&
++        (this.unifiedSettings_ || !this.isSettingsRefresh2026_);
+   }
+ 
+   protected getLeftMenuCollapsed_(): boolean {
+-    return this.narrow_ && this.isSettingsRefresh2026_;
++    return this.narrow_ && this.isSettingsRefresh2026_ && !this.unifiedSettings_;
+   }
+ 
+   protected onToolbarNarrowChanged_(e: CustomEvent<{value: boolean}>) {
+@@ -417,7 +418,7 @@
+     // In SettingsRefresh2026, the left menu collapses instead of hiding and
+     // the drawer menu is not used, so focus does not need to move to the
+     // toolbar drawer button.
+-    if (this.isSettingsRefresh2026_) {
++    if (this.isSettingsRefresh2026_ && !this.unifiedSettings_) {
+       return;
+     }
+ 
+diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.css b/chrome/browser/resources/settings/settings_ui/settings_ui.css
+--- a/chrome/browser/resources/settings/settings_ui/settings_ui.css
++++ b/chrome/browser/resources/settings/settings_ui/settings_ui.css
+@@ -295,6 +295,20 @@
+ }
+ 
+ @media (width < 980px) {
++  :host-context([unified-hrenovium-settings]) {
++    --cr-centered-card-min-width: 0px;
++    --cr-centered-card-width-percentage: 100%;
++    --cr-centered-card-max-width: 100%;
++  }
++
++  #left:has(#personalLinks) {
++    display: none;
++  }
++
++  #contentColumn:has(#personalControls) {
++    padding-inline: 8px;
++  }
++
+   #personalLinks {
+     display: none;
+   }

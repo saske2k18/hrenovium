@@ -1,0 +1,32 @@
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+@@ -718,3 +718,28 @@
+     backdrop-filter: none;
+   }
+ }
++
++.settings-shell main,
++.settings-shell .card {
++  grid-template-columns: minmax(0, 1fr);
++  min-width: 0;
++}
++
++@media (max-width: 700px) {
++  .page-header,
++  .shortcut-row {
++    flex-wrap: wrap;
++  }
++
++  .shortcut-row input {
++    min-width: 0;
++  }
++
++  .field-grid {
++    grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
++  }
++
++  select {
++    max-width: 100%;
++  }
++}

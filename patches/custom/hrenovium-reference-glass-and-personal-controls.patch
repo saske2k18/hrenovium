@@ -1,0 +1,844 @@
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.html b/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
+@@ -63,23 +63,38 @@
+         <input id="pref-memory-saver" type="checkbox">
+       </label>
+       <div class="field-grid">
+-        <label class="number-field">
+-          <span>Выгружать неактивные вкладки (мин)</span>
+-          <input id="pref-discard-minutes" type="number" min="1" max="1440">
+-        </label>
+-        <div class="inline-actions" style="align-self:end;">
++        <div class="number-field">
++          <label for="pref-discard-minutes">Выгружать неактивные вкладки (мин)</label>
++          <div class="number-slider">
++            <input id="pref-discard-minutes-slider" type="range"
++                min="1" max="1440" value="15"
++                aria-label="Выгружать неактивные вкладки (мин)">
++            <input id="pref-discard-minutes" type="number" min="1" max="1440">
++          </div>
++        </div>
++        <div class="inline-actions memory-actions">
+           <button id="sleep-tabs-btn" type="button">Усыпить фоновые сейчас</button>
+         </div>
+       </div>
+       <div class="field-grid">
+-        <label class="number-field">
+-          <span>Базовая ширина вкладки (120–360 px)</span>
+-          <input id="pref-tab-normal-width" type="number" min="120" max="360" step="4">
+-        </label>
+-        <label class="number-field">
+-          <span>Минимальная ширина вкладки (48–360 px)</span>
+-          <input id="pref-tab-min-width" type="number" min="48" max="360" step="4">
+-        </label>
++        <div class="number-field">
++          <label for="pref-tab-normal-width">Базовая ширина вкладки (120–360 px)</label>
++          <div class="number-slider">
++            <input id="pref-tab-normal-width-slider" type="range"
++                min="120" max="360" step="4" value="232"
++                aria-label="Базовая ширина вкладки (120–360 px)">
++            <input id="pref-tab-normal-width" type="number" min="120" max="360" step="4">
++          </div>
++        </div>
++        <div class="number-field">
++          <label for="pref-tab-min-width">Минимальная ширина вкладки (48–360 px)</label>
++          <div class="number-slider">
++            <input id="pref-tab-min-width-slider" type="range"
++                min="48" max="360" step="4" value="72"
++                aria-label="Минимальная ширина вкладки (48–360 px)">
++            <input id="pref-tab-min-width" type="number" min="48" max="360" step="4">
++          </div>
++        </div>
+       </div>
+       <details class="mac-disclosure">
+         <summary>Исключения сна вкладок и статистика</summary>
+@@ -171,11 +186,19 @@
+         </div>
+         <div class="field-grid">
+           <label class="number-field">
+-            <span>Затемнение (0–80%)</span>
++            <span class="wallpaper-range-heading">
++              <span>Затемнение (0–80%)</span>
++              <output data-range-value="pref-wallpaper-dim" data-unit="%"
++                  aria-hidden="true"></output>
++            </span>
+             <input id="pref-wallpaper-dim" type="range" min="0" max="80" value="28">
+           </label>
+           <label class="number-field">
+-            <span>Размытие фона (0–28 px)</span>
++            <span class="wallpaper-range-heading">
++              <span>Размытие фона (0–28 px)</span>
++              <output data-range-value="pref-wallpaper-blur" data-unit=" px"
++                  aria-hidden="true"></output>
++            </span>
+             <input id="pref-wallpaper-blur" type="range" min="0" max="28" value="0">
+           </label>
+         </div>
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+@@ -118,6 +118,41 @@
+ const saveBtn = document.querySelector<HTMLButtonElement>('#save-btn')!;
+ const saveStatus = document.querySelector<HTMLParagraphElement>('#save-status')!;
+ 
++const numericSliders = [elDiscardMinutes, elTabNormal, elTabMin].map(number => {
++  const slider = document.querySelector<HTMLInputElement>(
++      '#' + number.id + '-slider')!;
++  slider.addEventListener('input', () => {
++    number.value = slider.value;
++  });
++  number.addEventListener('input', () => {
++    if (Number.isFinite(number.valueAsNumber)) {
++      slider.value = number.value;
++      refreshRange(slider);
++    }
++  });
++  return {number, slider};
++});
++
++function refreshRange(slider: HTMLInputElement): void {
++  const value = slider.valueAsNumber;
++  const min = Number(slider.min);
++  const position = (value - min) / (Number(slider.max) - min) * 100;
++  slider.style.setProperty('--range-position', position + '%');
++  const output = document.querySelector<HTMLOutputElement>(
++      '[data-range-value="' + slider.id + '"]');
++  if (output) {
++    output.value = slider.value + (output.dataset['unit'] || '');
++  }
++}
++
++for (const slider of [
++       ...numericSliders.map(({slider}) => slider), elWallpaperDim,
++       elWallpaperBlur,
++     ]) {
++  slider.addEventListener('input', () => refreshRange(slider));
++  refreshRange(slider);
++}
++
+ function applyState(state: PersonalSettingsState): void {
+   elTopPinned.checked = state.topBarPinned;
+   elSideOverlay.checked = state.sidePanelOverlay;
+@@ -129,6 +164,10 @@
+   elQuietPerms.checked = state.quietPermissions;
+   elTabNormal.value = String(state.tabNormalWidth);
+   elTabMin.value = String(state.tabMinWidth);
++  for (const {number, slider} of numericSliders) {
++    slider.value = number.value;
++    refreshRange(slider);
++  }
+   elCarouselBg.value = state.carouselBackground === 'gradient' ? 'gradient' : 'wallpaper';
+   elTheme.value = state.personalTheme;
+   syncThemeGallerySelection(state.personalTheme);
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+@@ -1,14 +1,21 @@
+ :root {
+   color-scheme: light dark;
+-  --background: light-dark(#f5f5f7, #1c1c1e);
+-  --surface: light-dark(#fff, #2c2c2e);
+-  --surface-alt: light-dark(#fbfbfd, #3a3a3c);
++  --background: light-dark(#f5f5f7, #171c26);
++  --surface: light-dark(#fff, #292e3a);
++  --surface-alt: light-dark(#fbfbfd, #363b45);
+   --ink: light-dark(#1d1d1f, #f5f5f7);
+   --muted: light-dark(#6e6e73, #98989d);
+   --line: light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.1));
+-  --accent: light-dark(#0071e3, #0a84ff);
++  --accent: light-dark(#245db7, #94b5ff);
+   --warn: light-dark(#9a5b00, #ffd60a);
+   --err: light-dark(#d93025, #ff453a);
++  --on-accent: light-dark(#fff, #111b30);
++  --glass-rim: light-dark(#51648b52, #e1ecff49);
++  --glass-sheen: light-dark(#fff9, #e4edff24);
++  --glass-button: linear-gradient(155deg, var(--glass-sheen), transparent 58%),
++      var(--surface-alt);
++  --glass-selected: linear-gradient(155deg, #fff5, transparent 65%),
++      var(--accent);
+   accent-color: var(--accent);
+   background: var(--background);
+   color: var(--ink);
+@@ -178,7 +185,7 @@
+ 
+ button.primary {
+   background: var(--accent);
+-  color: light-dark(#fff, #09261e);
++  color: var(--on-accent);
+   border-color: transparent;
+   font-weight: 600;
+ }
+@@ -334,8 +341,7 @@
+   padding: 10px;
+   border: 1px solid var(--line);
+   border-radius: 16px;
+-  background: light-dark(rgba(255, 255, 255, 0.86), rgba(44, 44, 46, 0.86));
+-  backdrop-filter: saturate(180%) blur(20px);
++  background: var(--surface);
+ }
+ 
+ .settings-nav a {
+@@ -353,7 +359,7 @@
+ 
+ .settings-nav a[aria-current='location'] {
+   background: var(--accent);
+-  color: #fff;
++  color: var(--on-accent);
+   font-weight: 600;
+ }
+ 
+@@ -448,7 +454,7 @@
+ }
+ 
+ .wallpaper-controls h3 {
+-  margin: 0 0 8px;
++  margin: 0;
+   font-size: 13px;
+ }
+ 
+@@ -486,9 +492,9 @@
+ 
+ @media (forced-colors: none) {
+   :root[data-personal-theme]:not([data-personal-theme='dusk']) {
+-    --background: color-mix(in oklab, var(--theme-base) 29%, light-dark(#f5f5f7, #1c1c1e));
+-    --surface: color-mix(in oklab, var(--theme-highlight) 19%, light-dark(#fff, #2c2c2e));
+-    --surface-alt: color-mix(in oklab, var(--theme-highlight) 13%, light-dark(#fbfbfd, #3a3a3c));
++    --background: color-mix(in oklab, var(--theme-base) 29%, light-dark(#f5f5f7, #171c26));
++    --surface: color-mix(in oklab, var(--theme-highlight) 19%, light-dark(#fff, #292e3a));
++    --surface-alt: color-mix(in oklab, var(--theme-highlight) 13%, light-dark(#fbfbfd, #363b45));
+     --accent: light-dark(var(--theme-base), var(--theme-accent));
+   }
+ }
+@@ -528,3 +534,184 @@
+   transform: translateY(-1px);
+   border-color: var(--accent);
+ }
++
++.number-slider {
++  display: grid;
++  grid-template-columns: minmax(0, 1fr) 5rem;
++  gap: 12px;
++  align-items: center;
++}
++
++.number-slider input[type='number'] {
++  min-width: 0;
++  width: 100%;
++  font-variant-numeric: tabular-nums;
++}
++
++.memory-actions {
++  align-self: end;
++}
++
++.wallpaper-controls {
++  display: grid;
++  gap: 12px;
++  min-width: 0;
++}
++
++.wallpaper-controls .file-picker-row {
++  display: flex;
++  flex-wrap: wrap;
++  gap: 8px 12px;
++  align-items: center;
++}
++
++.wallpaper-controls .file-picker-name {
++  flex: 1 1 9rem;
++  min-width: 0;
++  overflow: hidden;
++  text-overflow: ellipsis;
++  white-space: nowrap;
++}
++
++.wallpaper-controls .toggle-row {
++  margin: 0;
++  padding-block-start: 10px;
++  border-top: 1px solid var(--line);
++}
++
++.wallpaper-controls #wallpaper-status:empty {
++  display: none;
++}
++
++.wallpaper-range-heading {
++  display: flex;
++  flex-wrap: wrap;
++  justify-content: space-between;
++  align-items: baseline;
++  gap: 3px 8px;
++}
++
++.wallpaper-range-heading output {
++  color: var(--accent);
++  font-variant-numeric: tabular-nums;
++}
++
++input[type='range'] {
++  width: 100%;
++  min-width: 0;
++  height: 24px;
++  margin: 0;
++}
++
++@media (forced-colors: none) {
++  .settings-nav {
++    background: color-mix(in srgb, var(--surface) 91%, transparent);
++    backdrop-filter: blur(20px) saturate(1.3);
++    box-shadow: inset 0 1px var(--glass-rim);
++  }
++
++  button:not(.theme-swatch), .file-picker-btn, .nav-link {
++    background: var(--glass-button);
++    border-color: var(--glass-rim);
++    box-shadow: inset 0 1px var(--glass-sheen);
++  }
++
++  button.primary, .settings-nav a[aria-current='location'] {
++    color: var(--on-accent);
++    background: var(--glass-selected);
++    box-shadow: inset 0 1px #fff5;
++  }
++
++  button:enabled:hover, .file-picker-btn:hover, .nav-link:hover {
++    border-color: var(--accent);
++  }
++
++  button:disabled {
++    opacity: .56;
++    cursor: default;
++  }
++
++  :is(button, input, select, a):focus-visible,
++  .sr-file-input:focus-visible + .file-picker-btn {
++    outline: 2px solid var(--accent);
++    outline-offset: 2px;
++  }
++
++  input[type='checkbox'] {
++    appearance: none;
++    flex: none;
++    display: inline-grid;
++    place-items: center;
++    width: 17px;
++    height: 17px;
++    margin: 0;
++    vertical-align: middle;
++    border-radius: 5px;
++    border: 1px solid var(--glass-rim);
++    background: var(--glass-button);
++    box-shadow: inset 0 1px var(--glass-sheen);
++  }
++
++  input[type='checkbox']:not(.toggle-row input):checked {
++    background: var(--glass-selected);
++    border-color: var(--accent);
++  }
++
++  input[type='checkbox']:not(.toggle-row input):checked::after {
++    content: '';
++    width: 8px;
++    height: 4px;
++    border: solid var(--on-accent);
++    border-width: 0 0 2px 2px;
++    transform: translateY(-1px) rotate(-45deg);
++  }
++
++  .toggle-row input[type='checkbox'] {
++    display: block;
++    border: 1px solid var(--glass-rim);
++    background: var(--glass-button);
++  }
++
++  .toggle-row input[type='checkbox']:checked {
++    background: var(--glass-selected);
++    border-color: var(--accent);
++  }
++
++  .toggle-row input[type='checkbox']::after {
++    width: 14px;
++    height: 14px;
++    margin: 2px;
++    background: linear-gradient(#fff, #e5ecf8);
++  }
++
++  input[type='range'] {
++    appearance: none;
++    background: transparent;
++  }
++
++  input[type='range']::-webkit-slider-runnable-track {
++    height: 6px;
++    border-radius: 999px;
++    background: linear-gradient(to right, var(--accent) var(--range-position, 0%),
++        var(--surface) var(--range-position, 0%));
++    box-shadow: inset 0 0 0 1px var(--glass-rim);
++  }
++
++  input[type='range']::-webkit-slider-thumb {
++    appearance: none;
++    width: 16px;
++    height: 16px;
++    margin-top: -5px;
++    border-radius: 50%;
++    border: 1px solid var(--glass-rim);
++    background: linear-gradient(145deg, #fff, var(--accent));
++    box-shadow: 0 1px 3px #0005;
++  }
++}
++
++@media (prefers-reduced-transparency: reduce) {
++  .settings-nav {
++    background: var(--surface);
++    backdrop-filter: none;
++  }
++}
+diff --git a/ui/webui/resources/css/hrenovium_surfaces.css b/ui/webui/resources/css/hrenovium_surfaces.css
+--- a/ui/webui/resources/css/hrenovium_surfaces.css
++++ b/ui/webui/resources/css/hrenovium_surfaces.css
+@@ -2,34 +2,43 @@
+  * Use of this source code is governed by a BSD-style license that can be
+  * found in the LICENSE file. */
+ 
+-/* Loaded by the four HrenOvium desktop library pages. Keep the platform's
++/* Loaded by the HrenOvium desktop library pages. Keep the platform's
+  * high-contrast palette and error/permission colors in charge. */
+ @media (forced-colors: none) {
+   html:root {
+-    --hrenovium-ink: light-dark(#1d1d1f, #f5f5f7);
+-    --hrenovium-muted: light-dark(#6e6e73, #98989d);
+-    --hrenovium-frame-tone: var(--color-toolbar, light-dark(#f5f5f7, #2c2c2e));
++    --hrenovium-ink: light-dark(#182035, #f1f4fb);
++    --hrenovium-muted: light-dark(#4b5970, #b9c5d8);
++    --hrenovium-frame-tone: var(--color-toolbar, light-dark(#ecf0f8, #273148));
+     --hrenovium-tab-tone: var(--color-tab-background-active-frame-active,
+         var(--hrenovium-frame-tone));
+-    --hrenovium-accent: var(--color-sys-primary, light-dark(#0071e3, #0a84ff));
+-    --hrenovium-canvas: color-mix(in oklab, var(--hrenovium-frame-tone) 56%,
+-        light-dark(#f5f5f7, #1c1c1e));
+-    --hrenovium-glass: color-mix(in srgb, var(--hrenovium-canvas) 79%, transparent);
+-    --hrenovium-card: color-mix(in oklab, var(--hrenovium-tab-tone) 54%,
+-        light-dark(#fff, #2c2c2e));
+-    --hrenovium-sidebar: color-mix(in srgb, var(--hrenovium-card) 86%, transparent);
+-    --hrenovium-control: color-mix(in oklab, var(--hrenovium-frame-tone) 45%,
+-        light-dark(#e8e8ed, #3a3a3c));
++    --hrenovium-accent: color-mix(in oklab, var(--color-sys-primary,
++        light-dark(#245db7, #94b5ff)) 45%, light-dark(#245db7, #94b5ff));
++    --hrenovium-canvas: color-mix(in oklab, var(--hrenovium-frame-tone) 23%,
++        light-dark(#eef2f8, #171c26));
++    --hrenovium-glass: color-mix(in srgb, var(--hrenovium-card) 87%, transparent);
++    --hrenovium-card: color-mix(in oklab, var(--hrenovium-tab-tone) 20%,
++        light-dark(#fff, #292e3a));
++    --hrenovium-sidebar: color-mix(in srgb, var(--hrenovium-card) 94%, transparent);
++    --hrenovium-control: color-mix(in oklab, var(--hrenovium-frame-tone) 19%,
++        light-dark(#e7ecf6, #363b45));
+     --hrenovium-hover: light-dark(rgba(0, 0, 0, 0.045), rgba(255, 255, 255, 0.08));
+     --hrenovium-selection: color-mix(in srgb, var(--hrenovium-accent) 18%, transparent);
+-    --hrenovium-line: light-dark(rgba(0, 0, 0, 0.07), rgba(255, 255, 255, 0.09));
++    --hrenovium-line: light-dark(#52688938, #d0e0ff35);
+     --hrenovium-shadow: light-dark(rgba(0, 0, 0, 0.06), rgba(0, 0, 0, 0.34));
+-    --hrenovium-rim: light-dark(rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0.08));
++    --hrenovium-rim: light-dark(#ffffffce, #d4e4ff37);
+     --hrenovium-edge-inset: clamp(8px, 1.8vw, 22px);
+     --hrenovium-glass-shadow: inset 0 1px var(--hrenovium-rim),
+         0 4px 20px var(--hrenovium-shadow);
+     --hrenovium-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.04),
+-        0 8px 24px var(--hrenovium-shadow);
++        0 3px 12px var(--hrenovium-shadow);
++
++    --hrenovium-backdrop: blur(18px) saturate(1.28);
++    --hrenovium-on-accent: light-dark(#fff, #101b32);
++    --hrenovium-control-gradient: linear-gradient(150deg,
++        var(--hrenovium-rim), transparent 64%);
++    --cr-checkbox-checked-box-background-color: var(--hrenovium-control-gradient),
++        var(--hrenovium-accent);
++    --color-checkbox-check: var(--hrenovium-on-accent);
+ 
+     --cr-card-background-color: var(--hrenovium-card);
+     --cr-card-border-radius: 18px;
+@@ -51,16 +60,16 @@
+     --color-side-panel-content-background: var(--hrenovium-canvas);
+     --color-side-panel-card-background: var(--hrenovium-card);
+     --color-button-background-prominent: var(--hrenovium-accent);
+-    --color-button-foreground-prominent: #ffffff;
++    --color-button-foreground-prominent: var(--hrenovium-on-accent);
+     --color-button-border: var(--hrenovium-line);
++    --color-button-background-tonal: var(--hrenovium-control);
++    --color-button-foreground-tonal: var(--hrenovium-ink);
+     --color-button-foreground: var(--hrenovium-ink);
+-    --color-sys-primary: var(--hrenovium-accent);
+-    --color-sys-on-primary: #ffffff;
+     --color-sys-tonal-container: var(--hrenovium-accent);
+-    --color-sys-on-tonal-container: #ffffff;
++    --color-sys-on-tonal-container: var(--hrenovium-on-accent);
+     --color-settings-nav-menu-item-background: var(--hrenovium-accent);
+     --color-side-panel-filter-chip-background-selected: var(--hrenovium-accent);
+-    --color-side-panel-filter-chip-foreground-selected: #ffffff;
++    --color-side-panel-filter-chip-foreground-selected: var(--hrenovium-on-accent);
+     --color-toggle-button-track-on: var(--hrenovium-accent);
+     --color-toggle-button-thumb-on: #ffffff;
+     --color-toggle-button-track-off: light-dark(#d1d1d6, #48484a);
+@@ -77,8 +86,8 @@
+     --md-background-color: var(--hrenovium-canvas);
+ 
+     background:
+-      radial-gradient(ellipse at 12% 0%, color-mix(in srgb, var(--hrenovium-accent) 18%, transparent), transparent 54%),
+-      radial-gradient(ellipse at 88% 12%, color-mix(in srgb, var(--hrenovium-frame-tone) 28%, transparent), transparent 60%),
++      radial-gradient(ellipse at 12% 0%, color-mix(in srgb, var(--hrenovium-accent) 10%, transparent), transparent 54%),
++      radial-gradient(ellipse at 88% 12%, color-mix(in srgb, var(--hrenovium-frame-tone) 18%, transparent), transparent 60%),
+       var(--hrenovium-canvas);
+     background-attachment: fixed;
+     color: var(--hrenovium-ink);
+@@ -86,14 +95,13 @@
+ 
+   html:root cr-toolbar {
+     background: var(--hrenovium-glass);
+-    backdrop-filter: blur(22px) saturate(1.35);
++    backdrop-filter: var(--hrenovium-backdrop);
+     border-bottom: 1px solid var(--hrenovium-line);
+   }
+ 
+   html:root cr-card,
+   html:root .card {
+-    background: var(--hrenovium-glass) !important;
+-    backdrop-filter: blur(20px) saturate(1.3);
++    background: var(--hrenovium-card) !important;
+     border: 1px solid var(--hrenovium-line);
+     border-radius: 18px !important;
+     box-shadow: var(--hrenovium-card-shadow) !important;
+@@ -101,6 +109,8 @@
+ 
+   html:root cr-button {
+     border-radius: 10px !important;
++    background-image: var(--hrenovium-control-gradient);
++    box-shadow: inset 0 1px var(--hrenovium-rim);
+     font-family: inherit;
+   }
+ 
+@@ -123,7 +133,7 @@
+   /* Keep the same palette when the user requests less translucency. */
+   @media (prefers-reduced-transparency: reduce) {
+     html:root {
+-      --hrenovium-glass: var(--hrenovium-canvas);
++      --hrenovium-glass: var(--hrenovium-card);
+       --hrenovium-sidebar: var(--hrenovium-card);
+       --hrenovium-backdrop: none;
+     }
+diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.css b/chrome/browser/resources/settings/settings_ui/settings_ui.css
+--- a/chrome/browser/resources/settings/settings_ui/settings_ui.css
++++ b/chrome/browser/resources/settings/settings_ui/settings_ui.css
+@@ -54,7 +54,7 @@
+   min-height: 58px;
+   --cr-toolbar-center-basis: var(--settings-main-basis);
+   background: var(--hrenovium-glass, transparent);
+-  backdrop-filter: blur(22px) saturate(1.35);
++  backdrop-filter: var(--hrenovium-backdrop, none);
+   border-bottom: 1px solid var(--hrenovium-line, rgba(255, 255, 255, 0.12));
+ }
+ 
+@@ -68,7 +68,7 @@
+   overscroll-behavior: contain;
+   width: var(--settings-menu-width);
+   background: var(--hrenovium-sidebar, transparent);
+-  backdrop-filter: blur(18px);
++  backdrop-filter: var(--hrenovium-backdrop, none);
+   border-right: 1px solid var(--hrenovium-line, rgba(255, 255, 255, 0.1));
+   border-radius: 0 18px 18px 0;
+   padding-block: 10px;
+diff --git a/chrome/browser/resources/password_manager/password_manager_app.html b/chrome/browser/resources/password_manager/password_manager_app.html
+--- a/chrome/browser/resources/password_manager/password_manager_app.html
++++ b/chrome/browser/resources/password_manager/password_manager_app.html
+@@ -85,6 +85,16 @@
+   password-manager-side-bar {
+     min-width: var(--side-bar-width);
+   }
++  @media (forced-colors: none) {
++    cr-toolbar {
++      margin: 8px var(--hrenovium-edge-inset) 4px;
++      border: 1px solid var(--hrenovium-line);
++      border-radius: 19px;
++      background: var(--hrenovium-glass);
++      backdrop-filter: var(--hrenovium-backdrop);
++      box-shadow: var(--hrenovium-glass-shadow);
++    }
++  }
+ </style>
+ <password-manager-toolbar id="toolbar" narrow="[[narrow_]]" page-name="[[pageTitle_]]"
+     on-search-enter-click="onSearchEnterClick_">
+diff --git a/chrome/browser/resources/password_manager/side_bar.html b/chrome/browser/resources/password_manager/side_bar.html
+--- a/chrome/browser/resources/password_manager/side_bar.html
++++ b/chrome/browser/resources/password_manager/side_bar.html
+@@ -12,6 +12,17 @@
+   #compromisedPasswords {
+     margin-inline-end: 20px;
+     margin-inline-start: auto;
++  }
++  @media (forced-colors: none) {
++    cr-menu-selector {
++      margin: 8px var(--hrenovium-edge-inset) 0;
++      padding: 8px;
++      border: 1px solid var(--hrenovium-line);
++      border-radius: 16px;
++      background: var(--hrenovium-sidebar);
++      backdrop-filter: var(--hrenovium-backdrop);
++      box-shadow: var(--hrenovium-card-shadow);
++    }
+   }
+ </style>
+ <div role="navigation">
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+@@ -1305,3 +1305,38 @@
+     color: CanvasText;
+   }
+ }
++
++@media (forced-colors: none) {
++  dialog#welcome {
++    background: color-mix(in srgb, var(--surface) 94%, transparent);
++    color: var(--ink);
++    border-color: var(--line);
++    box-shadow: inset 0 1px var(--rim), 0 16px 48px #0005;
++  }
++
++  .welcome-section, .welcome-field select {
++    background: var(--surface);
++    border-color: var(--line);
++    color: inherit;
++  }
++
++  .welcome-actions button, .welcome-link-btn {
++    background: linear-gradient(150deg, var(--wash), transparent 65%),
++        var(--glass);
++    border-color: var(--line);
++    box-shadow: inset 0 1px var(--wash);
++    color: inherit;
++  }
++
++  .welcome-actions .primary-btn {
++    background: linear-gradient(150deg, #fff3, transparent 65%), var(--accent);
++    color: light-dark(#fff, #111b30);
++  }
++}
++
++@media (prefers-reduced-transparency: reduce) {
++  dialog#welcome {
++    background: var(--surface);
++    backdrop-filter: none;
++  }
++}
+diff --git a/chrome/browser/ui/color/win/native_chrome_color_mixer_win.cc b/chrome/browser/ui/color/win/native_chrome_color_mixer_win.cc
+--- a/chrome/browser/ui/color/win/native_chrome_color_mixer_win.cc
++++ b/chrome/browser/ui/color/win/native_chrome_color_mixer_win.cc
+@@ -284,14 +284,14 @@
+       !key.custom_theme && !key.user_color) {
+     const bool dark_mode =
+         key.color_mode == ui::ColorProviderKey::ColorMode::kDark;
+-    const SkColor dusk_surface = dark_mode ? SkColorSetRGB(0x2c, 0x2c, 0x2e)
+-                                           : SkColorSetRGB(0xf5, 0xf5, 0xf7);
+-    const SkColor dusk_accent = dark_mode ? SkColorSetRGB(0x0a, 0x84, 0xff)
+-                                          : SkColorSetRGB(0x00, 0x71, 0xe3);
++    const SkColor dusk_surface = dark_mode ? SkColorSetRGB(0x1b, 0x26, 0x3c)
++                                           : SkColorSetRGB(0xf3, 0xf6, 0xfc);
++    const SkColor dusk_accent = dark_mode ? SkColorSetRGB(0x94, 0xb5, 0xff)
++                                          : SkColorSetRGB(0x24, 0x5d, 0xb7);
+     const SkColor win_accent =
+         ui::AccentColorObserver::Get()->accent_color().value_or(dusk_accent);
+     const SkColor tinted_accent = color_utils::AlphaBlend(
+-        win_accent, dusk_accent, static_cast<SkAlpha>(0x60));
++        win_accent, dusk_accent, static_cast<SkAlpha>(0x38));
+     const SkColor surface = color_utils::AlphaBlend(
+         tinted_accent, dusk_surface,
+         static_cast<SkAlpha>(dark_mode ? 0x0c : 0x08));
+diff --git a/chrome/browser/ui/color/hrenovium_popup_colors.cc b/chrome/browser/ui/color/hrenovium_popup_colors.cc
+--- a/chrome/browser/ui/color/hrenovium_popup_colors.cc
++++ b/chrome/browser/ui/color/hrenovium_popup_colors.cc
+@@ -18,11 +18,11 @@
+                            : SkColorSetRGB(0x1d, 0x1d, 0x1f);
+   const SkColor emphasis = color_utils::AlphaBlend(accent, ink, 0.55f);
+   const SkColor selection =
+-      color_utils::AlphaBlend(emphasis, surface, dark ? 0.28f : 0.14f);
++      color_utils::AlphaBlend(emphasis, surface, dark ? 0.32f : 0.17f);
+   const SkColor footer =
+       color_utils::AlphaBlend(ink, surface, dark ? 0.08f : 0.04f);
+   const SkColor border =
+-      color_utils::AlphaBlend(ink, surface, dark ? 0.18f : 0.12f);
++      color_utils::AlphaBlend(ink, surface, dark ? 0.29f : 0.18f);
+   const SkColor separator =
+       color_utils::AlphaBlend(ink, surface, dark ? 0.16f : 0.10f);
+   const SkColor secondary = color_utils::AlphaBlend(ink, surface, 0.68f);
+@@ -69,4 +69,6 @@
+   mixer[kColorSidePanelContentBackground] = {webui_canvas};
+   mixer[kColorSidePanelCardBackground] = {webui_card};
+   mixer[ui::kColorSysPrimary] = {accent};
++  mixer[ui::kColorSysOnPrimary] =
++      ui::GetColorWithMaxContrast(ui::kColorSysPrimary);
+ }
+diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/browser/ui/views/location_bar/location_bar_view.cc
+--- a/chrome/browser/ui/views/location_bar/location_bar_view.cc
++++ b/chrome/browser/ui/views/location_bar/location_bar_view.cc
+@@ -1493,11 +1493,11 @@
+           ui::NativeTheme::PreferredContrast::kNoPreference;
+   if (use_glass) {
+     background_color_ = SkColorSetA(
+-        background_color_, input_in_progress || is_caret_visible ? 242 : 206);
++        background_color_, input_in_progress || is_caret_visible ? 246 : 217);
+     if (border_color == SK_ColorTRANSPARENT) {
+       border_color = (is_caret_visible || opacity > 0.0)
+                          ? color_provider->GetColor(kColorLocationBarBorder)
+-                         : SkColorSetARGB(78, 255, 255, 255);
++                         : SkColorSetARGB(119, 227, 238, 255);
+     }
+   }
+ #endif
+diff --git a/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc b/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
+--- a/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
++++ b/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
+@@ -413,7 +413,7 @@
+                          state == TabStyle::TabSelectionState::kSelected;
+   const SkColor base = GetCurrentTabBackgroundColor(state, hovered);
+   const SkColor highlight =
+-      gfx::Tween::ColorValueBetween(prominent ? 0.10 : 0.05, base, SK_ColorWHITE);
++      gfx::Tween::ColorValueBetween(prominent ? 0.14 : 0.06, base, SK_ColorWHITE);
+   const SkColor shade =
+       gfx::Tween::ColorValueBetween(prominent ? 0.035 : 0.02, base, SK_ColorBLACK);
+   cc::PaintFlags paint;
+diff --git a/chrome/browser/ui/views/side_panel/side_panel.cc b/chrome/browser/ui/views/side_panel/side_panel.cc
+--- a/chrome/browser/ui/views/side_panel/side_panel.cc
++++ b/chrome/browser/ui/views/side_panel/side_panel.cc
+@@ -110,10 +110,10 @@
+     flags.setAntiAlias(true);
+     if (ShouldBlurPanel(*view)) {
+       const SkColor tint = color_utils::AlphaBlend(
+-          frame, base, static_cast<SkAlpha>(68));
++          frame, base, static_cast<SkAlpha>(89));
+       flags.setShader(gfx::CreateGradientShader(
+           gfx::Point(), gfx::Point(bounds.right(), bounds.bottom()),
+-          SkColorSetA(tint, 235), SkColorSetA(base, 224)));
++          SkColorSetA(tint, 239), SkColorSetA(base, 229)));
+     } else {
+       flags.setColor(base);
+     }
+@@ -773,7 +773,7 @@
+     const SkColor bg = cp ? cp->GetColor(kColorSidePanelBackground)
+                           : SkColorSetRGB(245, 245, 247);
+     const SkColor rim_color =
+-        SkColorSetA(SK_ColorWHITE, color_utils::IsDark(bg) ? 46 : 140);
++        SkColorSetA(SK_ColorWHITE, color_utils::IsDark(bg) ? 70 : 150);
+     SetBorder(views::CreatePaddedBorder(
+         views::CreateRoundedRectBorder(
+             1, static_cast<float>(kOverlayCardRadius), rim_color),
+diff --git a/chrome/browser/ui/views/frame/personal_tab_carousel.cc b/chrome/browser/ui/views/frame/personal_tab_carousel.cc
+--- a/chrome/browser/ui/views/frame/personal_tab_carousel.cc
++++ b/chrome/browser/ui/views/frame/personal_tab_carousel.cc
+@@ -536,7 +536,7 @@
+                              wallpaper.height(), draw_x, draw_y, draw_w, draw_h,
+                              true);
+         const uint8_t alpha = custom_wallpaper ? custom_dim_alpha : 112;
+-        canvas->FillRect(GetLocalBounds(), SkColorSetARGB(alpha, 16, 13, 28));
++        canvas->FillRect(GetLocalBounds(), SkColorSetARGB(alpha, 13, 20, 35));
+         return;
+       }
+     }
+@@ -622,7 +622,7 @@
+         cp ? cp->GetColor(ui::kColorSysPrimary)
+            : SkColorSetARGB(220, 201, 187, 255);
+     const SkColor outline_color =
+-        cp ? SkColorSetA(cp->GetColor(ui::kColorSysOutline), 120)
++        cp ? SkColorSetA(cp->GetColor(ui::kColorSysOutline), 155)
+            : SkColorSetARGB(90, 255, 255, 255);
+     const SkColor fg_primary =
+         cp ? cp->GetColor(ui::kColorPrimaryForeground) : SK_ColorWHITE;
+@@ -633,14 +633,14 @@
+     cc::PaintFlags fill;
+     fill.setAntiAlias(true);
+     fill.setColor(card_bg);
+-    canvas->DrawRoundRect(bounds, 22, fill);
++    canvas->DrawRoundRect(bounds, 18, fill);
+ 
+     cc::PaintFlags border;
+     border.setAntiAlias(true);
+     border.setStyle(cc::PaintFlags::kStroke_Style);
+     border.setStrokeWidth(is_selected ? 2.5f : 1.0f);
+     border.setColor(is_selected ? accent_color : outline_color);
+-    canvas->DrawRoundRect(gfx::RectF(bounds), 22, border);
++    canvas->DrawRoundRect(gfx::RectF(bounds), 18, border);
+ 
+     const gfx::ImageSkia image = ResolveCardImage(index, entry);
+     const gfx::Rect preview_area(bounds.x() + 14, bounds.y() + 14,
+diff --git a/chrome/installer/mini_installer/installer_ui.cc b/chrome/installer/mini_installer/installer_ui.cc
+--- a/chrome/installer/mini_installer/installer_ui.cc
++++ b/chrome/installer/mini_installer/installer_ui.cc
+@@ -45,19 +45,19 @@
+ constexpr int kMaxButtons = 2;
+ 
+ // Dusk palette colors.
+-constexpr COLORREF kColorBg = RGB(0x14, 0x15, 0x1B);
+-constexpr COLORREF kColorCard = RGB(0x1C, 0x1E, 0x28);
+-constexpr COLORREF kColorCardBorder = RGB(0x2C, 0x30, 0x40);
+-constexpr COLORREF kColorDivider = RGB(0x28, 0x2C, 0x3A);
++constexpr COLORREF kColorBg = RGB(0x17, 0x1C, 0x26);
++constexpr COLORREF kColorCard = RGB(0x29, 0x2E, 0x3A);
++constexpr COLORREF kColorCardBorder = RGB(0x48, 0x53, 0x68);
++constexpr COLORREF kColorDivider = RGB(0x40, 0x49, 0x5B);
+ constexpr COLORREF kColorTextPrimary = RGB(0xF3, 0xF4, 0xF8);
+ constexpr COLORREF kColorTextSecondary = RGB(0xA6, 0xAD, 0xC0);
+-constexpr COLORREF kColorTextMuted = RGB(0x6E, 0x74, 0x89);
++constexpr COLORREF kColorTextMuted = RGB(0xA7, 0xB4, 0xCE);
+ constexpr COLORREF kColorTextStepDone = RGB(0xD8, 0xDD, 0xEA);
+-constexpr COLORREF kColorAccentRose = RGB(0xD0, 0x7C, 0xB8);
+-constexpr COLORREF kColorAccentViolet = RGB(0x7A, 0x6C, 0xF0);
+-constexpr COLORREF kColorAccentBright = RGB(0x8D, 0x80, 0xF6);
+-constexpr COLORREF kColorAccentPressed = RGB(0x65, 0x57, 0xD8);
+-constexpr COLORREF kColorPercent = RGB(0xC4, 0xB5, 0xFD);
++constexpr COLORREF kColorAccentTint = RGB(0x8B, 0xC6, 0xEA);
++constexpr COLORREF kColorAccent = RGB(0x3F, 0x66, 0xB8);
++constexpr COLORREF kColorAccentBright = RGB(0x4C, 0x72, 0xCB);
++constexpr COLORREF kColorAccentPressed = RGB(0x35, 0x54, 0x9E);
++constexpr COLORREF kColorPercent = RGB(0xBD, 0xD2, 0xFF);
+ constexpr COLORREF kColorTrackBg = RGB(0x26, 0x29, 0x38);
+ constexpr COLORREF kColorTrackBorder = RGB(0x34, 0x39, 0x4E);
+ constexpr COLORREF kColorSuccess = RGB(0x4A, 0xDE, 0x80);
+@@ -449,7 +449,7 @@
+     ::SelectObject(hdc, prev_pen);
+     ::DeleteObject(x_pen);
+   } else if (step_state == 1) {
+-    ::SetDCBrushColor(hdc, kColorAccentViolet);
++    ::SetDCBrushColor(hdc, kColorAccent);
+     ::SetDCPenColor(hdc, kColorAccentBright);
+     ::Ellipse(hdc, cx - radius, cy - radius, cx + radius, cy + radius);
+     int inner = Scale(3, dpi);
+@@ -476,8 +476,8 @@
+ 
+   int fill_w = width;
+   int start = 0;
+-  COLORREF c0 = kColorAccentRose;
+-  COLORREF c1 = kColorAccentViolet;
++  COLORREF c0 = kColorAccentTint;
++  COLORREF c1 = kColorAccent;
+   if (stage == InstallerProgress::Stage::kSucceeded) {
+     c0 = kColorSuccessStart;
+     c1 = kColorSuccess;
+@@ -705,8 +705,8 @@
+       int r = Scale(4, d);
+       HGDIOBJ prev_b = ::SelectObject(hdc, ::GetStockObject(DC_BRUSH));
+       HGDIOBJ prev_p = ::SelectObject(hdc, ::GetStockObject(DC_PEN));
+-      ::SetDCBrushColor(hdc, i == 0 ? kColorAccentRose : kColorAccentBright);
+-      ::SetDCPenColor(hdc, i == 0 ? kColorAccentRose : kColorAccentBright);
++      ::SetDCBrushColor(hdc, i == 0 ? kColorAccentTint : kColorAccentBright);
++      ::SetDCPenColor(hdc, i == 0 ? kColorAccentTint : kColorAccentBright);
+       ::Ellipse(hdc, cx - r, cy - r, cx + r, cy + r);
+       ::SelectObject(hdc, prev_p);
+       ::SelectObject(hdc, prev_b);
+@@ -817,7 +817,7 @@
+     text_col = kColorTextMuted;
+   } else if (is_primary) {
+     fill = is_pressed ? kColorAccentPressed
+-                      : (hovered ? kColorAccentBright : kColorAccentViolet);
++                      : (hovered ? kColorAccentBright : kColorAccent);
+     border = fill;
+   } else {
+     fill = is_pressed

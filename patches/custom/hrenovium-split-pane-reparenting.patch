@@ -1,0 +1,46 @@
+diff --git a/chrome/browser/ui/views/frame/multi_contents_view.cc b/chrome/browser/ui/views/frame/multi_contents_view.cc
+--- a/chrome/browser/ui/views/frame/multi_contents_view.cc
++++ b/chrome/browser/ui/views/frame/multi_contents_view.cc
+@@ -271,8 +271,14 @@
+     content::WebContents* web_contents,
+     int index) {
+   CHECK(index >= 0 && index < kMaxSplitTabs);
+-  contents_container_views_[index]->contents_view()->SetWebContents(
+-      web_contents);
++  auto* target = contents_container_views_[index].get();
++  if (web_contents) {
++    auto* previous = GetContentsContainerViewFor(web_contents);
++    if (previous && previous != target) {
++      previous->contents_view()->SetWebContents(nullptr);
++    }
++  }
++  target->contents_view()->SetWebContents(web_contents);
+ 
+   if (index >= 1 && !contents_container_views_[index]->GetVisible()) {
+     contents_container_views_[index]->SetVisible(true);
+@@ -281,6 +287,7 @@
+         [](const auto& v) { return v->GetVisible(); });
+     resize_area_->SetVisible(visible_count == 2);
+     UpdateContentsBorderAndOverlay();
++    InvalidateLayout();
+   }
+ 
+   SafeInvoke(web_contents)
+@@ -339,11 +346,13 @@
+   if (active_index_ > 0 && active_index_ < kMaxSplitTabs) {
+     content::WebContents* active_wc =
+         contents_container_views_[active_index_]->contents_view()->web_contents();
+-    content::WebContents* zero_wc =
+-        contents_container_views_[0]->contents_view()->web_contents();
++    // A WebContents must be detached from its old view before reparenting.
++    contents_container_views_[active_index_]->contents_view()->SetWebContents(
++        nullptr);
++    contents_container_views_[active_index_]
++        ->contents_view()
++        ->set_is_primary_web_contents_for_window(false);
+     contents_container_views_[0]->contents_view()->SetWebContents(active_wc);
+-    contents_container_views_[active_index_]->contents_view()->SetWebContents(
+-        zero_wc);
+     active_index_ = 0;
+     contents_container_views_[0]
+         ->contents_view()

@@ -1,0 +1,16 @@
+diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.css b/chrome/browser/resources/settings/settings_ui/settings_ui.css
+--- a/chrome/browser/resources/settings/settings_ui/settings_ui.css
++++ b/chrome/browser/resources/settings/settings_ui/settings_ui.css
+@@ -305,7 +305,12 @@
+     display: none;
+   }
+ 
++  #container:has(#personalControls) > #right {
++    display: none;
++  }
++
+   #contentColumn:has(#personalControls) {
++    flex: 1 1 0;
+     padding-inline: 8px;
+   }
+ 

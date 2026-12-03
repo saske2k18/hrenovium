@@ -1,0 +1,54 @@
+diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.ts b/chrome/browser/resources/settings/settings_ui/settings_ui.ts
+--- a/chrome/browser/resources/settings/settings_ui/settings_ui.ts
++++ b/chrome/browser/resources/settings/settings_ui/settings_ui.ts
+@@ -280,7 +280,7 @@
+     this.openPersonalSection_(link.hash.slice(1));
+   }
+ 
+-  protected onPersonalJump_(event: Event) {
++  protected onPersonalJumpChange_(event: Event) {
+     const select = event.currentTarget as HTMLSelectElement;
+     if (select.value) {
+       this.openPersonalSection_(select.value);
+diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.html b/chrome/browser/resources/settings/settings_ui/settings_ui.html
+--- a/chrome/browser/resources/settings/settings_ui/settings_ui.html
++++ b/chrome/browser/resources/settings/settings_ui/settings_ui.html
+@@ -45,7 +45,7 @@
+         ${this.unifiedSettings_ ? html`
+           <div id="personalControls" ?hidden="${!this.showPersonalControls_}">
+             <select id="personalJump" aria-label="Быстрые ссылки на личные настройки"
+-                @change="${this.onPersonalJump_}">
++                @change="${this.onPersonalJumpChange_}">
+               <option value="">Личные настройки</option>
+               ${this.personalSections_.map(([id, title]) => html`
+                 <option value="${id}">${title}</option>
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+@@ -503,6 +503,7 @@
+   const main = document.querySelector<HTMLElement>('main')!;
+   const saveBar = document.querySelector<HTMLElement>('.nav-save-wrap')!;
+   main.prepend(saveBar);
++  saveBar.append(saveStatus);
+   const observer = new ResizeObserver(() => {
+     const start = main.getBoundingClientRect().top;
+     const positions = Object.fromEntries([...main.querySelectorAll<HTMLElement>(
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+@@ -773,6 +773,15 @@
+   width: auto;
+ }
+ 
++:root[embedded-settings] .nav-save-wrap #save-status {
++  min-height: 0;
++  text-align: end;
++}
++
++:root[embedded-settings] .nav-save-wrap #save-status:empty {
++  display: none;
++}
++
+ @media (forced-colors: none) {
+   :root[data-personal-theme='wallpaper'] {
+     --accent: light-dark(

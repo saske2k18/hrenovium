@@ -1,0 +1,109 @@
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+@@ -518,8 +518,13 @@
+     if (event.origin === 'chrome://settings' && event.source === window.parent &&
+         event.data?.type === 'settings-search' &&
+         typeof event.data.query === 'string') {
+-      filterPersonalSettings(event.data.query);
+-      saveBar.hidden = !main.querySelector('section.card:not([hidden])');
++      const query = event.data.query;
++      filterPersonalSettings(query);
++      const matchCount = main.querySelectorAll('section.card:not([hidden])').length;
++      saveBar.hidden = matchCount === 0;
++      window.parent.postMessage(
++          {type: 'settings-search-result', query, matchCount},
++          'chrome://settings');
+     }
+   });
+ }
+diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.ts b/chrome/browser/resources/settings/settings_ui/settings_ui.ts
+--- a/chrome/browser/resources/settings/settings_ui/settings_ui.ts
++++ b/chrome/browser/resources/settings/settings_ui/settings_ui.ts
+@@ -105,8 +105,18 @@
+   private readonly onPersonalMessage_ = (event: MessageEvent) => {
+     const frame = this.getPersonalFrame_();
+     if (event.origin !== 'chrome://personal-settings' ||
+-        event.source !== frame?.contentWindow || !frame ||
+-        event.data?.type !== 'settings-layout') {
++        !frame || event.source !== frame.contentWindow) {
++      return;
++    }
++    if (event.data?.type === 'settings-search-result') {
++      const {query, matchCount} = event.data;
++      if (typeof query === 'string' && query === this.lastSearchQuery_ &&
++          Number.isSafeInteger(matchCount) && matchCount >= 0) {
++        this.$.main.onPersonalSearchResult(query, matchCount);
++      }
++      return;
++    }
++    if (event.data?.type !== 'settings-layout') {
+       return;
+     }
+     const {height, positions} = event.data;
+diff --git a/chrome/browser/resources/settings/settings_main/settings_main.ts b/chrome/browser/resources/settings/settings_main/settings_main.ts
+--- a/chrome/browser/resources/settings/settings_main/settings_main.ts
++++ b/chrome/browser/resources/settings/settings_main/settings_main.ts
+@@ -113,6 +113,8 @@
+   private pendingViewSwitching_: PromiseResolver<void> = new PromiseResolver();
+   private topLevelEquivalentRoute_: Route = getTopLevelRoute();
+   private currentQuery_: string = '';
++  private standardMatchCount_: number|null = null;
++  private personalMatchCount_: number|null = null;
+   private hasSearched_: boolean = false;
+   private accessor unifiedOverview_: boolean = false;
+   private renderedRoutes_: Set<Route> = new Set();
+@@ -210,6 +212,9 @@
+     this.inSearchMode_ = true;
+     this.toolbarSpinnerActive = true;
+     this.currentQuery_ = query;
++    this.standardMatchCount_ = null;
++    this.personalMatchCount_ = null;
++    this.showNoResultsFound_ = false;
+ 
+     if (query === '' && !this.shouldShowUnifiedOverview_()) {
+       // Synchronously remove 'show-all' instead of waiting for later observers
+@@ -252,10 +257,31 @@
+       return;
+     }
+ 
++    this.inSearchMode_ = !result.wasClearSearch;
++    this.standardMatchCount_ = result.matchCount;
++    this.publishSearchResult_();
++  }
++
++  onPersonalSearchResult(query: string, matchCount: number) {
++    if (query && query === this.currentQuery_ &&
++        this.shouldShowUnifiedOverview_()) {
++      this.personalMatchCount_ = matchCount;
++      this.publishSearchResult_();
++    }
++  }
++
++  private publishSearchResult_() {
++    if (this.standardMatchCount_ === null ||
++        (this.currentQuery_ && this.shouldShowUnifiedOverview_() &&
++         this.personalMatchCount_ === null)) {
++      return;
++    }
++
++    const query = this.currentQuery_;
++    const matchCount = this.standardMatchCount_ +
++        (this.personalMatchCount_ ?? 0);
+     this.toolbarSpinnerActive = false;
+-    this.inSearchMode_ = !result.wasClearSearch;
+-    this.showNoResultsFound_ = this.inSearchMode_ && result.matchCount === 0;
+-
++    this.showNoResultsFound_ = this.inSearchMode_ && matchCount === 0;
+     if (this.inSearchMode_) {
+       getAnnouncerInstance().announce(
+           this.showNoResultsFound_ ?
+@@ -263,7 +289,7 @@
+               loadTimeData.getStringF('searchResults', query));
+     }
+ 
+-    this.fire('search-finished', {query, matchCount: result.matchCount});
++    this.fire('search-finished', {query, matchCount});
+   }
+ 
+   /**

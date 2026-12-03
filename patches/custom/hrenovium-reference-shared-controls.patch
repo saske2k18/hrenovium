@@ -1,0 +1,106 @@
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+@@ -5,7 +5,7 @@
+ import type {PersonalSettingsState} from './new_tab_page_third_party.mojom-webui.js';
+ import {browserProxyFactory} from './new_tab_page_third_party.mojom-webui.js';
+ 
+-const {handler} = browserProxyFactory.getInstance();
++const {callbackRouter, handler} = browserProxyFactory.getInstance();
+ 
+ function updateSettingsLocation() {
+   const section = location.hash || '#layout-title';
+@@ -749,7 +749,16 @@
+ 
+ elTheme.addEventListener('change', applySelectedTheme);
+ 
++callbackRouter.setTheme.addListener(theme => {
++  elWallpaperDim.value = String(theme.wallpaperDim);
++  elWallpaperBlur.value = String(theme.wallpaperBlur);
++  elWallpaperClock.checked = theme.wallpaperShowClock;
++  refreshRange(elWallpaperDim);
++  refreshRange(elWallpaperBlur);
++});
++
+ async function init(): Promise<void> {
++  handler.updateTheme();
+   void refreshDetectedProfiles();
+   void refreshLocalUpdate();
+   const {state} = await handler.getPersonalSettings();
+diff --git a/ui/webui/resources/cr_elements/cr_button/cr_button.css b/ui/webui/resources/cr_elements/cr_button/cr_button.css
+--- a/ui/webui/resources/cr_elements/cr_button/cr_button.css
++++ b/ui/webui/resources/cr_elements/cr_button/cr_button.css
+@@ -188,3 +188,9 @@
+ 
+ #content,
+ ::slotted(*) { z-index: 2; }
++
++@media (forced-colors: none) {
++  :host(:not([disabled])) {
++    background-image: var(--hrenovium-control-gradient, none);
++  }
++}
+diff --git a/ui/webui/resources/cr_elements/cr_toggle/cr_toggle.css b/ui/webui/resources/cr_elements/cr_toggle/cr_toggle.css
+--- a/ui/webui/resources/cr_elements/cr_toggle/cr_toggle.css
++++ b/ui/webui/resources/cr_elements/cr_toggle/cr_toggle.css
+@@ -206,3 +206,9 @@
+   right: 50%;
+   transform: translate(50%, -50%);
+ }
++
++@media (forced-colors: none) {
++  :host(:not([disabled])) #bar {
++    background-image: var(--hrenovium-control-gradient, none);
++  }
++}
+diff --git a/chrome/browser/resources/tab_search/tab_search.html b/chrome/browser/resources/tab_search/tab_search.html
+--- a/chrome/browser/resources/tab_search/tab_search.html
++++ b/chrome/browser/resources/tab_search/tab_search.html
+@@ -5,6 +5,7 @@
+   <title>Tab Search</title>
+   <link rel="stylesheet" href="chrome://theme/colors.css?sets=ui,chrome">
+   <link rel="stylesheet" href="chrome://resources/css/text_defaults_md.css">
++  <link rel="stylesheet" href="chrome://resources/css/hrenovium_surfaces.css">
+   <style>
+     html {
+       --white-rgb: 255, 255, 255;
+@@ -19,7 +20,7 @@
+       /* Using a var here for the background color is not currently an issue for
+          Tab Search UI as it is shown asynchronously after the onload handler of
+          the main frame has completed. */
+-      background-color: var(--color-tab-search-background);
++      background-color: var(--hrenovium-canvas, var(--color-tab-search-background));
+       margin: 0;
+     }
+   </style>
+diff --git a/chrome/browser/resources/tab_search/split_new_tab_page.html b/chrome/browser/resources/tab_search/split_new_tab_page.html
+--- a/chrome/browser/resources/tab_search/split_new_tab_page.html
++++ b/chrome/browser/resources/tab_search/split_new_tab_page.html
+@@ -5,10 +5,11 @@
+   <title>$i18n{splitViewTabTitle}</title>
+   <link rel="stylesheet" href="chrome://theme/colors.css?sets=ui,chrome">
+   <link rel="stylesheet" href="chrome://resources/css/text_defaults_md.css">
++  <link rel="stylesheet" href="chrome://resources/css/hrenovium_surfaces.css">
+   <style>
+     html,
+     body {
+-      background-color: var(--color-split-view-background);
++      background-color: var(--hrenovium-canvas, var(--color-split-view-background));
+       height: 100%;
+       margin: 0;
+     }
+diff --git a/chrome/browser/resources/tab_search/split_view/app.css b/chrome/browser/resources/tab_search/split_view/app.css
+--- a/chrome/browser/resources/tab_search/split_view/app.css
++++ b/chrome/browser/resources/tab_search/split_view/app.css
+@@ -84,3 +84,11 @@
+ .scroller::-webkit-scrollbar-thumb {
+   border-radius: 8px;
+ }
++
++@media (forced-colors: none) {
++  .tab-list:not([hidden]) {
++    background: var(--hrenovium-card, var(--color-tab-search-background));
++    border: 1px solid var(--hrenovium-line, transparent);
++    box-shadow: var(--hrenovium-card-shadow, none);
++  }
++}

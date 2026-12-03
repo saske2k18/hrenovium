@@ -1,0 +1,24 @@
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
+@@ -49,7 +49,7 @@
+ 
+ namespace {
+ 
+-constexpr int kCurrentHrenoviumBuildRevision = 2;
++constexpr int kCurrentHrenoviumBuildRevision = 3;
+ 
+ constexpr char kDefaultPublicUpdateManifestUrl[] =
+     "https://github.com/saske2k18/hrenovium/releases/latest/download/"
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+@@ -672,7 +672,7 @@
+   updateBusy = true;
+   syncInstallUpdateButton();
+   updateStatus.className = 'shortcut-msg';
+-  updateStatus.textContent = manual ? 'Проверяем локальный каталог…' : '';
++  updateStatus.textContent = manual ? 'Проверяем канал обновлений…' : '';
+   try {
+     const {status} = await handler.checkLocalUpdate();
+     verifiedUpdateReady = status.available && status.sha256Verified;

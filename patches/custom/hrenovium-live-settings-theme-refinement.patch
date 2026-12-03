@@ -1,0 +1,51 @@
+diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.ts b/chrome/browser/resources/settings/settings_ui/settings_ui.ts
+--- a/chrome/browser/resources/settings/settings_ui/settings_ui.ts
++++ b/chrome/browser/resources/settings/settings_ui/settings_ui.ts
+@@ -116,7 +116,7 @@
+     }
+     frame.style.height = Math.min(height, 100000) + 'px';
+     this.personalPositions_ = positions;
+-    const target = this.pendingPersonalSection_ || location.hash.slice(1);
++    const target = this.pendingPersonalSection_;
+     if (target) {
+       this.scrollToPersonalSection_(target);
+     }
+@@ -154,6 +154,7 @@
+     document.documentElement.classList.remove('loading');
+     if (this.unifiedSettings_) {
+       document.documentElement.setAttribute('unified-hrenovium-settings', '');
++      this.pendingPersonalSection_ = location.hash.slice(1);
+       window.addEventListener('message', this.onPersonalMessage_);
+     }
+ 
+diff --git a/chrome/browser/ui/color/win/native_chrome_color_mixer_win.cc b/chrome/browser/ui/color/win/native_chrome_color_mixer_win.cc
+--- a/chrome/browser/ui/color/win/native_chrome_color_mixer_win.cc
++++ b/chrome/browser/ui/color/win/native_chrome_color_mixer_win.cc
+@@ -284,10 +284,10 @@
+       !key.custom_theme && !key.user_color) {
+     const bool dark_mode =
+         key.color_mode == ui::ColorProviderKey::ColorMode::kDark;
+-    const SkColor dusk_surface = dark_mode ? SkColorSetRGB(0x1b, 0x26, 0x3c)
++    const SkColor dusk_surface = dark_mode ? SkColorSetRGB(0x26, 0x23, 0x38)
+                                            : SkColorSetRGB(0xf3, 0xf6, 0xfc);
+-    const SkColor dusk_accent = dark_mode ? SkColorSetRGB(0x94, 0xb5, 0xff)
+-                                          : SkColorSetRGB(0x24, 0x5d, 0xb7);
++    const SkColor dusk_accent = dark_mode ? SkColorSetRGB(0xd6, 0xce, 0xff)
++                                          : SkColorSetRGB(0x50, 0x47, 0x9b);
+     const SkColor win_accent =
+         ui::AccentColorObserver::Get()->accent_color().value_or(dusk_accent);
+     const SkColor tinted_accent = color_utils::AlphaBlend(
+diff --git a/chrome/browser/themes/theme_service.cc b/chrome/browser/themes/theme_service.cc
+--- a/chrome/browser/themes/theme_service.cc
++++ b/chrome/browser/themes/theme_service.cc
+@@ -366,8 +366,8 @@
+ #if BUILDFLAG(IS_WIN)
+     if (!base_supplier_ && !key.app_controller) {
+       const SkColor fallback_accent =
+-          dark_mode ? SkColorSetRGB(0x0a, 0x84, 0xff)
+-                    : SkColorSetRGB(0x00, 0x71, 0xe3);
++          dark_mode ? SkColorSetRGB(0xd6, 0xce, 0xff)
++                    : SkColorSetRGB(0x50, 0x47, 0x9b);
+       const SkColor tone = top_bar.value_or(fallback_accent);
+       const SkColor accent = wallpaper_accent_.value_or(
+           synthesized ? color_utils::AlphaBlend(

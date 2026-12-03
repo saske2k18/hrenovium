@@ -1,0 +1,171 @@
+diff --git a/chrome/browser/themes/theme_service.cc b/chrome/browser/themes/theme_service.cc
+--- a/chrome/browser/themes/theme_service.cc
++++ b/chrome/browser/themes/theme_service.cc
+@@ -131,78 +131,103 @@
+   std::string_view id;
+   PersonalChromeColors light;
+   PersonalChromeColors dark;
++  SkColor light_accent;
++  SkColor dark_accent;
+ };
+ 
+ constexpr PersonalThemePreset kPersonalThemePresets[] = {
+     {"tide",
+      {0xffd1e8ef, 0xffedf8f9, 0xffbfdce5},
+-     {0xff193b4a, 0xff355769, 0xff244153}},
++     {0xff193b4a, 0xff355769, 0xff244153},
++     0xff092c43, 0xff7fe4cf},
+     {"apricot",
+      {0xfff1d3b8, 0xfffff3e9, 0xffeec5aa},
+-     {0xff573732, 0xff73483c, 0xff4f342e}},
++     {0xff573732, 0xff73483c, 0xff4f342e},
++     0xff562c32, 0xffffbc87},
+     {"graphite",
+      {0xffd9dde5, 0xfff1f2f6, 0xffcbd0db},
+-     {0xff303540, 0xff454d5b, 0xff333946}},
++     {0xff303540, 0xff454d5b, 0xff333946},
++     0xff1a1e27, 0xffa8bdd9},
+     {"aurora",
+      {0xffcdebe3, 0xffecfaf6, 0xffb8e0d6},
+-     {0xff183836, 0xff295652, 0xff1e4340}},
++     {0xff183836, 0xff295652, 0xff1e4340},
++     0xff182340, 0xff87fad1},
+     {"midnight",
+      {0xffccd6eb, 0xffeaf0fb, 0xffb8c6e0},
+-     {0xff161f36, 0xff263459, 0xff1c2742}},
++     {0xff161f36, 0xff263459, 0xff1c2742},
++     0xff0b1536, 0xff93b5ff},
+     {"sakura",
+      {0xfff5d7e3, 0xfffff0f6, 0xffecc3d4},
+-     {0xff472838, 0xff63394e, 0xff522e40}},
++     {0xff472838, 0xff63394e, 0xff522e40},
++     0xff471d3b, 0xffffafd0},
+     {"emerald",
+      {0xffcce7d6, 0xffeaf8ef, 0xffb6dbc4},
+-     {0xff193626, 0xff28543c, 0xff1e402d}},
++     {0xff193626, 0xff28543c, 0xff1e402d},
++     0xff102c22, 0xff94edb1},
+     {"amber",
+      {0xfff3dfc2, 0xfffff5e6, 0xffe8cfa9},
+-     {0xff47361c, 0xff634c29, 0xff523e21}},
++     {0xff47361c, 0xff634c29, 0xff523e21},
++     0xff3b261a, 0xffffd17c},
+     {"ocean",
+      {0xffc9dff2, 0xffeaf4fc, 0xffb2d1eb},
+-     {0xff142c47, 0xff22456b, 0xff193454}},
++     {0xff142c47, 0xff22456b, 0xff193454},
++     0xff0c2543, 0xff82d9ff},
+     {"lavender",
+      {0xffe2d9f3, 0xfff4f0fc, 0xffd1c4eb},
+-     {0xff32274a, 0xff483869, 0xff3a2e54}},
++     {0xff32274a, 0xff483869, 0xff3a2e54},
++     0xff342050, 0xffdbb9ff},
+     {"crimson",
+      {0xfff2d0d4, 0xfffceef0, 0xffe6b8bd},
+-     {0xff4a1f26, 0xff692e38, 0xff54242c}},
++     {0xff4a1f26, 0xff692e38, 0xff54242c},
++     0xff391622, 0xffffa2ac},
+     {"nordic",
+      {0xffd7e1ea, 0xffeff4f8, 0xffc4d2df},
+-     {0xff222d38, 0xff344352, 0xff293542}},
++     {0xff222d38, 0xff344352, 0xff293542},
++     0xff273747, 0xffc4e6eb},
+     {"sunset",
+      {0xfff4d4cc, 0xfffff0ec, 0xffe8bfb5},
+-     {0xff4a272a, 0xff69383c, 0xff542d30}},
++     {0xff4a272a, 0xff69383c, 0xff542d30},
++     0xff422031, 0xffffc79e},
+     {"forest",
+      {0xffd2e3d0, 0xffeff7ee, 0xffbfd6bc},
+-     {0xff1f3322, 0xff304d34, 0xff253b28}},
++     {0xff1f3322, 0xff304d34, 0xff253b28},
++     0xff172922, 0xffb0d79a},
+     {"cyber",
+      {0xffd4d6f4, 0xffeeeffe, 0xffc0c3eb},
+-     {0xff1d1d3d, 0xff2e2e5e, 0xff23234a}},
++     {0xff1d1d3d, 0xff2e2e5e, 0xff23234a},
++     0xff211b45, 0xffa4abff},
+     {"sand",
+      {0xffede3d5, 0xfffaf6f0, 0xffe0d3c1},
+-     {0xff3d342a, 0xff574a3c, 0xff473d31}},
++     {0xff3d342a, 0xff574a3c, 0xff473d31},
++     0xff48352a, 0xfff3d9aa},
+     {"plum",
+      {0xffe6d2e8, 0xfff7eef8, 0xffd6bdd9},
+-     {0xff3a223d, 0xff543259, 0xff442847}},
++     {0xff3a223d, 0xff543259, 0xff442847},
++     0xff371c42, 0xffecb0ed},
+     {"ice",
+      {0xffd6ebf5, 0xffeff9fd, 0xffc0dfed},
+-     {0xff1b3340, 0xff2b4e61, 0xff213d4d}},
++     {0xff1b3340, 0xff2b4e61, 0xff213d4d},
++     0xff173b4d, 0xffbceaff},
+     {"mint",
+      {0xffd0ede6, 0xffedfaf7, 0xffbae2d8},
+-     {0xff183831, 0xff28574c, 0xff1e423a}},
++     {0xff183831, 0xff28574c, 0xff1e423a},
++     0xff164139, 0xffabdac2},
+     {"chemistry",
+      {0xffefe1f3, 0xfffaf0fe, 0xffdcbce8},
+-     {0xff30203e, 0xff533561, 0xff3e294d}},
++     {0xff30203e, 0xff533561, 0xff3e294d},
++     0xff251531, 0xffebc8fb},
+     {"physics",
+      {0xffd9e8f5, 0xfff1f8fe, 0xffbfd8ed},
+-     {0xff1a2c3c, 0xff2e4d67, 0xff223b52}},
++     {0xff1a2c3c, 0xff2e4d67, 0xff223b52},
++     0xff112034, 0xffc4e6ff},
+     {"neuro",
+      {0xffd4efea, 0xfff0fbf8, 0xffb6ded8},
+-     {0xff163638, 0xff286364, 0xff1c474a}},
++     {0xff163638, 0xff286364, 0xff1c474a},
++     0xff0a292d, 0xff9bf0d9},
+     {"mathematics",
+      {0xfff1e0e9, 0xfffff1f7, 0xffe6c6d8},
+-     {0xff352833, 0xff5a3d54, 0xff433345}},
++     {0xff352833, 0xff5a3d54, 0xff433345},
++     0xff263037, 0xffffc9e1},
+ };
+ 
+ const PersonalThemePreset* FindPersonalThemePreset(std::string_view id) {
+@@ -369,11 +394,10 @@
+           dark_mode ? SkColorSetRGB(0xd6, 0xce, 0xff)
+                     : SkColorSetRGB(0x50, 0x47, 0x9b);
+       const SkColor tone = top_bar.value_or(fallback_accent);
+-      const SkColor accent = wallpaper_accent_.value_or(
+-          synthesized ? color_utils::AlphaBlend(
+-                            dark_mode ? SK_ColorWHITE : SK_ColorBLACK, tone,
+-                            dark_mode ? 0.54f : 0.66f)
+-                      : fallback_accent);
++      const SkColor preset_accent =
++          preset_ ? (dark_mode ? preset_->dark_accent : preset_->light_accent)
++                  : fallback_accent;
++      const SkColor accent = wallpaper_accent_.value_or(preset_accent);
+       if (synthesized || preset_ || top_bar_.has_value()) {
+         const SkColor on_accent = color_utils::IsDark(accent)
+                                       ? SK_ColorWHITE
+diff --git a/chrome/browser/ui/browser_command_controller.cc b/chrome/browser/ui/browser_command_controller.cc
+--- a/chrome/browser/ui/browser_command_controller.cc
++++ b/chrome/browser/ui/browser_command_controller.cc
+@@ -1339,7 +1339,8 @@
+       }
+       break;
+     case IDC_PERSONAL_OPEN_SETTINGS:
+-      ShowSingletonTabOverwritingNTP(browser_, GURL("chrome://personal-settings"));
++      ShowSingletonTabOverwritingNTP(
++          browser_, GURL("chrome://settings/#layout-title"));
+       break;
+     case IDC_PERSONAL_TOGGLE_TAB_CAROUSEL:
+ #if BUILDFLAG(IS_WIN)
+diff --git a/chrome/browser/ui/views/frame/personal_command_palette.cc b/chrome/browser/ui/views/frame/personal_command_palette.cc
+--- a/chrome/browser/ui/views/frame/personal_command_palette.cc
++++ b/chrome/browser/ui/views/frame/personal_command_palette.cc
+@@ -337,7 +337,7 @@
+             IDC_PERSONAL_TOGGLE_TAB_CAROUSEL);
+     add_cmd(u"Восстановить закрытую вкладку или окно", u"Ctrl+Shift+T",
+             IDC_RESTORE_TAB);
+-    add_cmd(u"Личные настройки HrenOvium", u"chrome://personal-settings",
++    add_cmd(u"Настройки HrenOvium", u"chrome://settings",
+             IDC_PERSONAL_OPEN_SETTINGS);
+ 
+     // 3. Saved tab groups.

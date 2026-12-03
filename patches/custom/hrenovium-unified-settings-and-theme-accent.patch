@@ -1,0 +1,523 @@
+diff --git a/chrome/browser/ui/webui/settings/settings_ui.cc b/chrome/browser/ui/webui/settings/settings_ui.cc
+--- a/chrome/browser/ui/webui/settings/settings_ui.cc
++++ b/chrome/browser/ui/webui/settings/settings_ui.cc
+@@ -268,6 +268,13 @@
+   html_source->OverrideContentSecurityPolicy(
+       network::mojom::CSPDirectiveName::WorkerSrc,
+       "worker-src blob: chrome://resources 'self';");
++#if BUILDFLAG(IS_WIN)
++  html_source->AddBoolean("unifiedHrenoviumSettings",
++                          !profile->IsGuestSession());
++  html_source->OverrideContentSecurityPolicy(
++      network::mojom::CSPDirectiveName::FrameSrc,
++      "frame-src chrome://personal-settings;");
++#endif
+ 
+   AddSettingsPageUIHandler(std::make_unique<AppearanceHandler>(web_ui));
+ 
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_ui.cc b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_ui.cc
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_ui.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_ui.cc
+@@ -327,6 +327,9 @@
+   content::WebUIDataSource* source = content::WebUIDataSource::CreateAndAdd(
+       profile_, chrome::kChromeUIPersonalSettingsHost);
+ #if BUILDFLAG(IS_WIN)
++  // The trusted Settings page lays out this WebUI as a separate document.
++  source->AddFrameAncestor(GURL(chrome::kChromeUISettingsURL));
++  source->DisableDenyXFrameOptions();
+   webui::SetupWebUIDataSource(
+       source, kNewTabPageThirdPartyResources,
+       IDR_NEW_TAB_PAGE_THIRD_PARTY_PERSONAL_SETTINGS_HTML);
+diff --git a/chrome/browser/resources/settings/settings_main/settings_main.ts b/chrome/browser/resources/settings/settings_main/settings_main.ts
+--- a/chrome/browser/resources/settings/settings_main/settings_main.ts
++++ b/chrome/browser/resources/settings/settings_main/settings_main.ts
+@@ -187,6 +187,10 @@
+     assert(sectionElement);
+     await this.$.switcher.switchView(
+         sectionElement.id, 'no-animation', 'no-animation');
++    if (this.shouldShowUnifiedOverview_() && route !== routes.BASIC &&
++        !this.inSearchMode_) {
++      sectionElement.scrollIntoView({block: 'start'});
++    }
+     this.pendingViewSwitching_.resolve();
+   }
+ 
+@@ -292,7 +296,15 @@
+   }
+ 
+   protected renderPlugin_(route: Route): boolean {
+-    return this.hasSearched_ || this.renderedRoutes_.has(route);
++    return this.hasSearched_ || this.renderedRoutes_.has(route) ||
++        this.shouldShowUnifiedOverview_();
++  }
++
++  private shouldShowUnifiedOverview_(): boolean {
++    return loadTimeData.valueExists('unifiedHrenoviumSettings') &&
++        loadTimeData.getBoolean('unifiedHrenoviumSettings') &&
++        !!this.lastRoute_ && !this.lastRoute_.isSubpage() &&
++        !this.lastRoute_.isNavigableDialog;
+   }
+ 
+   protected showPage_(
+@@ -311,8 +323,8 @@
+   }
+ 
+   protected shouldShowAll_(): boolean {
+-    return this.inSearchMode_ && !!this.lastRoute_ &&
+-        !this.lastRoute_.isSubpage();
++    return this.shouldShowUnifiedOverview_() ||
++        (this.inSearchMode_ && !!this.lastRoute_ && !this.lastRoute_.isSubpage());
+   }
+ 
+   protected onResetProfileBannerClose_() {
+diff --git a/chrome/browser/resources/settings/settings_main/settings_main.css b/chrome/browser/resources/settings/settings_main/settings_main.css
+--- a/chrome/browser/resources/settings/settings_main/settings_main.css
++++ b/chrome/browser/resources/settings/settings_main/settings_main.css
+@@ -41,3 +41,9 @@
+ cr-view-manager [hidden-by-search] {
+   display: none;
+ }
++
++<if expr="is_win">
++:host-context([unified-hrenovium-settings]) cr-view-manager > [slot='view'] {
++  scroll-margin-block-start: 14px;
++}
++</if>
+diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.html b/chrome/browser/resources/settings/settings_ui/settings_ui.html
+--- a/chrome/browser/resources/settings/settings_ui/settings_ui.html
++++ b/chrome/browser/resources/settings/settings_ui/settings_ui.html
+@@ -29,17 +29,40 @@
+       <div id="left"
+           ?hidden="${this.getLeftMenuHidden_()}"
+           ?collapsed="${this.getLeftMenuCollapsed_()}">
++        ${this.unifiedSettings_ ? html`
++          <nav id="personalLinks" aria-label="Личные настройки">
++            ${this.personalSections_.map(([id, title]) => html`
++              <a href="#${id}" @click="${this.onPersonalSectionClick_}">${title}</a>
++            `)}
++          </nav>
++        ` : ''}
+         <settings-menu id="leftMenu"
+             .collapsed="${this.getLeftMenuCollapsed_()}"
+             @iron-activate="${this.onIronActivate_}">
+         </settings-menu>
+       </div>
++      <div id="contentColumn">
++        ${this.unifiedSettings_ ? html`
++          <div id="personalControls" ?hidden="${!this.showPersonalControls_}">
++            <select id="personalJump" aria-label="Быстрые ссылки на личные настройки"
++                @change="${this.onPersonalJump_}">
++              <option value="">Личные настройки</option>
++              ${this.personalSections_.map(([id, title]) => html`
++                <option value="${id}">${title}</option>
++              `)}
++            </select>
++            <iframe id="personalSettings" title="Личные настройки"
++                src="chrome://personal-settings/?embedded"
++                @load="${this.onPersonalFrameLoad_}"></iframe>
++          </div>
++        ` : ''}
+       <settings-main id="main"
+           .toolbarSpinnerActive="${this.toolbarSpinnerActive_}"
+           @toolbar-spinner-active-changed="${this.onToolbarSpinnerActiveChanged_}"
+           @search-finished="${this.onSearchFinished_}"
+           @search-result-interaction="${this.onSearchResultInteraction_}">
+       </settings-main>
++      </div>
+       <!-- An additional child of the flex #container to take up space,
+            aligned with the right-hand child of the flex toolbar. -->
+       <div id="right" ?hidden="${this.narrow_}"></div>
+diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.ts b/chrome/browser/resources/settings/settings_ui/settings_ui.ts
+--- a/chrome/browser/resources/settings/settings_ui/settings_ui.ts
++++ b/chrome/browser/resources/settings/settings_ui/settings_ui.ts
+@@ -78,12 +78,49 @@
+       toolbarSpinnerActive_: {type: Boolean},
+       narrow_: {type: Boolean},
+       lastSearchQuery_: {type: String},
++      showPersonalControls_: {type: Boolean},
+       isSettingsRefresh2026_: {type: Boolean},
+     };
+   }
+ 
+   protected accessor toolbarSpinnerActive_: boolean = false;
+   protected accessor narrow_: boolean = false;
++  protected accessor showPersonalControls_: boolean = true;
++  protected readonly unifiedSettings_ =
++      loadTimeData.valueExists('unifiedHrenoviumSettings') &&
++      loadTimeData.getBoolean('unifiedHrenoviumSettings');
++  protected readonly personalSections_ = [
++    ['layout-title', 'Окно'],
++    ['tabs-title', 'Вкладки и память'],
++    ['appearance-title', 'Оформление'],
++    ['toolbar-title', 'Кнопки'],
++    ['shortcuts-title', 'Горячие клавиши'],
++    ['privacy-title', 'Приватность HrenOvium'],
++    ['import-title', 'Импорт'],
++    ['backup-title', 'Резервная копия'],
++    ['updates-title', 'Обновления'],
++  ] as const;
++  private personalPositions_: Record<string, number> = {};
++  private pendingPersonalSection_ = '';
++  private readonly onPersonalMessage_ = (event: MessageEvent) => {
++    const frame = this.getPersonalFrame_();
++    if (event.origin !== 'chrome://personal-settings' ||
++        event.source !== frame?.contentWindow || !frame ||
++        event.data?.type !== 'settings-layout') {
++      return;
++    }
++    const {height, positions} = event.data;
++    if (typeof height !== 'number' || !Number.isFinite(height) ||
++        height < 0 || !positions || typeof positions !== 'object') {
++      return;
++    }
++    frame.style.height = Math.min(height, 100000) + 'px';
++    this.personalPositions_ = positions;
++    const target = this.pendingPersonalSection_ || location.hash.slice(1);
++    if (target) {
++      this.scrollToPersonalSection_(target);
++    }
++  };
+   private accessor lastSearchQuery_: string = '';
+   private accessor isSettingsRefresh2026_: boolean =
+       loadTimeData.getString('settingsRefresh2026') !== '';
+@@ -115,6 +152,10 @@
+     }
+     // </if>
+     document.documentElement.classList.remove('loading');
++    if (this.unifiedSettings_) {
++      document.documentElement.setAttribute('unified-hrenovium-settings', '');
++      window.addEventListener('message', this.onPersonalMessage_);
++    }
+ 
+     // Preload bold Roboto so it doesn't load and flicker the first time used.
+     document.fonts.load('bold 12px Roboto');
+@@ -132,6 +173,8 @@
+   override disconnectedCallback() {
+     super.disconnectedCallback();
+ 
++    window.removeEventListener('message', this.onPersonalMessage_);
++    document.documentElement.removeAttribute('unified-hrenovium-settings');
+     Router.getInstance().resetRouteForTesting();
+     resetGlobalScrollTargetForTesting();
+ 
+@@ -192,6 +235,9 @@
+   }
+ 
+   override currentRouteChanged(route: Route) {
++    if (this.unifiedSettings_) {
++      this.showPersonalControls_ = !route.isSubpage() && !route.isNavigableDialog;
++    }
+     this.$.scrollableShadow.classList.toggle(
+         'force-on', route === routes.PRIVACY_GUIDE || route.depth > 1);
+ 
+@@ -214,6 +260,60 @@
+     }
+ 
+     this.$.main.searchContents(urlSearchQuery);
++    this.onPersonalFrameLoad_();
++  }
++
++  private getPersonalFrame_(): HTMLIFrameElement|null {
++    return this.shadowRoot.querySelector<HTMLIFrameElement>('#personalSettings');
++  }
++
++  protected onPersonalFrameLoad_() {
++    this.getPersonalFrame_()?.contentWindow?.postMessage(
++        {type: 'settings-search', query: this.lastSearchQuery_},
++        'chrome://personal-settings');
++  }
++
++  protected onPersonalSectionClick_(event: MouseEvent) {
++    event.preventDefault();
++    const link = event.currentTarget as HTMLAnchorElement;
++    this.openPersonalSection_(link.hash.slice(1));
++  }
++
++  protected onPersonalJump_(event: Event) {
++    const select = event.currentTarget as HTMLSelectElement;
++    if (select.value) {
++      this.openPersonalSection_(select.value);
++      select.selectedIndex = 0;
++    }
++  }
++
++  private openPersonalSection_(id: string) {
++    if (!this.showPersonalControls_ || this.lastSearchQuery_) {
++      Router.getInstance().navigateTo(routes.BASIC, undefined, true);
++    }
++    this.pendingPersonalSection_ = id;
++    history.replaceState(history.state, '', '#' + id);
++    void this.updateComplete.then(() => this.scrollToPersonalSection_(id));
++  }
++
++  private scrollToPersonalSection_(id: string) {
++    const frame = this.getPersonalFrame_();
++    const offset = this.personalPositions_[id];
++    if (!frame || !this.showPersonalControls_ || !Number.isFinite(offset)) {
++      return;
++    }
++    const target = frame.getBoundingClientRect().top + offset;
++    const container = this.$.container;
++    container.scrollBy({top: target - container.getBoundingClientRect().top - 14});
++    this.pendingPersonalSection_ = '';
++    for (const link of this.shadowRoot.querySelectorAll<HTMLAnchorElement>(
++             '#personalLinks a')) {
++      if (link.hash === '#' + id) {
++        link.setAttribute('aria-current', 'location');
++      } else {
++        link.removeAttribute('aria-current');
++      }
++    }
+   }
+ 
+   // Override FindShortcutMixin methods.
+diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.css b/chrome/browser/resources/settings/settings_ui/settings_ui.css
+--- a/chrome/browser/resources/settings/settings_ui/settings_ui.css
++++ b/chrome/browser/resources/settings/settings_ui/settings_ui.css
+@@ -234,3 +234,80 @@
+   }
+ }
+ </if>
++
++<if expr="is_win">
++#contentColumn {
++  flex: 1 1 var(--settings-main-basis);
++  min-width: 0;
++}
++
++#personalSettings {
++  display: block;
++  width: 100%;
++  height: 0;
++  border: 0;
++}
++
++#personalLinks {
++  display: grid;
++  padding-block-end: 6px;
++  margin-block-end: 6px;
++  border-bottom: 1px solid var(--hrenovium-line);
++}
++
++#personalLinks a {
++  border-radius: 8px;
++  color: var(--cr-primary-text-color);
++  padding: 6px 9px;
++  text-decoration: none;
++  line-height: 18px;
++}
++
++#personalLinks a:hover {
++  background: var(--cr-hover-background-color);
++}
++
++#personalLinks a[aria-current='location'] {
++  background: var(--hrenovium-nav-fill);
++  color: var(--hrenovium-on-accent);
++}
++
++#personalJump {
++  display: none;
++}
++
++@media (width >= 980px) {
++  #container:has(#personalControls) {
++    align-items: start;
++  }
++
++  #left:has(#personalLinks) {
++    display: flex;
++    flex-direction: column;
++    overflow: auto;
++  }
++
++  #left:has(#personalLinks) settings-menu {
++    flex: none;
++    overflow: visible;
++    max-height: none;
++  }
++}
++
++@media (width < 980px) {
++  #personalLinks {
++    display: none;
++  }
++
++  #personalJump {
++    display: block;
++    margin: 8px 0 12px;
++    max-width: 100%;
++    padding: 6px 10px;
++    font: inherit;
++    border-radius: 8px;
++    color: var(--cr-primary-text-color);
++    background: var(--hrenovium-control, Canvas);
++  }
++}
++</if>
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+@@ -485,13 +485,44 @@
+   });
+ });
+ 
+-settingsSearchInput.addEventListener('input', () => {
+-  const q = settingsSearchInput.value.trim().toLocaleLowerCase();
++function filterPersonalSettings(query: string) {
++  const q = query.trim().toLocaleLowerCase();
+   for (const card of document.querySelectorAll<HTMLElement>('main section.card')) {
+     const match = !q || (card.textContent || '').toLocaleLowerCase().includes(q);
+     card.hidden = !match;
+   }
+-});
++}
++
++settingsSearchInput.addEventListener('input', () => {
++  filterPersonalSettings(settingsSearchInput.value);
++});
++
++if (window.parent !== window &&
++    new URLSearchParams(location.search).has('embedded')) {
++  document.documentElement.setAttribute('embedded-settings', '');
++  const main = document.querySelector<HTMLElement>('main')!;
++  const saveBar = document.querySelector<HTMLElement>('.nav-save-wrap')!;
++  main.prepend(saveBar);
++  const observer = new ResizeObserver(() => {
++    const start = main.getBoundingClientRect().top;
++    const positions = Object.fromEntries([...main.querySelectorAll<HTMLElement>(
++        'h2[id], #memory-title')].filter(item => item.getClientRects().length)
++        .map(item => [item.id, item.getBoundingClientRect().top - start]));
++    window.parent.postMessage(
++        {type: 'settings-layout', height: main.offsetHeight, positions},
++        'chrome://settings');
++  });
++  observer.observe(main);
++  window.addEventListener('message', event => {
++    if (event.origin === 'chrome://settings' && event.source === window.parent &&
++        event.data?.type === 'settings-search' &&
++        typeof event.data.query === 'string') {
++      const searching = Boolean(event.data.query.trim());
++      saveBar.hidden = searching;
++      filterPersonalSettings(event.data.query);
++    }
++  });
++}
+ 
+ function rgbToHex(r: number, g: number, b: number): string {
+   return '#' + [r, g, b].map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+@@ -753,6 +784,12 @@
+   elWallpaperDim.value = String(theme.wallpaperDim);
+   elWallpaperBlur.value = String(theme.wallpaperBlur);
+   elWallpaperClock.checked = theme.wallpaperShowClock;
++  if (theme.wallpaperAccentColor && /^#[0-9a-f]{6}$/i.test(theme.wallpaperAccentColor)) {
++    document.documentElement.style.setProperty(
++        '--wallpaper-settings-accent', theme.wallpaperAccentColor);
++  } else {
++    document.documentElement.style.removeProperty('--wallpaper-settings-accent');
++  }
+   refreshRange(elWallpaperDim);
+   refreshRange(elWallpaperBlur);
+ });
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+@@ -6,7 +6,7 @@
+   --ink: light-dark(#1d1d1f, #f5f5f7);
+   --muted: light-dark(#6e6e73, #98989d);
+   --line: light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.1));
+-  --accent: light-dark(#245db7, #94b5ff);
++  --accent: light-dark(#50479b, #d6ceff);
+   --warn: light-dark(#9a5b00, #ffd60a);
+   --err: light-dark(#d93025, #ff453a);
+   --on-accent: light-dark(#fff, #111b30);
+@@ -743,3 +743,46 @@
+     max-width: 100%;
+   }
+ }
++
++:root[embedded-settings] {
++  background: transparent;
++  overflow: hidden;
++}
++
++:root[embedded-settings] .settings-shell {
++  display: block;
++  width: 100%;
++  margin: 0;
++}
++
++:root[embedded-settings] .settings-nav,
++:root[embedded-settings] .page-header,
++:root[embedded-settings] section[aria-labelledby='system-hub-title'],
++:root[embedded-settings] section[aria-labelledby='browser-general-title'] {
++  display: none;
++}
++
++:root[embedded-settings] .nav-save-wrap {
++  border: 0;
++  margin: 0;
++  padding: 0;
++  justify-self: end;
++}
++
++:root[embedded-settings] .nav-save-wrap button {
++  width: auto;
++}
++
++@media (forced-colors: none) {
++  :root[data-personal-theme='wallpaper'] {
++    --accent: light-dark(
++        color-mix(in oklab, var(--wallpaper-settings-accent, #59458d) 68%, #141821),
++        color-mix(in oklab, var(--wallpaper-settings-accent, #bfadf0) 65%, white));
++  }
++
++  .nav-link {
++    max-width: 100%;
++    white-space: normal;
++    overflow-wrap: anywhere;
++  }
++}
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
+@@ -40,7 +40,7 @@
+         <button type="button" data-collection="groups" aria-pressed="false">Группы</button>
+         <button type="button" data-collection="downloads" aria-pressed="false">Загрузки</button>
+         <button type="button" data-collection="reading" aria-pressed="false">Чтение</button>
+-        <a id="personal-settings-link" href="chrome://personal-settings">Личные настройки</a>
++        <a id="personal-settings-link" href="chrome://settings/#layout-title">Настройки</a>
+       </nav>
+       <div id="grid-heading" hidden>
+         <h1 id="shortcuts-title">Мои сайты</h1>
+@@ -85,7 +85,7 @@
+     <div class="welcome-section">
+       <div class="welcome-actions">
+         <button id="welcome-default-btn" type="button">Сделать HrenOvium браузером по умолчанию</button>
+-        <a class="welcome-link-btn" href="chrome://personal-settings/#import-title">Открыть расширенные настройки</a>
++        <a class="welcome-link-btn" href="chrome://settings/#import-title">Открыть расширенные настройки</a>
+       </div>
+       <p id="welcome-default-status" role="status"></p>
+     </div>
+diff --git a/ui/webui/resources/css/hrenovium_surfaces.css b/ui/webui/resources/css/hrenovium_surfaces.css
+--- a/ui/webui/resources/css/hrenovium_surfaces.css
++++ b/ui/webui/resources/css/hrenovium_surfaces.css
+@@ -20,8 +20,7 @@
+     --hrenovium-frame-tone: var(--color-toolbar, light-dark(#ecf0f8, #273148));
+     --hrenovium-tab-tone: var(--color-tab-background-active-frame-active,
+         var(--hrenovium-frame-tone));
+-    --hrenovium-accent: color-mix(in oklab, var(--color-sys-primary,
+-        light-dark(#245db7, #94b5ff)) 45%, light-dark(#245db7, #94b5ff));
++    --hrenovium-accent: var(--color-sys-primary, light-dark(#245db7, #94b5ff));
+     --hrenovium-canvas: color-mix(in oklab, var(--hrenovium-frame-tone) 12%,
+         light-dark(#eef2f8, #171c26));
+     --hrenovium-glass: color-mix(in srgb, var(--hrenovium-card) 87%, transparent);
+@@ -42,7 +41,7 @@
+         0 3px 12px var(--hrenovium-shadow);
+ 
+     --hrenovium-backdrop: blur(18px) saturate(1.28);
+-    --hrenovium-on-accent: light-dark(#fff, #101b32);
++    --hrenovium-on-accent: var(--color-sys-on-primary, light-dark(#fff, #101b32));
+     --hrenovium-control-gradient: linear-gradient(150deg,
+         var(--hrenovium-rim), transparent 64%);
+     --cr-checkbox-checked-box-background-color: var(--hrenovium-control-gradient),
