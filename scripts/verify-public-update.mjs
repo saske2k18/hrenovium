@@ -35,8 +35,10 @@ try {
   }
 
   await page.send('Page.navigate', {url: 'chrome://personal-settings/'});
-  await waitFor(() => evaluate(page,
-      'document.querySelector("#check-update-btn")?.disabled === false'),
+  await waitFor(() => evaluate(page, `
+      document.readyState === 'complete' &&
+      document.querySelector('#update-summary')?.textContent.startsWith('Текущая:') &&
+      document.querySelector('#check-update-btn')?.disabled === false`),
   'manual update check');
   await evaluate(page, 'document.querySelector("#check-update-btn").click()');
   const result = await waitFor(() => evaluate(page, `(() => {
