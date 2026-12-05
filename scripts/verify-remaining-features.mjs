@@ -145,9 +145,12 @@ async function launchChrome(profileDir, helperDir, extraArgs = []) {
   }, 'Chrome DevTools endpoint', 25000);
   session.cdpEndpoint = cdpEndpoint;
 
-  const list = await (await fetch(`${cdpEndpoint}/json/list`)).json();
-  const ntpTarget = list.find(t => t.url.startsWith('chrome://new-tab-page-third-party')) || list[0];
-  assert(ntpTarget && ntpTarget.webSocketDebuggerUrl, 'Missing initial NTP target');
+  const ntpTarget = await waitFor(async () => {
+    const list = await (await fetch(`${cdpEndpoint}/json/list`)).json();
+    return list.find(target => target.type === 'page' &&
+        target.url.startsWith('chrome://new-tab-page-third-party') &&
+        target.webSocketDebuggerUrl);
+  }, 'initial NTP target');
   const page = await connectCdp(ntpTarget.webSocketDebuggerUrl);
   session.page = page;
   await page.send('Runtime.enable');
@@ -753,20 +756,31 @@ try {
   await mkdir(verDir, {recursive: true});
   const dummyInstaller = Buffer.from('MZ-HRENOVIUM-DRY-RUN-INSTALLER-PAYLOAD-V1.2');
   const installerSha = crypto.createHash('sha256').update(dummyInstaller).digest('hex');
-  await writeFile(path.join(verDir, 'hrenovium_setup_1.2.exe'), dummyInstaller);
-  await writeFile(path.join(verDir, 'SHA256SUMS.txt'), `${installerSha} *hrenovium_setup_1.2.exe\n`);
-
-  // First: corrupted manifest hash must be rejected
-  await writeJson(path.join(verDir, 'release-manifest.json'), {
-    tag: '158.0.8127.88-1.2',
+  const {privateKey, publicKey} = crypto.generateKeyPairSync('ed25519');
+  const publicHex = publicKey.export({format: 'der', type: 'spki'}).subarray(-32).toString('hex');
+  const updateArgs = [`--personal-update-feed=${feedDir}`, '--personal-update-dry-run',
+    `--personal-update-test-pubkey=${publicHex}`];
+  const manifestTag = '158.0.8127.88-1.2';
+  const buildRevision = 999;
+  const installerName = 'hrenovium_setup_1.2.exe';
+  const writeManifest = sha256 => writeJson(path.join(verDir, 'release-manifest.json'), {
+    tag: manifestTag,
+    build_revision: buildRevision,
     product: 'hrenovium',
     verified: true,
     launch_test_passed: true,
     installed: false,
-    requires_user_confirmation: true,
-    artifacts: {installer_exe: {file: 'hrenovium_setup_1.2.exe', sha256: '0'.repeat(64)}},
+    artifacts: {installer_exe: {file: installerName, sha256}},
+    signature_ed25519: crypto.sign(null, Buffer.from([
+      'hrenovium', manifestTag, buildRevision, installerName, sha256, '',
+    ].join('\n')), privateKey).toString('hex'),
   });
-  const sUpdBad = await launchChrome(profileUpd, helperDir, [`--personal-update-feed=${feedDir}`, '--personal-update-dry-run']);
+  await writeFile(path.join(verDir, 'hrenovium_setup_1.2.exe'), dummyInstaller);
+  await writeFile(path.join(verDir, 'SHA256SUMS.txt'), `${installerSha} *hrenovium_setup_1.2.exe\n`);
+
+  // First: corrupted manifest hash must be rejected
+  await writeManifest('0'.repeat(64));
+  const sUpdBad = await launchChrome(profileUpd, helperDir, updateArgs);
   sessions.push(sUpdBad);
   const setBad = await openTabConn(sUpdBad, 'chrome://personal-settings');
   const badStatus = await waitFor(() => evaluate(setBad.conn, 'document.querySelector("#update-summary")?.textContent.includes("не совпала")'), 'corrupted update rejected by SHA-256');
@@ -774,16 +788,8 @@ try {
   await shutdownChrome(sUpdBad);
 
   // Second: valid SHA-256 -> notification, disabled until confirmed, install & clean exit
-  await writeJson(path.join(verDir, 'release-manifest.json'), {
-    tag: '158.0.8127.88-1.2',
-    product: 'hrenovium',
-    verified: true,
-    launch_test_passed: true,
-    installed: false,
-    requires_user_confirmation: true,
-    artifacts: {installer_exe: {file: 'hrenovium_setup_1.2.exe', sha256: installerSha}},
-  });
-  const sUpdOk = await launchChrome(profileUpd, helperDir, [`--personal-update-feed=${feedDir}`, '--personal-update-dry-run']);
+  await writeManifest(installerSha);
+  const sUpdOk = await launchChrome(profileUpd, helperDir, updateArgs);
   sessions.push(sUpdOk);
   const setOk = await openTabConn(sUpdOk, 'chrome://personal-settings');
   await waitFor(() => evaluate(setOk.conn, 'document.querySelector("#update-summary")?.textContent.includes("158.0.8127.88-1.2")'), 'verified local update shown');
