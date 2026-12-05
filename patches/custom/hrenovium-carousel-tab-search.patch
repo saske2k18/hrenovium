@@ -1,0 +1,199 @@
+diff --git a/chrome/browser/ui/views/frame/personal_tab_carousel.cc b/chrome/browser/ui/views/frame/personal_tab_carousel.cc
+--- a/chrome/browser/ui/views/frame/personal_tab_carousel.cc
++++ b/chrome/browser/ui/views/frame/personal_tab_carousel.cc
+@@ -9,6 +9,8 @@
+ #include "base/files/file_path.h"
+ #include "base/files/file_util.h"
+ #include "base/functional/bind.h"
++#include "base/i18n/case_conversion.h"
++#include "base/strings/string_util.h"
+ #include "base/memory/raw_ptr.h"
+ #include "base/memory/weak_ptr.h"
+ #include "base/no_destructor.h"
+@@ -50,6 +52,9 @@
+ #include "ui/gfx/font_list.h"
+ #include "ui/gfx/skia_paint_util.h"
+ #include "ui/views/accessibility/view_accessibility.h"
++#include "ui/views/controls/textfield/textfield.h"
++#include "ui/views/controls/textfield/textfield_controller.h"
++#include "ui/views/focus/focus_manager.h"
+ #include "ui/views/view_class_properties.h"
+ #include "ui/views/view_utils.h"
+ 
+@@ -187,16 +192,32 @@
+   bool is_discarded = false;
+ };
+ 
+-class PersonalTabCarousel : public views::View {
++class PersonalTabCarousel : public views::View,
++                            public views::TextfieldController,
++                            public views::FocusChangeListener {
+   METADATA_HEADER(PersonalTabCarousel, views::View)
+ 
+  public:
+   explicit PersonalTabCarousel(BrowserView* owner) : owner_(owner) {
+-    SetFocusBehavior(FocusBehavior::ALWAYS);
+     SetPaintToLayer();
++    query_input_ = AddChildView(std::make_unique<views::Textfield>());
++    query_input_->SetPlaceholderText(u"Найти вкладку по названию или адресу");
++    query_input_->GetViewAccessibility().SetName(u"Поиск по вкладкам");
++    query_input_->SetController(this);
+     SetProperty(views::kViewIgnoredByLayoutKey, true);
+     GetViewAccessibility().SetRole(ax::mojom::Role::kListBox);
+     GetViewAccessibility().SetName(u"Карусель вкладок");
++  }
++
++  ~PersonalTabCarousel() override {
++    if (focus_manager_) {
++      focus_manager_->RemoveFocusChangeListener(this);
++    }
++  }
++
++  void Layout(PassKey) override {
++    const int input_width = std::clamp(width() - 32, 0, 420);
++    query_input_->SetBounds((width() - input_width) / 2, 14, input_width, 34);
+   }
+ 
+   void Open() {
+@@ -220,12 +241,19 @@
+           {contents->GetWeakPtr(), std::move(title), std::move(domain), unloaded,
+            discarded});
+     }
++    all_cards_ = cards_;
+     selected_ = std::clamp(model->active_index(), 0, int(cards_.size()) - 1);
++    query_input_->SetText(std::u16string());
+     slide_offset_ = 0.0;
+     last_tick_ = base::TimeTicks::Now();
+     opened_ = last_tick_;
+     SetVisible(true);
+-    RequestFocus();
++    InvalidateLayout();
++    query_input_->RequestFocus();
++    focus_manager_ = GetFocusManager();
++    if (focus_manager_) {
++      focus_manager_->AddFocusChangeListener(this);
++    }
+ 
+     // Capture a fresh RAM snapshot of the currently active tab without loading
+     // or touching any background or discarded tabs.
+@@ -242,8 +270,13 @@
+         (selected_ >= 0 && selected_ < int(cards_.size()))
+             ? cards_[selected_].contents
+             : nullptr;
++    if (focus_manager_) {
++      focus_manager_->RemoveFocusChangeListener(this);
++      focus_manager_ = nullptr;
++    }
+     timer_.Stop();
+     cards_.clear();
++    all_cards_.clear();
+     previews_.clear();
+     slide_offset_ = 0.0;
+     SetVisible(false);
+@@ -261,17 +294,53 @@
+     }
+   }
+ 
+-  bool OnKeyPressed(const ui::KeyEvent& event) override {
++  void ContentsChanged(views::Textfield* sender,
++                       const std::u16string& text) override {
++    const auto query = base::i18n::ToLower(
++        base::TrimWhitespace(text, base::TRIM_ALL));
++    const auto previous =
++        selected_ >= 0 && selected_ < static_cast<int>(cards_.size())
++            ? cards_[selected_].contents
++            : base::WeakPtr<content::WebContents>();
++    cards_.clear();
++    previews_.clear();
++    for (const auto& card : all_cards_) {
++      if (!card.contents) {
++        continue;
++      }
++      const auto target = base::i18n::ToLower(
++          card.title + u" " + base::UTF8ToUTF16(
++              card.contents->GetVisibleURL().spec()));
++      if (target.find(query) != std::u16string::npos) {
++        cards_.push_back(card);
++      }
++    }
++    const auto selected = std::ranges::find_if(
++        cards_, [&previous](const auto& card) {
++          return card.contents.get() == previous.get();
++        });
++    selected_ = selected == cards_.end() ? 0 : selected - cards_.begin();
++    opened_ = base::TimeTicks();
++    slide_offset_ = 0.0;
++    SchedulePaint();
++  }
++
++  bool HandleKeyEvent(views::Textfield* sender,
++                      const ui::KeyEvent& event) override {
++    if (event.type() != ui::EventType::kKeyPressed) {
++      return false;
++    }
+     switch (event.key_code()) {
+-      case ui::VKEY_LEFT:
++      case ui::VKEY_UP:
+         Step(-1);
+         return true;
+-      case ui::VKEY_RIGHT:
++      case ui::VKEY_DOWN:
+         Step(1);
+         return true;
+       case ui::VKEY_RETURN:
+-      case ui::VKEY_SPACE:
+-        Close(true);
++        if (!cards_.empty()) {
++          Close(true);
++        }
+         return true;
+       case ui::VKEY_ESCAPE:
+         Close(false);
+@@ -289,9 +358,10 @@
+     return true;
+   }
+ 
+-  void OnBlur() override {
+-    views::View::OnBlur();
+-    if (GetVisible()) {
++  void OnWillChangeFocus(views::View* before, views::View* now) override {}
++
++  void OnDidChangeFocus(views::View* before, views::View* now) override {
++    if (GetVisible() && (!now || !Contains(now))) {
+       Close(false);
+     }
+   }
+@@ -326,10 +396,13 @@
+   }
+ 
+   void OnPaint(gfx::Canvas* canvas) override {
++    PaintBackdrop(canvas);
+     if (cards_.empty()) {
++      canvas->DrawStringRectWithFlags(
++          u"Вкладки не найдены", gfx::FontList(), SK_ColorWHITE,
++          GetLocalBounds(), gfx::Canvas::TEXT_ALIGN_CENTER);
+       return;
+     }
+-    PaintBackdrop(canvas);
+     for (int index : PaintOrderIndices()) {
+       DrawCard(canvas, index);
+     }
+@@ -714,7 +787,7 @@
+     const std::u16string counter =
+         base::NumberToString16(selected_ + 1) + u" / " +
+         base::NumberToString16(cards_.size()) +
+-        u"  ·  Колёсико или стрелки для выбора · Enter/клик — открыть · Esc — закрыть";
++        u"  ·  Колёсико или ↑↓ — выбор · Enter/клик — открыть · Esc — закрыть";
+     canvas->DrawStringRectWithFlags(
+         counter, gfx::FontList(), SkColorSetARGB(215, 232, 228, 248),
+         gfx::Rect(24, height() - 38, std::max(1, width() - 48), 26),
+@@ -722,6 +795,9 @@
+   }
+ 
+   raw_ptr<BrowserView> owner_;
++  raw_ptr<views::Textfield> query_input_ = nullptr;
++  raw_ptr<views::FocusManager> focus_manager_ = nullptr;
++  std::vector<CarouselCardEntry> all_cards_;
+   std::vector<CarouselCardEntry> cards_;
+   std::map<int, gfx::ImageSkia> previews_;
+   int selected_ = 0;

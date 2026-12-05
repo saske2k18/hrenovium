@@ -1,0 +1,69 @@
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
+@@ -49,7 +49,7 @@
+ 
+ namespace {
+ 
+-constexpr int kCurrentHrenoviumBuildRevision = 3;
++constexpr int kCurrentHrenoviumBuildRevision = 4;
+ 
+ constexpr char kDefaultPublicUpdateManifestUrl[] =
+     "https://github.com/saske2k18/hrenovium/releases/latest/download/"
+@@ -455,20 +455,25 @@
+       L";$installer=" + QuoteForPowerShell(installer.value()) +
+       L";$sha=" + QuoteForPowerShell(base::ASCIIToWide(info.sha256)) +
+       L";$restartArgs=" + QuoteForPowerShell(restart.GetArgumentsString()) +
+-      L";$old=Get-Process -Id " +
+-      base::ASCIIToWide(base::NumberToString(base::GetCurrentProcId())) +
+-      L" -ErrorAction SilentlyContinue;"
+-      L"if($old -and $old.Path -eq $browser -and !$old.WaitForExit(90000)){exit 2};"
+-      L"$deadline=[DateTime]::UtcNow.AddSeconds(90);"
++      L";$name=[IO.Path]::GetFileNameWithoutExtension($browser);"
++      L"function ShowUpdateFailure($detail){"
++      L" Add-Type -AssemblyName System.Windows.Forms;"
++      L" [void][System.Windows.Forms.MessageBox]::Show("
++      L" ('Не удалось установить обновление HrenOvium. '+$detail),'HrenOvium')"
++      L"};"
++      L"$deadline=[DateTime]::UtcNow.AddSeconds(90);$quiet=0;"
+       L"while([DateTime]::UtcNow -lt $deadline){"
+-      L" $alive=@(Get-Process -ErrorAction SilentlyContinue | Where-Object { try { $_.Path -eq $browser } catch { $false } });"
+-      L" if($alive.Count -eq 0){break};"
+-      L" Start-Sleep -Milliseconds 150"
++      L" $alive=@(Get-Process -Name $name -ErrorAction SilentlyContinue |"
++      L" Where-Object { try { $_.Path -eq $browser } catch { $false } });"
++      L" if($alive.Count -eq 0){$quiet++}else{$quiet=0};"
++      L" if($quiet -ge 5){break}; Start-Sleep -Milliseconds 250"
+       L"};"
+-      L"if(@(Get-Process -ErrorAction SilentlyContinue | Where-Object { try { $_.Path -eq $browser } catch { $false } }).Count -gt 0){exit 2};"
++      L"if($quiet -lt 5){"
++      L" ShowUpdateFailure 'Закройте все окна HrenOvium и повторите обновление.';exit 2"
++      L"};"
+       L"try {"
+       L" if((Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash -ne $sha){throw 'SHA-256'};"
+-      L" $setup=Start-Process -FilePath $installer -PassThru -Wait";
++      L" $setup=Start-Process -FilePath $installer -WorkingDirectory $env:TEMP -PassThru -Wait";
+   if (system_install) {
+     script +=
+         L" -ArgumentList @('--system-level','--personal-updater') -Verb RunAs";
+@@ -477,11 +482,7 @@
+   }
+   script +=
+       L"; if($setup.ExitCode -ne 0){throw ('Setup: '+$setup.ExitCode)};"
+-      L"} catch {"
+-      L" Add-Type -AssemblyName System.Windows.Forms;"
+-      L" [void][System.Windows.Forms.MessageBox]::Show("
+-      L" 'Не удалось установить обновление HrenOvium. '+$_.Exception.Message,'HrenOvium');"
+-      L"};"
++      L"} catch {ShowUpdateFailure $_.Exception.Message};"
+       L"if(Test-Path -LiteralPath $browser){Start-Process -FilePath $browser -ArgumentList $restartArgs}";
+ 
+   base::CommandLine broker(
+@@ -495,6 +496,7 @@
+   broker.AppendArg(base::Base64Encode(base::as_byte_span(script)));
+   base::LaunchOptions options;
+   options.start_hidden = true;
++  options.current_directory = system_path;
+   if (!base::LaunchProcess(broker, options).IsValid()) {
+     return {false, "Не удалось запустить помощник обновления HrenOvium."};
+   }

@@ -1,0 +1,53 @@
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+@@ -1246,8 +1246,9 @@
+       chromium && selected.hasHistory, chromium && selected.hasTopSites,
+       chromium, Boolean(selected?.hasBookmarks || (chromium && selected.hasTopSites)),
+     ];
+-    browser.disabled = !enableImport.checked || importing;
+-    options.disabled = !enableImport.checked || importing || !selected;
++    browser.disabled = !enableImport.checked || importing || !browser.length;
++    profile.disabled = !enableImport.checked || importing || !selected;
++    options.disabled = !enableImport.checked || importing;
+     for (const [index, checkbox] of checkboxes.entries()) {
+       checkbox.disabled = !available[index];
+     }
+@@ -1281,11 +1282,15 @@
+     for (const name of detectedProfiles.keys()) {
+       browser.add(new Option(name));
+     }
+-    enableImport.disabled = !profiles.length;
+-    importStatus.textContent = profiles.length ? '' : 'Профили браузеров не найдены.';
++    enableImport.disabled = false;
++    importStatus.textContent = profiles.length ? '' :
++        'Профили браузеров не найдены. Можно импортировать пароли из CSV.';
+     updateProfiles();
+   }).catch(() => {
+-    importStatus.textContent = 'Не удалось найти профили браузеров.';
++    enableImport.disabled = false;
++    updateOptions();
++    importStatus.textContent =
++        'Не удалось найти профили браузеров. Можно импортировать пароли из CSV.';
+   });
+ 
+   void handler.getDefaultBrowserState().then(({state}) => {
+@@ -1304,7 +1309,7 @@
+       welcome.close();
+       return;
+     }
+-    if (done.disabled || !profile.value) {
++    if (done.disabled) {
+       return;
+     }
+ 
+@@ -1313,6 +1318,9 @@
+     if (!enabled.some(Boolean) && passwords.checked) {
+       welcome.close();
+       location.href = 'chrome://password-manager/settings';
++      return;
++    }
++    if (!profile.value) {
+       return;
+     }
+     const [bookmarks = false, settings = false, history = false,

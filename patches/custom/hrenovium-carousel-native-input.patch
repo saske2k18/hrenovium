@@ -1,0 +1,96 @@
+diff --git a/chrome/browser/ui/views/frame/personal_tab_carousel.cc b/chrome/browser/ui/views/frame/personal_tab_carousel.cc
+--- a/chrome/browser/ui/views/frame/personal_tab_carousel.cc
++++ b/chrome/browser/ui/views/frame/personal_tab_carousel.cc
+@@ -236,6 +236,8 @@
+       return;
+     }
+     wheel_ticks_ = 0;
++    last_wheel_delta_ = 0;
++    last_wheel_event_ = base::TimeTicks();
+     cards_.clear();
+     previews_.clear();
+     for (int index = 0; index < model->count(); ++index) {
+@@ -367,14 +369,22 @@
+     if (!delta) {
+       return true;
+     }
++    // Windows can deliver the same wheel input through two dispatch paths.
++    const base::TimeTicks timestamp = event.time_stamp();
++    if (delta == last_wheel_delta_ &&
++        (timestamp - last_wheel_event_).magnitude() <= base::Milliseconds(12)) {
++      return true;
++    }
++    last_wheel_delta_ = delta;
++    last_wheel_event_ = timestamp;
+     if ((wheel_ticks_ < 0) != (delta < 0)) {
+       wheel_ticks_ = 0;
+     }
+-    wheel_ticks_ += std::clamp(delta, -ui::MouseWheelEvent::kWheelDelta,
+-                               ui::MouseWheelEvent::kWheelDelta);
+-    if (std::abs(wheel_ticks_) >= ui::MouseWheelEvent::kWheelDelta) {
++    constexpr int kTicksPerNotch = 120;
++    wheel_ticks_ += std::clamp(delta, -kTicksPerNotch, kTicksPerNotch);
++    if (std::abs(wheel_ticks_) >= kTicksPerNotch) {
+       Step(wheel_ticks_ < 0 ? 1 : -1);
+-      wheel_ticks_ %= ui::MouseWheelEvent::kWheelDelta;
++      wheel_ticks_ %= kTicksPerNotch;
+     }
+     return true;
+   }
+@@ -399,12 +409,13 @@
+     for (auto it = paint_order.rbegin(); it != paint_order.rend(); ++it) {
+       const int index = *it;
+       gfx::Rect hit = CardBoundsForIndex(index);
+-      const bool is_selected = (index == selected_);
+       const float factor =
+-          static_cast<float>(1.0 - (is_selected ? Expansion() : 0.0));
++          static_cast<float>(std::min(1.0, std::abs(VisualDelta(index))));
+       if (factor > 0.02f && hit.width() > 20) {
+         const int inset_x = static_cast<int>(hit.width() * 0.055f * factor);
+-        hit.Inset(gfx::Insets::TLBR(0, inset_x, 0, 0));
++        hit.Inset(VisualDelta(index) < 0
++                      ? gfx::Insets::TLBR(0, inset_x, 0, 0)
++                      : gfx::Insets::TLBR(0, 0, 0, inset_x));
+       }
+       if (hit.Contains(event.location())) {
+         selected_ = index;
+@@ -690,8 +701,9 @@
+     content::WebContents* contents = entry.contents.get();
+     const gfx::Rect bounds = CardBoundsForIndex(index);
+     const bool is_selected = (index == selected_);
++    const double visual_delta = VisualDelta(index);
+     const float factor =
+-        static_cast<float>(1.0 - (is_selected ? Expansion() : 0.0));
++        static_cast<float>(std::min(1.0, std::abs(visual_delta)));
+     canvas->Save();
+     if (factor > 0.02f && bounds.width() > 20 && bounds.height() > 20) {
+       const float left = static_cast<float>(bounds.x());
+@@ -702,10 +714,15 @@
+       const float inset_y = bounds.height() * 0.095f * factor;
+       const SkPoint src[4] = {
+           {left, top}, {right, top}, {right, bottom}, {left, bottom}};
+-      const SkPoint dst[4] = {{left + inset_x, top + inset_y},
+-                              {right, top},
+-                              {right, bottom},
+-                              {left + inset_x, bottom - inset_y}};
++      const bool on_left = visual_delta < 0;
++      const float left_x = on_left ? inset_x : 0;
++      const float right_x = on_left ? 0 : inset_x;
++      const float left_y = on_left ? inset_y : 0;
++      const float right_y = on_left ? 0 : inset_y;
++      const SkPoint dst[4] = {{left + left_x, top + left_y},
++                              {right - right_x, top + right_y},
++                              {right - right_x, bottom - right_y},
++                              {left + left_x, bottom - left_y}};
+       if (auto persp = SkMatrix::PolyToPoly(src, dst)) {
+         canvas->sk_canvas()->concat(SkM44(*persp));
+       }
+@@ -832,6 +849,8 @@
+   std::map<int, gfx::ImageSkia> previews_;
+   int selected_ = 0;
+   int wheel_ticks_ = 0;
++  int last_wheel_delta_ = 0;
++  base::TimeTicks last_wheel_event_;
+   double slide_offset_ = 0.0;
+   base::TimeTicks opened_;
+   base::TimeTicks last_tick_;

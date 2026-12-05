@@ -1,0 +1,165 @@
+diff --git a/chrome/browser/ui/views/frame/browser_view.cc b/chrome/browser/ui/views/frame/browser_view.cc
+--- a/chrome/browser/ui/views/frame/browser_view.cc
++++ b/chrome/browser/ui/views/frame/browser_view.cc
+@@ -375,7 +375,7 @@
+ #include "ui/gfx/scrollbar_size.h"
+ #include "ui/views/accessibility/view_accessibility.h"
+ #include "ui/views/accessibility/view_accessibility_utils.h"
+-#include "ui/views/animation/compositor_animation_runner.h"
++#include "ui/views/animation/animation_delegate_views.h"
+ #include "ui/views/background.h"
+ #include "ui/views/bubble/bubble_dialog_delegate_view.h"
+ #include "ui/views/controls/button/menu_button.h"
+@@ -921,10 +921,10 @@
+ };
+ #endif
+ 
+-class BrowserView::PersonalTopBarAnimator : public gfx::AnimationDelegate {
++class BrowserView::PersonalTopBarAnimator : public views::AnimationDelegateViews {
+  public:
+   PersonalTopBarAnimator(BrowserView* browser_view, bool initial_revealed)
+-      : browser_view_(browser_view) {
++      : AnimationDelegateViews(browser_view), browser_view_(browser_view) {
+     animation_.SetSlideDuration(base::Milliseconds(500));
+     animation_.SetTweenType(gfx::Tween::LINEAR);
+     animation_.Reset(initial_revealed ? 1.0 : 0.0);
+@@ -6536,6 +6536,19 @@
+   }
+ }
+ 
++base::ScopedClosureRunner BrowserView::HoldPersonalTopBarOpen() {
++  ++personal_top_bar_open_holds_;
++  UpdatePersonalTopBarState();
++  return base::ScopedClosureRunner(base::BindOnce(
++      [](base::WeakPtr<BrowserView> view) {
++        if (view) {
++          --view->personal_top_bar_open_holds_;
++          view->UpdatePersonalTopBarState();
++        }
++      },
++      weak_ptr_factory_.GetWeakPtr()));
++}
++
+ void BrowserView::UpdatePersonalTopBarPrefs() {
+   UpdatePersonalTopBarLayerOrder();
+   UpdatePersonalTopBarState();
+@@ -6666,6 +6679,7 @@
+   const bool next_revealed = fixed_visible ||
+                              personal_top_bar_mouse_hot_ ||
+                              personal_top_bar_focus_hot_ ||
++                             personal_top_bar_open_holds_ > 0 ||
+                              HasOpenPopupOrBubbleForTopBar();
+   if (fixed_visible && personal_top_bar_animator_) {
+     personal_top_bar_animator_->SetRevealed(true, /*animate=*/false);
+diff --git a/chrome/browser/ui/views/frame/browser_view.h b/chrome/browser/ui/views/frame/browser_view.h
+--- a/chrome/browser/ui/views/frame/browser_view.h
++++ b/chrome/browser/ui/views/frame/browser_view.h
+@@ -13,6 +13,7 @@
+ 
+ #include "base/callback_list.h"
+ #include "base/containers/enum_set.h"
++#include "base/functional/callback_helpers.h"
+ #include "base/gtest_prod_util.h"
+ #include "base/memory/raw_ptr.h"
+ #include "base/scoped_observation.h"
+@@ -580,6 +581,7 @@
+   bool IsPersonalSidePanelOverlay() const;
+   void TogglePersonalTopBarPinned();
+   void RevealPersonalTopBarForFocus();
++  base::ScopedClosureRunner HoldPersonalTopBarOpen();
+   bool IsShowingPersonalNewTabPage();
+   bool PaintPersonalTopBarBackground(gfx::Canvas* canvas,
+                                      const views::View* target_view,
+@@ -1450,6 +1452,7 @@
+   bool personal_top_bar_focus_hot_ = false;
+   bool personal_top_bar_focus_pending_ = false;
+   bool personal_top_bar_revealed_ = true;
++  unsigned int personal_top_bar_open_holds_ = 0;
+   base::flat_map<std::string, SkColor> adaptive_top_bar_cache_;
+   mutable gfx::ImageSkia cached_ntp_wallpaper_;
+   mutable int cached_ntp_wallpaper_version_ = -1;
+diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.cc b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+--- a/chrome/browser/ui/views/toolbar/toolbar_view.cc
++++ b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+@@ -2368,10 +2368,11 @@
+   PersonalUpdateConfirmBubble(views::View* anchor,
+                               Profile* profile,
+                               const std::string& tag,
+-                              const std::string& sha256)
+-      : views::BubbleDialogDelegate(anchor,
+-                                    views::BubbleBorder::TOP_RIGHT) {
+-    SetTitle(u"Локальное обновление HrenOvium");
++                              const std::string& sha256,
++                              base::ScopedClosureRunner top_bar_hold)
++      : views::BubbleDialogDelegate(anchor, views::BubbleBorder::TOP_RIGHT),
++        top_bar_hold_(std::move(top_bar_hold)) {
++    SetTitle(u"Обновление HrenOvium");
+     SetButtons(static_cast<int>(ui::mojom::DialogButton::kNone));
+     SetShowCloseButton(true);
+     set_corner_radius(18);
+@@ -2383,8 +2384,8 @@
+     layout->set_cross_axis_alignment(
+         views::BoxLayout::CrossAxisAlignment::kStretch);
+     const std::u16string summary =
+-        u"Сборка " + base::UTF8ToUTF16(tag) +
+-        u" проверена по SHA-256 (" +
++        u"Доступна подписанная сборка " + base::UTF8ToUTF16(tag) +
++        u" (SHA-256 " +
+         base::UTF8ToUTF16(sha256.substr(0, std::min<size_t>(16, sha256.size()))) +
+         u"...). Установка выполнится только после подтверждения и перезапуска.";
+     auto* label = content->AddChildView(std::make_unique<views::Label>(summary));
+@@ -2411,6 +2412,8 @@
+   }
+ 
+  private:
++  base::ScopedClosureRunner top_bar_hold_;
++
+   void OnLater() {
+     if (GetWidget()) {
+       GetWidget()->Close();
+@@ -2436,7 +2439,8 @@
+   views::BubbleDialogDelegate::CreateBubbleDeprecated(
+       std::make_unique<PersonalUpdateConfirmBubble>(
+           personal_update_button_.get(), browser_->GetProfile(),
+-          personal_update_tag_, personal_update_sha256_),
++          personal_update_tag_, personal_update_sha256_,
++          browser_view_->HoldPersonalTopBarOpen()),
+       views::Widget::InitParams::NATIVE_WIDGET_OWNS_WIDGET)
+       ->Show();
+ }
+diff --git a/components/bookmarks/browser/bookmark_utils.cc b/components/bookmarks/browser/bookmark_utils.cc
+--- a/components/bookmarks/browser/bookmark_utils.cc
++++ b/components/bookmarks/browser/bookmark_utils.cc
+@@ -454,10 +454,11 @@
+       prefs::kShowBookmarkBar, true,
+       user_prefs::PrefRegistrySyncable::SYNCABLE_PREF);
+   // `BookmarkBarVisibilityState::kOnlyShowOnNtp` is equivalent to
+-  // `kShowBookmarkBar` set to false.
++  // `kShowBookmarkBar` set to false. HrenOvium defaults to the bookmark
++  // bar on every page, while retaining explicit visibility choices.
+   registry->RegisterIntegerPref(
+       prefs::kBookmarkBarVisibilityState,
+-      static_cast<int>(BookmarkBarVisibilityState::kOnlyShowOnNtp),
++      static_cast<int>(BookmarkBarVisibilityState::kAlwaysShow),
+       user_prefs::PrefRegistrySyncable::SYNCABLE_PREF);
+   registry->RegisterBooleanPref(prefs::kEditBookmarksEnabled, true);
+   registry->RegisterBooleanPref(
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.cc b/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.cc
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.cc
+@@ -283,6 +283,15 @@
+           {"Chrome", local_app_data.Append(
+                          FILE_PATH_LITERAL("Google\\Chrome\\User Data"))});
+       chromium_specs.push_back(
++          {"Chrome Beta", local_app_data.Append(
++              FILE_PATH_LITERAL("Google\\Chrome Beta\\User Data"))});
++      chromium_specs.push_back(
++          {"Chrome Dev", local_app_data.Append(
++              FILE_PATH_LITERAL("Google\\Chrome Dev\\User Data"))});
++      chromium_specs.push_back(
++          {"Chrome Canary", local_app_data.Append(
++              FILE_PATH_LITERAL("Google\\Chrome SxS\\User Data"))});
++      chromium_specs.push_back(
+           {"Edge", local_app_data.Append(
+                        FILE_PATH_LITERAL("Microsoft\\Edge\\User Data"))});
+       chromium_specs.push_back(

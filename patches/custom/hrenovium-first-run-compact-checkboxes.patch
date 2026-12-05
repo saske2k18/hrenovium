@@ -1,0 +1,56 @@
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
+@@ -87,11 +87,11 @@
+           <p id="welcome-import-status" role="status">Ищем профили браузеров…</p>
+         </fieldset>
+         <div class="welcome-section">
+-        <div class="welcome-actions">
+-          <button id="welcome-default-btn" type="button">Сделать HrenOvium браузером по умолчанию</button>
+-          <a class="welcome-link-btn" href="chrome://settings/#import-title">Открыть расширенные настройки</a>
+-        </div>
+-        <p id="welcome-default-status" role="status"></p>
++          <div class="welcome-actions">
++            <button id="welcome-default-btn" type="button">Сделать HrenOvium браузером по умолчанию</button>
++            <a class="welcome-link-btn" href="chrome://settings/#import-title">Открыть расширенные настройки</a>
++          </div>
++          <p id="welcome-default-status" role="status"></p>
+         </div>
+       </div>
+       <div class="dialog-actions">
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+@@ -1029,7 +1029,8 @@
+ #welcome .welcome-checks label {
+   display: flex;
+   align-items: center;
+-  gap: 6px;
++  gap: 8px;
++  margin: 0;
+ }
+ 
+ #welcome-import-status {
+@@ -1039,6 +1040,11 @@
+ 
+ #welcome [type='checkbox'] {
+   accent-color: var(--accent);
++  block-size: 16px;
++  flex: none;
++  inline-size: 16px;
++  margin: 0;
++  padding: 0;
+ }
+ 
+ #welcome button:focus-visible,
+@@ -1070,8 +1076,8 @@
+ }
+ 
+ .welcome-checks {
+-  display: flex;
+-  flex-wrap: wrap;
++  display: grid;
++  grid-template-columns: repeat(2, minmax(0, 1fr));
+   gap: 10px;
+   margin: 10px 0;
+   font-size: 12.5px;

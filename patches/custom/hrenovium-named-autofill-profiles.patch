@@ -1,0 +1,121 @@
+diff --git a/chrome/common/extensions/api/autofill_private.idl b/chrome/common/extensions/api/autofill_private.idl
+--- a/chrome/common/extensions/api/autofill_private.idl
++++ b/chrome/common/extensions/api/autofill_private.idl
+@@ -247,6 +247,9 @@
+     // once.
+     AddressField[] fields;
+ 
++    // Optional name displayed in settings and autofill suggestions.
++    DOMString? profileLabel;
++
+     DOMString? languageCode;
+ 
+     AutofillMetadata? metadata;
+diff --git a/tools/typescript/definitions/autofill_private.d.ts b/tools/typescript/definitions/autofill_private.d.ts
+--- a/tools/typescript/definitions/autofill_private.d.ts
++++ b/tools/typescript/definitions/autofill_private.d.ts
+@@ -211,6 +211,7 @@
+ 
+         fields: AddressField[];
+ 
++        profileLabel?: string;
+         languageCode?: string;
+         metadata?: AutofillMetadata;
+       }
+diff --git a/chrome/browser/extensions/api/autofill_private/autofill_private_api.cc b/chrome/browser/extensions/api/autofill_private/autofill_private_api.cc
+--- a/chrome/browser/extensions/api/autofill_private/autofill_private_api.cc
++++ b/chrome/browser/extensions/api/autofill_private/autofill_private_api.cc
+@@ -395,6 +395,12 @@
+ 
+   RecordAlternativeNameSeparatorUsage(profile, existing_profile);
+ 
++  if (address->profile_label) {
++    const std::u16string label = base::UTF8ToUTF16(*address->profile_label);
++    profile.set_profile_label(
++        base::UTF16ToUTF8(base::TrimWhitespace(label, base::TRIM_ALL)));
++  }
++
+   if (address->language_code) {
+     profile.set_language_code(*address->language_code);
+   }
+diff --git a/chrome/browser/extensions/api/autofill_private/autofill_util.cc b/chrome/browser/extensions/api/autofill_private/autofill_util.cc
+--- a/chrome/browser/extensions/api/autofill_private/autofill_util.cc
++++ b/chrome/browser/extensions/api/autofill_private/autofill_util.cc
+@@ -107,6 +107,7 @@
+       });
+ 
+   address.language_code = profile.language_code();
++  address.profile_label = profile.profile_label();
+ 
+   // Parse |label| so that it can be used to create address metadata.
+   std::u16string separator =
+diff --git a/chrome/browser/resources/settings/autofill_page/contact_info/address_edit_dialog.html.ts b/chrome/browser/resources/settings/autofill_page/contact_info/address_edit_dialog.html.ts
+--- a/chrome/browser/resources/settings/autofill_page/contact_info/address_edit_dialog.html.ts
++++ b/chrome/browser/resources/settings/autofill_page/contact_info/address_edit_dialog.html.ts
+@@ -11,6 +11,13 @@
+     <cr-dialog id="dialog" close-text="$i18n{close}">
+       <div slot="title">${this.title_}</div>
+       <div slot="body">
++        <div class="address-row">
++          <cr-input id="profileLabel" class="address-column" type="text"
++              label="Название профиля" placeholder="Например, Дом или Работа"
++              .value="${this.address.profileLabel || ''}"
++              maxlength="60" spellcheck="false">
++          </cr-input>
++        </div>
+         <div id="select-row" class="address-row">
+           <label id="select-label" class="cr-form-field-label">
+             $i18n{addressCountry}
+diff --git a/chrome/browser/resources/settings/autofill_page/contact_info/address_edit_dialog.ts b/chrome/browser/resources/settings/autofill_page/contact_info/address_edit_dialog.ts
+--- a/chrome/browser/resources/settings/autofill_page/contact_info/address_edit_dialog.ts
++++ b/chrome/browser/resources/settings/autofill_page/contact_info/address_edit_dialog.ts
+@@ -13,6 +13,7 @@
+ 
+ import type {CrButtonElement} from 'chrome://resources/cr_elements/cr_button/cr_button.js';
+ import type {CrDialogElement} from 'chrome://resources/cr_elements/cr_dialog/cr_dialog.js';
++import type {CrInputElement} from 'chrome://resources/cr_elements/cr_input/cr_input.js';
+ import {I18nMixinLit} from 'chrome://resources/cr_elements/i18n_mixin_lit.js';
+ import {assert} from 'chrome://resources/js/assert.js';
+ import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+@@ -31,6 +32,7 @@
+     cancelButton: CrButtonElement,
+     country: HTMLSelectElement,
+     dialog: CrDialogElement,
++    profileLabel: CrInputElement,
+     saveButton: CrButtonElement,
+   };
+ }
+@@ -386,6 +388,7 @@
+       return;
+     }
+ 
++    this.address.profileLabel = this.$.profileLabel.value.trim();
+     this.address.fields = [];
+     this.addressFields_.forEach((value, key, _map) => {
+       this.address.fields.push({type: key, value: value});
+diff --git a/chrome/browser/resources/settings/autofill_page/contact_info/contact_info_page.html.ts b/chrome/browser/resources/settings/autofill_page/contact_info/contact_info_page.html.ts
+--- a/chrome/browser/resources/settings/autofill_page/contact_info/contact_info_page.html.ts
++++ b/chrome/browser/resources/settings/autofill_page/contact_info/contact_info_page.html.ts
+@@ -79,7 +79,7 @@
+               <div class="start">
+                 <span id="addressSummary">
+                   <span class="ellipses">
+-                    ${item.metadata?.summaryLabel}
++                    ${item.profileLabel || item.metadata?.summaryLabel}
+                   </span>
+                   <span class="ellipses">
+                     ${item.metadata?.summarySublabel}
+diff --git a/components/autofill/core/browser/suggestions/addresses/address_suggestion_generator.cc b/components/autofill/core/browser/suggestions/addresses/address_suggestion_generator.cc
+--- a/components/autofill/core/browser/suggestions/addresses/address_suggestion_generator.cc
++++ b/components/autofill/core/browser/suggestions/addresses/address_suggestion_generator.cc
+@@ -574,6 +574,10 @@
+     if (!labels[i].empty()) {
+       suggestion.labels.emplace_back(std::move(labels[i]));
+     }
++    if (!profile.profile_label().empty()) {
++      suggestion.labels.push_back(
++          {Suggestion::Text(base::UTF8ToUTF16(profile.profile_label()))});
++    }
+     suggestion.payload = std::move(payloads[i]);
+     suggestion.acceptance_a11y_announcement =
+         l10n_util::GetStringUTF16(IDS_AUTOFILL_A11Y_ANNOUNCE_FILLED_FORM);

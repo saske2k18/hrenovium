@@ -1,0 +1,156 @@
+diff --git a/chrome/browser/ui/views/frame/personal_tab_carousel.cc b/chrome/browser/ui/views/frame/personal_tab_carousel.cc
+--- a/chrome/browser/ui/views/frame/personal_tab_carousel.cc
++++ b/chrome/browser/ui/views/frame/personal_tab_carousel.cc
+@@ -41,12 +41,14 @@
+ #include "third_party/skia/include/core/SkBitmap.h"
+ #include "third_party/skia/include/core/SkData.h"
+ #include "third_party/skia/include/core/SkMatrix.h"
++#include "third_party/skia/include/core/SkRRect.h"
+ #include "ui/base/metadata/metadata_header_macros.h"
+ #include "ui/base/metadata/metadata_impl_macros.h"
+ #include "ui/base/resource/resource_bundle.h"
+ #include "ui/color/color_provider.h"
+ #include "ui/gfx/animation/animation.h"
+ #include "ui/gfx/canvas.h"
++#include "ui/gfx/geometry/skia_conversions.h"
+ #include "ui/gfx/codec/jpeg_codec.h"
+ #include "ui/gfx/codec/png_codec.h"
+ #include "ui/gfx/color_utils.h"
+@@ -67,8 +69,14 @@
+  public:
+   ~PersonalCarouselSessionSnapshot() override = default;
+ 
+-  void set_image(const gfx::ImageSkia& image) { image_ = image; }
+-  const gfx::ImageSkia& image() const { return image_; }
++  void SetImage(const GURL& url, const gfx::ImageSkia& image) {
++    url_ = url;
++    image_ = image;
++  }
++
++  gfx::ImageSkia ImageFor(const GURL& url) const {
++    return url_ == url ? image_ : gfx::ImageSkia();
++  }
+ 
+   WEB_CONTENTS_USER_DATA_KEY_DECL();
+ 
+@@ -78,6 +86,7 @@
+             *contents) {}
+   friend class content::WebContentsUserData<PersonalCarouselSessionSnapshot>;
+ 
++  GURL url_;
+   gfx::ImageSkia image_;
+ };
+ 
+@@ -267,7 +276,7 @@
+     SchedulePaint();
+   }
+ 
+-  void Close(bool select) {
++  void Close(bool select, bool restore_content_focus = true) {
+     base::WeakPtr<content::WebContents> contents =
+         (selected_ >= 0 && selected_ < int(cards_.size()))
+             ? cards_[selected_].contents
+@@ -289,7 +298,7 @@
+     if (select && index >= 0) {
+       model->ActivateTabAt(index);
+     }
+-    if (model) {
++    if (model && restore_content_focus) {
+       if (auto* active = model->GetActiveWebContents()) {
+         active->Focus();
+       }
+@@ -374,7 +383,7 @@
+ 
+   void OnDidChangeFocus(views::View* before, views::View* now) override {
+     if (GetVisible() && (!now || !Contains(now))) {
+-      Close(false);
++      Close(false, /*restore_content_focus=*/false);
+     }
+   }
+ 
+@@ -434,12 +443,15 @@
+     view->CopyFromSurface(
+         gfx::Rect(), gfx::Size(960, 600), base::Milliseconds(750),
+         base::BindOnce(&PersonalTabCarousel::OnActiveSnapshotCaptured,
+-                       weak_factory_.GetWeakPtr(), active->GetWeakPtr()));
++                       weak_factory_.GetWeakPtr(), active->GetWeakPtr(),
++                        active->GetLastCommittedURL()));
+   }
+ 
+   void OnActiveSnapshotCaptured(base::WeakPtr<content::WebContents> contents,
++                                const GURL& url,
+                                 const content::CopyFromSurfaceResult& result) {
+-    if (!contents || !result.has_value() || result->bitmap.drawsNothing()) {
++    if (!contents || contents->GetLastCommittedURL() != url ||
++        !result.has_value() || result->bitmap.drawsNothing()) {
+       return;
+     }
+     SkBitmap copy = result->bitmap;
+@@ -448,7 +460,7 @@
+     PersonalCarouselSessionSnapshot::CreateForWebContents(contents.get());
+     if (auto* snapshot =
+             PersonalCarouselSessionSnapshot::FromWebContents(contents.get())) {
+-      snapshot->set_image(image);
++      snapshot->SetImage(url, image);
+     }
+     for (size_t i = 0; i < cards_.size(); ++i) {
+       if (cards_[i].contents.get() == contents.get()) {
+@@ -646,10 +658,10 @@
+     content::WebContents* contents = entry.contents.get();
+     if (contents) {
+       if (auto* snapshot =
+-              PersonalCarouselSessionSnapshot::FromWebContents(contents);
+-          snapshot && !snapshot->image().isNull()) {
+-        resolved = snapshot->image();
+-      } else {
++              PersonalCarouselSessionSnapshot::FromWebContents(contents)) {
++        resolved = snapshot->ImageFor(contents->GetLastCommittedURL());
++      }
++      if (resolved.isNull()) {
+         auto* model = owner_->browser()->GetTabStripModel();
+         int current = model ? model->GetIndexOfWebContents(contents) : -1;
+         if (current >= 0) {
+@@ -738,7 +750,8 @@
+       double scale = std::max(double(preview_area.width()) / image.width(),
+                               double(preview_area.height()) / image.height());
+       canvas->Save();
+-      canvas->ClipRect(preview_area);
++      canvas->sk_canvas()->clipRRect(
++          SkRRect::MakeRectXY(gfx::RectToSkRect(preview_area), 12, 12), true);
+       int w = std::max(1, int(image.width() * scale));
+       int h = std::max(1, int(image.height() * scale));
+       canvas->DrawImageInt(image, 0, 0, image.width(), image.height(),
+@@ -748,7 +761,7 @@
+     } else if (preview_area.width() > 32 && preview_area.height() > 32) {
+       cc::PaintFlags stub;
+       stub.setAntiAlias(true);
+-      stub.setColor(SkColorSetA(fg_secondary, 36));
++      stub.setColor(color_utils::AlphaBlend(accent_color, card_bg, 0.13f));
+       canvas->DrawRoundRect(preview_area, 14, stub);
+       const std::u16string badge =
+           entry.is_discarded
+@@ -852,9 +865,10 @@
+   view->CopyFromSurface(
+       gfx::Rect(), gfx::Size(384, 240), base::Milliseconds(500),
+       base::BindOnce(
+-          [](base::WeakPtr<content::WebContents> old_contents,
++          [](base::WeakPtr<content::WebContents> old_contents, const GURL& url,
+              const content::CopyFromSurfaceResult& result) {
+-            if (!old_contents || !result.has_value() ||
++            if (!old_contents || old_contents->GetLastCommittedURL() != url ||
++                !result.has_value() ||
+                 result->bitmap.drawsNothing()) {
+               return;
+             }
+@@ -863,9 +877,9 @@
+             PersonalCarouselSessionSnapshot::CreateForWebContents(
+                 old_contents.get());
+             PersonalCarouselSessionSnapshot::FromWebContents(old_contents.get())
+-                ->set_image(gfx::ImageSkia::CreateFrom1xBitmap(image));
++                ->SetImage(url, gfx::ImageSkia::CreateFrom1xBitmap(image));
+           },
+-          contents->GetWeakPtr()));
++          contents->GetWeakPtr(), contents->GetLastCommittedURL()));
+ }
+ 
+ void TogglePersonalTabCarousel(BrowserView* owner) {

@@ -17,7 +17,7 @@ if (-not (Test-Path $manifestPath) -or -not (Test-Path $sumsPath)) {
     throw "Проверенный пакет обновления для тега $Tag не найден в $stageDir."
 }
 
-$manifest = Get-Content $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+$manifest = Get-Content $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json -AsHashtable
 if ($manifest.verified -ne $true -or $manifest.launch_test_passed -ne $true) {
     throw "Пакет $Tag не прошел обязательную верификацию сборки и запуска."
 }
@@ -39,7 +39,10 @@ if (-not $ConfirmInstallation) {
 }
 
 Write-Host "Запускаю установщик $exePath с подтверждением пользователя..."
-Start-Process -FilePath $exePath -Wait
+$installerProcess = Start-Process -FilePath $exePath -Wait -PassThru
+if ($installerProcess.ExitCode -ne 0) {
+    throw "HrenOvium не был установлен. Код установщика: $($installerProcess.ExitCode)."
+}
 $manifest.installed = $true
 $manifest.installed_at_utc = (Get-Date).ToUniversalTime().ToString("o")
 $manifest | ConvertTo-Json -Depth 6 | Set-Content -Path $manifestPath -Encoding UTF8

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
+import {createHash, generateKeyPairSync, sign} from 'node:crypto';
 import {once} from 'node:events';
 import {mkdir, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
@@ -12,18 +13,28 @@ import {startUiaHelper} from './native-browser-uia.mjs';
 const executable = process.argv[2];
 assert(executable, 'Usage: node verify-native-navigation.mjs PATH_TO_CHROME_EXE');
 assert.equal(process.platform, 'win32', 'This test needs the Windows desktop');
+const splitOnly = process.argv.includes('--split-only');
+const savedLayout = process.argv.includes('--saved-layout');
+const toolbarChecks = process.argv.includes('--toolbar-checks');
 const profile = await mkdtemp(join(tmpdir(), 'hrenovium-native-nav-'));
 await mkdir(join(profile, 'Default'));
 await writeFile(join(profile, 'Default', 'Preferences'), JSON.stringify({
   personal_browser: {
-    top_bar_pinned: false,
+    top_bar_pinned: splitOnly,
     side_panel: {overlay: true},
-    toolbar: {show_side_panel: true, show_pin_top_bar: true},
+    toolbar: {show_side_panel: true, show_pin_top_bar: true, show_split_tabs: true},
     shortcuts: {side_panel: 'Ctrl+Shift+U', split_view: 'Alt+Shift+N'},
   },
 }));
+const bookmarkTitle = 'Контрольная закладка HrenOvium';
+let manifest;
 const server = createServer((request, response) => {
   const path = new URL(request.url, 'http://localhost').pathname;
+  if (toolbarChecks && path === '/update-manifest') {
+    response.setHeader('Content-Type', 'application/json');
+    response.end(JSON.stringify(manifest));
+    return;
+  }
   response.setHeader('Content-Type', 'text/html; charset=utf-8');
   response.end('<!doctype html><meta charset="utf-8"><title>Navigation fixture ' +
                path + '</title><style>html{background:#12a353}</style><p>Navigation fixture</p>' +
@@ -31,6 +42,27 @@ const server = createServer((request, response) => {
 });
 await new Promise(resolveListen => server.listen(0, '127.0.0.1', resolveListen));
 const origin = 'http://127.0.0.1:' + server.address().port;
+const updateArgs = [];
+if (toolbarChecks) {
+  const {privateKey, publicKey} = generateKeyPairSync('ed25519');
+  const tag = '158.0.8127.88-1.1';
+  const revision = 999;
+  const file = 'fixture.exe';
+  const url = origin + '/' + file;
+  const sha256 = createHash('sha256').update('not an installer').digest('hex');
+  const signature = sign(null, Buffer.from(
+      ['hrenovium', tag, revision, file, sha256, url].join('\n')), privateKey);
+  manifest = {
+    product: 'hrenovium', tag, build_revision: revision, verified: true,
+    launch_test_passed: true, installed: false,
+    artifacts: {installer_exe: {file, sha256, url}},
+    signature_ed25519: signature.toString('hex'),
+  };
+  const key = publicKey.export({format: 'der', type: 'spki'}).subarray(-32);
+  updateArgs.push('--personal-update-dry-run',
+      '--personal-update-feed=' + origin + '/update-manifest',
+      '--personal-update-test-pubkey=' + key.toString('hex'));
+}
 const proc = spawn(resolve(executable), [
   '--user-data-dir=' + profile,
   '--remote-debugging-port=0',
@@ -41,8 +73,10 @@ const proc = spawn(resolve(executable), [
   '--disable-search-engine-choice-screen',
   '--disable-background-networking',
   '--force-renderer-accessibility',
+  ...updateArgs,
+  ...(process.argv.includes('--diagnose') ? ['--enable-logging=stderr'] : []),
   origin + '/left',
-], {stdio: 'ignore'});
+], {stdio: process.argv.includes('--diagnose') ? ['ignore', 'ignore', 'inherit'] : 'ignore'});
 const exited = once(proc, 'exit');
 const uia = startUiaHelper();
 const connections = [];
@@ -134,6 +168,8 @@ function assertViewportMotion(recording, width, fromHeight, toHeight, label) {
 }
 
 async function check(label, fn) {
+  if (splitOnly && !label.startsWith('split:')) return;
+  if (toolbarChecks !== label.startsWith('toolbar:')) return;
   try {
     await fn();
     console.log('PASS', label);
@@ -151,6 +187,9 @@ async function connectTarget(target) {
 
 async function focusAddress() {
   await keys('CTRL', 'L');
+  if (process.argv.includes('--diagnose')) {
+    console.log('Focus after Ctrl+L:', (await rpc('focusedInfo')).item);
+  }
   await poll(async () => {
     return (await rpc('focusedInfo')).item?.className === omnibox.className;
   }, 'Ctrl+L did not put keyboard focus in the native address field');
@@ -194,12 +233,61 @@ try {
     return (await rpc('screenColor', {x: center(rect).x, y: rect.top + 57})).color !== pageColor;
   };
   await browser.send('Target.activateTarget', {targetId: leftTarget.id});
-  await waitFor(async () => (await rpc('focusWindow')).foreground, 'foreground for isolated browser');
-  await focusContent(await client());
-  if (process.argv.includes('--diagnose')) {
-    console.log('At-rest geometry:', await client(), await size(left),
-        await nativeElements(omnibox), (await rpc('focusedInfo')).item, await covered());
+  if (!toolbarChecks) {
+    await waitFor(async () => (await rpc('focusWindow')).foreground, 'foreground for isolated browser');
+    await focusContent(await client());
+    if (process.argv.includes('--diagnose')) {
+      console.log('At-rest geometry:', await client(), await size(left),
+          await nativeElements(omnibox), (await rpc('focusedInfo')).item, await covered());
+    }
   }
+
+  await check('toolbar: bookmarks are visible on normal websites', async () => {
+    await left.send('Page.navigate', {url: 'chrome://bookmarks/'});
+    await waitFor(() => evaluate(left, "typeof chrome.bookmarks?.create === 'function'"),
+                  'bookmark manager APIs');
+    const created = await evaluate(left, `chrome.bookmarks.create({
+      parentId: '1', title: ${JSON.stringify(bookmarkTitle)},
+      url: 'https://example.test/bookmark',
+    })`);
+    assert(created.id);
+    await navigate(left, '/left');
+    await poll(async () => await urlOf(left) === origin + '/left', 'Initial website did not load');
+    const bookmark = () => nativeElements({name: bookmarkTitle});
+    await poll(async () => (await bookmark()).length,
+               'The bookmark is missing on the initial website');
+    await navigate(left, '/bookmarks-second-page');
+    await poll(async () => await urlOf(left) === origin + '/bookmarks-second-page' &&
+        (await bookmark()).length, 'The bookmark bar disappeared on another website');
+  });
+
+  await check('toolbar: the update dialog keeps the address bar in place', async () => {
+    await waitFor(async () => (await rpc('focusWindow')).foreground,
+                  'foreground for isolated browser');
+    await browser.send('Browser.setWindowBounds', {windowId, bounds: {windowState: 'maximized'}});
+    const rect = await client();
+    await focusContent(rect);
+    await poll(async () => !(await covered()), 'The top bar did not hide');
+    await rpc('moveMouse', {x: center(rect).x, y: rect.top + 2});
+    const update = () => nativeElements({
+      controlType: 'ControlType.Button', nameContains: 'Обновление 158.',
+    });
+    await poll(async () => (await update()).length, 'The update button did not appear');
+    await poll(async () => covered(), 'The address bar did not appear');
+    await delay(550);
+    await click((await update())[0].rect);
+    const confirmation = () => nativeButton('Установить и перезапустить');
+    await poll(async () => (await confirmation()).length,
+               'The update confirmation did not open');
+    await rpc('moveMouse', {x: center(rect).x, y: rect.top + 400});
+    await delay(1000);
+    assert(await covered(), 'The address bar hid while the update confirmation was open');
+    await keys('ESC');
+    await poll(async () => !(await confirmation()).length,
+               'The update confirmation did not close');
+    await focusContent(rect);
+    await poll(async () => !(await covered()), 'Auto-hide did not resume after closing the confirmation');
+  });
 
   await check('auto-hide at rest excludes the real Omnibox', async () => {
     await poll(async () => !(await covered()),
@@ -333,7 +421,7 @@ try {
   await navigate(left, '/before-split');
   await poll(async () => await urlOf(left) === origin + '/before-split', 'Left test page did not load');
   let rightTarget;
-  await check('address navigation follows whichever split pane is active', async () => {
+  await check('split: create two panes and navigate between them', async () => {
     const before = await size(left);
     const beforeTargets = new Set((await listTargets()).map(t => t.id));
     await focusContent(await client());
@@ -367,6 +455,113 @@ try {
     await enterAddress(left, '/left-entered');
     assert.equal(await urlOf(right), origin + '/right-entered');
   });
+  if (rightTarget) {
+    await check('split: add, navigate and close the third and fourth panes', async () => {
+      const right = await connectTarget(rightTarget);
+      const extraTargets = [];
+      const savedTitle = 'Проверка четырёх областей';
+      const runPalette = async (command, rowName) => {
+        await keys('CTRL', 'SHIFT', 'K');
+        const search = () => nativeElements({name: 'Поиск в палитре команд'});
+        await delay(350);
+        if (!(await search()).length) {
+          const [menu] = await nativeElements({className: 'BrowserAppMenuButton'});
+          assert(menu, 'Browser menu button is missing');
+          await click(menu.rect);
+          const entry = await poll(async () => (await nativeElements({
+            controlType: 'ControlType.MenuItem', nameContains: 'Палитра команд',
+          }))[0], 'Command palette is missing from the browser menu');
+          await click(entry.rect);
+        }
+        await poll(async () => (await search()).length, 'Command palette did not open');
+        await rpc('typeText', {text: command});
+        const row = await poll(async () =>
+          (await nativeElements({name: rowName}))[0], 'Palette item is missing: ' + rowName);
+        await click(row.rect);
+      };
+      const pair = await size(left);
+      async function openSplitMenu() {
+        const rect = await client();
+        await rpc('moveMouse', {x: center(rect).x, y: rect.top + 6});
+        const button = await poll(async () =>
+          (await nativeElements({className: 'SplitTabsToolbarButton'}))[0],
+        'Split View toolbar button is missing');
+        await click(button.rect);
+        return await poll(async () =>
+          (await nativeElements({controlType: 'ControlType.MenuItem'}))
+              .find(item => item.name === 'Добавить область просмотра'),
+        'Add pane command is missing');
+      }
+
+      try {
+        await focusContent(await client(), 0.75);
+        await poll(() => evaluate(right, 'document.hasFocus()'),
+                   'Right pane was not active before adding the third pane');
+        for (const [paneCount, x, y] of [[3, 5 / 6, 0.6], [4, 0.75, 0.75]]) {
+          const known = new Set((await listTargets()).map(target => target.id));
+          await click((await openSplitMenu()).rect);
+          const target = await poll(async () => (await listTargets())
+            .find(item => item.type === 'page' && !known.has(item.id)),
+          'Pane ' + paneCount + ' did not create a tab');
+          extraTargets.push(target);
+          const pane = await connectTarget(target);
+          await navigate(pane, '/pane-' + paneCount);
+          await poll(async () => {
+            const viewport = await size(left);
+            return paneCount === 3 ? viewport.width < pair.width * 0.8
+                                   : viewport.height < pair.height * 0.75;
+          }, 'Pane ' + paneCount + ' did not change the visible layout');
+          const rect = await client();
+          await rpc('clickPoint', {
+            x: Math.round(rect.left + rect.width * 0.2),
+            y: Math.round(rect.top + rect.height * 0.35),
+          });
+          await poll(() => evaluate(left, 'document.hasFocus()'),
+                     'Click did not activate the first pane');
+          await rpc('clickPoint', {
+            x: Math.round(rect.left + rect.width * x),
+            y: Math.round(rect.top + rect.height * y),
+          });
+          await poll(() => evaluate(pane, 'document.hasFocus()'),
+                     'Click did not activate pane ' + paneCount);
+          await enterAddress(pane, '/pane-' + paneCount + '-entered');
+          assert.equal(await urlOf(left), origin + '/left-entered');
+          assert.equal(await urlOf(right), origin + '/right-entered');
+          await capture('split-' + paneCount);
+        }
+        if (savedLayout) {
+          await runPalette('сохранить раскладку ' + savedTitle,
+                           'Раскладка Сохранить «' + savedTitle + '»');
+        }
+      } finally {
+        for (const target of extraTargets.reverse()) {
+          if (proc.exitCode !== null) break;
+          await browser.send('Target.closeTarget', {targetId: target.id});
+          await poll(async () => !(await listTargets()).some(item => item.id === target.id),
+                     'Extra pane did not close');
+        }
+      }
+      await poll(async () => Math.abs((await size(left)).width - pair.width) < 3,
+                 'Closing extra panes did not restore the two-pane layout');
+      if (savedLayout) {
+        const known = new Set((await listTargets()).map(target => target.id));
+        await runPalette(savedTitle, 'Раскладка ' + savedTitle);
+        const paths = ['/left-entered', '/right-entered', '/pane-3-entered', '/pane-4-entered'];
+        const restored = await poll(async () => {
+          const targets = (await listTargets()).filter(target => !known.has(target.id));
+          const panes = paths.map(path => targets.find(target => target.url === origin + path));
+          return panes.every(Boolean) && panes;
+        }, 'Saved layout did not restore all four pages');
+        const restoredPages = await Promise.all(restored.map(connectTarget));
+        await poll(async () => {
+          const visibility = await Promise.all(restoredPages.map(page =>
+            evaluate(page, 'document.visibilityState')));
+          return visibility.every(state => state === 'visible');
+        }, 'Restored pages are not simultaneously visible');
+        await capture('split-restored');
+      }
+    });
+  }
   if (rightTarget) {
     await browser.send('Target.closeTarget', {targetId: rightTarget.id});
     await delay(400);

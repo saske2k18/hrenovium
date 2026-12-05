@@ -1,0 +1,236 @@
+diff --git a/chrome/browser/ui/browser_ui_prefs.h b/chrome/browser/ui/browser_ui_prefs.h
+--- a/chrome/browser/ui/browser_ui_prefs.h
++++ b/chrome/browser/ui/browser_ui_prefs.h
+@@ -7,6 +7,9 @@
+ 
+ class PrefRegistrySimple;
+ 
++inline constexpr char kHrenoviumSavedSplitLayouts[] =
++    "personal_browser.saved_split_layouts";
++
+ namespace user_prefs {
+ class PrefRegistrySyncable;
+ }
+diff --git a/chrome/browser/ui/browser_ui_prefs.cc b/chrome/browser/ui/browser_ui_prefs.cc
+--- a/chrome/browser/ui/browser_ui_prefs.cc
++++ b/chrome/browser/ui/browser_ui_prefs.cc
+@@ -151,6 +151,7 @@
+   registry->RegisterStringPref(prefs::kPersonalTopBarColor, "");
+   registry->RegisterStringPref(prefs::kPersonalTabActiveColor, "");
+   registry->RegisterStringPref(prefs::kPersonalTabInactiveColor, "");
++  registry->RegisterListPref(kHrenoviumSavedSplitLayouts);
+   registry->RegisterStringPref(prefs::kPersonalNtpGridJson, "");
+   registry->RegisterBooleanPref(prefs::kPersonalNtpShowGroups, true);
+   registry->RegisterIntegerPref(prefs::kPersonalNtpSyncVersion, 0);
+diff --git a/chrome/browser/ui/views/frame/personal_command_palette.cc b/chrome/browser/ui/views/frame/personal_command_palette.cc
+--- a/chrome/browser/ui/views/frame/personal_command_palette.cc
++++ b/chrome/browser/ui/views/frame/personal_command_palette.cc
+@@ -1,6 +1,7 @@
+ #include "chrome/browser/ui/views/frame/personal_command_palette.h"
+ 
+ #include <algorithm>
++#include <cmath>
+ #include <functional>
+ #include <memory>
+ #include <string>
+@@ -11,6 +12,7 @@
+ #include "base/i18n/case_conversion.h"
+ #include "base/memory/raw_ptr.h"
+ #include "base/strings/string_number_conversions.h"
++#include "base/strings/string_util.h"
+ #include "base/strings/utf_string_conversions.h"
+ #include "base/uuid.h"
+ #include "chrome/app/chrome_command_ids.h"
+@@ -20,15 +22,20 @@
+ #include "chrome/browser/ui/browser.h"
+ #include "chrome/browser/ui/browser_commands.h"
+ #include "chrome/browser/ui/browser_tabstrip.h"
++#include "chrome/browser/ui/browser_ui_prefs.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+ #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_utils.h"
++#include "chrome/browser/ui/tabs/split_tab_metrics.h"
+ #include "chrome/browser/ui/tabs/tab_strip_model.h"
+ #include "chrome/browser/ui/views/frame/browser_view.h"
+ #include "components/bookmarks/browser/bookmark_model.h"
+ #include "components/bookmarks/browser/bookmark_node.h"
++#include "components/prefs/pref_service.h"
++#include "components/prefs/scoped_user_pref_update.h"
+ #include "components/saved_tab_groups/public/saved_tab_group.h"
+ #include "components/saved_tab_groups/public/tab_group_sync_service.h"
+ #include "components/saved_tab_groups/public/types.h"
++#include "components/tabs/public/split_tab_data.h"
+ #include "content/public/browser/navigation_controller.h"
+ #include "content/public/browser/web_contents.h"
+ #include "ui/base/metadata/metadata_header_macros.h"
+@@ -61,6 +68,111 @@
+   base::OnceClosure action;
+ };
+ 
++constexpr std::u16string_view kSaveLayoutCommand = u"сохранить раскладку ";
++constexpr std::u16string_view kDeleteLayoutCommand = u"удалить раскладку ";
++constexpr size_t kMaxSavedLayouts = 24;
++
++std::optional<base::DictValue> BuildSavedLayout(TabStripModel* model) {
++  const auto split = model->GetSplitForTab(model->active_index());
++  if (!split) {
++    return std::nullopt;
++  }
++  const auto* data = model->GetSplitData(*split);
++  const auto tabs = data->ListTabs();
++  if (tabs.size() < 2 || tabs.size() > 4) {
++    return std::nullopt;
++  }
++
++  base::ListValue urls;
++  int active = 0;
++  for (size_t i = 0; i < tabs.size(); ++i) {
++    const auto* contents = tabs[i]->GetContents();
++    const GURL& url = contents->GetLastCommittedURL();
++    if (!url.SchemeIsHTTPOrHTTPS() || url.has_username() ||
++        url.has_password() || url.spec().size() > 8192) {
++      return std::nullopt;
++    }
++    urls.Append(url.spec());
++    if (contents == model->GetActiveWebContents()) {
++      active = i;
++    }
++  }
++
++  base::DictValue layout;
++  layout.Set("urls", std::move(urls));
++  layout.Set("active", active);
++  layout.Set("stacked", data->visual_data()->split_layout() ==
++                            split_tabs::SplitTabLayout::kStacked);
++  layout.Set("ratio", data->visual_data()->split_ratio());
++  return layout;
++}
++
++bool HasLayoutTitle(const base::Value& entry, std::u16string_view title) {
++  const auto* dict = entry.GetIfDict();
++  const auto* name = dict ? dict->FindString("title") : nullptr;
++  return name && base::i18n::ToLower(base::UTF8ToUTF16(*name)) ==
++                     base::i18n::ToLower(title);
++}
++
++void SaveLayout(Profile* profile, std::u16string title, base::DictValue layout) {
++  ScopedListPrefUpdate update(profile->GetPrefs(), kHrenoviumSavedSplitLayouts);
++  auto& layouts = update.Get();
++  layouts.EraseIf([&](const base::Value& entry) {
++    return HasLayoutTitle(entry, title);
++  });
++  while (layouts.size() >= kMaxSavedLayouts) {
++    layouts.erase(layouts.begin());
++  }
++  layout.Set("title", base::UTF16ToUTF8(title));
++  layouts.Append(std::move(layout));
++}
++
++void RestoreLayout(BrowserWindowInterface* browser, base::DictValue layout) {
++  const auto* saved_urls = layout.FindList("urls");
++  if (!saved_urls || saved_urls->size() < 2 || saved_urls->size() > 4) {
++    return;
++  }
++  std::vector<GURL> urls;
++  for (const auto& value : *saved_urls) {
++    const auto* spec = value.GetIfString();
++    const GURL url(spec ? *spec : std::string());
++    if (!url.SchemeIsHTTPOrHTTPS() || url.has_username() ||
++        url.has_password()) {
++      return;
++    }
++    urls.push_back(url);
++  }
++
++  auto* model = browser->GetTabStripModel();
++  std::vector<int> indices;
++  for (const auto& url : urls) {
++    auto* contents = chrome::AddAndReturnTabAt(browser, url, -1, false);
++    const int index = model->GetIndexOfWebContents(contents);
++    if (index < 0) {
++      return;
++    }
++    indices.push_back(index);
++  }
++
++  const int selected = std::clamp(layout.FindInt("active").value_or(0), 0,
++                                  static_cast<int>(indices.size()) - 1);
++  auto* selected_contents = model->GetWebContentsAt(indices[selected]);
++  const double saved_ratio = layout.FindDouble("ratio").value_or(0.5);
++  const double ratio = std::isfinite(saved_ratio)
++                           ? std::clamp(saved_ratio, 0.1, 0.9)
++                           : 0.5;
++  const auto orientation = layout.FindBool("stacked").value_or(false)
++                               ? split_tabs::SplitTabLayout::kStacked
++                               : split_tabs::SplitTabLayout::kSideBySide;
++  model->AddToNewSplit(std::move(indices),
++                       split_tabs::SplitTabVisualData(orientation, ratio),
++                       split_tabs::SplitTabCreatedSource::kKeyboardShortcut);
++  const int restored_index = model->GetIndexOfWebContents(selected_contents);
++  if (restored_index >= 0) {
++    model->ActivateTabAt(restored_index);
++  }
++}
++
+ class PaletteRowButton : public views::Button {
+   METADATA_HEADER(PaletteRowButton, views::Button)
+ 
+@@ -292,6 +404,59 @@
+           browser, cmd);
+       items_.push_back(std::move(item));
+     };
++
++    if (profile && profile->IsRegularProfile() && browser->GetTabStripModel()) {
++      const auto& layouts =
++          profile->GetPrefs()->GetList(kHrenoviumSavedSplitLayouts);
++      const std::u16string trimmed(
++          base::TrimWhitespace(raw_query, base::TRIM_ALL));
++      const auto lower = base::i18n::ToLower(trimmed);
++      const bool custom_name = lower.starts_with(kSaveLayoutCommand);
++      if (custom_name || MatchesQuery(query, u"Сохранить раскладку", u"split")) {
++        if (auto layout = BuildSavedLayout(browser->GetTabStripModel())) {
++          std::u16string name = custom_name
++              ? std::u16string(base::TrimWhitespace(
++                    std::u16string_view(trimmed).substr(kSaveLayoutCommand.size()),
++                    base::TRIM_ALL))
++              : u"Моя раскладка";
++          if (!name.empty() && name.size() <= 80) {
++            items_.push_back({u"Раскладка", u"Сохранить «" + name + u"»",
++                              u"Можно указать имя после команды",
++                              base::BindOnce(&SaveLayout, profile, name,
++                                             std::move(*layout))});
++          }
++        }
++      }
++      const bool deleting = lower.starts_with(kDeleteLayoutCommand);
++      for (const auto& entry : layouts) {
++        if (items_.size() >= 8) {
++          break;
++        }
++        const auto* dict = entry.GetIfDict();
++        const auto* name = dict ? dict->FindString("title") : nullptr;
++        if (!name || name->empty()) {
++          continue;
++        }
++        const auto title = base::UTF8ToUTF16(*name);
++        if (deleting && HasLayoutTitle(
++                entry, std::u16string_view(trimmed).substr(
++                           kDeleteLayoutCommand.size()))) {
++          items_.push_back({
++              u"Раскладка", u"Удалить «" + title + u"»", u"",
++              base::BindOnce([](Profile* owner, std::u16string title) {
++                ScopedListPrefUpdate update(owner->GetPrefs(),
++                                            kHrenoviumSavedSplitLayouts);
++                update.Get().EraseIf([&](const base::Value& value) {
++                  return HasLayoutTitle(value, title);
++                });
++              }, profile, title)});
++        } else if (MatchesQuery(query, title, u"раскладки split")) {
++          items_.push_back({u"Раскладка", title, u"Открыть в параллельном просмотре",
++                            base::BindOnce(&RestoreLayout, browser,
++                                           dict->Clone())});
++        }
++      }
++    }
+ 
+     // 1. Open tabs first when searching or browsing.
+     if (browser && browser->GetTabStripModel()) {

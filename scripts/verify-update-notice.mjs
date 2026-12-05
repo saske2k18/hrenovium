@@ -10,6 +10,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 import {connect, evaluate, waitFor} from './chromium-test-cdp.mjs';
 
 const exe = resolve(process.argv[2]);
+const checkVisibleTimers = process.argv.includes('--visible-timers');
 const {privateKey, publicKey} = generateKeyPairSync('ed25519');
 const publicHex = publicKey.export({format: 'der', type: 'spki'}).subarray(-32).toString('hex');
 const installer = Buffer.from('local dry run fixture');
@@ -57,8 +58,36 @@ try {
   const endpoint = 'http://127.0.0.1:' + port.trim();
   const version = await (await fetch(endpoint + '/json/version')).json();
   browser = await connect(version.webSocketDebuggerUrl);
-  const tabs = await (await fetch(endpoint + '/json/list')).json();
-  page = await connect(tabs.find(tab => tab.type === 'page').webSocketDebuggerUrl);
+  const tab = await waitFor(async () => {
+    const tabs = await (await fetch(endpoint + '/json/list')).json();
+    return tabs.find(target => target.type === 'page' && target.webSocketDebuggerUrl);
+  }, 'new tab DevTools target');
+  page = await connect(tab.webSocketDebuggerUrl);
+  if (checkVisibleTimers) {
+    await page.send('Page.addScriptToEvaluateOnNewDocument', {source: `(() => {
+      globalThis.noticeTimers = new Set();
+      const start = window.setInterval.bind(window);
+      const clear = window.clearInterval.bind(window);
+      window.setInterval = (callback, delay, ...args) => {
+        const id = start(callback, delay, ...args);
+        if (delay === 60_000) noticeTimers.add(id);
+        return id;
+      };
+      window.clearInterval = id => { noticeTimers.delete(id); clear(id); };
+    })()`});
+    await page.send('Page.reload');
+    await waitFor(() => evaluate(page, 'globalThis.noticeTimers?.size === 1'),
+                  'visible new tab has one update timer');
+    const {targetId} = await browser.send('Target.createTarget', {url: 'about:blank'});
+    await browser.send('Target.activateTarget', {targetId});
+    await waitFor(() => evaluate(page, 'document.hidden && noticeTimers.size === 0'),
+                  'hidden new tab stops its update timer');
+    await browser.send('Target.activateTarget', {targetId: tab.id});
+    await waitFor(() => evaluate(page, '!document.hidden && noticeTimers.size === 1'),
+                  'visible new tab restarts one timer');
+    await browser.send('Target.closeTarget', {targetId});
+    console.log('PASS new tab stops its update timer while hidden and resumes on activation');
+  }
   await waitFor(() => evaluate(page, 'document.querySelector("#update-notice")?.hidden === false'),
     'automatic notice from signed manifest');
   const initialChecks = checks;

@@ -23,8 +23,11 @@ try {
   const endpoint = 'http://127.0.0.1:' + port.trim();
   const version = await (await fetch(endpoint + '/json/version')).json();
   browser = await connect(version.webSocketDebuggerUrl);
-  const tabs = await (await fetch(endpoint + '/json/list')).json();
-  page = await connect(tabs.find(tab => tab.type === 'page').webSocketDebuggerUrl);
+  const tab = await waitFor(async () => {
+    const tabs = await (await fetch(endpoint + '/json/list')).json();
+    return tabs.find(target => target.type === 'page' && target.webSocketDebuggerUrl);
+  }, 'new tab DevTools target');
+  page = await connect(tab.webSocketDebuggerUrl);
   await waitFor(() => evaluate(page, '!!document.querySelector("#wallpaper-backdrop")'), 'new tab');
   const inspectWallpapers = async () => {
     const root = document.documentElement;

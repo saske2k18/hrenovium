@@ -1,0 +1,136 @@
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
+@@ -62,38 +62,40 @@
+     </section>
+   </main>
+   <dialog id="welcome" aria-labelledby="welcome-title">
+-    <h2 id="welcome-title">Добро пожаловать в HrenOvium</h2>
++    <h2 id="welcome-title" tabindex="-1" autofocus>Добро пожаловать в HrenOvium</h2>
+     <form id="welcome-form">
+-      <fieldset id="welcome-import-section" class="welcome-section">
+-        <div class="welcome-source">
+-          <label><input id="welcome-enable-import" type="checkbox" disabled> Импортировать настройки из:</label>
+-          <select id="welcome-browser-select" aria-label="Браузер" disabled></select>
++      <div class="welcome-content">
++        <fieldset id="welcome-import-section" class="welcome-section">
++          <div class="welcome-source">
++            <label><input id="welcome-enable-import" type="checkbox" disabled> Импортировать настройки из:</label>
++            <select id="welcome-browser-select" aria-label="Браузер" disabled></select>
++          </div>
++          <fieldset id="welcome-import-options" disabled>
++            <label class="welcome-field">
++              <span>Профиль браузера</span>
++              <select id="welcome-profile-select"></select>
++            </label>
++            <div class="welcome-checks">
++              <label><input id="w-opt-bookmarks" type="checkbox" checked> Закладки</label>
++              <label><input id="w-opt-settings" type="checkbox" checked> Кнопки «Домой» и «Вперёд»</label>
++              <label><input id="w-opt-tiles" type="checkbox" checked> Плитки на главную</label>
++              <label><input id="w-opt-history" type="checkbox" checked> История</label>
++              <label><input id="w-opt-top" type="checkbox" checked> Частые сайты</label>
++              <label><input id="w-opt-search" type="checkbox" checked> Поисковые системы</label>
++            </div>
++          </fieldset>
++          <p id="welcome-import-status" role="status">Ищем профили браузеров…</p>
++        </fieldset>
++        <div class="welcome-section">
++        <div class="welcome-actions">
++          <button id="welcome-default-btn" type="button">Сделать HrenOvium браузером по умолчанию</button>
++          <a class="welcome-link-btn" href="chrome://settings/#import-title">Открыть расширенные настройки</a>
+         </div>
+-        <fieldset id="welcome-import-options" disabled>
+-          <label class="welcome-field">
+-            <span>Профиль браузера</span>
+-            <select id="welcome-profile-select"></select>
+-          </label>
+-          <div class="welcome-checks">
+-            <label><input id="w-opt-bookmarks" type="checkbox" checked> Закладки</label>
+-            <label><input id="w-opt-settings" type="checkbox" checked> Настройки браузера</label>
+-            <label><input id="w-opt-tiles" type="checkbox" checked> Плитки на главную</label>
+-            <label><input id="w-opt-history" type="checkbox" checked> История</label>
+-            <label><input id="w-opt-top" type="checkbox" checked> Частые сайты</label>
+-            <label><input id="w-opt-search" type="checkbox" checked> Поисковые системы</label>
+-          </div>
+-        </fieldset>
+-        <p id="welcome-import-status" role="status">Ищем профили браузеров…</p>
+-      </fieldset>
+-    <div class="welcome-section">
+-      <div class="welcome-actions">
+-        <button id="welcome-default-btn" type="button">Сделать HrenOvium браузером по умолчанию</button>
+-        <a class="welcome-link-btn" href="chrome://settings/#import-title">Открыть расширенные настройки</a>
++        <p id="welcome-default-status" role="status"></p>
++        </div>
+       </div>
+-      <p id="welcome-default-status" role="status"></p>
+-    </div>
+       <div class="dialog-actions">
+-        <button id="welcome-skip-btn" type="submit" class="primary-btn" autofocus>Готово</button>
++        <button id="welcome-skip-btn" type="submit" class="primary-btn">Готово</button>
+       </div>
+     </form>
+   </dialog>
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+@@ -958,8 +958,11 @@
+ }
+ 
+ dialog#welcome {
++  box-sizing: border-box;
++  max-height: calc(100dvh - 24px);
+   max-width: 560px;
+-  width: calc(100% - 32px);
++  overflow: hidden;
++  width: calc(100% - 24px);
+   border-radius: 22px;
+   border: 1px solid rgba(255,255,255,0.28);
+   background: rgba(30, 28, 46, 0.92);
+@@ -968,8 +971,36 @@
+   padding: 22px;
+ }
+ 
++dialog#welcome[open],
++#welcome-form {
++  display: flex;
++  flex-direction: column;
++}
++
++#welcome-title {
++  margin: 0 0 10px;
++  outline: 0;
++}
++
++#welcome-form {
++  min-height: 0;
++}
++
++.welcome-content {
++  min-height: 0;
++  overflow-y: auto;
++  overscroll-behavior: contain;
++  padding-inline: 3px;
++  padding-block-end: 2px;
++}
++
++#welcome .dialog-actions {
++  flex: none;
++  padding-block-start: 8px;
++}
++
+ .welcome-section {
+-  margin: 12px 0;
++  margin: 6px 0;
+   padding: 12px;
+   border-radius: 14px;
+   background: rgba(255,255,255,0.06);
+@@ -994,7 +1025,8 @@
+   align-items: center;
+ }
+ 
+-.welcome-source label {
++#welcome .welcome-source label,
++#welcome .welcome-checks label {
+   display: flex;
+   align-items: center;
+   gap: 6px;

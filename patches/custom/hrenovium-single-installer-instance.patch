@@ -1,0 +1,54 @@
+diff --git a/chrome/installer/mini_installer/mini_installer.cc b/chrome/installer/mini_installer/mini_installer.cc
+--- a/chrome/installer/mini_installer/mini_installer.cc
++++ b/chrome/installer/mini_installer/mini_installer.cc
+@@ -724,10 +724,31 @@
+   }
+ 
+   const bool interactive = configuration.argument_count() == 1;
++  const bool updater_ui = configuration.is_personal_updater();
++  struct InstallInstance {
++    HANDLE handle;
++    ~InstallInstance() {
++      if (handle) {
++        ::CloseHandle(handle);
++      }
++    }
++  } instance{::CreateMutexW(nullptr, FALSE,
++                            L"Local\\HrenOviumInstallerInstance")};
++  const DWORD instance_error = ::GetLastError();
++  if (!instance.handle) {
++    return ProcessExitResult(GENERIC_INITIALIZATION_FAILURE, instance_error);
++  }
++  if (instance_error == ERROR_ALREADY_EXISTS) {
++    if (interactive || updater_ui) {
++      ::MessageBoxW(nullptr,
++                    L"Установка HrenOvium уже запущена. Вернитесь в её окно.",
++                    L"HrenOvium", MB_OK | MB_ICONINFORMATION);
++    }
++    return ProcessExitResult(ERROR_INSTALL_ALREADY_RUNNING);
++  }
+   if (interactive && !ConfirmInteractiveInstallation(module)) {
+     return ProcessExitResult(ERROR_CANCELLED);
+   }
+-  const bool updater_ui = configuration.is_personal_updater();
+   InstallerProgress progress(module, interactive || updater_ui, updater_ui);
+ 
+   // First get a path where we can extract payload
+diff --git a/chrome/installer/mini_installer/installer_ui.cc b/chrome/installer/mini_installer/installer_ui.cc
+--- a/chrome/installer/mini_installer/installer_ui.cc
++++ b/chrome/installer/mini_installer/installer_ui.cc
+@@ -781,8 +781,12 @@
+                    DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+   }
+ 
+-  // Footer status hint while installation is active.
+-  if (!state->can_close) {
++  if (state->stage == InstallerProgress::Stage::kFailed) {
++    RECT hint_rc = {Scale(24, d), Scale(294, d), Scale(344, d), Scale(334, d)};
++    DrawWizardText(hdc, state->font_small, kColorTextPrimary,
++                   L"Журнал: %TEMP%\\chrome_installer.log", &hint_rc,
++                   DT_LEFT | DT_VCENTER | DT_SINGLELINE);
++  } else if (!state->can_close) {
+     RECT hint_rc = {Scale(24, d), Scale(296, d), Scale(344, d), Scale(334, d)};
+     DrawWizardText(hdc, state->font_small, kColorTextMuted,
+                    L"Пожалуйста, не закрывайте окно до завершения", &hint_rc,

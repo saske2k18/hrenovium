@@ -1,0 +1,162 @@
+diff --git a/chrome/browser/ui/views/frame/personal_tab_carousel.cc b/chrome/browser/ui/views/frame/personal_tab_carousel.cc
+--- a/chrome/browser/ui/views/frame/personal_tab_carousel.cc
++++ b/chrome/browser/ui/views/frame/personal_tab_carousel.cc
+@@ -31,6 +31,7 @@
+ #include "components/favicon/content/content_favicon_driver.h"
+ #include "components/prefs/pref_service.h"
+ #include "components/viz/common/frame_sinks/copy_output_result.h"
++#include "content/public/browser/browser_context.h"
+ #include "content/public/browser/navigation_controller.h"
+ #include "content/public/browser/render_widget_host_view.h"
+ #include "content/public/browser/web_contents.h"
+@@ -225,6 +226,7 @@
+     if (!model || !model->count()) {
+       return;
+     }
++    wheel_ticks_ = 0;
+     cards_.clear();
+     previews_.clear();
+     for (int index = 0; index < model->count(); ++index) {
+@@ -351,9 +353,19 @@
+   }
+ 
+   bool OnMouseWheel(const ui::MouseWheelEvent& event) override {
+-    int delta = event.y_offset() ? event.y_offset() : event.x_offset();
+-    if (delta) {
+-      Step(delta < 0 ? 1 : -1);
++    const auto ticks = event.tick_120ths();
++    const int delta = ticks.y() ? ticks.y() : ticks.x();
++    if (!delta) {
++      return true;
++    }
++    if ((wheel_ticks_ < 0) != (delta < 0)) {
++      wheel_ticks_ = 0;
++    }
++    wheel_ticks_ += std::clamp(delta, -ui::MouseWheelEvent::kWheelDelta,
++                               ui::MouseWheelEvent::kWheelDelta);
++    if (std::abs(wheel_ticks_) >= ui::MouseWheelEvent::kWheelDelta) {
++      Step(wheel_ticks_ < 0 ? 1 : -1);
++      wheel_ticks_ %= ui::MouseWheelEvent::kWheelDelta;
+     }
+     return true;
+   }
+@@ -522,14 +534,14 @@
+   gfx::Rect CardBoundsForIndex(int index) const {
+     const double delta = VisualDelta(index);
+     const double focus = std::max(0.45, 1.0 - std::abs(delta) * 0.12);
+-    const int base_w = std::max(1, int(std::lround(width() * 0.44 * focus)));
+-    const int base_h = std::max(1, int(std::lround(height() * 0.64 * focus)));
++    const int base_w = std::max(1, int(std::lround(width() * 0.52 * focus)));
++    const int base_h = std::max(1, int(std::lround(height() * 0.72 * focus)));
+     const double zoom = (index == selected_) ? Expansion() : 0.0;
+     const int expanded_w =
+         base_w + int(std::lround((width() - base_w) * zoom));
+     const int expanded_h =
+         base_h + int(std::lround((height() - base_h) * zoom));
+-    const int step_px = std::max(1, int(std::lround(width() * 0.22)));
++    const int step_px = std::max(1, int(std::lround(width() * 0.24)));
+     return {(width() - expanded_w) / 2 + int(std::lround(delta * step_px)),
+             (height() - expanded_h) / 2 - 12, expanded_w, expanded_h};
+   }
+@@ -655,7 +667,9 @@
+         }
+       }
+     }
+-    previews_.emplace(index, resolved);
++    if (!resolved.isNull()) {
++      previews_.emplace(index, resolved);
++    }
+     return resolved;
+   }
+ 
+@@ -721,13 +735,16 @@
+                                  std::max(1, bounds.height() - 82));
+     if (!image.isNull() && preview_area.width() > 32 &&
+         preview_area.height() > 32) {
+-      double scale = std::min(double(preview_area.width()) / image.width(),
++      double scale = std::max(double(preview_area.width()) / image.width(),
+                               double(preview_area.height()) / image.height());
++      canvas->Save();
++      canvas->ClipRect(preview_area);
+       int w = std::max(1, int(image.width() * scale));
+       int h = std::max(1, int(image.height() * scale));
+       canvas->DrawImageInt(image, 0, 0, image.width(), image.height(),
+                            preview_area.CenterPoint().x() - w / 2,
+                            preview_area.CenterPoint().y() - h / 2, w, h, true);
++      canvas->Restore();
+     } else if (preview_area.width() > 32 && preview_area.height() > 32) {
+       cc::PaintFlags stub;
+       stub.setAntiAlias(true);
+@@ -801,6 +818,7 @@
+   std::vector<CarouselCardEntry> cards_;
+   std::map<int, gfx::ImageSkia> previews_;
+   int selected_ = 0;
++  int wheel_ticks_ = 0;
+   double slide_offset_ = 0.0;
+   base::TimeTicks opened_;
+   base::TimeTicks last_tick_;
+@@ -822,6 +840,34 @@
+ 
+ }  // namespace
+ 
++void RememberPersonalCarouselPreview(content::WebContents* contents) {
++  if (contents->WasDiscarded() || contents->GetController().NeedsReload() ||
++      contents->GetBrowserContext()->IsOffTheRecord()) {
++    return;
++  }
++  auto* view = contents->GetRenderWidgetHostView();
++  if (!view || !view->IsSurfaceAvailableForCopy()) {
++    return;
++  }
++  view->CopyFromSurface(
++      gfx::Rect(), gfx::Size(384, 240), base::Milliseconds(500),
++      base::BindOnce(
++          [](base::WeakPtr<content::WebContents> old_contents,
++             const content::CopyFromSurfaceResult& result) {
++            if (!old_contents || !result.has_value() ||
++                result->bitmap.drawsNothing()) {
++              return;
++            }
++            SkBitmap image = result->bitmap;
++            image.setImmutable();
++            PersonalCarouselSessionSnapshot::CreateForWebContents(
++                old_contents.get());
++            PersonalCarouselSessionSnapshot::FromWebContents(old_contents.get())
++                ->set_image(gfx::ImageSkia::CreateFrom1xBitmap(image));
++          },
++          contents->GetWeakPtr()));
++}
++
+ void TogglePersonalTabCarousel(BrowserView* owner) {
+   if (!owner || !owner->contents_container()) {
+     return;
+diff --git a/chrome/browser/ui/views/frame/personal_tab_carousel.h b/chrome/browser/ui/views/frame/personal_tab_carousel.h
+--- a/chrome/browser/ui/views/frame/personal_tab_carousel.h
++++ b/chrome/browser/ui/views/frame/personal_tab_carousel.h
+@@ -2,8 +2,12 @@
+ #define CHROME_BROWSER_UI_VIEWS_FRAME_PERSONAL_TAB_CAROUSEL_H_
+ 
+ class BrowserView;
++namespace content {
++class WebContents;
++}
+ 
+ void TogglePersonalTabCarousel(BrowserView* browser_view);
+ void LayoutPersonalTabCarousel(BrowserView* browser_view);
++void RememberPersonalCarouselPreview(content::WebContents* contents);
+ 
+ #endif  // CHROME_BROWSER_UI_VIEWS_FRAME_PERSONAL_TAB_CAROUSEL_H_
+diff --git a/chrome/browser/ui/views/frame/browser_view.cc b/chrome/browser/ui/views/frame/browser_view.cc
+--- a/chrome/browser/ui/views/frame/browser_view.cc
++++ b/chrome/browser/ui/views/frame/browser_view.cc
+@@ -2179,6 +2179,10 @@
+       IsTabChangeInSplitView(old_contents, new_contents);
+ 
+   if (old_contents && !old_contents->IsBeingDestroyed()) {
++    if (old_contents != new_contents && old_contents->GetVisibility() ==
++                                           content::Visibility::VISIBLE) {
++      RememberPersonalCarouselPreview(old_contents);
++    }
+     // We do not store the focus when closing the tab to work-around bug 4633.
+     // Some reports seem to show that the focus manager and/or focused view can
+     // be garbage at that point, it is not clear why.

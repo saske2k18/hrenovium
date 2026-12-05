@@ -1,0 +1,439 @@
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
+@@ -63,25 +63,28 @@
+   </main>
+   <dialog id="welcome" aria-labelledby="welcome-title">
+     <h2 id="welcome-title">Добро пожаловать в HrenOvium</h2>
+-    <p class="welcome-sub">Перенесите закладки, частые сайты и историю из других браузеров, загрузите пароли из CSV или сделайте HrenOvium браузером по умолчанию.</p>
+-    <div class="welcome-section">
+-      <label class="welcome-field">
+-        <span>Найденный профиль браузера</span>
+-        <select id="welcome-profile-select"></select>
+-      </label>
+-      <div class="welcome-checks">
+-        <label><input id="w-opt-bookmarks" type="checkbox" checked> Закладки</label>
+-        <label><input id="w-opt-tiles" type="checkbox" checked> Плитки на главную</label>
+-        <label><input id="w-opt-history" type="checkbox" checked> История</label>
+-        <label><input id="w-opt-top" type="checkbox" checked> Топ сайтов</label>
+-        <label><input id="w-opt-search" type="checkbox" checked> Поисковики</label>
+-      </div>
+-      <div class="welcome-actions">
+-        <button id="welcome-import-btn" type="button" class="primary-btn">Импортировать сейчас</button>
+-        <button id="welcome-csv-btn" type="button">Пароли из CSV...</button>
+-      </div>
+-      <p id="welcome-import-status" role="status"></p>
+-    </div>
++    <form id="welcome-form">
++      <fieldset id="welcome-import-section" class="welcome-section">
++        <div class="welcome-source">
++          <label><input id="welcome-enable-import" type="checkbox" disabled> Импортировать настройки из:</label>
++          <select id="welcome-browser-select" aria-label="Браузер" disabled></select>
++        </div>
++        <fieldset id="welcome-import-options" disabled>
++          <label class="welcome-field">
++            <span>Профиль браузера</span>
++            <select id="welcome-profile-select"></select>
++          </label>
++          <div class="welcome-checks">
++            <label><input id="w-opt-bookmarks" type="checkbox" checked> Закладки</label>
++            <label><input id="w-opt-settings" type="checkbox" checked> Настройки браузера</label>
++            <label><input id="w-opt-tiles" type="checkbox" checked> Плитки на главную</label>
++            <label><input id="w-opt-history" type="checkbox" checked> История</label>
++            <label><input id="w-opt-top" type="checkbox" checked> Частые сайты</label>
++            <label><input id="w-opt-search" type="checkbox" checked> Поисковые системы</label>
++          </div>
++        </fieldset>
++        <p id="welcome-import-status" role="status">Ищем профили браузеров…</p>
++      </fieldset>
+     <div class="welcome-section">
+       <div class="welcome-actions">
+         <button id="welcome-default-btn" type="button">Сделать HrenOvium браузером по умолчанию</button>
+@@ -89,8 +92,9 @@
+       </div>
+       <p id="welcome-default-status" role="status"></p>
+     </div>
+-    <form method="dialog" class="dialog-actions">
+-      <button id="welcome-skip-btn" type="submit" autofocus>Готово / Пропустить</button>
++      <div class="dialog-actions">
++        <button id="welcome-skip-btn" type="submit" class="primary-btn" autofocus>Готово</button>
++      </div>
+     </form>
+   </dialog>
+   <dialog id="pin-dialog" aria-labelledby="pin-title">
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+@@ -39,6 +39,17 @@
+ const pinName = document.querySelector<HTMLInputElement>('#pin-name')!;
+ const query = document.querySelector<HTMLInputElement>('#query')!;
+ const searchStatus = document.querySelector<HTMLParagraphElement>('#search-status')!;
++
++async function refreshSearchProvider() {
++  try {
++    const {name} = await handler.getSearchProviderName();
++    const label = name ? `Поиск · ${name}` : 'Поиск в интернете';
++    query.placeholder = label;
++    query.setAttribute('aria-label', label);
++  } catch {
++    // Preserve the generic label if the browser service is unavailable.
++  }
++}
+ const showGroups = document.querySelector<HTMLButtonElement>('#show-groups')!;
+ const groupForm = document.querySelector<HTMLFormElement>('#pin-group-form')!;
+ const groupSelect = document.querySelector<HTMLSelectElement>('#pin-group')!;
+@@ -48,6 +59,14 @@
+ const siteMode = document.querySelector<HTMLButtonElement>('#pin-site-mode')!;
+ const groupMode = document.querySelector<HTMLButtonElement>('#pin-group-mode')!;
+ const {callbackRouter, handler} = browserProxyFactory.getInstance();
++void refreshSearchProvider();
++window.addEventListener('focus', () => void refreshSearchProvider());
++window.addEventListener('pageshow', () => void refreshSearchProvider());
++document.addEventListener('visibilitychange', () => {
++  if (!document.hidden) {
++    void refreshSearchProvider();
++  }
++});
+ const ntpClock = document.querySelector<HTMLElement>('#ntp-clock')!;
+ const searchBoxEl = document.querySelector<HTMLElement>('#search')!;
+ const searchBtnEl = document.querySelector<HTMLElement>('#search button')!;
+@@ -1196,51 +1215,129 @@
+ const skipWelcome = urlParams.has('skipWelcome');
+ const forceFirstRun = urlParams.has('firstRun');
+ 
+-async function initWelcomeWizard() {
+-  const sel = document.querySelector<HTMLSelectElement>('#welcome-profile-select')!;
+-  const importBtn = document.querySelector<HTMLButtonElement>('#welcome-import-btn')!;
+-  const csvBtn = document.querySelector<HTMLButtonElement>('#welcome-csv-btn')!;
++function initWelcomeWizard() {
++  const form = document.querySelector<HTMLFormElement>('#welcome-form')!;
++  const enableImport = document.querySelector<HTMLInputElement>(
++      '#welcome-enable-import')!;
++  const browser = document.querySelector<HTMLSelectElement>(
++      '#welcome-browser-select')!;
++  const profile = document.querySelector<HTMLSelectElement>(
++      '#welcome-profile-select')!;
++  const options = document.querySelector<HTMLFieldSetElement>(
++      '#welcome-import-options')!;
++  const done = document.querySelector<HTMLButtonElement>('#welcome-skip-btn')!;
+   const importStatus = document.querySelector<HTMLElement>('#welcome-import-status')!;
+   const defBtn = document.querySelector<HTMLButtonElement>('#welcome-default-btn')!;
+   const defStatus = document.querySelector<HTMLElement>('#welcome-default-status')!;
+-  try {
+-    const {profiles} = await handler.detectImportProfiles();
+-    sel.replaceChildren();
+-    if (!profiles.length) {
+-      sel.add(new Option('Профили браузеров не найдены', ''));
+-      importBtn.disabled = true;
+-    } else {
+-      importBtn.disabled = false;
+-      for (const p of profiles) {
+-        sel.add(new Option(`${p.browserName} · ${p.profileName} (${p.bookmarksCount})`, p.id));
+-      }
+-    }
+-  } catch {}
+-  try {
+-    const {state} = await handler.getDefaultBrowserState();
++  const optionIds = ['bookmarks', 'settings', 'history', 'top', 'search', 'tiles'];
++  const checkboxes = optionIds.map(id =>
++      document.querySelector<HTMLInputElement>('#w-opt-' + id)!);
++  const detectedProfiles = new Map<string, Awaited<
++      ReturnType<typeof handler.detectImportProfiles>>['profiles']>();
++  let importing = false;
++
++  function updateOptions() {
++    const selected = detectedProfiles.get(browser.value)?.find(
++        item => item.id === profile.value);
++    const chromium = selected && selected.browserName !== 'Firefox';
++    const available = [
++      selected?.hasBookmarks, chromium,
++      chromium && selected.hasHistory, chromium && selected.hasTopSites,
++      chromium, Boolean(selected?.hasBookmarks || (chromium && selected.hasTopSites)),
++    ];
++    browser.disabled = !enableImport.checked || importing;
++    options.disabled = !enableImport.checked || importing || !selected;
++    for (const [index, checkbox] of checkboxes.entries()) {
++      checkbox.disabled = !available[index];
++    }
++    done.disabled = importing || (enableImport.checked &&
++        !checkboxes.some(checkbox => checkbox.checked && !checkbox.disabled));
++  }
++
++  function updateProfiles() {
++    profile.replaceChildren();
++    for (const item of detectedProfiles.get(browser.value) ?? []) {
++      const folder = item.sourcePath.split(/[\\/]/).at(-1);
++      const label = folder && folder !== item.profileName ?
++          `${item.profileName} · ${folder}` : item.profileName;
++      profile.add(new Option(label, item.id));
++    }
++    updateOptions();
++  }
++
++  enableImport.addEventListener('change', updateOptions);
++  browser.addEventListener('change', updateProfiles);
++  profile.addEventListener('change', updateOptions);
++  options.addEventListener('change', updateOptions);
++
++  void handler.detectImportProfiles().then(({profiles}) => {
++    for (const item of profiles) {
++      const matches = detectedProfiles.get(item.browserName) ?? [];
++      matches.push(item);
++      detectedProfiles.set(item.browserName, matches);
++    }
++    browser.replaceChildren();
++    for (const name of detectedProfiles.keys()) {
++      browser.add(new Option(name));
++    }
++    enableImport.disabled = !profiles.length;
++    importStatus.textContent = profiles.length ? '' : 'Профили браузеров не найдены.';
++    updateProfiles();
++  }).catch(() => {
++    importStatus.textContent = 'Не удалось найти профили браузеров.';
++  });
++
++  void handler.getDefaultBrowserState().then(({state}) => {
+     if (state.isDefault) {
+       defBtn.disabled = true;
+       defStatus.textContent = 'HrenOvium уже выбран браузером по умолчанию.';
+     }
+-  } catch {}
+-  importBtn.addEventListener('click', async () => {
+-    if (!sel.value) return;
+-    importStatus.textContent = 'Перенос данных...';
+-    const bm = document.querySelector<HTMLInputElement>('#w-opt-bookmarks')!.checked;
+-    const tl = document.querySelector<HTMLInputElement>('#w-opt-tiles')!.checked;
+-    const hs = document.querySelector<HTMLInputElement>('#w-opt-history')!.checked;
+-    const ts = document.querySelector<HTMLInputElement>('#w-opt-top')!.checked;
+-    const se = document.querySelector<HTMLInputElement>('#w-opt-search')!.checked;
+-    const {result} = await handler.importFromDetectedProfileDeep(
+-        sel.value, bm, true, hs, ts, se, tl);
+-    importStatus.textContent = result.message;
+-    if (result.ok) {
+-      void syncNtpStateFromBrowser();
++  }).catch(() => {});
++
++  form.addEventListener('submit', async event => {
++    event.preventDefault();
++    if (importing) {
++      return;
++    }
++    if (!enableImport.checked) {
++      welcome.close();
++      return;
++    }
++    if (done.disabled || !profile.value) {
++      return;
++    }
++
++    const enabled = checkboxes.map(checkbox =>
++        checkbox.checked && !checkbox.disabled);
++    const [bookmarks = false, settings = false, history = false,
++      topSites = false, searchEngines = false, tiles = false] = enabled;
++    importing = true;
++    enableImport.disabled = true;
++    updateOptions();
++    importStatus.textContent = 'Переносим данные…';
++    try {
++      const {result} = await handler.importFromDetectedProfileDeep(
++          profile.value, bookmarks, settings, history, topSites, searchEngines,
++          tiles);
++      if (result.ok) {
++        void syncNtpStateFromBrowser();
++        void refreshSearchProvider();
++        welcome.close();
++      } else {
++        importStatus.textContent = result.message;
++      }
++    } catch {
++      importStatus.textContent = 'Импорт не завершён. Попробуйте ещё раз.';
++    } finally {
++      importing = false;
++      enableImport.disabled = false;
++      updateOptions();
+     }
+   });
+-  csvBtn.addEventListener('click', async () => {
+-    const {result} = await handler.importPasswordsFromCsv('');
+-    importStatus.textContent = result.message;
++  welcome.addEventListener('cancel', event => {
++    if (importing) {
++      event.preventDefault();
++    }
+   });
+   defBtn.addEventListener('click', async () => {
+     const {state} = await handler.requestDefaultBrowser();
+@@ -1258,7 +1355,7 @@
+     for (const link of welcome.querySelectorAll('a')) {
+       link.addEventListener('click', () => welcome.close());
+     }
+-    void initWelcomeWizard();
++    initWelcomeWizard();
+     welcome.showModal();
+   }
+ }
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+@@ -976,6 +976,51 @@
+   border: 1px solid rgba(255,255,255,0.14);
+ }
+ 
++#welcome-import-section,
++#welcome-import-options {
++  min-inline-size: 0;
++}
++
++#welcome-import-options {
++  margin: 10px 0 0;
++  padding: 0;
++  border: 0;
++}
++
++.welcome-source {
++  display: flex;
++  flex-wrap: wrap;
++  gap: 8px;
++  align-items: center;
++}
++
++.welcome-source label {
++  display: flex;
++  align-items: center;
++  gap: 6px;
++}
++
++#welcome-import-status {
++  margin: 0;
++  font-size: 13px;
++}
++
++#welcome [type='checkbox'] {
++  accent-color: var(--accent);
++}
++
++#welcome button:focus-visible,
++#welcome select:focus-visible {
++  outline: 2px solid var(--accent);
++  outline-offset: 3px;
++}
++
++#welcome button:disabled,
++#welcome select:disabled {
++  opacity: .6;
++  cursor: default;
++}
++
+ .welcome-field {
+   display: flex;
+   flex-direction: column;
+@@ -983,6 +1028,7 @@
+   font-size: 13px;
+ }
+ 
++.welcome-source select,
+ .welcome-field select {
+   padding: 7px 10px;
+   border-radius: 10px;
+@@ -1017,11 +1063,13 @@
+   font-size: 13px;
+ }
+ 
+-.welcome-actions .primary-btn {
+-  background: #8fd6bd;
+-  color: #16231e;
+-  border-color: transparent;
+-  font-weight: 600;
++#welcome .primary-btn {
++  padding: 9px 22px;
++  border: 1px solid var(--line);
++  border-radius: 10px;
++  background: ButtonFace;
++  color: ButtonText;
++  font-weight: 700;
+ }
+ 
+ .site-name {
+@@ -1315,6 +1363,7 @@
+   }
+ 
+   .welcome-section,
++  .welcome-source select,
+   .welcome-field select {
+     background: var(--surface);
+     border-color: var(--line);
+@@ -1330,9 +1379,10 @@
+     color: inherit;
+   }
+ 
+-  .welcome-actions .primary-btn {
+-    background: linear-gradient(150deg, #fff3, transparent 65%), var(--accent);
+-    color: light-dark(#fff, #111b30);
++  #welcome .primary-btn {
++    background: var(--accent);
++    color: light-dark(#fff, #111827);
++    border-color: transparent;
+   }
+ }
+ 
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
+@@ -188,6 +188,7 @@
+ 
+   // Starts a search in this tab using the current default provider.
+   Search(string query) => (bool accepted);
++  GetSearchProviderName() => (string name);
+   GetPersonalSites(PersonalSiteSource source) => (array<PersonalSite> sites);
+   GetPersonalSitesPage(PersonalSiteSource source, uint32 offset)
+       => (array<PersonalSite> sites, bool has_more);
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
+@@ -65,6 +65,7 @@
+   // new_tab_page_third_party::mojom::PageHandler:
+   void UpdateTheme() override;
+   void Search(const std::string& query, SearchCallback callback) override;
++  void GetSearchProviderName(GetSearchProviderNameCallback callback) override;
+   void GetPersonalSites(
+       new_tab_page_third_party::mojom::PersonalSiteSource source,
+       GetPersonalSitesCallback callback) override;
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+@@ -209,6 +209,16 @@
+ 
+ void NewTabPageThirdPartyHandler::UpdateTheme() {
+   NotifyAboutTheme();
++}
++
++void NewTabPageThirdPartyHandler::GetSearchProviderName(
++    GetSearchProviderNameCallback callback) {
++  const auto* service = TemplateURLServiceFactory::GetForProfile(profile_);
++  const auto* provider = service ? service->GetDefaultSearchProvider() : nullptr;
++  std::move(callback).Run(
++      provider && provider->url() != "http://{searchTerms}"
++          ? base::UTF16ToUTF8(provider->short_name())
++          : std::string());
+ }
+ 
+ void NewTabPageThirdPartyHandler::Search(const std::string& query,
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.cc b/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.cc
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.cc
+@@ -1301,12 +1301,13 @@
+     return;
+   }
+   DetectedSource source = *it;
++  const bool read_bookmarks = import_bookmarks || add_tiles_to_home;
+   auto worker =
+       source.kind == "firefox"
+           ? base::BindOnce(&LoadFirefoxImportData, source.source_path,
+-                           import_bookmarks)
++                           read_bookmarks)
+           : base::BindOnce(&LoadChromiumImportData, source.source_path,
+-                           import_bookmarks, import_settings,
++                           read_bookmarks, import_settings,
+                            import_history, import_top_sites || add_tiles_to_home,
+                            import_search_engines);
+ 

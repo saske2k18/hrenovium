@@ -159,7 +159,7 @@ try {
       '!!document.querySelector(".theme-swatch[aria-selected=true]")'),
   'personal theme gallery');
   const accent = page => evaluate(page,
-      'getComputedStyle(document.documentElement).getPropertyValue("--hrenovium-accent").trim()');
+      'document.documentElement && getComputedStyle(document.documentElement).getPropertyValue("--hrenovium-accent").trim()');
   const original = await waitFor(() => accent(settings), 'original palette');
   await waitFor(async () => (await Promise.all(themedPages.map(accent)))
       .every(color => color === original), 'standard pages use the default theme');

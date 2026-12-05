@@ -1,0 +1,65 @@
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+@@ -147,21 +147,39 @@
+     showUpdateNotice();
+   }
+ });
+-document.addEventListener('visibilitychange', () => void checkForUpdateNotice());
+-window.setInterval(() => {
++let noticeTimer: number|undefined;
++let clockTimer: number|undefined;
++let clockFormat: Intl.DateTimeFormat|undefined;
++
++function refreshUpdateNotice() {
+   showUpdateNotice();
+   void checkForUpdateNotice();
+-}, 60_000);
+-showUpdateNotice();
+-void checkForUpdateNotice();
+-
+-function updateClockText() {
+-  const now = new Date();
+-  ntpClock.textContent = now.toLocaleTimeString('ru-RU', {
++}
++
++function scheduleClock() {
++  window.clearTimeout(clockTimer);
++  if (document.hidden || ntpClock.hidden) {
++    return;
++  }
++  clockFormat ??= new Intl.DateTimeFormat('ru-RU', {
+     hour: '2-digit', minute: '2-digit',
+   });
+-}
+-setInterval(updateClockText, 15000);
++  const now = Date.now();
++  ntpClock.textContent = clockFormat.format(now);
++  clockTimer = window.setTimeout(scheduleClock, 60_000 - (now % 60_000));
++}
++
++function syncVisibleTimers() {
++  window.clearInterval(noticeTimer);
++  if (!document.hidden) {
++    refreshUpdateNotice();
++    noticeTimer = window.setInterval(refreshUpdateNotice, 60_000);
++  }
++  scheduleClock();
++}
++
++document.addEventListener('visibilitychange', syncVisibleTimers);
++syncVisibleTimers();
+ 
+ callbackRouter.setTheme.addListener(theme => {
+   document.documentElement.dataset['personalTheme'] = theme.personalTheme;
+@@ -191,9 +209,7 @@
+     searchBtnEl.style.color = '';
+   }
+   ntpClock.hidden = !theme.wallpaperShowClock;
+-  if (theme.wallpaperShowClock) {
+-    updateClockText();
+-  }
++  scheduleClock();
+ });
+ callbackRouter.onSiteIconUpdated.addListener(pageUrl => {
+   for (const img of document.querySelectorAll<HTMLImageElement>('img.site-icon')) {

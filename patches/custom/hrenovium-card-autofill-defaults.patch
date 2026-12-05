@@ -1,0 +1,22 @@
+diff --git a/components/autofill/core/common/autofill_prefs.cc b/components/autofill/core/common/autofill_prefs.cc
+--- a/components/autofill/core/common/autofill_prefs.cc
++++ b/components/autofill/core/common/autofill_prefs.cc
+@@ -76,7 +76,7 @@
+       kAutofillCreditCardEnabled, false,
+       user_prefs::PrefRegistrySyncable::SYNCABLE_PREF);
+   registry->RegisterBooleanPref(
+-      kAutofillPaymentCvcStorage, true,
++      kAutofillPaymentCvcStorage, false,
+       user_prefs::PrefRegistrySyncable::SYNCABLE_PREF);
+   registry->RegisterBooleanPref(
+       kAutofillPaymentCardBenefits, true,
+@@ -133,7 +133,8 @@
+   registry->RegisterIntegerPref(
+       kAutofillPaymentMethodsMandatoryReauthPromoShownCounter, 0);
+ #elif BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS)
+-  registry->RegisterBooleanPref(kAutofillPaymentMethodsMandatoryReauth, false);
++  registry->RegisterBooleanPref(kAutofillPaymentMethodsMandatoryReauth,
++                                BUILDFLAG(IS_WIN));
+   registry->RegisterIntegerPref(
+       kAutofillPaymentMethodsMandatoryReauthPromoShownCounter, 0);
+ #elif BUILDFLAG(IS_IOS)

@@ -168,13 +168,13 @@ try {
       open: dialog.open,
       links: [...dialog.querySelectorAll('a')].map(a => a.href),
       hasDefaultBtn: !!dialog.querySelector('#welcome-default-btn'),
-      hasImportBtn: !!dialog.querySelector('#welcome-import-btn'),
+      hasImportOption: !!dialog.querySelector('#welcome-enable-import'),
     };
   })()`);
   if (welcome) {
     assert(welcome.open);
-    assert(welcome.links.some(url => url.includes('personal-settings') && url.includes('#import-title')));
-    assert(welcome.hasDefaultBtn && welcome.hasImportBtn);
+    assert(welcome.links.includes('chrome://settings/#import-title'));
+    assert(welcome.hasDefaultBtn && welcome.hasImportOption);
     await click(page, '#welcome-skip-btn');
     assert.equal(await evaluate(page, 'document.querySelector("#welcome").open'), false);
     console.log('PASS: optional first-launch import and default browser controls');
@@ -213,6 +213,9 @@ try {
     assert.equal(provider.keyword, 'search.brave.com');
     await page.send('Page.navigate', {url: ntp});
     await waitForGrid(page);
+    await waitFor(() => evaluate(page,
+        `document.querySelector('#query').placeholder.includes(${JSON.stringify(provider.name)})`),
+    'the new tab identifies the default provider');
     const term = 'погода Казань & прогноз';
     await click(page, '#query');
     await page.send('Input.insertText', {text: term});
@@ -288,6 +291,11 @@ try {
   await reopened.send('Page.navigate', {url: ntp});
   await waitForGrid(reopened);
   assert.deepEqual(await readCells(reopened), expected);
+  if (verifyRelease) {
+    await waitFor(() => evaluate(reopened,
+        `document.querySelector('#query').placeholder.includes(${JSON.stringify(engineName)})`),
+    'the new tab identifies the newly selected provider');
+  }
   await click(reopened, '#query');
   await reopened.send('Input.insertText', {text: searchTerm});
   for (const type of ['keyDown', 'keyUp']) {

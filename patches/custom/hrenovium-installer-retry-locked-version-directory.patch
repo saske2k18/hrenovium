@@ -1,0 +1,52 @@
+diff --git a/chrome/installer/util/file_conductor.cc b/chrome/installer/util/file_conductor.cc
+--- a/chrome/installer/util/file_conductor.cc
++++ b/chrome/installer/util/file_conductor.cc
+@@ -55,11 +55,28 @@
+ }
+ 
+ bool RemoveDirectoryWithRetry(const base::FilePath& path) {
+-  return RetryOnFailure([&path]() {
+-    return ::RemoveDirectory(path.value().c_str()) != 0
+-               ? OperationResult::kSucceeded
+-               : OperationResult::kTransientFailure;
+-  });
++  // During a same-version update a process can briefly hold a handle to the
++  // old version directory after its files have already been moved aside.
++  constexpr int kSharingViolationRetries = 20;
++  constexpr int kOtherRetries = 2;
++  int sharing_retries = 0;
++  int other_retries = 0;
++  while (!::RemoveDirectory(path.value().c_str())) {
++    const DWORD error = ::GetLastError();
++    if (error == ERROR_SHARING_VIOLATION &&
++        sharing_retries < kSharingViolationRetries) {
++      ++sharing_retries;
++      base::PlatformThread::Sleep(base::Milliseconds(250));
++    } else if (error != ERROR_SHARING_VIOLATION &&
++               other_retries < kOtherRetries) {
++      ++other_retries;
++      base::PlatformThread::Sleep(base::Milliseconds(100));
++    } else {
++      ::SetLastError(error);
++      return false;
++    }
++  }
++  return true;
+ }
+ 
+ // Note: `source` may be left behind on success if `MoveFileEx` falls back to a
+diff --git a/chrome/installer/mini_installer/installer_ui.cc b/chrome/installer/mini_installer/installer_ui.cc
+--- a/chrome/installer/mini_installer/installer_ui.cc
++++ b/chrome/installer/mini_installer/installer_ui.cc
+@@ -665,7 +665,10 @@
+     if (state->stage == InstallerProgress::Stage::kSucceeded) {
+       subtitle = L"Установка успешно завершена";
+     } else if (state->stage == InstallerProgress::Stage::kFailed) {
+-      subtitle = L"Установка завершилась с ошибкой";
++      constexpr DWORD kSetupInstallFailed = 7;  // installer::INSTALL_FAILED
++      subtitle = state->exit_code == kSetupInstallFailed
++                     ? L"Если HrenOvium открыт, закройте его и повторите установку"
++                     : L"Установка завершилась с ошибкой";
+     } else {
+       subtitle = L"Установка для текущего пользователя Windows x64";
+     }
