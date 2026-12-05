@@ -128,7 +128,7 @@ async function launchChrome(profileDir, helperDir, extraArgs = []) {
     '--window-position=80,60',
     ...(windowed ? [] : ['--headless=new']),
     ...extraArgs,
-    'chrome://new-tab-page-third-party',
+    'chrome://newtab/',
   ], {stdio: 'ignore', windowsHide: !windowed});
   const session = {proc, cdpEndpoint: null, page: null, helper: null, profileDir};
   sessions.push(session);
@@ -148,7 +148,7 @@ async function launchChrome(profileDir, helperDir, extraArgs = []) {
   const ntpTarget = await waitFor(async () => {
     const list = await (await fetch(`${cdpEndpoint}/json/list`)).json();
     return list.find(target => target.type === 'page' &&
-        target.url.startsWith('chrome://new-tab-page-third-party') &&
+        /^chrome:\/\/(?:newtab|new-tab-page-third-party)\//.test(target.url) &&
         target.webSocketDebuggerUrl);
   }, 'initial NTP target');
   const page = await connectCdp(ntpTarget.webSocketDebuggerUrl);

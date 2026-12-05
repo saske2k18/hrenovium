@@ -64,7 +64,10 @@ try {
   }, 'new tab DevTools target');
   page = await connect(tab.webSocketDebuggerUrl);
   if (checkVisibleTimers) {
-    await page.send('Page.addScriptToEvaluateOnNewDocument', {source: `(() => {
+    await waitFor(() => evaluate(page,
+        '!document.hidden && document.readyState === "complete" && !!document.querySelector("#update-notice")'),
+    'visible new tab document');
+    await evaluate(page, `(() => {
       globalThis.noticeTimers = new Set();
       const start = window.setInterval.bind(window);
       const clear = window.clearInterval.bind(window);
@@ -74,8 +77,8 @@ try {
         return id;
       };
       window.clearInterval = id => { noticeTimers.delete(id); clear(id); };
-    })()`});
-    await page.send('Page.reload');
+      document.dispatchEvent(new Event('visibilitychange'));
+    })()`);
     await waitFor(() => evaluate(page, 'globalThis.noticeTimers?.size === 1'),
                   'visible new tab has one update timer');
     const {targetId} = await browser.send('Target.createTarget', {url: 'about:blank'});
