@@ -1,0 +1,153 @@
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
+@@ -12,6 +12,8 @@
+   <div id="wallpaper-backdrop" aria-hidden="true"></div>
+   <aside id="update-notice" aria-label="Обновление браузера" hidden>
+     <p id="update-notice-message" role="status"></p>
++    <progress id="update-notice-progress" max="100"
++        aria-label="Скачивание обновления HrenOvium" hidden></progress>
+     <div class="update-notice-actions">
+       <button id="update-notice-later" type="button">Позже</button>
+       <button id="update-notice-install" type="button">Обновить и перезапустить</button>
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.html b/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
+@@ -371,6 +371,8 @@
+         <button id="install-update-btn" type="button" class="primary" disabled>Установить и перезапустить</button>
+       </div>
+       <p id="update-status" class="shortcut-msg" role="status"></p>
++      <progress id="update-download-progress" max="100"
++          aria-label="Скачивание обновления HrenOvium" hidden></progress>
+     </section>
+ 
+     <section class="card" aria-labelledby="system-hub-title">
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+@@ -236,6 +236,12 @@
+   backdrop-filter: blur(28px) saturate(145%);
+ }
+ 
++#update-notice-progress {
++  width: 100%;
++  margin: 0 0 12px;
++  accent-color: var(--theme-accent);
++}
++
+ #update-notice-message {
+   margin: 0 0 12px;
+ }
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+@@ -194,6 +194,11 @@
+   font-weight: 600;
+ }
+ 
++#update-download-progress {
++  width: min(100%, 400px);
++  accent-color: var(--accent);
++}
++
+ .shortcut-msg {
+   margin: 0;
+   font-size: 13px;
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+@@ -74,6 +74,8 @@
+ const updateNotice = document.querySelector<HTMLElement>('#update-notice')!;
+ const updateNoticeMessage =
+     document.querySelector<HTMLElement>('#update-notice-message')!;
++const updateNoticeProgress =
++    document.querySelector<HTMLProgressElement>('#update-notice-progress')!;
+ const updateNoticeInstall =
+     document.querySelector<HTMLButtonElement>('#update-notice-install')!;
+ const updateNoticeLater =
+@@ -125,10 +127,26 @@
+   showUpdateNotice();
+ });
+ 
++callbackRouter.onUpdateProgress.addListener((message, percent) => {
++  if (!updateNoticeInstall.disabled) {
++    return;
++  }
++  updateNoticeMessage.textContent =
++      percent >= 0 ? `${message} · ${percent}%` : message;
++  if (percent >= 0) {
++    updateNoticeProgress.value = percent;
++  } else {
++    updateNoticeProgress.removeAttribute('value');
++  }
++  updateNoticeProgress.hidden = false;
++});
++
+ updateNoticeInstall.addEventListener('click', async () => {
+   updateNoticeInstall.disabled = true;
+   updateNoticeLater.disabled = true;
+-  updateNoticeMessage.textContent = 'Проверяем и скачиваем обновление…';
++  updateNoticeMessage.textContent = 'Проверяем подписанный манифест…';
++  updateNoticeProgress.removeAttribute('value');
++  updateNoticeProgress.hidden = false;
+   let started = false;
+   try {
+     const result = await handler.installLocalUpdate();
+@@ -137,6 +155,7 @@
+   } catch {
+     updateNoticeMessage.textContent = 'Не удалось начать установку. Попробуйте ещё раз.';
+   } finally {
++    updateNoticeProgress.hidden = !started;
+     updateNoticeInstall.disabled = started;
+     updateNoticeLater.disabled = started;
+   }
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+@@ -77,6 +77,8 @@
+ const checkUpdateBtn = document.querySelector<HTMLButtonElement>('#check-update-btn')!;
+ const installUpdateBtn = document.querySelector<HTMLButtonElement>('#install-update-btn')!;
+ const updateStatus = document.querySelector<HTMLParagraphElement>('#update-status')!;
++const updateDownloadProgress =
++    document.querySelector<HTMLProgressElement>('#update-download-progress')!;
+ let verifiedUpdateReady = false;
+ 
+ const btnCheckboxes = {
+@@ -696,12 +698,28 @@
+ confirmLocalUpdate.addEventListener('change', syncInstallUpdateButton);
+ checkUpdateBtn.addEventListener('click', () => void refreshLocalUpdate(true));
+ 
++callbackRouter.onUpdateProgress.addListener((message, percent) => {
++  if (!updateBusy) {
++    return;
++  }
++  updateStatus.textContent =
++      percent >= 0 ? `${message} · ${percent}%` : message;
++  if (percent >= 0) {
++    updateDownloadProgress.value = percent;
++  } else {
++    updateDownloadProgress.removeAttribute('value');
++  }
++  updateDownloadProgress.hidden = false;
++});
++
+ installUpdateBtn.addEventListener('click', async () => {
+   if (installUpdateBtn.disabled) return;
+   updateBusy = true;
+   syncInstallUpdateButton();
+   updateStatus.className = 'shortcut-msg';
+-  updateStatus.textContent = 'Повторно проверяем пакет перед установкой…';
++  updateStatus.textContent = 'Проверяем подписанный манифест…';
++  updateDownloadProgress.removeAttribute('value');
++  updateDownloadProgress.hidden = false;
+   let started = false;
+   try {
+     const response = await handler.installLocalUpdate();
+@@ -712,6 +730,7 @@
+     updateStatus.className = 'shortcut-msg err';
+     updateStatus.textContent = 'Не удалось начать установку. Повторите проверку.';
+   } finally {
++    updateDownloadProgress.hidden = !started;
+     updateBusy = started;
+     if (!started) confirmLocalUpdate.checked = false;
+     syncInstallUpdateButton();

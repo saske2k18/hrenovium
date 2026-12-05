@@ -1,0 +1,150 @@
+diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.cc b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+--- a/chrome/browser/ui/views/toolbar/toolbar_view.cc
++++ b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+@@ -86,7 +86,10 @@
+ #include "ui/base/mojom/dialog_button.mojom.h"
+ #include "ui/views/bubble/bubble_dialog_delegate_view.h"
+ #include "ui/views/controls/button/md_text_button.h"
++#include "base/memory/weak_ptr.h"
++#include "base/strings/string_number_conversions.h"
+ #include "ui/views/controls/label.h"
++#include "ui/views/controls/progress_bar.h"
+ #include "ui/views/layout/box_layout.h"
+ #include "components/vector_icons/vector_icons.h"
+ #include "extensions/browser/extension_registry.h"
+@@ -2392,6 +2394,11 @@
+     label->SetMultiLine(true);
+     label->SetHorizontalAlignment(gfx::ALIGN_LEFT);
+     label->SetMaximumWidth(320);
++    status_ = label;
++    progress_ =
++        content->AddChildView(std::make_unique<views::ProgressBar>());
++    progress_->GetViewAccessibility().SetName(u"Прогресс обновления");
++    progress_->SetVisible(false);
+ 
+     auto* row = content->AddChildView(std::make_unique<views::View>());
+     row->SetLayoutManager(std::make_unique<views::BoxLayout>(
+@@ -2401,18 +2408,25 @@
+                             base::Unretained(this)),
+         u"Позже"));
+     later->GetViewAccessibility().SetName(u"Позже");
++    later_ = later;
+     auto* install = row->AddChildView(std::make_unique<views::MdTextButton>(
+         base::BindRepeating(&PersonalUpdateConfirmBubble::OnInstall,
+                             base::Unretained(this),
+                             profile),
+         u"Установить и перезапустить"));
+     install->SetStyle(ui::ButtonStyle::kProminent);
++    install_ = install;
+     install->GetViewAccessibility().SetName(u"Установить и перезапустить");
+     SetContentsView(std::move(content));
+   }
+ 
+  private:
+   base::ScopedClosureRunner top_bar_hold_;
++  raw_ptr<views::Label> status_;
++  raw_ptr<views::ProgressBar> progress_;
++  raw_ptr<views::MdTextButton> later_;
++  raw_ptr<views::MdTextButton> install_;
++  base::WeakPtrFactory<PersonalUpdateConfirmBubble> weak_factory_{this};
+ 
+   void OnLater() {
+     if (GetWidget()) {
+@@ -2420,13 +2434,39 @@
+     }
+   }
+   void OnInstall(Profile* profile) {
+-    if (GetWidget()) {
+-      GetWidget()->Close();
+-    }
+ #if BUILDFLAG(IS_WIN)
++    set_close_on_deactivate(false);
++    later_->SetEnabled(false);
++    install_->SetEnabled(false);
+     LaunchVerifiedLocalUpdateAndRestart(
+-        profile, base::BindOnce(&chrome::AttemptExit), base::DoNothing());
++        profile, base::BindOnce(&chrome::AttemptExit),
++        base::BindOnce(&PersonalUpdateConfirmBubble::OnUpdateReady,
++                       weak_factory_.GetWeakPtr()),
++        base::BindRepeating(&PersonalUpdateConfirmBubble::OnUpdateProgress,
++                            weak_factory_.GetWeakPtr()));
+ #endif
++  }
++
++  void OnUpdateProgress(const std::string& message, int percent) {
++    std::u16string text = base::UTF8ToUTF16(message);
++    if (percent >= 0) {
++      text += u" · " + base::NumberToString16(percent) + u"%";
++    }
++    status_->SetText(text);
++    progress_->SetValue(percent >= 0 ? percent / 100.0 : -1);
++    progress_->SetVisible(true);
++    SizeToContents();
++  }
++
++  void OnUpdateReady(bool started, const std::string& message) {
++    status_->SetText(base::UTF8ToUTF16(message));
++    if (!started) {
++      progress_->SetVisible(false);
++      later_->SetEnabled(true);
++      install_->SetEnabled(true);
++      set_close_on_deactivate(true);
++    }
++    SizeToContents();
+   }
+ };
+ }  // namespace
+diff --git a/chrome/installer/mini_installer/installer_ui.cc b/chrome/installer/mini_installer/installer_ui.cc
+--- a/chrome/installer/mini_installer/installer_ui.cc
++++ b/chrome/installer/mini_installer/installer_ui.cc
+@@ -256,11 +256,14 @@
+   }
+   if (state->stage == InstallerProgress::Stage::kFailed) {
+     state->taskbar->SetProgressState(state->hwnd, TBPF_ERROR);
+-    state->taskbar->SetProgressValue(state->hwnd, 1, 1);
++    state->taskbar->SetProgressValue(
++        state->hwnd, state->failed_step + 1, kStageCount);
+   } else if (state->stage == InstallerProgress::Stage::kSucceeded) {
+     state->taskbar->SetProgressState(state->hwnd, TBPF_NOPROGRESS);
+   } else {
+-    state->taskbar->SetProgressState(state->hwnd, TBPF_INDETERMINATE);
++    state->taskbar->SetProgressState(state->hwnd, TBPF_NORMAL);
++    state->taskbar->SetProgressValue(state->hwnd, state->active_step,
++                                     kStageCount);
+   }
+ }
+ 
+@@ -468,7 +471,9 @@
+ void DrawPillProgressBar(HDC hdc,
+                          const RECT& track,
+                          int activity_tick,
+-                         InstallerProgress::Stage stage) {
++                         InstallerProgress::Stage stage,
++                         int active_step,
++                         int failed_step) {
+   const int height = track.bottom - track.top;
+   const int width = track.right - track.left;
+ 
+@@ -484,9 +489,10 @@
+   } else if (stage == InstallerProgress::Stage::kFailed) {
+     c0 = kColorErrorStart;
+     c1 = kColorError;
++    fill_w = ::MulDiv(width, failed_step + 1, kStageCount);
+   } else {
+-    fill_w = width / 4;
+-    start = ::MulDiv(width + fill_w, activity_tick, 80) - fill_w;
++    const int completed = ::MulDiv(width, active_step, kStageCount);
++    fill_w = completed + ::MulDiv(width, activity_tick, kStageCount * 80);
+   }
+ 
+   const int fill_left = track.left + start;
+@@ -740,7 +746,8 @@
+ 
+   RECT bar_rc = {Scale(44, d), Scale(124, d), card_rc.right - Scale(20, d),
+                  Scale(136, d)};
+-  DrawPillProgressBar(hdc, bar_rc, state->activity_tick, state->stage);
++  DrawPillProgressBar(hdc, bar_rc, state->activity_tick, state->stage,
++                      state->active_step, state->failed_step);
+ 
+   DrawHorizontalDivider(hdc, Scale(44, d), card_rc.right - Scale(20, d),
+                         Scale(152, d), kColorDivider);

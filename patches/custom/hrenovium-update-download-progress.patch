@@ -1,0 +1,186 @@
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.h b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.h
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.h
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.h
+@@ -23,9 +23,14 @@
+     Profile* profile,
+     base::OnceCallback<void(PersonalUpdateInfo)> callback);
+ 
++// Percent is -1 when there is no known total for the current phase.
++using PersonalUpdateProgress =
++    base::RepeatingCallback<void(const std::string& message, int percent)>;
++
+ void LaunchVerifiedLocalUpdateAndRestart(
+     Profile* profile,
+     base::OnceClosure attempt_exit_cb,
+-    base::OnceCallback<void(bool started, const std::string& message)> callback);
++    base::OnceCallback<void(bool started, const std::string& message)> callback,
++    PersonalUpdateProgress progress = {});
+ 
+ #endif  // CHROME_BROWSER_UI_WEBUI_NEW_TAB_PAGE_THIRD_PARTY_PERSONAL_LOCAL_UPDATER_H_
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
+@@ -44,12 +44,13 @@
+ #include "services/network/public/cpp/resource_request.h"
+ #include "services/network/public/cpp/simple_url_loader.h"
+ #include "services/network/public/mojom/url_loader_factory.mojom.h"
++#include "services/network/public/mojom/url_response_head.mojom.h"
+ #include "third_party/boringssl/src/include/openssl/curve25519.h"
+ #include "url/gurl.h"
+ 
+ namespace {
+ 
+-constexpr int kCurrentHrenoviumBuildRevision = 4;
++constexpr int kCurrentHrenoviumBuildRevision = 5;
+ 
+ constexpr char kDefaultPublicUpdateManifestUrl[] =
+     "https://github.com/saske2k18/hrenovium/releases/latest/download/"
+@@ -589,7 +590,8 @@
+     bool dry_run,
+     base::OnceClosure attempt_exit_cb,
+     base::OnceCallback<void(bool started, const std::string& message)> callback,
+-    base::OnceClosure reset_in_progress) {
++    base::OnceClosure reset_in_progress,
++    PersonalUpdateProgress progress) {
+   base::FilePath temp_dir;
+   if (!profile || !base::GetTempDir(&temp_dir)) {
+     std::move(reset_in_progress).Run();
+@@ -614,6 +616,33 @@
+       profile->GetDefaultStoragePartition()
+           ->GetURLLoaderFactoryForBrowserProcess()
+           .get();
++  if (progress) {
++    auto total = std::make_shared<int64_t>(-1);
++    loader_raw->SetOnResponseStartedCallback(base::BindOnce(
++        [](std::shared_ptr<int64_t> size, const GURL&,
++           const network::mojom::URLResponseHead& head) {
++          *size = head.content_length;
++        },
++        total));
++    loader_raw->SetOnDownloadProgressCallback(base::BindRepeating(
++        [](PersonalUpdateProgress report, std::shared_ptr<int64_t> size,
++           uint64_t current) {
++          constexpr uint64_t kMiB = 1024 * 1024;
++          const int percent =
++              *size > 0 ? static_cast<int>(std::min(
++                              100.0, 100.0 * current / *size)) : -1;
++          std::string message = "Скачано " +
++                                base::NumberToString(current / kMiB);
++          if (*size > 0) {
++            message += " из " + base::NumberToString(
++                                    (static_cast<uint64_t>(*size) + kMiB - 1) /
++                                    kMiB);
++          }
++          report.Run(message + " МиБ", percent);
++        },
++        progress, total));
++    progress.Run("Скачиваем обновление…", -1);
++  }
+   loader_raw->DownloadToFile(
+       url_loader_factory,
+       base::BindOnce(
+@@ -624,11 +653,15 @@
+              base::OnceClosure exit_cb,
+              base::OnceCallback<void(bool, const std::string&)> cb,
+              base::OnceClosure reset_cb,
++             PersonalUpdateProgress report,
+              base::FilePath downloaded_path) {
+             if (downloaded_path.empty()) {
+               std::move(reset_cb).Run();
+               std::move(cb).Run(false, "Не удалось скачать пакет обновления.");
+               return;
++            }
++            if (report) {
++              report.Run("Проверяем контрольную сумму установщика…", -1);
+             }
+             info_copy.installer_path = downloaded_path.AsUTF8Unsafe();
+             base::ThreadPool::PostTaskAndReplyWithResult(
+@@ -651,7 +684,7 @@
+           },
+           std::move(loader), std::move(info), std::move(profile_path), dry_run,
+           std::move(attempt_exit_cb), std::move(callback),
+-          std::move(reset_in_progress)),
++          std::move(reset_in_progress), std::move(progress)),
+       target_file);
+ }
+ 
+@@ -680,13 +713,17 @@
+ void LaunchVerifiedLocalUpdateAndRestart(
+     Profile* profile,
+     base::OnceClosure attempt_exit_cb,
+-    base::OnceCallback<void(bool started, const std::string& message)> callback) {
++    base::OnceCallback<void(bool started, const std::string& message)> callback,
++    PersonalUpdateProgress progress) {
+   static bool install_in_progress = false;
+   if (install_in_progress) {
+     std::move(callback).Run(false, "Установка обновления уже запущена.");
+     return;
+   }
+   install_in_progress = true;
++  if (progress) {
++    progress.Run("Проверяем подписанный манифест…", -1);
++  }
+   auto reset_flag = base::BindOnce([]() { install_in_progress = false; });
+   const bool dry_run = base::CommandLine::ForCurrentProcess()->HasSwitch(
+       "personal-update-dry-run");
+@@ -702,6 +739,7 @@
+              base::OnceClosure exit_cb,
+              base::OnceCallback<void(bool, const std::string&)> cb,
+              base::OnceClosure reset_cb,
++             PersonalUpdateProgress report,
+              PersonalUpdateInfo info) {
+             if (!info.available || !info.sha256_verified) {
+               std::move(reset_cb).Run();
+@@ -717,8 +755,11 @@
+               DownloadAndVerifyRemoteInstaller(
+                   weak_profile.get(), std::move(info), std::move(path),
+                   dry_run_flag, std::move(exit_cb), std::move(cb),
+-                  std::move(reset_cb));
++                  std::move(reset_cb), std::move(report));
+               return;
++            }
++            if (report) {
++              report.Run("Проверяем контрольную сумму установщика…", -1);
+             }
+             base::ThreadPool::PostTaskAndReplyWithResult(
+                 FROM_HERE,
+@@ -740,5 +781,5 @@
+           },
+           profile ? profile->GetWeakPtr() : nullptr, profile_path, dry_run,
+           std::move(attempt_exit_cb), std::move(callback),
+-          std::move(reset_flag)));
+-}
++          std::move(reset_flag), std::move(progress)));
++}
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
+@@ -267,4 +267,6 @@
+ 
+   // Notifies the page that an on-demand favicon is now cached.
+   OnSiteIconUpdated(string page_url);
+-};
++
++  OnUpdateProgress(string message, int32 percent);
++};
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+@@ -1409,8 +1409,15 @@
+ void NewTabPageThirdPartyHandler::InstallLocalUpdate(
+     InstallLocalUpdateCallback callback) {
+   LaunchVerifiedLocalUpdateAndRestart(
+-      profile_, base::BindOnce(&chrome::AttemptExit),
+-      std::move(callback));
++      profile_, base::BindOnce(&chrome::AttemptExit), std::move(callback),
++      base::BindRepeating(
++          [](base::WeakPtr<NewTabPageThirdPartyHandler> handler,
++             const std::string& message, int percent) {
++            if (handler && handler->page_.is_connected()) {
++              handler->page_->OnUpdateProgress(message, percent);
++            }
++          },
++          weak_ptr_factory_.GetWeakPtr()));
+ }
+ #else
+ void NewTabPageThirdPartyHandler::CloseSavedGroup(

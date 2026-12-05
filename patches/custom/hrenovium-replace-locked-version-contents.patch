@@ -1,0 +1,97 @@
+diff --git a/chrome/installer/util/file_conductor.h b/chrome/installer/util/file_conductor.h
+--- a/chrome/installer/util/file_conductor.h
++++ b/chrome/installer/util/file_conductor.h
+@@ -31,6 +31,11 @@
+   // Deletes a file or directory, preserving any existing item in the instance's
+   // backup directory until destination in case of undo.
+   bool DeleteEntry(const base::FilePath& path);
++
++  // Replaces the entries in an existing directory, preserving the directory
++  // itself and retaining the previous contents for Undo().
++  bool ReplaceDirectoryContents(const base::FilePath& source,
++                                const base::FilePath& destination);
+ 
+   // Moves `source` to `destination` non-destructively (fails if `destination`
+   // exists). Returns true if `source` is fully moved to `destination` (i.e.,
+diff --git a/chrome/installer/util/file_conductor.cc b/chrome/installer/util/file_conductor.cc
+--- a/chrome/installer/util/file_conductor.cc
++++ b/chrome/installer/util/file_conductor.cc
+@@ -183,6 +183,52 @@
+     case MoveResult::kFailed:  // Some or all of `path` wasn't moved.
+       return false;
+   }
++}
++
++bool FileConductor::ReplaceDirectoryContents(
++    const base::FilePath& source,
++    const base::FilePath& destination) {
++  base::ScopedBlockingCall scoped_blocking_call(FROM_HERE,
++                                                base::BlockingType::MAY_BLOCK);
++  auto is_plain_directory = [](const base::FilePath& path) {
++    const DWORD attributes = ::GetFileAttributes(path.value().c_str());
++    return attributes != INVALID_FILE_ATTRIBUTES &&
++           (attributes & FILE_ATTRIBUTE_DIRECTORY) &&
++           !(attributes & FILE_ATTRIBUTE_REPARSE_POINT);
++  };
++  if (!source.IsAbsolute() || !destination.IsAbsolute() ||
++      source == destination || source.IsParent(destination) ||
++      destination.IsParent(source) || !is_plain_directory(source) ||
++      !is_plain_directory(destination)) {
++    return false;
++  }
++
++  const base::FilePath backup_dir = CreateBackupDirectory();
++  if (backup_dir.empty() ||
++      ProcessDirectory(
++          destination, backup_dir.Append(destination.BaseName()),
++          /*cleanup=*/true,
++          [this](const base::FilePath& from, const base::FilePath& to,
++                 bool cleanup) {
++            return RobustMove(from, to, /*lenient_deletion=*/false, cleanup) ==
++                   MoveResult::kSucceeded;
++          }) != ProcessDirectoryResult::kSucceeded) {
++    return false;
++  }
++
++  base::FileEnumerator entries(
++      source, /*recursive=*/false,
++      base::FileEnumerator::FILES | base::FileEnumerator::DIRECTORIES,
++      /*pattern=*/{}, base::FileEnumerator::FolderSearchPolicy::MATCH_ONLY,
++      base::FileEnumerator::ErrorPolicy::STOP_ENUMERATION);
++  for (auto entry = entries.Next(); !entry.empty(); entry = entries.Next()) {
++    if (RobustMove(entry, destination.Append(entry.BaseName()),
++                   /*lenient_deletion=*/true, /*cleanup=*/false) !=
++        MoveResult::kSucceeded) {
++      return false;
++    }
++  }
++  return entries.GetError() == base::File::FILE_OK;
+ }
+ 
+ bool FileConductor::MoveEntry(const base::FilePath& source,
+diff --git a/chrome/installer/util/move_tree_work_item.cc b/chrome/installer/util/move_tree_work_item.cc
+--- a/chrome/installer/util/move_tree_work_item.cc
++++ b/chrome/installer/util/move_tree_work_item.cc
+@@ -4,6 +4,7 @@
+ 
+ #include "chrome/installer/util/move_tree_work_item.h"
+ 
++#include "base/files/file_util.h"
+ #include "chrome/installer/util/duplicate_tree_detector.h"
+ 
+ MoveTreeWorkItem::~MoveTreeWorkItem() = default;
+@@ -25,6 +26,14 @@
+     return file_conductor_.DeleteEntry(source_path_);
+   }
+ 
++  // A build revision can reuse Chromium's version directory. Windows can
++  // block renaming that directory even when all of its entries can be moved.
++  if (options_.check_for_duplicates && options_.lenient_deletion &&
++      base::DirectoryExists(source_path_) &&
++      base::DirectoryExists(dest_path_)) {
++    return file_conductor_.ReplaceDirectoryContents(source_path_, dest_path_);
++  }
++
+   // Otherwise, clear `dest_path_` (by moving it aside) and then put
+   // `source_path_` into the desired location.
+   return file_conductor_.DeleteEntry(dest_path_) &&

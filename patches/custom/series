@@ -127,3 +127,8 @@ hrenovium-native-carousel-and-palette-entrypoints.patch
 hrenovium-installer-retry-locked-version-directory.patch
 hrenovium-release-revision-4.patch
 hrenovium-pause-hidden-new-tab-timers.patch
+hrenovium-replace-locked-version-contents.patch
+hrenovium-update-download-progress.patch
+hrenovium-update-progress-surfaces.patch
+hrenovium-native-update-stage-progress.patch
+hrenovium-test-locked-version-replacement.patch

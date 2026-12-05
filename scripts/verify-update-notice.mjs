@@ -11,9 +11,11 @@ import {connect, evaluate, waitFor} from './chromium-test-cdp.mjs';
 
 const exe = resolve(process.argv[2]);
 const checkVisibleTimers = process.argv.includes('--visible-timers');
+const checkDownloadProgress = process.argv.includes('--download-progress');
 const {privateKey, publicKey} = generateKeyPairSync('ed25519');
 const publicHex = publicKey.export({format: 'der', type: 'spki'}).subarray(-32).toString('hex');
-const installer = Buffer.from('local dry run fixture');
+const installer = checkDownloadProgress ?
+    Buffer.alloc(4 * 1024 * 1024, 97) : Buffer.from('local dry run fixture');
 const digest = createHash('sha256').update(installer).digest('hex');
 let manifest, checks = 0, downloads = 0;
 const server = createServer((request, response) => {
@@ -23,7 +25,14 @@ const server = createServer((request, response) => {
     response.end(JSON.stringify(manifest));
   } else if (request.url === '/fixture.exe') {
     downloads++;
-    response.end(installer);
+    if (checkDownloadProgress) {
+      response.setHeader('content-length', installer.length);
+      response.write(installer.subarray(0, 1024 * 1024));
+      const finish = setTimeout(() => response.end(installer.subarray(1024 * 1024)), 1200);
+      response.on('close', () => clearTimeout(finish));
+    } else {
+      response.end(installer);
+    }
   } else {
     response.writeHead(404).end();
   }
@@ -109,6 +118,14 @@ try {
     'notice when snooze expires');
   await evaluate(page, 'document.querySelector("#update-notice-install").click(); true');
   await waitFor(() => downloads === 1, 'download after explicit confirmation');
+  if (checkDownloadProgress) {
+    await waitFor(() => evaluate(page, `(() => {
+      const bar = document.querySelector('#update-notice-progress');
+      return bar && !bar.hidden && bar.value > 0 && bar.value < 100 &&
+          document.querySelector('#update-notice-message').textContent.includes('из 4 МиБ');
+    })()`), 'determinate installer-download progress');
+    console.log('PASS installer download shows received bytes and an intermediate percentage');
+  }
   assert.equal(checks, initialChecks + 1);
   console.log('PASS automatic signed-update notice, persistent snooze and download after confirmation');
 } finally {

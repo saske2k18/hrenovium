@@ -1,0 +1,49 @@
+diff --git a/chrome/installer/util/move_tree_work_item_unittest.cc b/chrome/installer/util/move_tree_work_item_unittest.cc
+--- a/chrome/installer/util/move_tree_work_item_unittest.cc
++++ b/chrome/installer/util/move_tree_work_item_unittest.cc
+@@ -16,6 +16,7 @@
+ #include "base/memory/ptr_util.h"
+ #include "base/strings/string_util.h"
+ #include "base/strings/utf_string_conversions.h"
++#include "base/win/scoped_handle.h"
+ #include "chrome/installer/util/work_item.h"
+ #include "testing/gtest/include/gtest/gtest.h"
+ 
+@@ -56,6 +57,37 @@
+ const wchar_t kTextContent2[] = L"Overwrite Me";
+ }  // namespace
+ 
++TEST_F(MoveTreeWorkItemTest, ReplaceVersionDirectoryWithOpenHandle) {
++  const auto source = temp_from_dir_.GetPath().AppendASCII("version");
++  const auto destination = temp_to_dir_.GetPath().AppendASCII("version");
++  const auto backup = temp_to_dir_.GetPath().AppendASCII("backup");
++  ASSERT_TRUE(base::CreateDirectory(source));
++  ASSERT_TRUE(base::CreateDirectory(destination));
++  ASSERT_TRUE(base::CreateDirectory(backup));
++  const auto old_file = destination.AppendASCII("old.txt");
++  const auto new_file = source.AppendASCII("new.txt");
++  ASSERT_TRUE(base::WriteFile(old_file, "old"));
++  ASSERT_TRUE(base::WriteFile(new_file, "new"));
++
++  base::win::ScopedHandle lock(::CreateFileW(
++      destination.value().c_str(), FILE_LIST_DIRECTORY,
++      FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING,
++      FILE_FLAG_BACKUP_SEMANTICS, nullptr));
++  ASSERT_TRUE(lock.is_valid());
++  auto item = base::WrapUnique(WorkItem::CreateMoveTreeWorkItem(
++      source, destination, backup,
++      WorkItem::MoveTreeOptions{.check_for_duplicates = true,
++                                .lenient_deletion = true}));
++  ASSERT_TRUE(item->Do());
++  EXPECT_FALSE(base::PathExists(old_file));
++  EXPECT_TRUE(base::PathExists(destination.AppendASCII("new.txt")));
++
++  item->Rollback();
++  EXPECT_TRUE(base::PathExists(old_file));
++  EXPECT_FALSE(base::PathExists(destination.AppendASCII("new.txt")));
++  EXPECT_TRUE(base::PathExists(new_file));
++}
++
+ // Move one directory from source to destination when destination does not
+ // exist.
+ TEST_F(MoveTreeWorkItemTest, MoveDirectory) {
