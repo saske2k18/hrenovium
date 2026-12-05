@@ -17,7 +17,7 @@ const publicHex = publicKey.export({format: 'der', type: 'spki'}).subarray(-32).
 const installer = checkDownloadProgress ?
     Buffer.alloc(4 * 1024 * 1024, 97) : Buffer.from('local dry run fixture');
 const digest = createHash('sha256').update(installer).digest('hex');
-let manifest, checks = 0, downloads = 0;
+let manifest, checks = 0, downloads = 0, finishDownload;
 const server = createServer((request, response) => {
   if (request.url === '/manifest') {
     checks++;
@@ -28,8 +28,7 @@ const server = createServer((request, response) => {
     if (checkDownloadProgress) {
       response.setHeader('content-length', installer.length);
       response.write(installer.subarray(0, 1024 * 1024));
-      const finish = setTimeout(() => response.end(installer.subarray(1024 * 1024)), 1200);
-      response.on('close', () => clearTimeout(finish));
+      finishDownload = () => response.end(installer.subarray(1024 * 1024));
     } else {
       response.end(installer);
     }
@@ -125,11 +124,12 @@ try {
           document.querySelector('#update-notice-message').textContent.includes('из 4 МиБ');
     })()`), 'determinate installer-download progress');
     console.log('PASS installer download shows received bytes and an intermediate percentage');
+    finishDownload();
   }
   assert.equal(checks, initialChecks + 1);
   console.log('PASS automatic signed-update notice, persistent snooze and download after confirmation');
 } finally {
-  if (browser) await browser.send('Browser.close').catch(() => {});
+  if (browser) void browser.send('Browser.close').catch(() => {});
   if (proc.exitCode === null) {
     await Promise.race([exited, delay(4000, false, {ref: false})]);
     if (proc.exitCode === null) {
@@ -139,6 +139,7 @@ try {
   }
   page?.close();
   browser?.close();
+  server.closeAllConnections();
   await new Promise(done => server.close(done));
   await rm(profile, {recursive: true, force: true, maxRetries: 6});
 }
