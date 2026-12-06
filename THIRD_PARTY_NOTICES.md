@@ -16,7 +16,7 @@ HrenOvium is built on top of Chromium and ungoogled-chromium. Below are the noti
 - Note: `manifest.json` contains a public RSA key (`"key"`) solely to pin the extension ID across builds; no private key is included.
 
 ## 4. Bundled Root and Intermediate Certificates (`certs/`)
-- `russian_trusted_root_ca_pem.crt`, `russian_trusted_sub_ca.cer`, `russian_trusted_sub_ca_2024.cer`: public root and intermediate CA certificates issued by the Ministry of Digital Development of the Russian Federation (Минцифры РФ), embedded into the browser's certificate trust path and optionally installable via `certs/install-russian-certs.cmd`.
+- `russian_trusted_root_ca_pem.crt`, `russian_trusted_sub_ca.cer`, `russian_trusted_sub_ca_2024.cer`: public root and intermediate CA certificates issued by the Ministry of Digital Development of the Russian Federation (Минцифры РФ), available for explicit installation in the Windows trust store via `certs/install-russian-certs.cmd`.
 - No private keys are stored or distributed.
 
 ## 5. Cryptography (Release Manifest Verification)

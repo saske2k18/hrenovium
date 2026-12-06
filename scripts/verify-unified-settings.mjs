@@ -163,6 +163,14 @@ try {
   const original = await waitFor(() => accent(settings), 'original palette');
   await waitFor(async () => (await Promise.all(themedPages.map(accent)))
       .every(color => color === original), 'standard pages use the default theme');
+  const livePrint = await open('chrome://print/');
+  const printCssVersion = () => evaluate(livePrint, `(() => {
+    const sheet = document.querySelector('link[href*="//theme/colors.css"]');
+    return sheet && new URL(sheet.href).searchParams.get('version');
+  })()`);
+  let livePrintVersion = await waitFor(async () =>
+    (await accent(livePrint)) === original && await printCssVersion(),
+  'open print preview subscribes to palette updates');
   const changed = [];
   for (const [id, hues] of [
     ['emerald', ['#94edb1', '#102c22']],
@@ -176,6 +184,11 @@ try {
           otherColors.every(value => value === current) &&
           hues.includes(current.slice(0, 7).toLowerCase()) && current;
     }, id + ' applies live across standard pages');
+    livePrintVersion = await waitFor(async () => {
+      const version = await printCssVersion();
+      return version && version !== livePrintVersion &&
+          (await accent(livePrint)) === color && version;
+    }, 'open print preview updates to the ' + id + ' theme');
     const printPreview = await open('chrome://print/');
     await waitFor(async () => (await accent(printPreview)) === color,
                   'new print preview uses the ' + id + ' theme');
@@ -187,7 +200,7 @@ try {
     }
   }
   assert.equal(new Set([original, ...changed]).size, 3);
-  console.log('PASS unified scroll, quick links, width 390px, live theme on seven pages and print on open', changed);
+  console.log('PASS unified scroll, quick links, width 390px and live theme on standard pages and print preview', changed);
 } finally {
   if (browser) void browser.send('Browser.close').catch(() => {});
   if (child.exitCode === null) {

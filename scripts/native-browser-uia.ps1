@@ -370,6 +370,7 @@ function To-NodeInfo($el) {
     isOffscreen = [bool]$el.Current.IsOffscreen
 
     hasFocus = [bool]$el.Current.HasKeyboardFocus
+    isEnabled = [bool]$el.Current.IsEnabled
 
     rect = @{
 
@@ -604,6 +605,54 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
 
       continue
 
+    }
+
+    if ($cmd -eq 'activate') {
+      $win = Get-MainWindow ([int]$req.pid)
+      if (-not $win) { Write-Output (ConvertTo-Json @{ok = $false; error = 'no_window'} -Compress); continue }
+      $name = New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::NameProperty, [string]$req.name)
+      $items = $win.FindAll([System.Windows.Automation.TreeScope]::Descendants, $name)
+      $activated = $false
+      for ($i = 0; $i -lt $items.Count; $i++) {
+        $el = $items.Item($i)
+        if ($el.Current.ControlType.ProgrammaticName -ne $req.controlType -or
+            $el.Current.IsOffscreen -or -not $el.Current.IsEnabled) { continue }
+        $pattern = $null
+        if ($el.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pattern)) {
+          $pattern.Invoke()
+          $activated = $true
+          break
+        }
+        if ($el.TryGetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern, [ref]$pattern)) {
+          $pattern.Select()
+          $activated = $true
+          break
+        }
+      }
+      Write-Output (ConvertTo-Json @{ok = $true; activated = $activated} -Compress)
+      continue
+    }
+
+    if ($cmd -eq 'selectionItem') {
+      $win = Get-MainWindow ([int]$req.pid)
+      if (-not $win) { Write-Output (ConvertTo-Json @{ok = $false; error = 'no_window'} -Compress); continue }
+      $name = New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::NameProperty, [string]$req.name)
+      $items = $win.FindAll([System.Windows.Automation.TreeScope]::Descendants, $name)
+      $pattern = $null
+      for ($i = 0; $i -lt $items.Count; $i++) {
+        $el = $items.Item($i)
+        if ($el.Current.ControlType -eq [System.Windows.Automation.ControlType]::ListItem -and
+            $el.TryGetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern, [ref]$pattern)) {
+          break
+        }
+      }
+      if (-not $pattern) { Write-Output (ConvertTo-Json @{ok = $true; found = $false} -Compress); continue }
+      $selected = $pattern.Current.IsSelected
+      if ($req.select) { $pattern.Select() }
+      Write-Output (ConvertTo-Json @{ok = $true; found = $true; selected = $selected} -Compress)
+      continue
     }
 
     if ($cmd -eq 'toolbarChildren') {

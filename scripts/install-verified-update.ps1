@@ -9,6 +9,10 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+if ($Tag -notmatch '^\d+\.\d+\.\d+\.\d+-\d+\.\d+(?:-r\d+)?$') {
+    throw "Некорректный тег выпуска HrenOvium."
+}
+
 $stageDir = Join-Path $ProjectRoot "updates\$Tag"
 $manifestPath = Join-Path $stageDir "release-manifest.json"
 $sumsPath = Join-Path $stageDir "SHA256SUMS.txt"
@@ -22,10 +26,14 @@ if ($manifest.verified -ne $true -or $manifest.launch_test_passed -ne $true) {
     throw "Пакет $Tag не прошел обязательную верификацию сборки и запуска."
 }
 
-$exeName = $manifest.artifacts.installer_exe.file
-$exePath = Join-Path $stageDir $exeName
-$expectedHash = $manifest.artifacts.installer_exe.sha256.ToLower()
-$actualHash = (Get-FileHash $exePath -Algorithm SHA256).Hash.ToLower()
+$verifiedJson = & node (Join-Path $PSScriptRoot 'verify-release-manifest.mjs') $manifestPath $Tag
+if ($LASTEXITCODE -ne 0) {
+    throw "Не удалось подтвердить подпись манифеста выпуска $Tag."
+}
+$installer = $verifiedJson | ConvertFrom-Json
+$exePath = Join-Path $stageDir $installer.file
+$expectedHash = $installer.sha256
+$actualHash = (Get-FileHash -LiteralPath $exePath -Algorithm SHA256).Hash.ToLowerInvariant()
 
 if ($actualHash -ne $expectedHash) {
     throw "Несовпадение SHA256 для $exePath! Ожидалось: $expectedHash, фактически: $actualHash"

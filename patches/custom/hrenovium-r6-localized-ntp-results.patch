@@ -1,0 +1,139 @@
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+@@ -19,24 +19,25 @@
+ #include "components/content_settings/core/common/content_settings_types.h"
+ #include "components/content_settings/core/common/pref_names.h"
+ #if BUILDFLAG(IS_WIN)
+-#include "chrome/browser/lifetime/application_lifetime.h"
+-#include "chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.h"
+-#include "chrome/browser/ui/browser_commands.h"
+-#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+-#include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
+-#include "chrome/browser/ui/tabs/tab_strip_model.h"
+-#include "components/prefs/scoped_user_pref_update.h"
+-#include "chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.h"
+ #include "base/base64.h"
+ #include "base/files/file_util.h"
+ #include "base/files/important_file_writer.h"
+ #include "base/task/thread_pool.h"
+ #include "chrome/browser/history/top_sites_factory.h"
++#include "chrome/browser/lifetime/application_lifetime.h"
+ #include "chrome/browser/reading_list/reading_list_model_factory.h"
+ #include "chrome/browser/sessions/tab_restore_service_factory.h"
+ #include "chrome/browser/shell_integration.h"
++#include "chrome/browser/ui/browser_commands.h"
++#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
++#include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
++#include "chrome/browser/ui/tabs/tab_strip_model.h"
++#include "chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.h"
++#include "chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.h"
++#include "chrome/browser/ui/webui/new_tab_page_third_party/personal_localization.h"
+ #include "components/download/public/common/download_item.h"
+ #include "components/history/core/browser/top_sites.h"
++#include "components/prefs/scoped_user_pref_update.h"
+ #include "components/reading_list/core/reading_list_entry.h"
+ #include "components/reading_list/core/reading_list_model.h"
+ #include "components/sessions/core/tab_restore_service.h"
+@@ -560,12 +561,13 @@
+   // 1. Закладки
+   std::vector<PersonalSitePtr> bm_sites = CollectBookmarkBarFirstSites(
+       BookmarkModelFactory::GetForBrowserContext(profile_), 256);
+-  cols->push_back(NtpOverviewColumn::New(
+-      PersonalSiteSource::kBookmarks, "Закладки", std::move(bm_sites)));
++  cols->push_back(NtpOverviewColumn::New(PersonalSiteSource::kBookmarks,
++                                         PersonalText("Закладки", "Bookmarks"),
++                                         std::move(bm_sites)));
+   // 2. Импортированное
+   bool dummy_more = false;
+   cols->push_back(NtpOverviewColumn::New(
+-      PersonalSiteSource::kImported, "Импорт",
++      PersonalSiteSource::kImported, PersonalText("Импорт", "Imported"),
+       CollectImportedSites(profile_, 0, 10, &dummy_more)));
+   // 3. Недавнее + Частое (async)
+   auto* service = HistoryServiceFactory::GetForProfile(
+@@ -589,7 +591,8 @@
+               AddPersonalSite(r_sites, row.url(), row.title(), 10);
+             }
+             acc->push_back(NtpOverviewColumn::New(
+-                PersonalSiteSource::kRecent, "Недавнее", std::move(r_sites)));
++                PersonalSiteSource::kRecent, PersonalText("Недавнее", "Recent"),
++                std::move(r_sites)));
+             auto* hs = self && self->profile_
+                            ? HistoryServiceFactory::GetForProfile(
+                                  self->profile_, ServiceAccessType::EXPLICIT_ACCESS)
+@@ -609,7 +612,8 @@
+                         AddPersonalSite(f_sites, row.url, row.title, 10);
+                       }
+                       acc2->push_back(NtpOverviewColumn::New(
+-                          PersonalSiteSource::kFrequent, "Частое",
++                          PersonalSiteSource::kFrequent,
++                          PersonalText("Частое", "Frequent"),
+                           std::move(f_sites)));
+                       std::move(cb2).Run(std::move(*acc2));
+                     },
+@@ -1076,9 +1080,10 @@
+   ui::Accelerator acc;
+   if (!ParsePersonalAccelerator(shortcut, &acc)) {
+     result->valid = false;
+-    result->error =
+-        "Неверный формат. Используйте модификатор (Ctrl, Alt, Shift) и "
+-        "клавишу или F1–F12.";
++    result->error = PersonalText(
++        "Неверный формат. Используйте модификатор (Ctrl, Alt, Shift) и клавишу "
++        "или F1–F12.",
++        "Invalid shortcut. Use Ctrl, Alt or Shift with a key, or use F1–F12.");
+     std::move(callback).Run(std::move(result));
+     return;
+   }
+@@ -1091,13 +1096,18 @@
+     struct Sibling {
+       const char* id;
+       const char* pref;
+-      const char* title;
++      const char* russian_title;
++      const char* english_title;
+     };
+     static constexpr Sibling kSiblings[] = {
+-        {"carousel", prefs::kPersonalShortcutCarousel, "Карусель вкладок"},
+-        {"side_panel", prefs::kPersonalShortcutSidePanel, "Боковая панель"},
+-        {"split_view", prefs::kPersonalShortcutSplitView, "Split View"},
+-        {"command_palette", prefs::kPersonalShortcutCommandPalette, "Палитра команд"},
++        {"carousel", prefs::kPersonalShortcutCarousel, "Карусель вкладок",
++         "Tab carousel"},
++        {"side_panel", prefs::kPersonalShortcutSidePanel, "Боковая панель",
++         "Side panel"},
++        {"split_view", prefs::kPersonalShortcutSplitView,
++         "Параллельный просмотр", "Split view"},
++        {"command_palette", prefs::kPersonalShortcutCommandPalette,
++         "Палитра команд", "Command palette"},
+     };
+     for (const auto& s : kSiblings) {
+       if (role == s.id) {
+@@ -1107,8 +1117,11 @@
+       if (ParsePersonalAccelerator(prefs->GetString(s.pref), &sibling_acc) &&
+           sibling_acc == acc) {
+         result->conflict_warning =
+-            std::string("Предупреждение: конфликт с личным действием «") +
+-            s.title + "».";
++            std::string(
++                PersonalText("Предупреждение: конфликт с личным действием «",
++                             "Conflicts with the command “")) +
++            PersonalText(s.russian_title, s.english_title) +
++            PersonalText("».", "”.");
+         std::move(callback).Run(std::move(result));
+         return;
+       }
+@@ -1116,8 +1129,10 @@
+   }
+ 
+   if (FindBuiltInAcceleratorConflict(acc).has_value()) {
+-    result->conflict_warning =
+-        "Сочетание уже используется браузером — оно будет переназначено.";
++    result->conflict_warning = PersonalText(
++        "Сочетание уже используется браузером — оно будет переназначено.",
++        "This shortcut is already in use by the browser and will be "
++        "reassigned.");
+   }
+   std::move(callback).Run(std::move(result));
+ }

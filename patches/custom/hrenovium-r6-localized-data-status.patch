@@ -1,0 +1,1061 @@
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/personal_localization.h b/chrome/browser/ui/webui/new_tab_page_third_party/personal_localization.h
+new file mode 100644
+--- /dev/null
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/personal_localization.h
+@@ -0,0 +1,19 @@
++// Localized strings used by the HrenOvium Windows data and updater tasks.
++#ifndef CHROME_BROWSER_UI_WEBUI_NEW_TAB_PAGE_THIRD_PARTY_PERSONAL_LOCALIZATION_H_
++#define CHROME_BROWSER_UI_WEBUI_NEW_TAB_PAGE_THIRD_PARTY_PERSONAL_LOCALIZATION_H_
++
++#include <string>
++
++#include "base/i18n/rtl.h"
++
++inline bool IsPersonalRussianLocale() {
++  const std::string locale = base::i18n::GetConfiguredLocale();
++  return locale == "ru" || locale.starts_with("ru_") || locale.starts_with("ru-");
++}
++
++template <typename Char>
++const Char* PersonalText(const Char* russian, const Char* english) {
++  return IsPersonalRussianLocale() ? russian : english;
++}
++
++#endif  // CHROME_BROWSER_UI_WEBUI_NEW_TAB_PAGE_THIRD_PARTY_PERSONAL_LOCALIZATION_H_
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn b/chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn
+@@ -12,7 +12,9 @@
+     sources = [
+       "personal_local_updater.cc",
+       "personal_local_updater.h",
++      "personal_localization.h",
+     ]
++    public_deps = [ "//base:i18n" ]
+     deps = [
+       "//base",
+       "//chrome/browser/profiles:profile",
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
+@@ -34,6 +34,7 @@
+ #include "base/version.h"
+ #include "base/version_info/version_info.h"
+ #include "chrome/browser/profiles/profile.h"
++#include "chrome/browser/ui/webui/new_tab_page_third_party/personal_localization.h"
+ #include "chrome/common/chrome_switches.h"
+ #include "chrome/common/pref_names.h"
+ #include "components/prefs/pref_service.h"
+@@ -84,7 +85,7 @@
+ }
+ 
+ std::string CurrentBuildLabel() {
+-  return CurrentBuildTag() + " (сборка " +
++  return CurrentBuildTag() + PersonalText(" (сборка ", " (build ") +
+          base::NumberToString(kCurrentHrenoviumBuildRevision) + ")";
+ }
+ 
+@@ -263,8 +264,9 @@
+     rejected.available = false;
+     rejected.sha256_verified = false;
+     rejected.message =
+-        "Найдено обновление " + *tag +
+-        ", но подпись манифеста недействительна или отсутствует.";
++        PersonalText("Найдено обновление ", "Update found: ") + *tag +
++        PersonalText(", но подпись манифеста недействительна или отсутствует.",
++                     ", but the manifest signature is missing or invalid.");
+     *out_info = std::move(rejected);
+     *out_version = version;
+     *out_revision = revision;
+@@ -283,17 +285,26 @@
+       return false;
+     }
+     const int comparison = version.CompareTo(BuildVersion(CurrentBuildTag()));
+-    info.message = comparison < 0 || (comparison == 0 &&
+-                                      revision < kCurrentHrenoviumBuildRevision)
+-                       ? "Канал предлагает более раннюю сборку. Откат отклонён."
+-                       : "Установлена актуальная версия HrenOvium.";
++    info.message =
++        comparison < 0 ||
++                (comparison == 0 && revision < kCurrentHrenoviumBuildRevision)
++            ? PersonalText(
++                  "Канал предлагает более раннюю сборку. Откат отклонён.",
++                  "The update channel offered an older build. Downgrade "
++                  "declined.")
++            : PersonalText("Установлена актуальная версия HrenOvium.",
++                           "HrenOvium is up to date.");
+     *out_info = std::move(info);
+     return true;
+   }
+   info.available = is_remote;
+   if (is_remote) {
+-    info.message = "Доступен подписанный релиз " + *tag +
+-                   ". Требуется ваше подтверждение, скачивание и перезапуск.";
++    info.message =
++        PersonalText("Доступен подписанный релиз ",
++                     "Signed release available: ") +
++        *tag +
++        PersonalText(". Требуется ваше подтверждение, скачивание и перезапуск.",
++                     ". Confirm to download and restart.");
+   }
+   *out_info = std::move(info);
+   *out_version = version;
+@@ -325,7 +336,8 @@
+                                          const std::string& switch_feed_dir) {
+   PersonalUpdateInfo best;
+   best.current_version = CurrentBuildLabel();
+-  best.message = "Обновления HrenOvium не найдены.";
++  best.message = PersonalText("Обновления HrenOvium не найдены.",
++                              "No HrenOvium updates found.");
+   base::Version best_version;
+   int best_revision = -1;
+   bool found_feed = false;
+@@ -381,12 +393,17 @@
+       parsed.installer_path = installer_abs.AsUTF8Unsafe();
+       parsed.sha256_verified = hash_ok;
+       parsed.available = hash_ok;
+-      parsed.message = hash_ok
+-                           ? ("Доступно обновление " + parsed.tag +
+-                              " (подпись и SHA-256 проверены). Требуется ваше "
+-                              "подтверждение и перезапуск.")
+-                           : ("Найдена сборка " + parsed.tag +
+-                              ", но контрольная сумма SHA-256 не совпала.");
++      parsed.message =
++          hash_ok
++              ? (PersonalText("Доступно обновление ", "Update available: ") +
++                 parsed.tag +
++                 PersonalText(" (подпись и SHA-256 проверены). Требуется ваше "
++                              "подтверждение и перезапуск.",
++                              " (signature and SHA-256 verified). Confirm to "
++                              "install and restart."))
++              : (PersonalText("Найдена сборка ", "Build found: ") + parsed.tag +
++                 PersonalText(", но контрольная сумма SHA-256 не совпала.",
++                              ", but its SHA-256 checksum did not match."));
+       if (hash_ok || !best.available) {
+         best = std::move(parsed);
+         best_version = version;
+@@ -395,7 +412,8 @@
+     }
+   }
+   if (!found_feed) {
+-    best.message = "Каталог локальных обновлений не найден.";
++    best.message = PersonalText("Каталог локальных обновлений не найден.",
++                                "The local update folder was not found.");
+   }
+   return best;
+ }
+@@ -410,8 +428,12 @@
+   return L"'" + text + L"'";
+ }
+ 
+-constexpr char kPortableUpdateMessage[] =
+-    "Для ZIP-версии HrenOvium скачайте и откройте установщик отдельно.";
++const char* PortableUpdateMessage() {
++  return PersonalText(
++      "Для ZIP-версии HrenOvium скачайте и откройте установщик отдельно.",
++      "Download and open the installer separately for the portable version of "
++      "HrenOvium.");
++}
+ 
+ bool IsInstalledBrowser() {
+   base::FilePath browser;
+@@ -428,19 +450,26 @@
+     bool dry_run) {
+   LaunchWorkerResult res;
+   if (!info.available || info.installer_path.empty()) {
+-    res.message = "Нет проверенного пакета обновления для установки.";
++    res.message =
++        PersonalText("Нет проверенного пакета обновления для установки.",
++                     "No verified update package is available to install.");
+     return res;
+   }
+   base::FilePath installer =
+       base::FilePath::FromUTF8Unsafe(info.installer_path);
+   std::string actual_sha = ComputeFileSha256Hex(installer);
+   if (actual_sha.empty() || actual_sha != info.sha256) {
+-    res.message = "Повторная проверка SHA-256 перед запуском не пройдена.";
++    res.message =
++        PersonalText("Повторная проверка SHA-256 перед запуском не пройдена.",
++                     "The package failed its final SHA-256 check.");
+     return res;
+   }
+   if (dry_run) {
+-    return {true,
+-            "Тестовая проверка установки пройдена. Завершаем работу браузера."};
++    return {
++        true,
++        PersonalText(
++            "Тестовая проверка установки пройдена. Завершаем работу браузера.",
++            "The installation check passed. The browser will now close.")};
+   }
+ 
+   base::FilePath chrome_exe;
+@@ -448,10 +477,12 @@
+   if (!base::PathService::Get(base::FILE_EXE, &chrome_exe) ||
+       !base::PathService::Get(base::DIR_SYSTEM, &system_path) ||
+       profile_path.empty()) {
+-    return {false, "Не удалось определить пути для перезапуска HrenOvium."};
++    return {false, PersonalText(
++                       "Не удалось определить пути для перезапуска HrenOvium.",
++                       "Could not determine where to restart HrenOvium.")};
+   }
+   if (!IsInstalledBrowser()) {
+-    return {false, kPortableUpdateMessage};
++    return {false, PortableUpdateMessage()};
+   }
+ 
+   base::CommandLine restart(chrome_exe);
+@@ -468,15 +499,20 @@
+        program_files_x86.IsParent(chrome_exe));
+   std::wstring script =
+       L"$ErrorActionPreference='Stop';"
+-      L"$browser=" + QuoteForPowerShell(chrome_exe.value()) +
+-      L";$installer=" + QuoteForPowerShell(installer.value()) +
+-      L";$sha=" + QuoteForPowerShell(base::ASCIIToWide(info.sha256)) +
+-      L";$restartArgs=" + QuoteForPowerShell(restart.GetArgumentsString()) +
++      L"$browser=" +
++      QuoteForPowerShell(chrome_exe.value()) + L";$installer=" +
++      QuoteForPowerShell(installer.value()) + L";$sha=" +
++      QuoteForPowerShell(base::ASCIIToWide(info.sha256)) + L";$restartArgs=" +
++      QuoteForPowerShell(restart.GetArgumentsString()) +
+       L";$name=[IO.Path]::GetFileNameWithoutExtension($browser);"
+       L"function ShowUpdateFailure($detail){"
+       L" Add-Type -AssemblyName System.Windows.Forms;"
+       L" [void][System.Windows.Forms.MessageBox]::Show("
+-      L" ('Не удалось установить обновление HrenOvium. '+$detail),'HrenOvium')"
++      L" (" +
++      QuoteForPowerShell(
++          PersonalText(L"Не удалось установить обновление HrenOvium. ",
++                       L"Could not install the HrenOvium update. ")) +
++      L"+$detail),'HrenOvium')"
+       L"};"
+       L"$deadline=[DateTime]::UtcNow.AddSeconds(90);$quiet=0;"
+       L"while([DateTime]::UtcNow -lt $deadline){"
+@@ -486,11 +522,17 @@
+       L" if($quiet -ge 5){break}; Start-Sleep -Milliseconds 250"
+       L"};"
+       L"if($quiet -lt 5){"
+-      L" ShowUpdateFailure 'Закройте все окна HrenOvium и повторите обновление.';exit 2"
++      L" ShowUpdateFailure " +
++      QuoteForPowerShell(PersonalText(
++          L"Закройте все окна HrenOvium и повторите обновление.",
++          L"Close all HrenOvium windows and try updating again.")) +
++      L";exit 2"
+       L"};"
+       L"try {"
+-      L" if((Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash -ne $sha){throw 'SHA-256'};"
+-      L" $setup=Start-Process -FilePath $installer -WorkingDirectory $env:TEMP -PassThru -Wait";
++      L" if((Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash -ne "
++      L"$sha){throw 'SHA-256'};"
++      L" $setup=Start-Process -FilePath $installer -WorkingDirectory $env:TEMP "
++      L"-PassThru -Wait";
+   if (system_install) {
+     script +=
+         L" -ArgumentList @('--system-level','--personal-updater') -Verb RunAs";
+@@ -515,10 +557,14 @@
+   options.start_hidden = true;
+   options.current_directory = system_path;
+   if (!base::LaunchProcess(broker, options).IsValid()) {
+-    return {false, "Не удалось запустить помощник обновления HrenOvium."};
++    return {false,
++            PersonalText("Не удалось запустить помощник обновления HrenOvium.",
++                         "Could not start the HrenOvium update helper.")};
+   }
+   res.ok = true;
+-  res.message = "Закрываем HrenOvium. После установки браузер откроется снова.";
++  res.message = PersonalText(
++      "Закрываем HrenOvium. После установки браузер откроется снова.",
++      "Closing HrenOvium. The browser will reopen after installation.");
+   return res;
+ }
+ 
+@@ -554,7 +600,9 @@
+   if (!profile || !IsAllowedRemoteUrl(feed_url)) {
+     PersonalUpdateInfo info;
+     info.current_version = CurrentBuildLabel();
+-    info.message = "Недопустимый URL публичного канала обновлений.";
++    info.message =
++        PersonalText("Недопустимый URL публичного канала обновлений.",
++                     "Invalid public update channel URL.");
+     std::move(callback).Run(std::move(info));
+     return;
+   }
+@@ -578,8 +626,11 @@
+             PersonalUpdateInfo result;
+             result.current_version = CurrentBuildLabel();
+             if (!body) {
+-              result.message =
+-                  "Не удалось получить манифест с публичного канала обновлений.";
++              result.message = PersonalText(
++                  "Не удалось получить манифест с публичного канала "
++                  "обновлений.",
++                  "Could not fetch the manifest from the public update "
++                  "channel.");
+               std::move(cb).Run(std::move(result));
+               return;
+             }
+@@ -588,8 +639,9 @@
+             int revision = -1;
+             if (!ParseVerifiedManifest(*body, /*is_remote=*/true, &parsed,
+                                        &version, &revision)) {
+-              result.message =
+-                  "Публичный канал вернул некорректный манифест HrenOvium.";
++              result.message = PersonalText(
++                  "Публичный канал вернул некорректный манифест HrenOvium.",
++                  "The public channel returned an invalid HrenOvium manifest.");
+               std::move(cb).Run(std::move(result));
+               return;
+             }
+@@ -611,7 +663,9 @@
+   base::FilePath temp_dir;
+   if (!profile || !base::GetTempDir(&temp_dir)) {
+     std::move(reset_in_progress).Run();
+-    std::move(callback).Run(false, "Не удалось определить каталог загрузки.");
++    std::move(callback).Run(
++        false, PersonalText("Не удалось определить каталог загрузки.",
++                            "Could not locate the download folder."));
+     return;
+   }
+   const base::FilePath target_dir =
+@@ -647,17 +701,18 @@
+           const int percent =
+               *size > 0 ? static_cast<int>(std::min(
+                               100.0, 100.0 * current / *size)) : -1;
+-          std::string message = "Скачано " +
++          std::string message = PersonalText("Скачано ", "Downloaded ") +
+                                 base::NumberToString(current / kMiB);
+           if (*size > 0) {
+-            message += " из " + base::NumberToString(
+-                                    (static_cast<uint64_t>(*size) + kMiB - 1) /
+-                                    kMiB);
++            message += PersonalText(" из ", " of ") +
++                       base::NumberToString(
++                           (static_cast<uint64_t>(*size) + kMiB - 1) / kMiB);
+           }
+-          report.Run(message + " МиБ", percent);
++          report.Run(message + PersonalText(" МиБ", " MiB"), percent);
+         },
+         progress, total));
+-    progress.Run("Скачиваем обновление…", -1);
++    progress.Run(
++        PersonalText("Скачиваем обновление…", "Downloading the update…"), -1);
+   }
+   loader_raw->DownloadToFile(
+       url_loader_factory,
+@@ -673,11 +728,17 @@
+              base::FilePath downloaded_path) {
+             if (downloaded_path.empty()) {
+               std::move(reset_cb).Run();
+-              std::move(cb).Run(false, "Не удалось скачать пакет обновления.");
++              std::move(cb).Run(
++                  false,
++                  PersonalText("Не удалось скачать пакет обновления.",
++                               "Could not download the update package."));
+               return;
+             }
+             if (report) {
+-              report.Run("Проверяем контрольную сумму установщика…", -1);
++              report.Run(
++                  PersonalText("Проверяем контрольную сумму установщика…",
++                               "Checking the installer checksum…"),
++                  -1);
+             }
+             info_copy.installer_path = downloaded_path.AsUTF8Unsafe();
+             base::ThreadPool::PostTaskAndReplyWithResult(
+@@ -733,12 +794,16 @@
+     PersonalUpdateProgress progress) {
+   static bool install_in_progress = false;
+   if (install_in_progress) {
+-    std::move(callback).Run(false, "Установка обновления уже запущена.");
++    std::move(callback).Run(
++        false, PersonalText("Установка обновления уже запущена.",
++                            "An update is already being installed."));
+     return;
+   }
+   install_in_progress = true;
+   if (progress) {
+-    progress.Run("Проверяем подписанный манифест…", -1);
++    progress.Run(PersonalText("Проверяем подписанный манифест…",
++                              "Checking the signed manifest…"),
++                 -1);
+   }
+   auto reset_flag = base::BindOnce([]() { install_in_progress = false; });
+   const bool dry_run = base::CommandLine::ForCurrentProcess()->HasSwitch(
+@@ -777,9 +842,11 @@
+                          PersonalUpdateProgress report, bool installed) {
+                         if (!profile || !installed) {
+                           std::move(reset_cb).Run();
+-                          std::move(cb).Run(false, profile
+-                                                       ? kPortableUpdateMessage
+-                                                       : "Профиль закрыт.");
++                          std::move(cb).Run(
++                              false,
++                              profile ? PortableUpdateMessage()
++                                      : PersonalText("Профиль закрыт.",
++                                                     "The profile is closed."));
+                           return;
+                         }
+                         DownloadAndVerifyRemoteInstaller(
+@@ -793,7 +860,10 @@
+               return;
+             }
+             if (report) {
+-              report.Run("Проверяем контрольную сумму установщика…", -1);
++              report.Run(
++                  PersonalText("Проверяем контрольную сумму установщика…",
++                               "Checking the installer checksum…"),
++                  -1);
+             }
+             base::ThreadPool::PostTaskAndReplyWithResult(
+                 FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.cc b/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.cc
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.cc
+@@ -26,8 +26,8 @@
+ #include "base/time/time.h"
+ #include "base/uuid.h"
+ #include "base/values.h"
++#include "chrome/browser/bookmarks/bookmark_model_factory.h"
+ #include "chrome/browser/browser_process.h"
+-#include "chrome/browser/bookmarks/bookmark_model_factory.h"
+ #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
+ #include "chrome/browser/history/history_service_factory.h"
+ #include "chrome/browser/password_manager/factories/profile_password_store_factory.h"
+@@ -42,8 +42,7 @@
+ #include "chrome/browser/ui/select_file_policy/chrome_select_file_policy.h"
+ #include "chrome/browser/ui/tabs/tab_group_model.h"
+ #include "chrome/browser/ui/tabs/tab_strip_model.h"
+-#include "components/tabs/public/split_tab_data.h"
+-#include "components/tabs/public/tab_group.h"
++#include "chrome/browser/ui/webui/new_tab_page_third_party/personal_localization.h"
+ #include "chrome/common/pref_names.h"
+ #include "components/bookmarks/browser/bookmark_model.h"
+ #include "components/bookmarks/browser/bookmark_node.h"
+@@ -62,21 +61,23 @@
+ #include "components/password_manager/core/browser/password_store/stored_credential.h"
+ #include "components/password_manager/core/browser/password_string.h"
+ #include "components/password_manager/services/csv_password/csv_password_parser_service.h"
+-#include "mojo/public/cpp/bindings/callback_helpers.h"
+ #include "components/performance_manager/public/user_tuning/prefs.h"
+ #include "components/prefs/pref_service.h"
++#include "components/saved_tab_groups/public/saved_tab_group.h"
++#include "components/saved_tab_groups/public/saved_tab_group_tab.h"
++#include "components/saved_tab_groups/public/tab_group_sync_service.h"
+ #include "components/search_engines/template_url.h"
+ #include "components/search_engines/template_url_data.h"
+ #include "components/search_engines/template_url_service.h"
+-#include "components/saved_tab_groups/public/saved_tab_group.h"
+-#include "components/saved_tab_groups/public/saved_tab_group_tab.h"
+-#include "components/saved_tab_groups/public/tab_group_sync_service.h"
+ #include "components/tab_groups/tab_group_color.h"
+ #include "components/tab_groups/tab_group_id.h"
+ #include "components/tab_groups/tab_group_visual_data.h"
++#include "components/tabs/public/split_tab_data.h"
++#include "components/tabs/public/tab_group.h"
+ #include "content/public/browser/web_contents.h"
+ #include "crypto/aead.h"
+ #include "crypto/random.h"
++#include "mojo/public/cpp/bindings/callback_helpers.h"
+ #include "sql/database.h"
+ #include "sql/statement.h"
+ #include "third_party/boringssl/src/include/openssl/digest.h"
+@@ -201,7 +202,8 @@
+   if (has_account) {
+     BookmarkEntry account_folder;
+     account_folder.is_folder = true;
+-    account_folder.title = "Закладки аккаунта";
++    account_folder.title =
++        PersonalText("Закладки аккаунта", "Account bookmarks");
+     if (!ReadChromiumBookmarkFile(account, false, &account_folder.children)) {
+       return false;
+     }
+@@ -273,9 +275,9 @@
+         {"Chrome", test_root.Append(FILE_PATH_LITERAL("Chrome\\User Data"))});
+     chromium_specs.push_back(
+         {"Edge", test_root.Append(FILE_PATH_LITERAL("Edge\\User Data"))});
+-    chromium_specs.push_back(
+-        {"Яндекс Браузер",
+-         test_root.Append(FILE_PATH_LITERAL("Yandex\\YandexBrowser\\User Data"))});
++    chromium_specs.push_back({PersonalText("Яндекс Браузер", "Yandex Browser"),
++                              test_root.Append(FILE_PATH_LITERAL(
++                                  "Yandex\\YandexBrowser\\User Data"))});
+     firefox_profiles_dir =
+         test_root.Append(FILE_PATH_LITERAL("Firefox\\Profiles"));
+   } else {
+@@ -298,7 +300,7 @@
+           {"Edge", local_app_data.Append(
+                        FILE_PATH_LITERAL("Microsoft\\Edge\\User Data"))});
+       chromium_specs.push_back(
+-          {"Яндекс Браузер",
++          {PersonalText("Яндекс Браузер", "Yandex Browser"),
+            local_app_data.Append(
+                FILE_PATH_LITERAL("Yandex\\YandexBrowser\\User Data"))});
+     }
+@@ -597,7 +599,11 @@
+       (read_search_engines && base::PathExists(profile_dir.Append(FILE_PATH_LITERAL("Web Data"))) &&
+        !ReadChromiumSearchEngines(profile_dir, &out.search_engines))) {
+     out.ok = false;
+-    out.error = "Не удалось прочитать данные профиля. Закройте исходный браузер и повторите импорт.";
++    out.error = PersonalText(
++        "Не удалось прочитать данные профиля. Закройте исходный браузер и "
++        "повторите импорт.",
++        "Could not read the profile. Close the other browser and try importing "
++        "again.");
+     return out;
+   }
+   if (read_settings) {
+@@ -668,7 +674,11 @@
+   sql::Database db(ImportDatabaseOptions(), sql::Database::Tag("FirefoxImporter"));
+   if (!db.Open(src)) {
+     out.ok = false;
+-    out.error = "Не удалось открыть базу Firefox. Закройте исходный браузер и повторите импорт.";
++    out.error = PersonalText(
++        "Не удалось открыть базу Firefox. Закройте исходный браузер и "
++        "повторите импорт.",
++        "Could not open the Firefox database. Close Firefox and try importing "
++        "again.");
+     return out;
+   }
+   sql::Statement roots(db.GetUniqueStatement(
+@@ -682,7 +692,11 @@
+   }
+   if (!roots.is_valid() || !roots.Succeeded() || !out.ok) {
+     out.ok = false;
+-    out.error = "Не удалось прочитать записи Firefox. Закройте исходный браузер и повторите импорт.";
++    out.error = PersonalText(
++        "Не удалось прочитать записи Firefox. Закройте исходный браузер и "
++        "повторите импорт.",
++        "Could not read the Firefox records. Close Firefox and try importing "
++        "again.");
+   }
+   return out;
+ }
+@@ -713,21 +727,25 @@
+     std::string bytes;
+     if (!base::ReadFileToStringWithMaxSize(wallpaper_path, &bytes, 16 * 1024 * 1024) ||
+         bytes.empty()) {
+-      res.message = "Не удалось прочитать пользовательские обои.";
++      res.message = PersonalText("Не удалось прочитать пользовательские обои.",
++                                 "Could not read the custom wallpaper.");
+       return res;
+     }
+     payload.Set("wallpaper_data", base::Base64Encode(base::as_byte_span(bytes)));
+   }
+   std::optional<std::string> payload_json = base::WriteJson(payload);
+   if (!payload_json || payload_json->size() > kMaxBackupFileBytes) {
+-    res.message = "Не удалось подготовить копию в пределах 64 МиБ.";
++    res.message =
++        PersonalText("Не удалось подготовить копию в пределах 64 МиБ.",
++                     "Could not prepare a backup within the 64 MiB limit.");
+     return res;
+   }
+   std::vector<uint8_t> salt = crypto::RandBytesAsVector(kSaltBytes);
+   std::vector<uint8_t> nonce = crypto::RandBytesAsVector(kNonceBytes);
+   std::vector<uint8_t> key;
+   if (!DeriveBackupKey(password, salt, &key)) {
+-    res.message = "Не удалось сформировать ключ шифрования.";
++    res.message = PersonalText("Не удалось сформировать ключ шифрования.",
++                               "Could not derive the encryption key.");
+     return res;
+   }
+   crypto::Aead aead(crypto::Aead::AES_256_GCM, key);
+@@ -742,11 +760,13 @@
+   envelope.Set("ciphertext_b64", base::Base64Encode(ciphertext));
+   std::optional<std::string> json = base::WriteJson(envelope);
+   if (json && json->size() > kMaxBackupFileBytes) {
+-    res.message = "Размер резервной копии превышает 64 МиБ.";
++    res.message = PersonalText("Размер резервной копии превышает 64 МиБ.",
++                               "The backup exceeds 64 MiB.");
+     return res;
+   }
+   if (!json || !base::ImportantFileWriter::WriteFileAtomically(path, *json)) {
+-    res.message = "Не удалось записать файл резервной копии.";
++    res.message = PersonalText("Не удалось записать файл резервной копии.",
++                               "Could not write the backup file.");
+     return res;
+   }
+   res.ok = true;
+@@ -765,13 +785,15 @@
+   ReadBackupWorkerResult res;
+   std::string raw;
+   if (!base::ReadFileToStringWithMaxSize(path, &raw, kMaxBackupFileBytes)) {
+-    res.message = "Не удалось прочитать файл резервной копии.";
++    res.message = PersonalText("Не удалось прочитать файл резервной копии.",
++                               "Could not read the backup file.");
+     return res;
+   }
+   std::optional<base::DictValue> env =
+       base::JSONReader::ReadDict(raw, base::JSON_PARSE_RFC);
+   if (!env) {
+-    res.message = "Неверный формат файла резервной копии.";
++    res.message = PersonalText("Неверный формат файла резервной копии.",
++                               "Invalid backup file format.");
+     return res;
+   }
+   const std::string* format = env->FindString("format");
+@@ -780,26 +802,32 @@
+   const std::string* ct_b64 = env->FindString("ciphertext_b64");
+   if (!format || *format != kBackupMagic || !salt_b64 || !nonce_b64 ||
+       !ct_b64) {
+-    res.message = "Файл не является резервной копией HrenOvium.";
++    res.message = PersonalText("Файл не является резервной копией HrenOvium.",
++                               "This is not a HrenOvium backup file.");
+     return res;
+   }
+   auto salt = base::Base64Decode(*salt_b64);
+   auto nonce = base::Base64Decode(*nonce_b64);
+   auto ciphertext = base::Base64Decode(*ct_b64);
+   if (!salt || !nonce || !ciphertext || nonce->size() != kNonceBytes) {
+-    res.message = "Повреждённый криптографический заголовок копии.";
++    res.message =
++        PersonalText("Повреждённый криптографический заголовок копии.",
++                     "The backup encryption header is damaged.");
+     return res;
+   }
+   std::vector<uint8_t> key;
+   if (!DeriveBackupKey(password, *salt, &key)) {
+-    res.message = "Ошибка расчёта ключа.";
++    res.message = PersonalText("Ошибка расчёта ключа.",
++                               "Could not derive the decryption key.");
+     return res;
+   }
+   crypto::Aead aead(crypto::Aead::AES_256_GCM, key);
+   std::optional<std::vector<uint8_t>> plaintext = aead.Open(
+       *ciphertext, *nonce, base::as_byte_span(kBackupMagic));
+   if (!plaintext) {
+-    res.message = "Неверный пароль или файл копии был изменён.";
++    res.message = PersonalText(
++        "Неверный пароль или файл копии был изменён.",
++        "The password is incorrect or the backup file was modified.");
+     return res;
+   }
+   std::string plain_str(reinterpret_cast<const char*>(plaintext->data()),
+@@ -807,7 +835,8 @@
+   std::optional<base::DictValue> parsed =
+       base::JSONReader::ReadDict(plain_str, base::JSON_PARSE_RFC);
+   if (!parsed) {
+-    res.message = "Содержимое резервной копии повреждено.";
++    res.message = PersonalText("Содержимое резервной копии повреждено.",
++                               "The backup contents are damaged.");
+     return res;
+   }
+   res.ok = true;
+@@ -817,7 +846,9 @@
+         bytes.size() > 16 * 1024 * 1024 ||
+         !base::ImportantFileWriter::WriteFileAtomically(wallpaper_path, bytes)) {
+       res.ok = false;
+-      res.message = "Не удалось восстановить пользовательские обои.";
++      res.message =
++          PersonalText("Не удалось восстановить пользовательские обои.",
++                       "Could not restore the custom wallpaper.");
+       return res;
+     }
+   }
+@@ -829,18 +860,21 @@
+   using Getter = const bookmarks::BookmarkPermanentNode*
+       (bookmarks::BookmarkModel::*)() const;
+   const char* key;
+-  std::u16string_view label;
++  const char16_t* russian_label;
++  const char16_t* english_label;
+   Getter local_reader;
+   Getter account_reader;
+ };
+ 
+ constexpr BookmarkBackupRoot kBookmarkBackupRoots[] = {
+-    {"bookmark_bar", u"Панель закладок",
++    {"bookmark_bar", u"Панель закладок", u"Bookmarks bar",
+      &bookmarks::BookmarkModel::bookmark_bar_node,
+      &bookmarks::BookmarkModel::account_bookmark_bar_node},
+-    {"other", u"Другие закладки", &bookmarks::BookmarkModel::other_node,
++    {"other", u"Другие закладки", u"Other bookmarks",
++     &bookmarks::BookmarkModel::other_node,
+      &bookmarks::BookmarkModel::account_other_node},
+-    {"mobile", u"Мобильные закладки", &bookmarks::BookmarkModel::mobile_node,
++    {"mobile", u"Мобильные закладки", u"Mobile bookmarks",
++     &bookmarks::BookmarkModel::mobile_node,
+      &bookmarks::BookmarkModel::account_mobile_node},
+ };
+ 
+@@ -1028,11 +1062,13 @@
+     // different account happens to be signed in on this destination.
+     if (!local_account_container) {
+       local_account_container = FindOrAddAccountRecoveryFolder(
+-          model, local_other, kAccountBackupContainerRole, u"Закладки аккаунта");
++          model, local_other, kAccountBackupContainerRole,
++          PersonalText(u"Закладки аккаунта", u"Account bookmarks"));
+     }
+     if (local_account_container) {
+       const auto* folder = FindOrAddAccountRecoveryFolder(
+-          model, local_account_container, root.key, root.label);
++          model, local_account_container, root.key,
++          PersonalText(root.russian_label, root.english_label));
+       RestoreBookmarkList(model, folder, *account_list, restored_links);
+     }
+   }
+@@ -1265,11 +1301,15 @@
+   auto result = new_tab_page_third_party::mojom::ImportResult::New();
+   result->passwords_imported = stored;
+   result->ok = error.empty() && skipped == 0 && (stored || existing);
+-  result->message = error.empty()
+-      ? "Сохранено паролей: " + base::NumberToString(stored) +
+-            ", уже в профиле: " + base::NumberToString(existing) +
+-            ", пропущено: " + base::NumberToString(skipped) + "."
+-      : std::move(error);
++  result->message =
++      error.empty() ? PersonalText("Сохранено паролей: ", "Passwords saved: ") +
++                          base::NumberToString(stored) +
++                          PersonalText(", уже в профиле: ",
++                                       ", already in the profile: ") +
++                          base::NumberToString(existing) +
++                          PersonalText(", пропущено: ", ", skipped: ") +
++                          base::NumberToString(skipped) + "."
++                    : std::move(error);
+   std::move(callback).Run(std::move(result));
+ }
+ 
+@@ -1279,8 +1319,10 @@
+       [](CsvCallback cb, CsvPasswords pending, int existing, int skipped,
+          std::optional<CredentialList> entries) {
+         if (!entries) {
+-          FinishCsvImport(std::move(cb), 0, existing, skipped,
+-                          "Хранилище не подтвердило запись паролей.");
++          FinishCsvImport(
++              std::move(cb), 0, existing, skipped,
++              PersonalText("Хранилище не подтвердило запись паролей.",
++                           "The password store did not confirm the save."));
+           return;
+         }
+         int stored = 0;
+@@ -1299,7 +1341,8 @@
+                           int skipped, std::optional<CredentialList> records) {
+   if (!records) {
+     FinishCsvImport(std::move(callback), 0, 0, skipped,
+-                    "Не удалось прочитать хранилище паролей.");
++                    PersonalText("Не удалось прочитать хранилище паролей.",
++                                 "Could not read the password store."));
+     return;
+   }
+   int existing = 0;
+@@ -1333,8 +1376,11 @@
+ void OnPasswordCsvParsed(CsvStore store, CsvCallback callback,
+                          password_manager::mojom::CSVPasswordSequencePtr data) {
+   if (!data || data->csv_passwords.empty()) {
+-    FinishCsvImport(std::move(callback), 0, 0, 0,
+-                    "В CSV нет записей или не распознаны заголовки столбцов.");
++    FinishCsvImport(
++        std::move(callback), 0, 0, 0,
++        PersonalText(
++            "В CSV нет записей или не распознаны заголовки столбцов.",
++            "The CSV is empty or its column headers are not recognized."));
+     return;
+   }
+   int skipped = 0;
+@@ -1391,7 +1437,9 @@
+   if (it == detected_sources_.end()) {
+     auto res = new_tab_page_third_party::mojom::ImportResult::New();
+     res->ok = false;
+-    res->message = "Выбранный профиль не найден. Обновите список.";
++    res->message =
++        PersonalText("Выбранный профиль не найден. Обновите список.",
++                     "Could not find the selected profile. Refresh the list.");
+     std::move(callback).Run(std::move(res));
+     return;
+   }
+@@ -1417,7 +1465,8 @@
+             auto res = new_tab_page_third_party::mojom::ImportResult::New();
+             if (!self || !self->profile_) {
+               res->ok = false;
+-              res->message = "Профиль недоступен.";
++              res->message = PersonalText("Профиль недоступен.",
++                                          "The profile is unavailable.");
+               std::move(cb).Run(std::move(res));
+               return;
+             }
+@@ -1434,7 +1483,9 @@
+                   BookmarkModelFactory::GetForBrowserContext(self->profile_);
+               if (!model || !model->loaded() || !model->bookmark_bar_node()) {
+                 res->ok = false;
+-                res->message = "Модель закладок ещё загружается, повторите через секунду.";
++                res->message = PersonalText(
++                    "Модель закладок ещё загружается, повторите через секунду.",
++                    "Bookmarks are still loading. Try again shortly.");
+                 std::move(cb).Run(std::move(res));
+                 return;
+               }
+@@ -1505,10 +1556,14 @@
+             res->top_sites_imported = top_sites_added;
+             res->search_engines_imported = search_added;
+             res->tiles_added = tiles_added;
+-            res->message = "Перенесено закладок: " + base::NumberToString(links) +
+-                           ", истории: " + base::NumberToString(history_added) +
+-                           ", плиток на главную: " + base::NumberToString(tiles_added) +
+-                           ".";
++            res->message =
++                PersonalText("Перенесено закладок: ", "Bookmarks imported: ") +
++                base::NumberToString(links) +
++                PersonalText(", истории: ", ", history: ") +
++                base::NumberToString(history_added) +
++                PersonalText(", плиток на главную: ",
++                             ", shortcuts added to the new tab page: ") +
++                base::NumberToString(tiles_added) + ".";
+             std::move(cb).Run(std::move(res));
+           },
+           weak_factory_.GetWeakPtr(), source, import_bookmarks, import_settings,
+@@ -1523,7 +1578,8 @@
+   if (password.size() < 4) {
+     auto res = new_tab_page_third_party::mojom::BackupResult::New();
+     res->ok = false;
+-    res->message = "Задайте пароль длиной не менее 4 символов.";
++    res->message = PersonalText("Задайте пароль длиной не менее 4 символов.",
++                                "Set a password of at least four characters.");
+     std::move(callback).Run(std::move(res));
+     return;
+   }
+@@ -1535,7 +1591,8 @@
+   if (pending_dialog_.mode != PendingDialogRequest::Mode::kNone) {
+     auto res = new_tab_page_third_party::mojom::BackupResult::New();
+     res->ok = false;
+-    res->message = "Диалог выбора файла уже открыт.";
++    res->message = PersonalText("Диалог выбора файла уже открыт.",
++                                "A file picker is already open.");
+     std::move(callback).Run(std::move(res));
+     return;
+   }
+@@ -1546,11 +1603,13 @@
+   ui::SelectFileDialog::FileTypeInfo file_types;
+   file_types.extensions = {{FILE_PATH_LITERAL("hrenbak")}};
+   file_types.extension_description_overrides = {
+-      u"Зашифрованная копия HrenOvium (.hrenbak)"};
++      PersonalText(u"Зашифрованная копия HrenOvium (.hrenbak)",
++                   u"Encrypted HrenOvium backup (.hrenbak)")};
+   select_file_dialog_->SelectFile(
+-      ui::SelectFileDialog::SELECT_SAVEAS_FILE, u"Сохранить резервную копию",
+-      base::FilePath(FILE_PATH_LITERAL("hrenovium-backup.hrenbak")), &file_types,
+-      1, FILE_PATH_LITERAL("hrenbak"),
++      ui::SelectFileDialog::SELECT_SAVEAS_FILE,
++      PersonalText(u"Сохранить резервную копию", u"Save backup"),
++      base::FilePath(FILE_PATH_LITERAL("hrenovium-backup.hrenbak")),
++      &file_types, 1, FILE_PATH_LITERAL("hrenbak"),
+       web_contents_ ? web_contents_->GetTopLevelNativeWindow()
+                     : gfx::NativeWindow());
+ }
+@@ -1563,7 +1622,8 @@
+   if (password.empty()) {
+     auto res = new_tab_page_third_party::mojom::BackupResult::New();
+     res->ok = false;
+-    res->message = "Введите пароль резервной копии.";
++    res->message = PersonalText("Введите пароль резервной копии.",
++                                "Enter the backup password.");
+     std::move(callback).Run(std::move(res));
+     return;
+   }
+@@ -1575,7 +1635,8 @@
+   if (pending_dialog_.mode != PendingDialogRequest::Mode::kNone) {
+     auto res = new_tab_page_third_party::mojom::BackupResult::New();
+     res->ok = false;
+-    res->message = "Диалог выбора файла уже открыт.";
++    res->message = PersonalText("Диалог выбора файла уже открыт.",
++                                "A file picker is already open.");
+     std::move(callback).Run(std::move(res));
+     return;
+   }
+@@ -1586,9 +1647,11 @@
+   ui::SelectFileDialog::FileTypeInfo file_types;
+   file_types.extensions = {{FILE_PATH_LITERAL("hrenbak")}};
+   file_types.extension_description_overrides = {
+-      u"Зашифрованная копия HrenOvium (.hrenbak)"};
++      PersonalText(u"Зашифрованная копия HrenOvium (.hrenbak)",
++                   u"Encrypted HrenOvium backup (.hrenbak)")};
+   select_file_dialog_->SelectFile(
+-      ui::SelectFileDialog::SELECT_OPEN_FILE, u"Выбрать файл резервной копии",
++      ui::SelectFileDialog::SELECT_OPEN_FILE,
++      PersonalText(u"Выбрать файл резервной копии", u"Choose backup file"),
+       base::FilePath(), &file_types, 1, FILE_PATH_LITERAL("hrenbak"),
+       web_contents_ ? web_contents_->GetTopLevelNativeWindow()
+                     : gfx::NativeWindow());
+@@ -1617,12 +1680,14 @@
+   if (req.callback) {
+     auto res = new_tab_page_third_party::mojom::BackupResult::New();
+     res->ok = false;
+-    res->message = "Выбор файла отменён.";
++    res->message =
++        PersonalText("Выбор файла отменён.", "File selection cancelled.");
+     std::move(req.callback).Run(std::move(res));
+   } else if (req.import_callback) {
+     auto res = new_tab_page_third_party::mojom::ImportResult::New();
+     res->ok = false;
+-    res->message = "Выбор CSV отменён.";
++    res->message =
++        PersonalText("Выбор CSV отменён.", "CSV selection cancelled.");
+     std::move(req.import_callback).Run(std::move(res));
+   }
+ }
+@@ -1638,7 +1703,8 @@
+   if (pending_dialog_.mode != PendingDialogRequest::Mode::kNone) {
+     auto res = new_tab_page_third_party::mojom::ImportResult::New();
+     res->ok = false;
+-    res->message = "Диалог выбора файла уже открыт.";
++    res->message = PersonalText("Диалог выбора файла уже открыт.",
++                                "A file picker is already open.");
+     std::move(callback).Run(std::move(res));
+     return;
+   }
+@@ -1649,7 +1715,8 @@
+   ui::SelectFileDialog::FileTypeInfo file_types;
+   file_types.extensions.push_back({FILE_PATH_LITERAL("csv")});
+   select_file_dialog_->SelectFile(
+-      ui::SelectFileDialog::SELECT_OPEN_FILE, u"Импорт паролей из CSV",
++      ui::SelectFileDialog::SELECT_OPEN_FILE,
++      PersonalText(u"Импорт паролей из CSV", u"Import passwords from CSV"),
+       base::FilePath(), &file_types, 0, FILE_PATH_LITERAL("csv"),
+       web_contents_ ? web_contents_->GetTopLevelNativeWindow()
+                     : gfx::NativeWindow());
+@@ -1661,7 +1728,9 @@
+   auto store = ProfilePasswordStoreFactory::GetForProfile(
+       profile_, ServiceAccessType::EXPLICIT_ACCESS);
+   if (!store) {
+-    FinishCsvImport(std::move(callback), 0, 0, 0, "Хранилище паролей недоступно.");
++    FinishCsvImport(std::move(callback), 0, 0, 0,
++                    PersonalText("Хранилище паролей недоступно.",
++                                 "The password store is unavailable."));
+     return;
+   }
+   base::ThreadPool::PostTaskAndReplyWithResult(
+@@ -1687,8 +1756,12 @@
+       base::BindOnce([](base::WeakPtr<PersonalDataExchange> self, CsvStore store,
+                         CsvCallback cb, std::optional<std::string> text) {
+         if (!self || !text) {
+-          FinishCsvImport(std::move(cb), 0, 0, 0,
+-                          "Не удалось прочитать CSV. Требуется файл UTF-8 размером до 8 МиБ.");
++          FinishCsvImport(
++              std::move(cb), 0, 0, 0,
++              PersonalText(
++                  "Не удалось прочитать CSV. Требуется файл UTF-8 размером до "
++                  "8 МиБ.",
++                  "Could not read the CSV. Use a UTF-8 file up to 8 MiB."));
+           return;
+         }
+         if (!self->csv_parser_) {
+@@ -1712,7 +1785,9 @@
+   // 1. Bookmarks
+   auto* bm = BookmarkModelFactory::GetForBrowserContext(profile_);
+   if (!bm || !bm->loaded()) {
+-    stats->message = "Закладки ещё недоступны. Повторите сохранение копии.";
++    stats->message =
++        PersonalText("Закладки ещё недоступны. Повторите сохранение копии.",
++                     "Bookmarks are not available yet. Try saving again.");
+     std::move(callback).Run(stats->Clone());
+     return;
+   }
+@@ -1922,7 +1997,9 @@
+           return;
+         }
+         if (!self || !self->profile_) {
+-          st->message = "Профиль закрыт до завершения резервного копирования.";
++          st->message = PersonalText(
++              "Профиль закрыт до завершения резервного копирования.",
++              "The profile closed before the backup finished.");
+           std::move(cb).Run(st->Clone());
+           return;
+         }
+@@ -1938,12 +2015,17 @@
+                   s->ok = wr.ok;
+                   s->message =
+                       wr.ok
+-                          ? ("Резервная копия сохранена: закладок " +
++                          ? (PersonalText(
++                                 "Резервная копия сохранена: закладок ",
++                                 "Backup saved. Bookmarks: ") +
+                              base::NumberToString(s->bookmarks_count) +
+-                             ", групп " + base::NumberToString(s->groups_count) +
+-                             ", вкладок " + base::NumberToString(s->tabs_count) +
+-                             ", истории " + base::NumberToString(s->history_count) +
+-                             ", паролей " +
++                             PersonalText(", групп ", ", groups: ") +
++                             base::NumberToString(s->groups_count) +
++                             PersonalText(", вкладок ", ", tabs: ") +
++                             base::NumberToString(s->tabs_count) +
++                             PersonalText(", истории ", ", history entries: ") +
++                             base::NumberToString(s->history_count) +
++                             PersonalText(", паролей ", ", passwords: ") +
+                              base::NumberToString(s->passwords_count) + ".")
+                           : wr.message;
+                   std::move(done_cb).Run(s->Clone());
+@@ -1959,7 +2041,9 @@
+          std::shared_ptr<new_tab_page_third_party::mojom::BackupResult> st,
+          base::OnceClosure next_step) {
+         if (!self || !self->profile_) {
+-          st->message = "Профиль закрыт до завершения резервного копирования.";
++          st->message = PersonalText(
++              "Профиль закрыт до завершения резервного копирования.",
++              "The profile closed before the backup finished.");
+           std::move(next_step).Run();
+           return;
+         }
+@@ -1979,7 +2063,11 @@
+                            s->passwords_count = list.size();
+                            p->Set("passwords", std::move(list));
+                          } else {
+-                           s->message = "Не удалось прочитать хранилище паролей. Копия не сохранена.";
++                           s->message = PersonalText(
++                               "Не удалось прочитать хранилище паролей. Копия "
++                               "не сохранена.",
++                               "Could not read the password store. The backup "
++                               "was not saved.");
+                          }
+                          std::move(done).Run();
+                        },
+@@ -2037,7 +2125,8 @@
+             res->file_path = src_path.AsUTF8Unsafe();
+             if (!self || !self->profile_) {
+               res->ok = false;
+-              res->message = "Профиль недоступен.";
++              res->message = PersonalText("Профиль недоступен.",
++                                          "The profile is unavailable.");
+               std::move(cb).Run(std::move(res));
+               return;
+             }
+@@ -2050,14 +2139,18 @@
+             const base::DictValue& payload = decoded.payload;
+             auto* bookmarks = BookmarkModelFactory::GetForBrowserContext(self->profile_);
+             if (payload.FindDict("bookmarks") && (!bookmarks || !bookmarks->loaded())) {
+-              res->message = "Закладки ещё недоступны. Повторите восстановление.";
++              res->message = PersonalText(
++                  "Закладки ещё недоступны. Повторите восстановление.",
++                  "Bookmarks are not available yet. Try restoring again.");
+               std::move(cb).Run(std::move(res));
+               return;
+             }
+             if (with_passwords && payload.FindList("passwords") &&
+                 !ProfilePasswordStoreFactory::GetForProfile(
+                     self->profile_, ServiceAccessType::EXPLICIT_ACCESS)) {
+-              res->message = "Хранилище паролей недоступно. Повторите восстановление.";
++              res->message = PersonalText(
++                  "Хранилище паролей недоступно. Повторите восстановление.",
++                  "The password store is unavailable. Try restoring again.");
+               std::move(cb).Run(std::move(res));
+               return;
+             }
+@@ -2440,12 +2533,16 @@
+             }
+ 
+             res->ok = true;
+-            res->message = "Копия восстановлена: закладок " +
++            res->message = PersonalText("Копия восстановлена: закладок ",
++                                        "Backup restored. Bookmarks:") +
+                            base::NumberToString(res->bookmarks_count) +
+-                           ", групп " + base::NumberToString(res->groups_count) +
+-                           ", вкладок " + base::NumberToString(res->tabs_count) +
+-                           ", истории " + base::NumberToString(res->history_count) +
+-                           ", паролей " +
++                           PersonalText(", групп ", ", groups: ") +
++                           base::NumberToString(res->groups_count) +
++                           PersonalText(", вкладок ", ", tabs: ") +
++                           base::NumberToString(res->tabs_count) +
++                           PersonalText(", истории ", ", history entries: ") +
++                           base::NumberToString(res->history_count) +
++                           PersonalText(", паролей ", ", passwords: ") +
+                            base::NumberToString(res->passwords_count) + ".";
+             std::move(cb).Run(std::move(res));
+           },

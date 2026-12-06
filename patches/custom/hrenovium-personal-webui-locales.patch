@@ -1,0 +1,2422 @@
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
+@@ -1,5 +1,5 @@
+ <!doctype html>
+-<html lang="ru">
++<html lang="$i18n{personalLocale}">
+ <head>
+   <meta charset="utf-8">
+   <meta name="viewport" content="width=device-width, initial-scale=1">
+@@ -11,46 +11,46 @@
+ </head>
+ <body>
+   <div id="wallpaper-backdrop" aria-hidden="true"></div>
+-  <aside id="update-notice" aria-label="Обновление браузера" hidden>
++  <aside id="update-notice" aria-label="$i18n{personalBrowserUpdate}" hidden>
+     <p id="update-notice-message" role="status"></p>
+     <progress id="update-notice-progress" max="100"
+-        aria-label="Скачивание обновления HrenOvium" hidden></progress>
++        aria-label="$i18n{personalDownloadingTheHrenOviumUpdate}" hidden></progress>
+     <div class="update-notice-actions">
+-      <button id="update-notice-later" type="button">Позже</button>
+-      <button id="update-notice-install" type="button">Обновить и перезапустить</button>
++      <button id="update-notice-later" type="button">$i18n{personalLater}</button>
++      <button id="update-notice-install" type="button">$i18n{personalUpdateAndRestart}</button>
+     </div>
+   </aside>
+   <main>
+     <div id="ntp-clock" hidden>00:00</div>
+     <form id="search" role="search">
+-      <button type="submit" aria-label="Искать" title="Искать">
++      <button type="submit" aria-label="$i18n{personalSearch}" title="$i18n{personalSearch}">
+         <span class="magnifier" aria-hidden="true"></span>
+       </button>
+-      <input id="query" type="search" aria-label="Поиск в интернете"
+-          placeholder="Поиск в интернете" autocomplete="off" maxlength="2048"
++      <input id="query" type="search" aria-label="$i18n{personalSearchTheWeb}"
++          placeholder="$i18n{personalSearchTheWeb}" autocomplete="off" maxlength="2048"
+           required>
+     </form>
+     <p id="search-status" role="status"></p>
+     <section aria-labelledby="shortcuts-title">
+-      <nav class="collections" aria-label="Коллекции новой вкладки">
+-        <button type="button" data-collection="home" aria-pressed="true">Главная</button>
+-        <button type="button" data-collection="pinned" aria-pressed="false">Закреплённое</button>
+-        <button type="button" data-collection="overview" aria-pressed="false">Обзор</button>
+-        <button type="button" data-collection="bookmarks" aria-pressed="false">Закладки</button>
+-        <button type="button" data-collection="recent" aria-pressed="false">Недавнее</button>
+-        <button type="button" data-collection="frequent" aria-pressed="false">Частое</button>
+-        <button type="button" data-collection="imported" aria-pressed="false">Импорт</button>
+-        <button type="button" data-collection="groups" aria-pressed="false">Группы</button>
+-        <button type="button" data-collection="downloads" aria-pressed="false">Загрузки</button>
+-        <button type="button" data-collection="reading" aria-pressed="false">Чтение</button>
+-        <a id="personal-settings-link" href="chrome://settings/#layout-title">Настройки</a>
++      <nav class="collections" aria-label="$i18n{personalNewTabCollections}">
++        <button type="button" data-collection="home" aria-pressed="true">$i18n{personalHome}</button>
++        <button type="button" data-collection="pinned" aria-pressed="false">$i18n{personalPinned}</button>
++        <button type="button" data-collection="overview" aria-pressed="false">$i18n{personalOverview}</button>
++        <button type="button" data-collection="bookmarks" aria-pressed="false">$i18n{personalBookmarks}</button>
++        <button type="button" data-collection="recent" aria-pressed="false">$i18n{personalRecent}</button>
++        <button type="button" data-collection="frequent" aria-pressed="false">$i18n{personalFrequent}</button>
++        <button type="button" data-collection="imported" aria-pressed="false">$i18n{personalImport}</button>
++        <button type="button" data-collection="groups" aria-pressed="false">$i18n{personalGroups}</button>
++        <button type="button" data-collection="downloads" aria-pressed="false">$i18n{personalDownloads}</button>
++        <button type="button" data-collection="reading" aria-pressed="false">$i18n{personalReading}</button>
++        <a id="personal-settings-link" href="chrome://settings/#layout-title">$i18n{personalSettings}</a>
+       </nav>
+       <div id="grid-heading" hidden>
+-        <h1 id="shortcuts-title">Мои сайты</h1>
++        <h1 id="shortcuts-title">$i18n{personalMySites}</h1>
+         <div class="heading-controls">
+-          <button id="grid-density" type="button" aria-pressed="false" title="Переключить плотность сетки">Сетка 4×3</button>
+-          <button id="customize-tiles-btn" type="button" aria-pressed="false" title="Изменить размер плиток (1×1, 2×1, 2×2)">Настроить плитки</button>
+-          <button id="show-groups" type="button" role="switch" aria-checked="true">Показывать группы</button>
++          <button id="grid-density" type="button" aria-pressed="false" title="$i18n{personalGridDensityDescription}">$i18n{personal43Grid}</button>
++          <button id="customize-tiles-btn" type="button" aria-pressed="false" title="$i18n{personalTileSizeDescription}">$i18n{personalCustomizeTiles}</button>
++          <button id="show-groups" type="button" role="switch" aria-checked="true">$i18n{personalShowGroups}</button>
+         </div>
+       </div>
+       <p id="grid-status" role="status"></p>
+@@ -60,74 +60,74 @@
+       <p id="collection-status" role="status"></p>
+       <ol id="collection-list" hidden></ol>
+       <div id="collection-more-wrap" hidden>
+-        <button id="collection-more-btn" type="button">Показать ещё</button>
++        <button id="collection-more-btn" type="button">$i18n{personalShowMore}</button>
+       </div>
+     </section>
+   </main>
+   <dialog id="welcome" aria-labelledby="welcome-title">
+-    <h2 id="welcome-title" tabindex="-1" autofocus>Добро пожаловать в HrenOvium</h2>
++    <h2 id="welcome-title" tabindex="-1" autofocus>$i18n{personalWelcomeTitle}</h2>
+     <form id="welcome-form">
+       <div class="welcome-content">
+         <fieldset id="welcome-import-section" class="welcome-section">
+           <div class="welcome-source">
+-            <label><input id="welcome-enable-import" type="checkbox" disabled> Импортировать настройки из:</label>
+-            <select id="welcome-browser-select" aria-label="Браузер" disabled></select>
++            <label><input id="welcome-enable-import" type="checkbox" disabled> $i18n{personalWelcomeImportFrom}</label>
++            <select id="welcome-browser-select" aria-label="$i18n{personalBrowser}" disabled></select>
+           </div>
+           <fieldset id="welcome-import-options" disabled>
+             <label class="welcome-field">
+-              <span>Профиль браузера</span>
++              <span>$i18n{personalBrowserProfile}</span>
+               <select id="welcome-profile-select"></select>
+             </label>
+             <div class="welcome-checks">
+-              <label><input id="w-opt-bookmarks" type="checkbox" checked> Закладки</label>
+-              <label><input id="w-opt-settings" type="checkbox" checked> Кнопки «Домой» и «Вперёд»</label>
+-              <label><input id="w-opt-tiles" type="checkbox" checked> Плитки на главную</label>
+-              <label><input id="w-opt-history" type="checkbox" checked> История</label>
+-              <label><input id="w-opt-top" type="checkbox" checked> Частые сайты</label>
+-              <label><input id="w-opt-search" type="checkbox" checked> Поисковые системы</label>
+-              <label><input id="w-opt-passwords" type="checkbox"> Пароли из CSV</label>
++              <label><input id="w-opt-bookmarks" type="checkbox" checked> $i18n{personalBookmarks}</label>
++              <label><input id="w-opt-settings" type="checkbox" checked> $i18n{personalHomeAndForwardButtons}</label>
++              <label><input id="w-opt-tiles" type="checkbox" checked> $i18n{personalHomePageTiles}</label>
++              <label><input id="w-opt-history" type="checkbox" checked> $i18n{personalHistory}</label>
++              <label><input id="w-opt-top" type="checkbox" checked> $i18n{personalFrequentlyVisitedSites}</label>
++              <label><input id="w-opt-search" type="checkbox" checked> $i18n{personalSearchEngines}</label>
++              <label><input id="w-opt-passwords" type="checkbox"> $i18n{personalPasswordsFromCSV}</label>
+             </div>
+           </fieldset>
+-          <p id="welcome-import-status" role="status">Ищем профили браузеров…</p>
++          <p id="welcome-import-status" role="status">$i18n{personalLookingForBrowserProfiles}</p>
+         </fieldset>
+         <div class="welcome-section">
+           <div class="welcome-actions">
+-            <button id="welcome-default-btn" type="button">Сделать HrenOvium браузером по умолчанию</button>
+-            <a class="welcome-link-btn" href="chrome://settings/#import-title">Открыть расширенные настройки</a>
++            <button id="welcome-default-btn" type="button">$i18n{personalMakeHrenOviumTheDefaultBrowser}</button>
++            <a class="welcome-link-btn" href="chrome://settings/#import-title">$i18n{personalOpenAdvancedSettings}</a>
+           </div>
+           <p id="welcome-default-status" role="status"></p>
+         </div>
+       </div>
+       <div class="dialog-actions">
+-        <button id="welcome-skip-btn" type="submit" class="primary-btn">Готово</button>
++        <button id="welcome-skip-btn" type="submit" class="primary-btn">$i18n{personalDone}</button>
+       </div>
+     </form>
+   </dialog>
+   <dialog id="pin-dialog" aria-labelledby="pin-title">
+-    <div id="pin-type" role="group" aria-label="Тип ярлыка">
+-      <button id="pin-site-mode" type="button" aria-pressed="true">Сайт</button>
+-      <button id="pin-group-mode" type="button" aria-pressed="false">Группа</button>
++    <div id="pin-type" role="group" aria-label="$i18n{personalShortcutType}">
++      <button id="pin-site-mode" type="button" aria-pressed="true">$i18n{personalSite}</button>
++      <button id="pin-group-mode" type="button" aria-pressed="false">$i18n{personalGroup}</button>
+     </div>
+     <form id="pin-form">
+-      <h2 id="pin-title">Добавить сайт</h2>
+-      <label for="pin-url">Адрес</label>
++      <h2 id="pin-title">$i18n{personalAddSite}</h2>
++      <label for="pin-url">$i18n{personalSiteAddress}</label>
+       <input id="pin-url" type="text" inputmode="url"
+           placeholder="example.org" maxlength="2048" required autofocus>
+-      <label for="pin-name">Название</label>
++      <label for="pin-name">$i18n{personalName}</label>
+       <input id="pin-name" type="text" maxlength="80">
+       <div class="dialog-actions">
+-        <button id="pin-cancel" type="button">Отмена</button>
+-        <button type="submit">Добавить</button>
++        <button id="pin-cancel" type="button">$i18n{personalCancel}</button>
++        <button type="submit">$i18n{personalAdd}</button>
+       </div>
+     </form>
+     <form id="pin-group-form" hidden>
+-      <h2 id="pin-group-title">Закрепить группу</h2>
+-      <label for="pin-group">Сохранённая группа</label>
++      <h2 id="pin-group-title">$i18n{personalPinGroup}</h2>
++      <label for="pin-group">$i18n{personalSavedGroup}</label>
+       <select id="pin-group" required></select>
+       <p id="pin-group-status" role="status"></p>
+       <div class="dialog-actions">
+-        <button id="pin-group-cancel" type="button">Отмена</button>
+-        <button id="pin-group-submit" type="submit">Закрепить</button>
++        <button id="pin-group-cancel" type="button">$i18n{personalCancel}</button>
++        <button id="pin-group-submit" type="submit">$i18n{personalPin}</button>
+       </div>
+     </form>
+   </dialog>
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+@@ -1,6 +1,10 @@
+ // Copyright 2026 The Chromium Authors
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
++
++import '/strings.m.js';
++
++import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
+ 
+ import type {GroupTile} from './new_tab_page_third_party.mojom-webui.js';
+ import {browserProxyFactory, PersonalSiteSource} from './new_tab_page_third_party.mojom-webui.js';
+@@ -44,7 +48,7 @@
+ async function refreshSearchProvider() {
+   try {
+     const {name} = await handler.getSearchProviderName();
+-    const label = name ? `Поиск · ${name}` : 'Поиск в интернете';
++    const label = name ? loadTimeData.getStringF('personalSearchLabel', name) : loadTimeData.getString('personalSearchTheWeb');
+     query.placeholder = label;
+     query.setAttribute('aria-label', label);
+   } catch {
+@@ -95,7 +99,7 @@
+   updateNotice.hidden = !available ||
+       Number(localStorage.getItem(updateSnoozeKey)) > Date.now();
+   if (!updateNotice.hidden) {
+-    updateNoticeMessage.textContent = 'Доступно обновление HrenOvium.';
++    updateNoticeMessage.textContent = loadTimeData.getString('personalAHrenOviumUpdateIsAvailable');
+   }
+ }
+ 
+@@ -150,7 +154,7 @@
+ updateNoticeInstall.addEventListener('click', async () => {
+   updateNoticeInstall.disabled = true;
+   updateNoticeLater.disabled = true;
+-  updateNoticeMessage.textContent = 'Проверяем подписанный манифест…';
++  updateNoticeMessage.textContent = loadTimeData.getString('personalCheckingTheSignedManifest');
+   updateNoticeProgress.removeAttribute('value');
+   updateNoticeProgress.hidden = false;
+   let started = false;
+@@ -159,7 +163,7 @@
+     started = result.started;
+     updateNoticeMessage.textContent = result.message;
+   } catch {
+-    updateNoticeMessage.textContent = 'Не удалось начать установку. Попробуйте ещё раз.';
++    updateNoticeMessage.textContent = loadTimeData.getString('personalCouldNotStartTheInstallationTryAgain');
+   } finally {
+     updateNoticeProgress.hidden = !started;
+     updateNoticeInstall.disabled = started;
+@@ -186,7 +190,7 @@
+   if (document.hidden || ntpClock.hidden) {
+     return;
+   }
+-  clockFormat ??= new Intl.DateTimeFormat(navigator.language, {
++  clockFormat ??= new Intl.DateTimeFormat(document.documentElement.lang, {
+     hour: '2-digit', minute: '2-digit',
+   });
+   const now = Date.now();
+@@ -257,24 +261,27 @@
+ }
+ 
+ function formatTabCount(count: number): string {
++  if (document.documentElement.lang.split('-')[0] !== 'ru') {
++    return count + ' ' + (count === 1 ? loadTimeData.getString('personalTabOne') : loadTimeData.getString('personalTabsMany'));
++  }
+   const mod100 = count % 100;
+   const mod10 = count % 10;
+-  const noun = (mod100 >= 11 && mod100 <= 14) ? 'вкладок' :
+-      mod10 === 1 ? 'вкладка' :
+-      (mod10 >= 2 && mod10 <= 4) ? 'вкладки' : 'вкладок';
++  const noun = (mod100 >= 11 && mod100 <= 14) ? loadTimeData.getString('personalTabsMany') :
++      mod10 === 1 ? loadTimeData.getString('personalTabOne') :
++      (mod10 >= 2 && mod10 <= 4) ? loadTimeData.getString('personalTabsFew') : loadTimeData.getString('personalTabsMany');
+   return `${count} ${noun}`;
+ }
+ 
+ function groupOptionLabel(group: GroupTile): string {
+-  const title = group.title || 'Группа без названия';
++  const title = group.title || loadTimeData.getString('personalUnnamedGroup');
+   return `${title} (${formatTabCount(group.tabCount)})`;
+ }
+ 
+ function groupTileTooltip(title: string, group?: GroupTile): string {
+   if (!group) {
+-    return `${title} (недоступна)`;
+-  }
+-  const state = group.isOpen ? 'открыта' : 'сохранена';
++    return loadTimeData.getStringF('personalUnavailable', title);
++  }
++  const state = group.isOpen ? loadTimeData.getString('personalOpen') : loadTimeData.getString('personalSaved');
+   return `${title} (${formatTabCount(group.tabCount)}, ${state})`;
+ }
+ 
+@@ -339,7 +346,7 @@
+   try {
+     localStorage.setItem(storageKey, JSON.stringify(cells));
+   } catch {
+-    gridStatus.textContent = 'Не удалось сохранить ярлыки.';
++    gridStatus.textContent = loadTimeData.getString('personalCouldNotSaveYourShortcuts');
+     return false;
+   }
+   movingFrom = null;
+@@ -390,7 +397,7 @@
+ function syncGridDensity(): void {
+   compactGrid = localStorage.getItem(compactDensityKey) === 'true';
+   gridDensityBtn.setAttribute('aria-pressed', String(compactGrid));
+-  gridDensityBtn.textContent = compactGrid ? 'Мелкая 6×N' : 'Сетка 4×3';
++  gridDensityBtn.textContent = compactGrid ? loadTimeData.getString('personalCompact6N') : loadTimeData.getString('personal43Grid');
+   grid.classList.toggle('compact-grid', compactGrid);
+ }
+ 
+@@ -449,7 +456,7 @@
+   if (after.sizes[index] !== size ||
+       after.sizes.some((next, other) =>
+         other !== index && before.sizes[other] !== next && next === '1x1')) {
+-    gridStatus.textContent = 'Для плитки такого размера нет свободных соседних ячеек.';
++    gridStatus.textContent = loadTimeData.getString('personalThereAreNoAdjacentCellsAvailableFor');
+     return;
+   }
+   if (size === '1x1') {
+@@ -477,12 +484,12 @@
+ 
+     if (shortcut && 'groupId' in shortcut && !visibleGroups()) {
+       slot.classList.add('reserved');
+-      slot.setAttribute('aria-label', 'Зарезервированная ячейка ' + (index + 1));
++      slot.setAttribute('aria-label', loadTimeData.getStringF('personalReservedCell', index + 1));
+       continue;
+     }
+ 
+     if (!shortcut) {
+-      const add = button('', 'Добавить ярлык, ячейка ' + (index + 1));
++      const add = button('', loadTimeData.getStringF('personalAddShortcutAtCell', index + 1));
+       add.className = 'add';
+       add.addEventListener('click', () => {
+         if (movingFrom !== null) {
+@@ -508,7 +515,7 @@
+     let group: GroupTile|undefined;
+     if ('groupId' in shortcut) {
+       group = groups.get(shortcut.groupId);
+-      title = group ? group.title || 'Группа без названия' : 'Сохранённая группа';
++      title = group ? group.title || loadTimeData.getString('personalUnnamedGroup') : loadTimeData.getString('personalSavedGroup');
+       const groupButton = button('', title);
+       groupButton.className = 'group-link';
+       groupButton.title = groupTileTooltip(title, group);
+@@ -547,10 +554,10 @@
+       } else if ('groupId' in shortcut) {
+         void handler.openSavedGroup(shortcut.groupId).then(({accepted}) => {
+           if (!accepted) {
+-            gridStatus.textContent = 'Эта группа недоступна.';
++            gridStatus.textContent = loadTimeData.getString('personalThisGroupIsUnavailable');
+           }
+         }).catch(() => {
+-          gridStatus.textContent = 'Не удалось открыть группу.';
++          gridStatus.textContent = loadTimeData.getString('personalCouldNotOpenTheGroup');
+         });
+       }
+     });
+@@ -568,29 +575,29 @@
+     const actions = document.createElement('div');
+     actions.className = 'tile-actions';
+     if ('groupId' in shortcut) {
+-      const closeGroup = button('−', 'Закрыть группу «' + title + '»');
++      const closeGroup = button('−', loadTimeData.getStringF('personalCloseNamedGroup', title));
+       closeGroup.className = 'close-group';
+       closeGroup.hidden = !group?.isOpen;
+       closeGroup.addEventListener('click', () => {
+         void handler.closeSavedGroup(shortcut.groupId).then(({accepted}) => {
+           if (!accepted) {
+-            gridStatus.textContent = 'Группа уже закрыта.';
++            gridStatus.textContent = loadTimeData.getString('personalThisGroupIsAlreadyClosed');
+           }
+         }).catch(() => {
+-          gridStatus.textContent = 'Не удалось закрыть группу.';
++          gridStatus.textContent = loadTimeData.getString('personalCouldNotCloseTheGroup');
+         });
+       });
+       actions.append(closeGroup);
+     }
+-    const move = button('↔', 'Переместить «' + title + '»');
++    const move = button('↔', loadTimeData.getStringF('personalMoveNamedShortcut', title));
+     move.className = 'move-tile';
+     move.addEventListener('click', () => {
+       movingFrom = index;
+-      gridStatus.textContent = 'Выберите ячейку назначения. Esc — отмена.';
++      gridStatus.textContent = loadTimeData.getString('personalSelectADestinationCellPressEscTo');
+       grid.querySelector('.move-source')?.classList.remove('move-source');
+       slot.classList.add('move-source');
+     });
+-    const remove = button('×', 'Удалить «' + title + '»');
++    const remove = button('×', loadTimeData.getStringF('personalRemoveNamedShortcut', title));
+     remove.className = 'remove-tile';
+     remove.addEventListener('click', () => {
+       const current = readGrid();
+@@ -691,24 +698,24 @@
+         continue;
+       }
+       const group = groups.get(cell.groupId);
+-      const title = group ? group.title || 'Группа без названия' :
+-                            'Сохранённая группа';
++      const title = group ? group.title || loadTimeData.getString('personalUnnamedGroup') :
++                            loadTimeData.getString('personalSavedGroup');
+       const color = groupColor(group?.color);
+       slot.style.setProperty('--group-color', color);
+       tile.title = groupTileTooltip(title, group);
+       const closeBtn = slot.querySelector<HTMLButtonElement>('.close-group');
+       if (closeBtn) {
+         closeBtn.hidden = !group?.isOpen;
+-        closeBtn.setAttribute('aria-label', 'Закрыть группу «' + title + '»');
++        closeBtn.setAttribute('aria-label', loadTimeData.getStringF('personalCloseNamedGroup', title));
+       }
+       const name = tile.querySelector<HTMLElement>('.site-name')!;
+       if (name.textContent !== title) {
+         name.textContent = title;
+         tile.setAttribute('aria-label', title);
+         slot.querySelector<HTMLButtonElement>('.move-tile')!
+-            .setAttribute('aria-label', 'Переместить «' + title + '»');
++            .setAttribute('aria-label', loadTimeData.getStringF('personalMoveNamedShortcut', title));
+         slot.querySelector<HTMLButtonElement>('.remove-tile')!
+-            .setAttribute('aria-label', 'Удалить «' + title + '»');
++            .setAttribute('aria-label', loadTimeData.getStringF('personalRemoveNamedShortcut', title));
+       }
+       const mark = tile.querySelector<HTMLElement>('.group-mark')!;
+       mark.textContent = Array.from(title)[0]?.toLocaleUpperCase() || '•';
+@@ -722,15 +729,15 @@
+         groupSelect.value = selected;
+       }
+       groupSubmit.disabled = !groups.size;
+-      groupStatus.textContent = groups.size ? '' : 'Сохранённых групп пока нет.';
++      groupStatus.textContent = groups.size ? '' : loadTimeData.getString('personalNoSavedGroupsYet');
+     }
+   } catch {
+     if (request === groupRequest) {
+       if (updatePicker) {
+-        groupStatus.textContent = 'Не удалось загрузить группы.';
++        groupStatus.textContent = loadTimeData.getString('personalCouldNotLoadGroups');
+       }
+       if (activeCollection === 'groups') {
+-        collectionStatus.textContent = 'Не удалось загрузить группы.';
++        collectionStatus.textContent = loadTimeData.getString('personalCouldNotLoadGroups');
+       }
+     }
+   }
+@@ -745,7 +752,7 @@
+   if (group) {
+     groupSelect.replaceChildren();
+     groupSubmit.disabled = true;
+-    groupStatus.textContent = 'Загрузка групп…';
++    groupStatus.textContent = loadTimeData.getString('personalLoadingGroups');
+     void refreshGroups(true);
+   }
+ }
+@@ -764,7 +771,7 @@
+   const id = groupSelect.value;
+   const cells = readGrid();
+   if (index === null || cells[index] || !groups.has(id)) {
+-    groupStatus.textContent = 'Группа или ячейка уже недоступна.';
++    groupStatus.textContent = loadTimeData.getString('personalTheGroupOrCellIsNoLonger');
+     return;
+   }
+   cells[index] = {groupId: id};
+@@ -778,7 +785,7 @@
+     localStorage.setItem(groupVisibilityKey, String(!visibleGroups()));
+     syncGroupSwitch();
+   } catch {
+-    gridStatus.textContent = 'Не удалось сохранить видимость групп.';
++    gridStatus.textContent = loadTimeData.getString('personalCouldNotSaveTheGroupVisibilitySetting');
+     return;
+   }
+   movingFrom = null;
+@@ -803,14 +810,14 @@
+   event.preventDefault();
+   const url = parseAddress(pinUrl.value);
+   if (!url) {
+-    pinUrl.setCustomValidity('Введите адрес сайта HTTP или HTTPS.');
++    pinUrl.setCustomValidity(loadTimeData.getString('personalEnterAnHTTPOrHTTPSAddress'));
+     pinUrl.reportValidity();
+     return;
+   }
+   const cells = readGrid();
+   if (addingTo === null || cells[addingTo]) {
+     pinDialog.close();
+-    gridStatus.textContent = 'Эта ячейка уже занята.';
++    gridStatus.textContent = loadTimeData.getString('personalThisCellIsAlreadyOccupied');
+     renderGrid();
+     return;
+   }
+@@ -820,7 +827,7 @@
+     pinDialog.close();
+     grid.children[index]?.querySelector('a')?.focus();
+   } else {
+-    pinUrl.setCustomValidity('Не удалось сохранить ярлык.');
++    pinUrl.setCustomValidity(loadTimeData.getString('personalCouldNotSaveTheShortcut'));
+     pinUrl.reportValidity();
+   }
+ });
+@@ -854,10 +861,10 @@
+   try {
+     const {accepted} = await handler.search(terms);
+     if (!accepted) {
+-      searchStatus.textContent = 'Проверьте поисковую систему в настройках.';
++      searchStatus.textContent = loadTimeData.getString('personalCheckYourSearchEngineInSettings');
+     }
+   } catch {
+-    searchStatus.textContent = 'Поиск недоступен. Обновите вкладку и повторите.';
++    searchStatus.textContent = loadTimeData.getString('personalSearchIsUnavailableReloadTheTabAnd');
+   }
+ });
+ callbackRouter.onSavedGroupsChanged.addListener(() => {
+@@ -877,7 +884,7 @@
+       await syncNtpStateFromBrowser(false);
+     }
+   } catch {
+-    gridStatus.textContent = 'Не удалось сохранить ярлыки в профиле.';
++    gridStatus.textContent = loadTimeData.getString('personalCouldNotSaveShortcutsToYourProfile');
+   }
+ }
+ 
+@@ -981,7 +988,7 @@
+     if (!col.sites.length) {
+       const empty = document.createElement('p');
+       empty.className = 'overview-empty';
+-      empty.textContent = 'Пока пусто';
++      empty.textContent = loadTimeData.getString('personalNothingHereYet');
+       empty.style.cssText = 'margin:4px 0;font-size:12px;color:var(--muted);';
+       box.append(h, empty);
+     } else {
+@@ -1015,12 +1022,12 @@
+   const cells = readGrid();
+   const emptyIndex = cells.findIndex(c => c === null);
+   if (emptyIndex === -1) {
+-    collectionStatus.textContent = 'Нет свободных ячеек в «Закреплённом».';
++    collectionStatus.textContent = loadTimeData.getString('personalNoFreeCellsInPinned');
+     return;
+   }
+   cells[emptyIndex] = {name: title, url};
+   commitGrid(cells, emptyIndex);
+-  collectionStatus.textContent = `Закреплено: ${title}`;
++  collectionStatus.textContent = loadTimeData.getStringF('personalPinnedLabel', title);
+ }
+ 
+ function createSiteCardLink(
+@@ -1057,15 +1064,15 @@
+ async function refreshHomeThreeCols() {
+   try {
+     const defs: Array<[string, PersonalSiteSource]> = [
+-      ['Закладки', PersonalSiteSource.kBookmarks],
+-      ['Недавнее', PersonalSiteSource.kRecent],
+-      ['Часто посещаемые', PersonalSiteSource.kFrequent],
++      [loadTimeData.getString('personalBookmarks'), PersonalSiteSource.kBookmarks],
++      [loadTimeData.getString('personalRecent'), PersonalSiteSource.kRecent],
++      [loadTimeData.getString('personalFrequentlyVisited'), PersonalSiteSource.kFrequent],
+     ];
+     const hidden = readHiddenHomeUrls();
+     const pages = await Promise.all(
+         defs.map(async ([label, source]) => {
+           const {sites} = await handler.getPersonalSitesPage(source, 0);
+-          return {label, sites: sites.filter(s => !hidden.has(s.url))};
++          return {label, source, sites: sites.filter(s => !hidden.has(s.url))};
+         }));
+     if (activeCollection !== 'home') {
+       return;
+@@ -1077,7 +1084,7 @@
+       const h = document.createElement('h2');
+       h.textContent = col.label;
+       const ol = document.createElement('ol');
+-      const isBookmarks = col.label === 'Закладки';
++      const isBookmarks = col.source === PersonalSiteSource.kBookmarks;
+       const items = isBookmarks ? col.sites : col.sites.slice(0, 10);
+       ol.className = isBookmarks ?
+           'mini-tile-grid bookmark-tiles' : 'mini-tile-grid';
+@@ -1091,8 +1098,8 @@
+         actions.className = 'mini-slot-actions';
+         const pinBtn = document.createElement('button');
+         pinBtn.type = 'button';
+-        pinBtn.title = 'Закрепить';
+-        pinBtn.setAttribute('aria-label', `Закрепить ${labelText}`);
++        pinBtn.title = loadTimeData.getString('personalPin');
++        pinBtn.setAttribute('aria-label', loadTimeData.getStringF('personalPinLabel', labelText));
+         pinBtn.textContent = '+';
+         pinBtn.addEventListener('click', (e) => {
+           e.preventDefault();
+@@ -1101,8 +1108,8 @@
+         });
+         const hideBtn = document.createElement('button');
+         hideBtn.type = 'button';
+-        hideBtn.title = 'Скрыть с главной';
+-        hideBtn.setAttribute('aria-label', `Скрыть ${labelText}`);
++        hideBtn.title = loadTimeData.getString('personalHideFromHome');
++        hideBtn.setAttribute('aria-label', loadTimeData.getStringF('personalHide', labelText));
+         hideBtn.textContent = '×';
+         hideBtn.addEventListener('click', (e) => {
+           e.preventDefault();
+@@ -1174,12 +1181,12 @@
+   if (isPinned) {
+     return;
+   }
+-  collectionStatus.textContent = 'Загрузка…';
++  collectionStatus.textContent = loadTimeData.getString('personalLoading');
+   try {
+     if (key === 'overview') {
+       const {columns} = await handler.getNtpOverviewColumns();
+       if (serial !== pendingCollection) return;
+-      collectionStatus.textContent = columns.length ? '' : 'Нет данных';
++      collectionStatus.textContent = columns.length ? '' : loadTimeData.getString('personalNoData');
+       renderOverviewInto(overviewColumnsEl, columns);
+       return;
+     }
+@@ -1192,12 +1199,12 @@
+     const {sites, hasMore} = await handler.getPersonalSitesPage(source, 0);
+     if (serial !== pendingCollection) return;
+     currentCollectionOffset = sites.length;
+-    collectionStatus.textContent = sites.length ? '' : 'Здесь пока ничего нет';
++    collectionStatus.textContent = sites.length ? '' : loadTimeData.getString('personalNothingHereYetLabel');
+     appendCollectionSites(sites);
+     collectionMoreWrap.hidden = !hasMore;
+   } catch {
+     if (serial === pendingCollection) {
+-      collectionStatus.textContent = 'Не удалось открыть коллекцию';
++      collectionStatus.textContent = loadTimeData.getString('personalCouldNotOpenTheCollection');
+     }
+   }
+ }
+@@ -1207,19 +1214,19 @@
+   const focusedGroup = active instanceof HTMLElement ?
+       active.dataset['groupId'] : undefined;
+   collectionList.replaceChildren();
+-  collectionStatus.textContent = groups.size ? '' : 'Сохранённых групп пока нет';
++  collectionStatus.textContent = groups.size ? '' : loadTimeData.getString('personalNoSavedGroupsYetLabel');
+   for (const group of groups.values()) {
+     const tile = document.createElement('li');
+     tile.className = 'slot group-slot';
+     tile.style.setProperty('--group-color', groupColor(group.color));
+-    const label = group.title || 'Группа';
++    const label = group.title || loadTimeData.getString('personalGroup');
+     const groupButton = button('', label);
+     groupButton.className = 'group-link';
+     groupButton.dataset['groupId'] = group.id;
+     const mark = document.createElement('span');
+     mark.className = 'site-mark group-mark';
+     mark.setAttribute('aria-hidden', 'true');
+-    mark.textContent = Array.from(label)[0]?.toLocaleUpperCase() || 'Г';
++    mark.textContent = Array.from(label)[0]?.toLocaleUpperCase() || loadTimeData.getString('personalG');
+     const name = document.createElement('span');
+     name.className = 'site-name';
+     name.textContent = `${label} (${group.tabCount})`;
+@@ -1252,7 +1259,7 @@
+     collectionMoreWrap.hidden = !hasMore;
+   } catch {
+     if (serial === pendingCollection) {
+-      collectionStatus.textContent = 'Не удалось загрузить ещё. Повторите попытку.';
++      collectionStatus.textContent = loadTimeData.getString('personalCouldNotLoadMoreTryAgain');
+     }
+   } finally {
+     if (serial === pendingCollection) {
+@@ -1339,19 +1346,19 @@
+     }
+     enableImport.disabled = false;
+     importStatus.textContent = profiles.length ? '' :
+-        'Профили браузеров не найдены. Можно импортировать пароли из CSV.';
++        loadTimeData.getString('personalNoBrowserProfilesFoundYouCanImport');
+     updateProfiles();
+   }).catch(() => {
+     enableImport.disabled = false;
+     updateOptions();
+     importStatus.textContent =
+-        'Не удалось найти профили браузеров. Можно импортировать пароли из CSV.';
++        loadTimeData.getString('personalCouldNotFindBrowserProfilesYouCan');
+   });
+ 
+   void handler.getDefaultBrowserState().then(({state}) => {
+     if (state.isDefault) {
+       defBtn.disabled = true;
+-      defStatus.textContent = 'HrenOvium уже выбран браузером по умолчанию.';
++      defStatus.textContent = loadTimeData.getString('personalHrenOviumIsAlreadyTheDefaultBrowser');
+     }
+   }).catch(() => {});
+ 
+@@ -1383,7 +1390,7 @@
+     importing = true;
+     enableImport.disabled = true;
+     updateOptions();
+-    importStatus.textContent = 'Переносим данные…';
++    importStatus.textContent = loadTimeData.getString('personalTransferringData');
+     try {
+       const {result} = await handler.importFromDetectedProfileDeep(
+           profile.value, bookmarks, settings, history, topSites, searchEngines,
+@@ -1399,7 +1406,7 @@
+         importStatus.textContent = result.message;
+       }
+     } catch {
+-      importStatus.textContent = 'Импорт не завершён. Попробуйте ещё раз.';
++      importStatus.textContent = loadTimeData.getString('personalImportDidNotFinishTryAgain');
+     } finally {
+       importing = false;
+       enableImport.disabled = false;
+@@ -1414,8 +1421,8 @@
+   defBtn.addEventListener('click', async () => {
+     const {state} = await handler.requestDefaultBrowser();
+     defStatus.textContent = state.isDefault
+-        ? 'HrenOvium установлен браузером по умолчанию.'
+-        : 'Откройте системные настройки Windows, чтобы завершить выбор HrenOvium.';
++        ? loadTimeData.getString('personalHrenOviumIsNowTheDefaultBrowser')
++        : loadTimeData.getString('personalOpenWindowsSettingsToFinishSettingHrenOvium');
+   });
+ }
+ 
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.html b/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
+@@ -1,9 +1,9 @@
+ <!doctype html>
+-<html lang="ru">
++<html lang="$i18n{personalLocale}">
+ <head>
+   <meta charset="utf-8">
+   <meta name="viewport" content="width=device-width, initial-scale=1">
+-  <title>Личные настройки браузера</title>
++  <title>$i18n{personalPersonalBrowserSettings}</title>
+   <link rel="stylesheet" href="personal_settings.css">
+   <link rel="stylesheet" href="personal_theme_art.css">
+   <link rel="stylesheet" href="chrome://resources/css/hrenovium_surfaces.css">
+@@ -11,98 +11,98 @@
+ </head>
+ <body>
+   <div class="settings-shell">
+-    <nav class="settings-nav" aria-label="Разделы настроек">
++    <nav class="settings-nav" aria-label="$i18n{personalSettingsSections}">
+       <a class="settings-wordmark" href="chrome://newtab">HrenOvium</a>
+-      <input id="settings-search-input" type="search" placeholder="Поиск настроек..." aria-label="Поиск по настройкам">
+-      <a href="#layout-title">Окно</a>
+-      <a href="#tabs-title">Вкладки</a>
+-      <a href="#memory-title">Память</a>
+-      <a href="#appearance-title">Оформление</a>
+-      <a href="#toolbar-title">Кнопки</a>
+-      <a href="#shortcuts-title">Горячие клавиши</a>
+-      <a href="#privacy-title">Приватность</a>
+-      <a href="#browser-general-title">Общие</a>
+-      <a href="#import-title">Импорт</a>
+-      <a href="#backup-title">Резервная копия</a>
+-      <a href="#updates-title">Обновления</a>
+-      <a href="#system-hub-title">Системные</a>
++      <input id="settings-search-input" type="search" placeholder="$i18n{personalSearchSettings}" aria-label="$i18n{personalSearchSettingsLabel}">
++      <a href="#layout-title">$i18n{personalWindow}</a>
++      <a href="#tabs-title">$i18n{personalTabs}</a>
++      <a href="#memory-title">$i18n{personalMemory}</a>
++      <a href="#appearance-title">$i18n{personalAppearance}</a>
++      <a href="#toolbar-title">$i18n{personalButtons}</a>
++      <a href="#shortcuts-title">$i18n{personalKeyboardShortcuts}</a>
++      <a href="#privacy-title">$i18n{personalPrivacy}</a>
++      <a href="#browser-general-title">$i18n{personalGeneral}</a>
++      <a href="#import-title">$i18n{personalImport}</a>
++      <a href="#backup-title">$i18n{personalBackup}</a>
++      <a href="#updates-title">$i18n{personalUpdates}</a>
++      <a href="#system-hub-title">$i18n{personalSystem}</a>
+       <div class="nav-save-wrap">
+-        <button id="save-btn" type="button" class="primary">Сохранить изменения</button>
++        <button id="save-btn" type="button" class="primary">$i18n{personalSaveChanges}</button>
+       </div>
+     </nav>
+     <main>
+     <header class="page-header">
+       <div>
+-        <h1>Личные настройки</h1>
+-        <p class="subtitle">Окно, вкладки, приватность и перенос данных</p>
+-      </div>
+-      <a class="nav-link" href="chrome://newtab">На главную</a>
++        <h1>$i18n{personalSettingsTitle}</h1>
++        <p class="subtitle">$i18n{personalWindowTabsPrivacyAndDataTransfer}</p>
++      </div>
++      <a class="nav-link" href="chrome://newtab">$i18n{personalGoToHome}</a>
+     </header>
+ 
+     <p id="save-status" class="status-banner" role="status" aria-live="polite"></p>
+ 
+     <section class="card" aria-labelledby="layout-title">
+-      <h2 id="layout-title">Панели и интерфейс</h2>
+-      <label class="toggle-row">
+-        <span>Закрепить верхнюю панель (вкладки и адресная строка)</span>
++      <h2 id="layout-title">$i18n{personalPanelsAndInterface}</h2>
++      <label class="toggle-row">
++        <span>$i18n{personalPinTopBar}</span>
+         <input id="pref-top-bar-pinned" type="checkbox">
+       </label>
+       <label class="toggle-row">
+-        <span>Боковая панель поверх страницы (без сдвига макета)</span>
++        <span>$i18n{personalOverlaySidePanel}</span>
+         <input id="pref-side-panel-overlay" type="checkbox">
+       </label>
+       <label class="toggle-row">
+-        <span>Запрашивать подтверждение при закрытии окна с несколькими вкладками</span>
++        <span>$i18n{personalConfirmWindowClose}</span>
+         <input id="pref-confirm-window-close" type="checkbox">
+       </label>
+     </section>
+ 
+     <section class="card" aria-labelledby="tabs-title">
+-      <h2 id="tabs-title">Вкладки и память</h2>
+-      <label class="toggle-row">
+-        <span>Автоусыпление неактивных вкладок (Memory Saver)</span>
++      <h2 id="tabs-title">$i18n{personalTabsAndMemory}</h2>
++      <label class="toggle-row">
++        <span>$i18n{personalAutomaticallyPutInactiveTabsToSleepMemory}</span>
+         <input id="pref-memory-saver" type="checkbox">
+       </label>
+       <div class="field-grid">
+         <div class="number-field">
+-          <label for="pref-discard-minutes">Выгружать неактивные вкладки (мин)</label>
++          <label for="pref-discard-minutes">$i18n{personalDiscardInactiveTabsAfterMinutes}</label>
+           <div class="number-slider">
+             <input id="pref-discard-minutes-slider" type="range"
+                 min="1" max="1440" value="15"
+-                aria-label="Выгружать неактивные вкладки (мин)">
++                aria-label="$i18n{personalDiscardInactiveTabsAfterMinutes}">
+             <input id="pref-discard-minutes" type="number" min="1" max="1440">
+           </div>
+         </div>
+         <div class="inline-actions memory-actions">
+-          <button id="sleep-tabs-btn" type="button">Усыпить фоновые сейчас</button>
++          <button id="sleep-tabs-btn" type="button">$i18n{personalPutBackgroundTabsToSleepNow}</button>
+         </div>
+       </div>
+       <div class="field-grid">
+         <div class="number-field">
+-          <label for="pref-tab-normal-width">Базовая ширина вкладки (120–360 px)</label>
++          <label for="pref-tab-normal-width">$i18n{personalDefaultTabWidth120360Px}</label>
+           <div class="number-slider">
+             <input id="pref-tab-normal-width-slider" type="range"
+                 min="120" max="360" step="4" value="232"
+-                aria-label="Базовая ширина вкладки (120–360 px)">
++                aria-label="$i18n{personalDefaultTabWidth120360Px}">
+             <input id="pref-tab-normal-width" type="number" min="120" max="360" step="4">
+           </div>
+         </div>
+         <div class="number-field">
+-          <label for="pref-tab-min-width">Минимальная ширина вкладки (48–360 px)</label>
++          <label for="pref-tab-min-width">$i18n{personalMinimumTabWidth}</label>
+           <div class="number-slider">
+             <input id="pref-tab-min-width-slider" type="range"
+                 min="48" max="360" step="4" value="72"
+-                aria-label="Минимальная ширина вкладки (48–360 px)">
++                aria-label="$i18n{personalMinimumTabWidth}">
+             <input id="pref-tab-min-width" type="number" min="48" max="360" step="4">
+           </div>
+         </div>
+       </div>
+       <details class="mac-disclosure">
+-        <summary>Исключения сна вкладок и статистика</summary>
++        <summary>$i18n{personalTabSleepExceptionsAndStatistics}</summary>
+         <div id="memory-stats" class="hint"></div>
+         <div class="shortcut-row">
+-          <input id="discard-domain-input" type="text" placeholder="Не усыплять домен (music.youtube.com)">
+-          <button id="add-discard-domain-btn" type="button">Добавить</button>
++          <input id="discard-domain-input" type="text" placeholder="$i18n{personalKeepThisDomainAwakeMusicYoutubeCom}">
++          <button id="add-discard-domain-btn" type="button">$i18n{personalAdd}</button>
+         </div>
+         <div id="discard-exceptions-list" class="chip-list"></div>
+       </details>
+@@ -110,85 +110,85 @@
+     </section>
+ 
+     <section class="card" aria-labelledby="appearance-title">
+-      <h2 id="appearance-title">Тема и карусель вкладок</h2>
++      <h2 id="appearance-title">$i18n{personalThemeAndTabCarousel}</h2>
+       <label class="number-field">
+-        <span>Встроенная тема</span>
++        <span>$i18n{personalBuiltInTheme}</span>
+         <select id="pref-theme">
+-          <option value="dusk">Сумерки</option>
+-          <option value="tide">Прилив</option>
+-          <option value="apricot">Абрикос</option>
+-          <option value="graphite">Графит</option>
+-          <option value="aurora">Северное сияние</option>
+-          <option value="midnight">Полночь</option>
+-          <option value="sakura">Сакура</option>
+-          <option value="emerald">Изумруд</option>
+-          <option value="amber">Янтарь</option>
+-          <option value="ocean">Океан</option>
+-          <option value="lavender">Лаванда</option>
+-          <option value="crimson">Кармин</option>
+-          <option value="nordic">Нордик</option>
+-          <option value="sunset">Закат</option>
+-          <option value="forest">Хвойный лес</option>
+-          <option value="cyber">Неон</option>
+-          <option value="sand">Песок</option>
+-          <option value="plum">Слива</option>
+-          <option value="ice">Лёд</option>
+-          <option value="mint">Мята</option>
+-          <optgroup label="Наука">
+-            <option value="chemistry">Химия</option>
+-            <option value="physics">Физика</option>
+-            <option value="neuro">Нейронаука</option>
+-            <option value="mathematics">Математика</option>
++          <option value="dusk">$i18n{personalDusk}</option>
++          <option value="tide">$i18n{personalTide}</option>
++          <option value="apricot">$i18n{personalApricot}</option>
++          <option value="graphite">$i18n{personalGraphite}</option>
++          <option value="aurora">$i18n{personalAurora}</option>
++          <option value="midnight">$i18n{personalMidnight}</option>
++          <option value="sakura">$i18n{personalSakura}</option>
++          <option value="emerald">$i18n{personalEmerald}</option>
++          <option value="amber">$i18n{personalAmber}</option>
++          <option value="ocean">$i18n{personalOcean}</option>
++          <option value="lavender">$i18n{personalLavender}</option>
++          <option value="crimson">$i18n{personalCrimson}</option>
++          <option value="nordic">$i18n{personalNordic}</option>
++          <option value="sunset">$i18n{personalSunset}</option>
++          <option value="forest">$i18n{personalEvergreenForest}</option>
++          <option value="cyber">$i18n{personalNeon}</option>
++          <option value="sand">$i18n{personalSand}</option>
++          <option value="plum">$i18n{personalPlum}</option>
++          <option value="ice">$i18n{personalIce}</option>
++          <option value="mint">$i18n{personalMint}</option>
++          <optgroup label="$i18n{personalScience}">
++            <option value="chemistry">$i18n{personalChemistry}</option>
++            <option value="physics">$i18n{personalPhysics}</option>
++            <option value="neuro">$i18n{personalNeuroscience}</option>
++            <option value="mathematics">$i18n{personalMathematics}</option>
+           </optgroup>
+-          <option value="wallpaper">Свои обои</option>
++          <option value="wallpaper">$i18n{personalCustomWallpaper}</option>
+         </select>
+       </label>
+-      <div id="theme-gallery" class="theme-gallery" role="listbox" aria-label="Галерея тем"></div>
++      <div id="theme-gallery" class="theme-gallery" role="listbox" aria-label="$i18n{personalThemeGallery}"></div>
+       <details class="mac-disclosure">
+-        <summary>Тонкая настройка цветов панели и вкладок</summary>
++        <summary>$i18n{personalCustomizePanelAndTabColors}</summary>
+         <div class="field-grid">
+           <label class="number-field">
+-            <span>Фон карусели вкладок</span>
++            <span>$i18n{personalTabCarouselBackground}</span>
+             <select id="pref-carousel-background">
+-              <option value="wallpaper">Обои стартовой страницы</option>
+-              <option value="gradient">Градиент темы окна</option>
++              <option value="wallpaper">$i18n{personalNewTabWallpaper}</option>
++              <option value="gradient">$i18n{personalWindowThemeGradient}</option>
+             </select>
+           </label>
+           <div class="number-field">
+-            <span>Цвет верхней панели</span>
++            <span>$i18n{personalTopBarColor}</span>
+             <div class="color-row">
+               <input id="color-top-bar" type="color" value="#29263c">
+-              <label class="toggle-chip"><input id="color-top-bar-custom" type="checkbox"><span>Свой</span></label>
++              <label class="toggle-chip"><input id="color-top-bar-custom" type="checkbox"><span>$i18n{personalCustom}</span></label>
+             </div>
+           </div>
+           <div class="number-field">
+-            <span>Активная вкладка</span>
++            <span>$i18n{personalActiveTab}</span>
+             <div class="color-row">
+               <input id="color-tab-active" type="color" value="#373449">
+-              <label class="toggle-chip"><input id="color-tab-active-custom" type="checkbox"><span>Свой</span></label>
++              <label class="toggle-chip"><input id="color-tab-active-custom" type="checkbox"><span>$i18n{personalCustom}</span></label>
+             </div>
+           </div>
+           <div class="number-field">
+-            <span>Неактивные вкладки</span>
++            <span>$i18n{personalInactiveTabs}</span>
+             <div class="color-row">
+               <input id="color-tab-inactive" type="color" value="#29263c">
+-              <label class="toggle-chip"><input id="color-tab-inactive-custom" type="checkbox"><span>Свой</span></label>
++              <label class="toggle-chip"><input id="color-tab-inactive-custom" type="checkbox"><span>$i18n{personalCustom}</span></label>
+             </div>
+           </div>
+         </div>
+       </details>
+       <div class="wallpaper-controls">
+-        <h3>Свои обои и автопалитра Liquid Glass</h3>
++        <h3>$i18n{personalCustomWallpaperAndAutomaticLiquidGlassColors}</h3>
+         <div class="inline-actions file-picker-row">
+           <input id="wallpaper-file-input" class="sr-file-input" type="file" accept="image/*">
+-          <label for="wallpaper-file-input" class="file-picker-btn">Выбрать файл…</label>
+-          <span id="wallpaper-file-name" class="file-picker-name">Файл не выбран</span>
+-          <button id="clear-wallpaper-btn" type="button">Удалить обои</button>
++          <label for="wallpaper-file-input" class="file-picker-btn">$i18n{personalChooseFile}</label>
++          <span id="wallpaper-file-name" class="file-picker-name">$i18n{personalNoFileSelected}</span>
++          <button id="clear-wallpaper-btn" type="button">$i18n{personalRemoveWallpaper}</button>
+         </div>
+         <div class="field-grid">
+           <label class="number-field">
+             <span class="wallpaper-range-heading">
+-              <span>Затемнение (0–80%)</span>
++              <span>$i18n{personalDimming080}</span>
+               <output data-range-value="pref-wallpaper-dim" data-unit="%"
+                   aria-hidden="true"></output>
+             </span>
+@@ -196,7 +196,7 @@
+           </label>
+           <label class="number-field">
+             <span class="wallpaper-range-heading">
+-              <span>Размытие фона (0–28 px)</span>
++              <span>$i18n{personalBackgroundBlur028Px}</span>
+               <output data-range-value="pref-wallpaper-blur" data-unit=" px"
+                   aria-hidden="true"></output>
+             </span>
+@@ -204,196 +204,196 @@
+           </label>
+         </div>
+         <label class="toggle-row">
+-          <span>Показывать минималистичные часы над поиском</span>
++          <span>$i18n{personalShowAMinimalistClockAboveTheSearch}</span>
+           <input id="pref-wallpaper-clock" type="checkbox">
+         </label>
+         <p id="wallpaper-status" class="shortcut-msg" role="status"></p>
+       </div>
+       <div class="inline-actions">
+-        <button id="reset-colors-btn" type="button">Восстановить стандартную тему</button>
++        <button id="reset-colors-btn" type="button">$i18n{personalRestoreTheDefaultTheme}</button>
+       </div>
+     </section>
+ 
+     <section class="card" aria-labelledby="toolbar-title">
+-      <h2 id="toolbar-title">Кнопки верхней панели</h2>
++      <h2 id="toolbar-title">$i18n{personalTopBarButtons}</h2>
+       <div class="toolbar-toggles">
+-        <label class="toggle-chip"><input id="btn-back" type="checkbox"><span>Назад</span></label>
+-        <label class="toggle-chip"><input id="btn-forward" type="checkbox"><span>Вперёд</span></label>
+-        <label class="toggle-chip"><input id="btn-reload" type="checkbox"><span>Обновить</span></label>
+-        <label class="toggle-chip"><input id="btn-home" type="checkbox"><span>Домой</span></label>
++        <label class="toggle-chip"><input id="btn-back" type="checkbox"><span>$i18n{personalBack}</span></label>
++        <label class="toggle-chip"><input id="btn-forward" type="checkbox"><span>$i18n{personalForward}</span></label>
++        <label class="toggle-chip"><input id="btn-reload" type="checkbox"><span>$i18n{personalReload}</span></label>
++        <label class="toggle-chip"><input id="btn-home" type="checkbox"><span>$i18n{personalHomeLabel}</span></label>
+         <label class="toggle-chip"><input id="btn-split-tabs" type="checkbox"><span>Split View</span></label>
+-        <label class="toggle-chip"><input id="btn-extensions" type="checkbox"><span>Расширения</span></label>
+-        <label class="toggle-chip"><input id="btn-downloads" type="checkbox"><span>Загрузки</span></label>
+-        <label class="toggle-chip"><input id="btn-side-panel" type="checkbox"><span>Боковая панель</span></label>
+-        <label class="toggle-chip"><input id="btn-pin-top-bar" type="checkbox"><span>Кнопка фиксации панели</span></label>
+-        <label class="toggle-chip"><input id="btn-app-menu" type="checkbox"><span>Меню</span></label>
++        <label class="toggle-chip"><input id="btn-extensions" type="checkbox"><span>$i18n{personalExtensions}</span></label>
++        <label class="toggle-chip"><input id="btn-downloads" type="checkbox"><span>$i18n{personalDownloads}</span></label>
++        <label class="toggle-chip"><input id="btn-side-panel" type="checkbox"><span>$i18n{personalSidePanel}</span></label>
++        <label class="toggle-chip"><input id="btn-pin-top-bar" type="checkbox"><span>$i18n{personalPinTopBarButton}</span></label>
++        <label class="toggle-chip"><input id="btn-app-menu" type="checkbox"><span>$i18n{personalMenu}</span></label>
+       </div>
+     </section>
+ 
+     <section class="card" aria-labelledby="shortcuts-title">
+-      <h2 id="shortcuts-title">Настраиваемые горячие клавиши</h2>
+-      <p class="hint">Введите сочетание или нажмите «Записать». Tab переводит фокус, Esc завершает запись.</p>
++      <h2 id="shortcuts-title">$i18n{personalCustomKeyboardShortcuts}</h2>
++      <p class="hint">$i18n{personalRecordShortcutHint}</p>
+ 
+       <div class="shortcut-item">
+-        <label for="sc-carousel">Карусель вкладок</label>
++        <label for="sc-carousel">$i18n{personalTabCarousel}</label>
+         <div class="shortcut-row">
+           <input id="sc-carousel" aria-describedby="sc-carousel-msg" type="text" placeholder="Ctrl+Shift+Y">
+-          <button type="button" data-record="sc-carousel" aria-pressed="false">Записать</button>
+-          <button type="button" data-reset="carousel" data-default="Ctrl+Shift+Y">Сброс</button>
++          <button type="button" data-record="sc-carousel" aria-pressed="false">$i18n{personalRecord}</button>
++          <button type="button" data-reset="carousel" data-default="Ctrl+Shift+Y">$i18n{personalReset}</button>
+         </div>
+         <p id="sc-carousel-msg" class="shortcut-msg" role="status"></p>
+       </div>
+ 
+       <div class="shortcut-item">
+-        <label for="sc-side-panel">Боковая панель</label>
++        <label for="sc-side-panel">$i18n{personalSidePanel}</label>
+         <div class="shortcut-row">
+           <input id="sc-side-panel" aria-describedby="sc-side-panel-msg" type="text" placeholder="Ctrl+Shift+S">
+-          <button type="button" data-record="sc-side-panel" aria-pressed="false">Записать</button>
+-          <button type="button" data-reset="side_panel" data-default="Ctrl+Shift+S">Сброс</button>
++          <button type="button" data-record="sc-side-panel" aria-pressed="false">$i18n{personalRecord}</button>
++          <button type="button" data-reset="side_panel" data-default="Ctrl+Shift+S">$i18n{personalReset}</button>
+         </div>
+         <p id="sc-side-panel-msg" class="shortcut-msg" role="status"></p>
+       </div>
+ 
+       <div class="shortcut-item">
+-        <label for="sc-split-view">Режим Split View</label>
++        <label for="sc-split-view">$i18n{personalSplitView}</label>
+         <div class="shortcut-row">
+           <input id="sc-split-view" aria-describedby="sc-split-view-msg" type="text" placeholder="Alt+Shift+N">
+-          <button type="button" data-record="sc-split-view" aria-pressed="false">Записать</button>
+-          <button type="button" data-reset="split_view" data-default="Alt+Shift+N">Сброс</button>
++          <button type="button" data-record="sc-split-view" aria-pressed="false">$i18n{personalRecord}</button>
++          <button type="button" data-reset="split_view" data-default="Alt+Shift+N">$i18n{personalReset}</button>
+         </div>
+         <p id="sc-split-view-msg" class="shortcut-msg" role="status"></p>
+       </div>
+ 
+       <div class="shortcut-item">
+-        <label for="sc-command-palette">Палитра команд</label>
++        <label for="sc-command-palette">$i18n{personalCommandPalette}</label>
+         <div class="shortcut-row">
+           <input id="sc-command-palette" aria-describedby="sc-command-palette-msg" type="text" placeholder="Ctrl+Shift+K">
+-          <button type="button" data-record="sc-command-palette" aria-pressed="false">Записать</button>
+-          <button type="button" data-reset="command_palette" data-default="Ctrl+Shift+K">Сброс</button>
++          <button type="button" data-record="sc-command-palette" aria-pressed="false">$i18n{personalRecord}</button>
++          <button type="button" data-reset="command_palette" data-default="Ctrl+Shift+K">$i18n{personalReset}</button>
+         </div>
+         <p id="sc-command-palette-msg" class="shortcut-msg" role="status"></p>
+       </div>
+     </section>
+ 
+     <section class="card" aria-labelledby="privacy-title">
+-      <h2 id="privacy-title">Приватность, cookies и разрешения</h2>
+-      <label class="toggle-row">
+-        <span>Строгий режим cookies (блокировать все cookies, кроме доверенных доменов)</span>
++      <h2 id="privacy-title">$i18n{personalPrivacyCookiesAndPermissions}</h2>
++      <label class="toggle-row">
++        <span>$i18n{personalStrictCookieModeBlockAllCookiesExcept}</span>
+         <input id="pref-strict-cookies" type="checkbox">
+       </label>
+       <label class="toggle-row">
+-        <span>Тихий режим: по умолчанию запрещать уведомления и геолокацию</span>
++        <span>$i18n{personalQuietModeBlockNotificationsAndLocationBy}</span>
+         <input id="pref-quiet-permissions" type="checkbox">
+       </label>
+       <div class="inline-actions">
+-        <button id="open-sandbox-btn" type="button">Открыть изолированное окно</button>
+-      </div>
+-      <p class="hint">Сторонние отслеживающие cookies всегда заблокированы. Уведомления отключены по умолчанию; камера, микрофон и геолокация запрашиваются явно.</p>
++        <button id="open-sandbox-btn" type="button">$i18n{personalOpenAnIsolatedWindow}</button>
++      </div>
++      <p class="hint">$i18n{personalPrivacyHint}</p>
+       <div class="shortcut-row">
+-        <input id="cookie-domain-input" type="text" placeholder="Домен исключения (например, example.com)">
+-        <button id="add-cookie-domain-btn" type="button">Добавить домен</button>
++        <input id="cookie-domain-input" type="text" placeholder="$i18n{personalExceptionDomainForExampleExampleCom}">
++        <button id="add-cookie-domain-btn" type="button">$i18n{personalAddDomain}</button>
+       </div>
+       <div id="trusted-cookie-list" class="chip-list"></div>
+       <div class="inline-actions">
+-        <a class="nav-link" href="chrome-extension://ndhjhjmpgogamhnpmmbofookpjppfdln/options.html" target="_blank">Блокировщик рекламы, баннеры и видео (S/D)</a>
+-        <a class="nav-link" href="chrome://settings/content" target="_blank">Разрешения камеры, микрофона и гео</a>
++        <a class="nav-link" href="chrome-extension://ndhjhjmpgogamhnpmmbofookpjppfdln/options.html" target="_blank">$i18n{personalAdBlockerBannersAndVideosSD}</a>
++        <a class="nav-link" href="chrome://settings/content" target="_blank">$i18n{personalCameraMicrophoneAndLocationPermissions}</a>
+       </div>
+     </section>
+ 
+     <section class="card" aria-labelledby="browser-general-title">
+-      <h2 id="browser-general-title">Общие настройки браузера</h2>
+-      <p class="hint">Все системные разделы браузера оформлены в едином стиле Liquid Glass.</p>
++      <h2 id="browser-general-title">$i18n{personalGeneralBrowserSettings}</h2>
++      <p class="hint">$i18n{personalSystemSettingsUseTheLiquidGlassAppearance}</p>
+       <div class="quick-links-grid">
+-        <a class="nav-link" href="chrome://settings/search" target="_blank">Поиск по умолчанию</a>
+-        <a class="nav-link" href="chrome://password-manager" target="_blank">Пароли и ключи</a>
+-        <a class="nav-link" href="chrome://settings/downloads" target="_blank">Загрузки и сохранения</a>
+-        <a class="nav-link" href="chrome://settings/languages" target="_blank">Языки и перевод</a>
+-        <a class="nav-link" href="chrome://settings/system" target="_blank">Система и ускорение</a>
+-        <a class="nav-link" href="chrome://settings/reset" target="_blank">Сброс параметров</a>
+-        <a class="nav-link" href="chrome://settings" target="_blank">Все параметры Chromium</a>
++        <a class="nav-link" href="chrome://settings/search" target="_blank">$i18n{personalDefaultSearchEngine}</a>
++        <a class="nav-link" href="chrome://password-manager" target="_blank">$i18n{personalPasswordsAndPasskeys}</a>
++        <a class="nav-link" href="chrome://settings/downloads" target="_blank">$i18n{personalDownloadsAndSavedFiles}</a>
++        <a class="nav-link" href="chrome://settings/languages" target="_blank">$i18n{personalLanguagesAndTranslation}</a>
++        <a class="nav-link" href="chrome://settings/system" target="_blank">$i18n{personalSystemAndAcceleration}</a>
++        <a class="nav-link" href="chrome://settings/reset" target="_blank">$i18n{personalResetSettings}</a>
++        <a class="nav-link" href="chrome://settings" target="_blank">$i18n{personalAllChromiumSettings}</a>
+       </div>
+     </section>
+ 
+     <section class="card" aria-labelledby="import-title">
+-      <h2 id="import-title" tabindex="-1">Перенос данных</h2>
+-      <p class="hint">Перенесите данные выбранного профиля Chrome, Edge, Firefox или Яндекс Браузера. Для паролей экспортируйте CSV из нужного профиля и загрузите его в менеджер паролей.</p>
+-      <div class="inline-actions">
+-        <a class="nav-link" href="chrome://password-manager/settings" target="_blank">Пароли из CSV и разрешение конфликтов</a>
+-        <a class="nav-link" href="chrome://settings/importData" target="_blank">Штатный импорт из Firefox</a>
+-        <a class="nav-link" href="chrome://settings/contactInfo" target="_blank">Адреса, ФИО и контакты</a>
+-        <a class="nav-link" href="chrome://settings/payments" target="_blank">Банковские карты и подтверждение Windows</a>
+-      </div>
+-      <div class="inline-actions">
+-        <button id="detect-profiles-btn" type="button">Найти профили браузеров</button>
+-        <select id="import-profile-select" aria-label="Профиль для переноса"></select>
+-      </div>
+-      <p class="hint">Firefox переносит закладки. Из профилей Chromium импортируется до 400 адресов истории и до 40 поисковых систем. Частые сайты переносятся при включённых плитках.</p>
++      <h2 id="import-title" tabindex="-1">$i18n{personalTransferData}</h2>
++      <p class="hint">$i18n{personalTransferProfileHint}</p>
++      <div class="inline-actions">
++        <a class="nav-link" href="chrome://password-manager/settings" target="_blank">$i18n{personalImportPasswordsFromCSVAndResolveConflicts}</a>
++        <a class="nav-link" href="chrome://settings/importData" target="_blank">$i18n{personalBuiltInFirefoxImport}</a>
++        <a class="nav-link" href="chrome://settings/contactInfo" target="_blank">$i18n{personalAddressesNamesAndContacts}</a>
++        <a class="nav-link" href="chrome://settings/payments" target="_blank">$i18n{personalPaymentCardsAndWindowsVerification}</a>
++      </div>
++      <div class="inline-actions">
++        <button id="detect-profiles-btn" type="button">$i18n{personalFindBrowserProfiles}</button>
++        <select id="import-profile-select" aria-label="$i18n{personalProfileToImport}"></select>
++      </div>
++      <p class="hint">$i18n{personalImportLimits}</p>
+       <div class="toolbar-toggles">
+-        <label class="toggle-chip"><input id="import-opt-bookmarks" type="checkbox" checked><span>Закладки с папками</span></label>
+-        <label class="toggle-chip"><input id="import-opt-tiles" type="checkbox" checked><span>Плитки на главную</span></label>
+-        <label class="toggle-chip"><input id="import-opt-history" type="checkbox" checked><span>История посещений</span></label>
+-        <label class="toggle-chip"><input id="import-opt-top-sites" type="checkbox" checked><span>Топ сайтов и табло</span></label>
+-        <label class="toggle-chip"><input id="import-opt-search" type="checkbox" checked><span>Поисковые системы</span></label>
+-        <label class="toggle-chip"><input id="import-opt-settings" type="checkbox" checked><span>Настройки интерфейса</span></label>
+-      </div>
+-      <div class="inline-actions">
+-        <button id="run-import-btn" type="button" class="primary">Импортировать выбранный профиль</button>
+-        <button id="import-passwords-csv-btn" type="button">Импортировать пароли (CSV)...</button>
+-        <a class="nav-link" href="chrome-extension://ndhjhjmpgogamhnpmmbofookpjppfdln/import.html" target="_blank">Мастер HTML-импорта вручную</a>
++        <label class="toggle-chip"><input id="import-opt-bookmarks" type="checkbox" checked><span>$i18n{personalBookmarksAndFolders}</span></label>
++        <label class="toggle-chip"><input id="import-opt-tiles" type="checkbox" checked><span>$i18n{personalHomePageTiles}</span></label>
++        <label class="toggle-chip"><input id="import-opt-history" type="checkbox" checked><span>$i18n{personalBrowsingHistory}</span></label>
++        <label class="toggle-chip"><input id="import-opt-top-sites" type="checkbox" checked><span>$i18n{personalTopSitesAndSpeedDial}</span></label>
++        <label class="toggle-chip"><input id="import-opt-search" type="checkbox" checked><span>$i18n{personalSearchEngines}</span></label>
++        <label class="toggle-chip"><input id="import-opt-settings" type="checkbox" checked><span>$i18n{personalInterfaceSettings}</span></label>
++      </div>
++      <div class="inline-actions">
++        <button id="run-import-btn" type="button" class="primary">$i18n{personalImportSelectedProfile}</button>
++        <button id="import-passwords-csv-btn" type="button">$i18n{personalImportPasswordsCSV}</button>
++        <a class="nav-link" href="chrome-extension://ndhjhjmpgogamhnpmmbofookpjppfdln/import.html" target="_blank">$i18n{personalManualHTMLImportWizard}</a>
+       </div>
+       <p id="import-status" class="shortcut-msg" role="status"></p>
+     </section>
+ 
+     <section class="card" aria-labelledby="backup-title">
+-      <h2 id="backup-title">Зашифрованная резервная копия профиля</h2>
+-      <p class="hint">Локальный файл <code>.hrenbak</code> (PBKDF2-SHA256 + AES-256-GCM): закладки, группы вкладок, сетка стартовой страницы, настройки, приватность, история, открытые окна/вкладки и пароли (по согласию). История включает последний визит для каждого из 2000 наиболее недавних адресов.</p>
++      <h2 id="backup-title">$i18n{personalEncryptedProfileBackup}</h2>
++      <p class="hint">$i18n{personalBackupFilePrefix} <code>.hrenbak</code> $i18n{personalBackupContents}</p>
+       <div class="field-grid">
+         <label class="number-field">
+-          <span>Пароль шифрования (минимум 4 символа)</span>
+-          <input id="backup-password" type="password" autocomplete="new-password" placeholder="Введите пароль">
++          <span>$i18n{personalEncryptionPasswordAtLeast4Characters}</span>
++          <input id="backup-password" type="password" autocomplete="new-password" placeholder="$i18n{personalEnterAPassword}">
+         </label>
+         <label class="toggle-chip">
+           <input id="backup-with-passwords" type="checkbox">
+-          <span>Включить сохранённые пароли (защищено паролем копии)</span>
++          <span>$i18n{personalIncludeSavedPasswordsProtectedByTheBackup}</span>
+         </label>
+       </div>
+       <div class="inline-actions">
+-        <button id="create-backup-btn" type="button" class="primary">Сохранить резервную копию...</button>
+-        <button id="restore-backup-btn" type="button">Восстановить из файла...</button>
++        <button id="create-backup-btn" type="button" class="primary">$i18n{personalSaveBackup}</button>
++        <button id="restore-backup-btn" type="button">$i18n{personalRestoreFromFile}</button>
+       </div>
+       <p id="backup-status" class="shortcut-msg" role="status"></p>
+     </section>
+ 
+     <section class="card" aria-labelledby="updates-title">
+-      <h2 id="updates-title">Локальные обновления HrenOvium</h2>
+-      <p class="hint">Сборка проверяется по контрольной сумме SHA-256 и устанавливается только после явного подтверждения и перезапуска.</p>
+-      <div id="update-summary" class="hint">Проверка локальных сборок...</div>
++      <h2 id="updates-title">$i18n{personalLocalHrenOviumUpdates}</h2>
++      <p class="hint">$i18n{personalUpdateVerificationHint}</p>
++      <div id="update-summary" class="hint">$i18n{personalCheckingLocalBuilds}</div>
+       <label class="toggle-chip">
+         <input id="confirm-local-update" type="checkbox">
+-        <span>Подтверждаю установку локального обновления и перезапуск браузера</span>
+-      </label>
+-      <div class="inline-actions">
+-        <button id="check-update-btn" type="button">Проверить обновления</button>
+-        <button id="install-update-btn" type="button" class="primary" disabled>Установить и перезапустить</button>
++        <span>$i18n{personalConfirmUpdate}</span>
++      </label>
++      <div class="inline-actions">
++        <button id="check-update-btn" type="button">$i18n{personalCheckForUpdates}</button>
++        <button id="install-update-btn" type="button" class="primary" disabled>$i18n{personalInstallAndRestart}</button>
+       </div>
+       <p id="update-status" class="shortcut-msg" role="status"></p>
+       <progress id="update-download-progress" max="100"
+-          aria-label="Скачивание обновления HrenOvium" hidden></progress>
++          aria-label="$i18n{personalDownloadingTheHrenOviumUpdate}" hidden></progress>
+     </section>
+ 
+     <section class="card" aria-labelledby="system-hub-title">
+-      <h2 id="system-hub-title">Системные параметры браузера</h2>
+-      <p class="hint">Единый быстрый переход ко всем расширенным системным разделам в стиле HrenOvium.</p>
++      <h2 id="system-hub-title">$i18n{personalSystemBrowserSettings}</h2>
++      <p class="hint">$i18n{personalOpenAdvancedBrowserSettings}</p>
+       <div class="system-hub-grid">
+-        <a class="system-hub-tile" href="chrome://settings/searchEngines">Поисковые системы</a>
+-        <a class="system-hub-tile" href="chrome://settings/security">Сертификаты и безопасность</a>
+-        <a class="system-hub-tile" href="chrome://settings/clearBrowserData">Очистка данных и кеша</a>
+-        <a class="system-hub-tile" href="chrome://extensions">Расширения</a>
+-        <a class="system-hub-tile" href="chrome://password-manager">Менеджер паролей</a>
+-        <a class="system-hub-tile" href="chrome://settings/downloads">Папка загрузок</a>
+-        <a class="system-hub-tile" href="chrome://settings/languages">Языки и орфография</a>
+-        <a class="system-hub-tile" href="chrome://settings/system">Система и ускорение</a>
+-        <a class="system-hub-tile" href="chrome://settings/help">О HrenOvium</a>
++        <a class="system-hub-tile" href="chrome://settings/searchEngines">$i18n{personalSearchEngines}</a>
++        <a class="system-hub-tile" href="chrome://settings/security">$i18n{personalCertificatesAndSecurity}</a>
++        <a class="system-hub-tile" href="chrome://settings/clearBrowserData">$i18n{personalClearBrowsingDataAndCache}</a>
++        <a class="system-hub-tile" href="chrome://extensions">$i18n{personalExtensions}</a>
++        <a class="system-hub-tile" href="chrome://password-manager">$i18n{personalPasswordManager}</a>
++        <a class="system-hub-tile" href="chrome://settings/downloads">$i18n{personalDownloadsFolder}</a>
++        <a class="system-hub-tile" href="chrome://settings/languages">$i18n{personalLanguagesAndSpelling}</a>
++        <a class="system-hub-tile" href="chrome://settings/system">$i18n{personalSystemAndAcceleration}</a>
++        <a class="system-hub-tile" href="chrome://settings/help">$i18n{personalAboutHrenOvium}</a>
+       </div>
+     </section>
+     </main>
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+@@ -1,6 +1,10 @@
+ // Copyright 2026 The Chromium Authors
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
++
++import '/strings.m.js';
++
++import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
+ 
+ import type {ImportProfileCandidate, PersonalSettingsChanges, PersonalSettingsState} from './new_tab_page_third_party.mojom-webui.js';
+ import {browserProxyFactory} from './new_tab_page_third_party.mojom-webui.js';
+@@ -192,7 +196,7 @@
+   elSideOverlay.checked = state.sidePanelOverlay;
+   elConfirmClose.checked = state.confirmWindowClose;
+   elMemorySaver.checked = state.memorySaverEnabled;
+-  memoryStats.textContent = `Открыто вкладок: ${state.openTabsCount} · Спит (выгружено): ${state.sleepingTabsCount}`;
++  memoryStats.textContent = loadTimeData.getStringF('personalTabCountSummary', state.openTabsCount, state.sleepingTabsCount);
+   renderDiscardExceptions(state.tabDiscardExceptions || []);
+   elQuietPerms.checked = state.quietPermissions;
+   for (const {number, slider} of numericSliders) {
+@@ -229,7 +233,7 @@
+   if (!domains.length) {
+     const empty = document.createElement('span');
+     empty.className = 'hint';
+-    empty.textContent = 'Нет доменов в исключениях сна';
++    empty.textContent = loadTimeData.getString('personalNoTabSleepExceptions');
+     discardExceptionsList.appendChild(empty);
+     return;
+   }
+@@ -240,7 +244,7 @@
+     label.textContent = domain;
+     const rm = document.createElement('button');
+     rm.type = 'button';
+-    rm.textContent = 'Удалить';
++    rm.textContent = loadTimeData.getString('personalRemove');
+     rm.addEventListener('click', async () => {
+       const {updated} = await handler.removeTabDiscardException(domain);
+       applyState(updated);
+@@ -255,7 +259,7 @@
+   if (!domains.length) {
+     const empty = document.createElement('span');
+     empty.className = 'hint';
+-    empty.textContent = 'Нет добавленных доверенных доменов';
++    empty.textContent = loadTimeData.getString('personalNoTrustedDomainsAdded');
+     trustedCookieList.appendChild(empty);
+     return;
+   }
+@@ -266,7 +270,7 @@
+     label.textContent = domain;
+     const rm = document.createElement('button');
+     rm.type = 'button';
+-    rm.textContent = 'Удалить';
++    rm.textContent = loadTimeData.getString('personalRemove');
+     rm.addEventListener('click', async () => {
+       const {updated} = await handler.removeTrustedCookieDomain(domain);
+       applyState(updated);
+@@ -294,7 +298,7 @@
+       /^(?:Shift\+)?Tab$/i.test(result.normalized || value.trim())) {
+     entry.msg.classList.add('err');
+     entry.msg.textContent = result.error ||
+-        'Выберите сочетание, которое не используется для перехода по форме.';
++        loadTimeData.getString('personalChooseAShortcutThatIsNotUsed');
+     return false;
+   }
+   if (result.normalized) {
+@@ -311,8 +315,7 @@
+   if (siblingMatches.length > 0) {
+     entry.msg.classList.add('warn');
+     entry.msg.textContent =
+-        'Предупреждение: совпадает с другим личным действием (' +
+-        siblingMatches.join(', ') + ')';
++        loadTimeData.getStringF('personalWarningAlsoAssignedToAnotherPersonalAction', siblingMatches.join(', '));
+     return true;
+   }
+   if (result.conflictWarning) {
+@@ -321,7 +324,7 @@
+     return true;
+   }
+   entry.msg.classList.add('ok');
+-  entry.msg.textContent = 'Сочетание свободно';
++  entry.msg.textContent = loadTimeData.getString('personalShortcutAvailable');
+   return true;
+ }
+ 
+@@ -364,7 +367,7 @@
+       'button[data-record="' + entry.input.id + '"]')!;
+   const label = entry.input.labels?.[0]?.textContent?.trim();
+   if (label) {
+-    recordButton.setAttribute('aria-label', 'Записать сочетание: ' + label);
++    recordButton.setAttribute('aria-label', loadTimeData.getStringF('personalRecordShortcut', label));
+   }
+ 
+   const stopRecording = () => {
+@@ -380,7 +383,7 @@
+     validationRequests.delete(entry.input);
+     entry.input.focus();
+     entry.msg.className = 'shortcut-msg';
+-    entry.msg.textContent = 'Нажмите сочетание. Esc отменяет запись.';
++    entry.msg.textContent = loadTimeData.getString('personalPressAShortcutPressEscToCancel');
+   });
+   entry.input.addEventListener('blur', stopRecording);
+   entry.input.addEventListener('keydown', (event: KeyboardEvent) => {
+@@ -461,11 +464,11 @@
+     const {updated} = await handler.setPersonalSettings({...noChanges, ...changes});
+     if (version === settingsVersion) {
+       applyState(updated, drafts);
+-      saveStatus.textContent = 'Настройки сохранены и применены.';
++      saveStatus.textContent = loadTimeData.getString('personalSettingsSavedAndApplied');
+     }
+   } catch {
+     if (version === settingsVersion) {
+-      saveStatus.textContent = 'Не удалось сохранить настройки. Повторите попытку.';
++      saveStatus.textContent = loadTimeData.getString('personalCouldNotSaveSettingsTryAgain');
+     }
+   } finally {
+     --pendingSaves;
+@@ -591,7 +594,7 @@
+ sleepTabsBtn.addEventListener('click', async () => {
+   const {discardedCount, updated} = await handler.sleepBackgroundTabsNow();
+   applyState(updated);
+-  saveStatus.textContent = `Усыплено фоновых вкладок: ${discardedCount}`;
++  saveStatus.textContent = loadTimeData.getStringF('personalBackgroundTabsPutToSleep', discardedCount);
+ });
+ 
+ openSandboxBtn.addEventListener('click', () => {
+@@ -636,11 +639,11 @@
+   importProfiles = profiles;
+   importProfileSelect.replaceChildren();
+   if (!profiles.length) {
+-    importProfileSelect.add(new Option('Профили не найдены', ''));
++    importProfileSelect.add(new Option(loadTimeData.getString('personalNoProfilesFound'), ''));
+   }
+   for (const profile of profiles) {
+-    const passwordHint = profile.hasPasswords ? ', пароли (CSV)' : '';
+-    const label = `${profile.browserName} · ${profile.profileName} (закладок: ${profile.bookmarksCount}${passwordHint})`;
++    const passwordHint = profile.hasPasswords ? loadTimeData.getString('personalPasswordsCSV') : '';
++    const label = loadTimeData.getStringF('personalImportProfileDetails', profile.browserName, profile.profileName, profile.bookmarksCount, passwordHint);
+     importProfileSelect.add(new Option(label, profile.id));
+   }
+   if (profiles.some(profile => profile.id === previous)) {
+@@ -652,12 +655,12 @@
+ detectProfilesBtn.addEventListener('click', async () => {
+   importBusy = true;
+   updateImportOptions();
+-  importStatus.textContent = 'Поиск профилей…';
++  importStatus.textContent = loadTimeData.getString('personalLookingForProfiles');
+   try {
+     await refreshDetectedProfiles();
+-    importStatus.textContent = 'Список профилей обновлён.';
++    importStatus.textContent = loadTimeData.getString('personalProfileListUpdated');
+   } catch {
+-    importStatus.textContent = 'Не удалось прочитать список профилей.';
++    importStatus.textContent = loadTimeData.getString('personalCouldNotReadTheProfileList');
+   } finally {
+     importBusy = false;
+     updateImportOptions();
+@@ -695,8 +698,8 @@
+       const jump = document.createElement('button');
+       jump.type = 'button';
+       jump.className = 'settings-search-jump';
+-      jump.textContent = 'Перейти к настройке';
+-      jump.setAttribute('aria-label', 'Перейти к настройке: ' + normalize(label));
++      jump.textContent = loadTimeData.getString('personalGoToSetting');
++      jump.setAttribute('aria-label', loadTimeData.getStringF('personalGoToSettingLabel', normalize(label)));
+       jump.addEventListener('click', () => {
+         const control = label.control;
+         if (control?.getClientRects().length && !control.hasAttribute('disabled')) {
+@@ -826,7 +829,7 @@
+   }
+   setWallpaperBusy(true);
+   wallpaperStatus.className = 'shortcut-msg';
+-  wallpaperStatus.textContent = 'Проверяем изображение…';
++  wallpaperStatus.textContent = loadTimeData.getString('personalCheckingImage');
+   try {
+     if (!file.size || file.size > 16 * 1024 * 1024) {
+       throw new Error('Wallpaper file size');
+@@ -847,14 +850,14 @@
+     elTheme.value = 'wallpaper';
+     syncThemeGallerySelection('wallpaper');
+     wallpaperStatus.className = 'shortcut-msg ok';
+-    wallpaperStatus.textContent = 'Обои применены.';
++    wallpaperStatus.textContent = loadTimeData.getString('personalWallpaperApplied');
+   } catch {
+     wallpaperStatus.className = 'shortcut-msg err';
+     wallpaperStatus.textContent =
+-        'Не удалось применить обои. Выберите изображение до 16 МиБ.';
++        loadTimeData.getString('personalCouldNotApplyTheWallpaperChooseAn');
+     wallpaperFileInput.value = '';
+     if (wallpaperFileName) {
+-      wallpaperFileName.textContent = 'Файл не выбран';
++      wallpaperFileName.textContent = loadTimeData.getString('personalNoFileSelected');
+     }
+   } finally {
+     setWallpaperBusy(false);
+@@ -879,7 +882,7 @@
+       throw new Error('Wallpaper removal failed');
+     }
+     if (wallpaperFileName) {
+-      wallpaperFileName.textContent = 'Файл не выбран';
++      wallpaperFileName.textContent = loadTimeData.getString('personalNoFileSelected');
+     }
+     wallpaperFileInput.value = '';
+     if (elTheme.value === 'wallpaper') {
+@@ -887,10 +890,10 @@
+       syncThemeGallerySelection('dusk');
+     }
+     wallpaperStatus.className = 'shortcut-msg ok';
+-    wallpaperStatus.textContent = 'Обои удалены.';
++    wallpaperStatus.textContent = loadTimeData.getString('personalWallpaperRemoved');
+   } catch {
+     wallpaperStatus.className = 'shortcut-msg err';
+-    wallpaperStatus.textContent = 'Не удалось удалить обои. Повторите попытку.';
++    wallpaperStatus.textContent = loadTimeData.getString('personalCouldNotRemoveTheWallpaperTryAgain');
+   } finally {
+     setWallpaperBusy(false);
+   }
+@@ -911,7 +914,7 @@
+   importBusy = true;
+   updateImportOptions();
+   importStatus.className = 'shortcut-msg';
+-  importStatus.textContent = 'Импорт данных…';
++  importStatus.textContent = loadTimeData.getString('personalImportingData');
+   try {
+     const {result} = await handler.importFromDetectedProfileDeep(
+         id, bookmarks, settings, history, topSites, search, tiles);
+@@ -919,7 +922,7 @@
+     importStatus.textContent = result.message;
+   } catch {
+     importStatus.className = 'shortcut-msg err';
+-    importStatus.textContent = 'Не удалось импортировать профиль. Повторите попытку.';
++    importStatus.textContent = loadTimeData.getString('personalCouldNotImportTheProfileTryAgain');
+   } finally {
+     importBusy = false;
+     updateImportOptions();
+@@ -939,7 +942,7 @@
+     importStatus.textContent = result.message;
+   } catch {
+     importStatus.className = 'shortcut-msg err';
+-    importStatus.textContent = 'Не удалось открыть импорт паролей.';
++    importStatus.textContent = loadTimeData.getString('personalCouldNotOpenPasswordImport');
+   } finally {
+     importBusy = false;
+     updateImportOptions();
+@@ -955,8 +958,8 @@
+     }
+     createBackupBtn.disabled = restoreBackupBtn.disabled = true;
+     backupStatus.className = 'shortcut-msg';
+-    backupStatus.textContent = restore ? 'Проверяем и восстанавливаем копию…' :
+-                                         'Создаём зашифрованную копию…';
++    backupStatus.textContent = restore ? loadTimeData.getString('personalCheckingAndRestoringTheBackup') :
++                                         loadTimeData.getString('personalCreatingAnEncryptedBackup');
+     try {
+       const password = backupPasswordInput.value;
+       const includePasswords = backupWithPasswords.checked;
+@@ -971,7 +974,7 @@
+       }
+     } catch {
+       backupStatus.className = 'shortcut-msg err';
+-      backupStatus.textContent = 'Операцию с копией не удалось завершить.';
++      backupStatus.textContent = loadTimeData.getString('personalCouldNotCompleteTheBackupOperation');
+     } finally {
+       createBackupBtn.disabled = restoreBackupBtn.disabled = false;
+     }
+@@ -991,23 +994,23 @@
+   updateBusy = true;
+   syncInstallUpdateButton();
+   updateStatus.className = 'shortcut-msg';
+-  updateStatus.textContent = manual ? 'Проверяем канал обновлений…' : '';
++  updateStatus.textContent = manual ? loadTimeData.getString('personalCheckingTheUpdateChannel') : '';
+   try {
+     const {status} = await handler.checkLocalUpdate();
+     verifiedUpdateReady = status.available;
+     confirmLocalUpdate.checked = false;
+     updateSummary.textContent =
+-        `Текущая: ${status.currentVersion}. ${status.message}`;
++        loadTimeData.getStringF('personalCurrentVersionStatus', status.currentVersion, status.message);
+     if (manual) {
+       updateStatus.textContent = !status.available ? status.message :
+-          status.sha256Verified ? 'Пакет проверен. Подтвердите установку.' :
+-          'Подпись выпуска проверена. Подтвердите скачивание и установку.';
++          status.sha256Verified ? loadTimeData.getString('personalPackageVerifiedConfirmInstallation') :
++          loadTimeData.getString('personalReleaseSignatureVerifiedConfirmDownloadAndInstallation');
+     }
+   } catch {
+     verifiedUpdateReady = false;
+-    updateSummary.textContent = 'Не удалось получить сведения об обновлении.';
++    updateSummary.textContent = loadTimeData.getString('personalCouldNotGetUpdateInformation');
+     updateStatus.className = 'shortcut-msg err';
+-    updateStatus.textContent = 'Повторите проверку.';
++    updateStatus.textContent = loadTimeData.getString('personalCheckAgain');
+   } finally {
+     updateBusy = false;
+     syncInstallUpdateButton();
+@@ -1036,7 +1039,7 @@
+   updateBusy = true;
+   syncInstallUpdateButton();
+   updateStatus.className = 'shortcut-msg';
+-  updateStatus.textContent = 'Проверяем подписанный манифест…';
++  updateStatus.textContent = loadTimeData.getString('personalCheckingTheSignedManifest');
+   updateDownloadProgress.removeAttribute('value');
+   updateDownloadProgress.hidden = false;
+   let started = false;
+@@ -1047,7 +1050,7 @@
+     updateStatus.textContent = response.message;
+   } catch {
+     updateStatus.className = 'shortcut-msg err';
+-    updateStatus.textContent = 'Не удалось начать установку. Повторите проверку.';
++    updateStatus.textContent = loadTimeData.getString('personalCouldNotStartInstallationCheckAgain');
+   } finally {
+     updateDownloadProgress.hidden = !started;
+     updateBusy = started;
+@@ -1057,33 +1060,6 @@
+ });
+ 
+ const themeGalleryEl = document.querySelector<HTMLElement>('#theme-gallery');
+-const themePresets: Array<{id: string; label: string}> = [
+-  {id: 'dusk', label: 'Сумерки'},
+-  {id: 'tide', label: 'Прилив'},
+-  {id: 'apricot', label: 'Абрикос'},
+-  {id: 'graphite', label: 'Графит'},
+-  {id: 'aurora', label: 'Сев. сияние'},
+-  {id: 'midnight', label: 'Полночь'},
+-  {id: 'sakura', label: 'Сакура'},
+-  {id: 'emerald', label: 'Изумруд'},
+-  {id: 'amber', label: 'Янтарь'},
+-  {id: 'ocean', label: 'Океан'},
+-  {id: 'lavender', label: 'Лаванда'},
+-  {id: 'crimson', label: 'Кармин'},
+-  {id: 'nordic', label: 'Нордик'},
+-  {id: 'sunset', label: 'Закат'},
+-  {id: 'forest', label: 'Хвойный лес'},
+-  {id: 'cyber', label: 'Неон'},
+-  {id: 'sand', label: 'Песок'},
+-  {id: 'plum', label: 'Слива'},
+-  {id: 'ice', label: 'Лёд'},
+-  {id: 'mint', label: 'Мята'},
+-  {id: 'chemistry', label: 'Химия'},
+-  {id: 'physics', label: 'Физика'},
+-  {id: 'neuro', label: 'Нейронаука'},
+-  {id: 'mathematics', label: 'Математика'},
+-  {id: 'wallpaper', label: 'Свои обои'},
+-];
+ 
+ function syncThemeGallerySelection(activeId: string): void {
+   document.documentElement.dataset['personalTheme'] = activeId;
+@@ -1096,13 +1072,13 @@
+ }
+ 
+ if (themeGalleryEl) {
+-  for (const preset of themePresets) {
++  for (const preset of elTheme.options) {
+     const btn = document.createElement('button');
+     btn.type = 'button';
+     btn.className = 'theme-swatch';
+     btn.role = 'option';
+-    btn.dataset['theme'] = preset.id;
+-    const selected = elTheme.value === preset.id;
++    btn.dataset['theme'] = preset.value;
++    const selected = elTheme.value === preset.value;
+     btn.setAttribute('aria-selected', String(selected));
+     btn.tabIndex = selected ? 0 : -1;
+     const preview = document.createElement('span');
+@@ -1111,7 +1087,7 @@
+     label.textContent = preset.label;
+     btn.append(preview, label);
+     btn.addEventListener('click', () => {
+-      elTheme.value = preset.id;
++      elTheme.value = preset.value;
+       applySelectedTheme();
+     });
+     themeGalleryEl.append(btn);
+@@ -1172,7 +1148,7 @@
+   handler.updateTheme();
+   updateImportOptions();
+   void refreshDetectedProfiles().catch(() => {
+-    importStatus.textContent = 'Не удалось прочитать список профилей.';
++    importStatus.textContent = loadTimeData.getString('personalCouldNotReadTheProfileList');
+   });
+   void refreshLocalUpdate();
+   const {state} = await handler.getPersonalSettings();
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_ui.cc b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_ui.cc
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_ui.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_ui.cc
+@@ -25,6 +25,7 @@
+ #include "chrome/browser/ui/webui/favicon_source.h"
+ #include "chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h"
+ #include "chrome/browser/ui/webui/page_not_available_for_guest/page_not_available_for_guest_ui.h"
++#include "chrome/browser/ui/webui/personal_ui_strings.h"
+ #include "chrome/browser/ui/webui/theme_source.h"
+ #include "chrome/common/pref_names.h"
+ #include "chrome/common/url_constants.h"
+@@ -76,6 +77,9 @@
+                                                   WebContents* web_contents) {
+   content::WebUIDataSource* source = content::WebUIDataSource::CreateAndAdd(
+       profile, chrome::kChromeUINewTabPageThirdPartyHost);
++#if BUILDFLAG(IS_WIN)
++  hrenovium::AddPersonalPageStrings(source);
++#endif
+   ui::Accelerator undo_accelerator(ui::VKEY_Z, ui::EF_PLATFORM_ACCELERATOR);
+   source->AddString("undoDescription", l10n_util::GetStringFUTF16(
+                                            IDS_UNDO_DESCRIPTION,
+@@ -327,6 +331,7 @@
+   content::WebUIDataSource* source = content::WebUIDataSource::CreateAndAdd(
+       profile_, chrome::kChromeUIPersonalSettingsHost);
+ #if BUILDFLAG(IS_WIN)
++  hrenovium::AddPersonalPageStrings(source);
+   // The trusted Settings page lays out this WebUI as a separate document.
+   source->AddFrameAncestor(GURL(chrome::kChromeUISettingsURL));
+   source->DisableDenyXFrameOptions();
+diff --git a/chrome/browser/ui/webui/settings/settings_ui.cc b/chrome/browser/ui/webui/settings/settings_ui.cc
+--- a/chrome/browser/ui/webui/settings/settings_ui.cc
++++ b/chrome/browser/ui/webui/settings/settings_ui.cc
+@@ -60,6 +60,7 @@
+ #include "chrome/browser/ui/webui/favicon_source.h"
+ #include "chrome/browser/ui/webui/managed_ui_handler.h"
+ #include "chrome/browser/ui/webui/metrics_handler.h"
++#include "chrome/browser/ui/webui/personal_ui_strings.h"
+ #include "chrome/browser/ui/webui/plural_string_handler.h"
+ #include "chrome/browser/ui/webui/sanitized_image/sanitized_image_source.h"
+ #include "chrome/browser/ui/webui/settings/about_handler.h"
+@@ -268,6 +269,7 @@
+   html_source->OverrideContentSecurityPolicy(
+       network::mojom::CSPDirectiveName::WorkerSrc,
+       "worker-src blob: chrome://resources 'self';");
++  hrenovium::AddPersonalShellStrings(html_source);
+ #if BUILDFLAG(IS_WIN)
+   html_source->AddBoolean("unifiedHrenoviumSettings",
+                           !profile->IsGuestSession());
+diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.html b/chrome/browser/resources/settings/settings_ui/settings_ui.html
+--- a/chrome/browser/resources/settings/settings_ui/settings_ui.html
++++ b/chrome/browser/resources/settings/settings_ui/settings_ui.html
+@@ -31,7 +31,7 @@
+           ?hidden="${this.getLeftMenuHidden_()}"
+           ?collapsed="${this.getLeftMenuCollapsed_()}">
+         ${this.unifiedSettings_ ? html`
+-          <nav id="personalLinks" aria-label="Личные настройки">
++          <nav id="personalLinks" aria-label="$i18n{personalSettingsTitle}">
+             ${this.personalSections_.map(([id, title]) => html`
+               <a href="#${id}" @click="${this.onPersonalSectionClick_}">${title}</a>
+             `)}
+@@ -46,14 +46,14 @@
+       <div id="contentColumn">
+         ${this.unifiedSettings_ ? html`
+           <div id="personalControls" ?hidden="${!this.showPersonalControls_}">
+-            <select id="personalJump" aria-label="Быстрые ссылки на личные настройки"
++            <select id="personalJump" aria-label="$i18n{personalPersonalSettingsShortcuts}"
+                 @change="${this.onPersonalJumpChange_}">
+-              <option value="">Личные настройки</option>
++              <option value="">$i18n{personalSettingsTitle}</option>
+               ${this.personalSections_.map(([id, title]) => html`
+                 <option value="${id}">${title}</option>
+               `)}
+             </select>
+-            <iframe id="personalSettings" title="Личные настройки"
++            <iframe id="personalSettings" title="$i18n{personalSettingsTitle}"
+                 src="chrome://personal-settings/?embedded"
+                 @load="${this.onPersonalFrameLoad_}"></iframe>
+           </div>
+diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.ts b/chrome/browser/resources/settings/settings_ui/settings_ui.ts
+--- a/chrome/browser/resources/settings/settings_ui/settings_ui.ts
++++ b/chrome/browser/resources/settings/settings_ui/settings_ui.ts
+@@ -90,15 +90,15 @@
+       loadTimeData.valueExists('unifiedHrenoviumSettings') &&
+       loadTimeData.getBoolean('unifiedHrenoviumSettings');
+   protected readonly personalSections_ = [
+-    ['layout-title', 'Окно'],
+-    ['tabs-title', 'Вкладки и память'],
+-    ['appearance-title', 'Оформление'],
+-    ['toolbar-title', 'Кнопки'],
+-    ['shortcuts-title', 'Горячие клавиши'],
+-    ['privacy-title', 'Приватность HrenOvium'],
+-    ['import-title', 'Импорт'],
+-    ['backup-title', 'Резервная копия'],
+-    ['updates-title', 'Обновления'],
++    ['layout-title', loadTimeData.getString('personalWindow')],
++    ['tabs-title', loadTimeData.getString('personalTabsAndMemory')],
++    ['appearance-title', loadTimeData.getString('personalAppearance')],
++    ['toolbar-title', loadTimeData.getString('personalButtons')],
++    ['shortcuts-title', loadTimeData.getString('personalKeyboardShortcuts')],
++    ['privacy-title', loadTimeData.getString('personalHrenOviumPrivacy')],
++    ['import-title', loadTimeData.getString('personalImport')],
++    ['backup-title', loadTimeData.getString('personalBackup')],
++    ['updates-title', loadTimeData.getString('personalUpdates')],
+   ] as const;
+   private personalPositions_: Record<string, number> = {};
+   private pendingPersonalSection_ = '';
+diff --git a/chrome/browser/ui/webui/personal_ui_strings.h b/chrome/browser/ui/webui/personal_ui_strings.h
+new file mode 100644
+--- /dev/null
++++ b/chrome/browser/ui/webui/personal_ui_strings.h
+@@ -0,0 +1,19 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef CHROME_BROWSER_UI_WEBUI_NEW_TAB_PAGE_THIRD_PARTY_PERSONAL_UI_STRINGS_H_
++#define CHROME_BROWSER_UI_WEBUI_NEW_TAB_PAGE_THIRD_PARTY_PERSONAL_UI_STRINGS_H_
++
++namespace content {
++class WebUIDataSource;
++}
++
++namespace hrenovium {
++
++void AddPersonalShellStrings(content::WebUIDataSource* source);
++void AddPersonalPageStrings(content::WebUIDataSource* source);
++
++}  // namespace hrenovium
++
++#endif  // CHROME_BROWSER_UI_WEBUI_NEW_TAB_PAGE_THIRD_PARTY_PERSONAL_UI_STRINGS_H_
+diff --git a/chrome/browser/ui/webui/personal_ui_strings.cc b/chrome/browser/ui/webui/personal_ui_strings.cc
+new file mode 100644
+--- /dev/null
++++ b/chrome/browser/ui/webui/personal_ui_strings.cc
+@@ -0,0 +1,586 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "chrome/browser/ui/webui/personal_ui_strings.h"
++
++#include <string>
++#include <string_view>
++
++#include "base/containers/span.h"
++#include "chrome/browser/browser_process.h"
++#include "content/public/browser/web_ui_data_source.h"
++
++namespace hrenovium {
++
++namespace {
++struct PersonalUiString {
++  const char* key;
++  const char* russian;
++  const char* english;
++};
++
++void AddPersonalStrings(content::WebUIDataSource* source,
++                        base::span<const PersonalUiString> strings) {
++  const std::string_view locale = g_browser_process->GetApplicationLocale();
++  const bool russian = locale == "ru" || locale.starts_with("ru-");
++  for (const auto& entry : strings) {
++    source->AddString(entry.key, russian ? entry.russian : entry.english);
++  }
++}
++
++}  // namespace
++
++void AddPersonalShellStrings(content::WebUIDataSource* source) {
++  static constexpr PersonalUiString kStrings[] = {
++      {"personalWindow", "Окно", "Window"},
++      {"personalTabsAndMemory", "Вкладки и память", "Tabs and memory"},
++      {"personalAppearance", "Оформление", "Appearance"},
++      {"personalButtons", "Кнопки", "Buttons"},
++      {"personalKeyboardShortcuts", "Горячие клавиши", "Keyboard shortcuts"},
++      {"personalHrenOviumPrivacy", "Приватность HrenOvium", "HrenOvium privacy"},
++      {"personalImport", "Импорт", "Import"},
++      {"personalBackup", "Резервная копия", "Backup"},
++      {"personalUpdates", "Обновления", "Updates"},
++      {"personalSettingsTitle", "Личные настройки", "Personal settings"},
++      {"personalPersonalSettingsShortcuts",
++       "Быстрые ссылки на личные настройки",
++       "Personal settings shortcuts"},
++  };
++  AddPersonalStrings(source, kStrings);
++}
++
++void AddPersonalPageStrings(content::WebUIDataSource* source) {
++  AddPersonalShellStrings(source);
++  const std::string& locale = g_browser_process->GetApplicationLocale();
++  source->AddString("personalLocale",
++                    locale == "ru" || locale.starts_with("ru-") ||
++                            locale == "en" || locale.starts_with("en-")
++                        ? locale
++                        : "en");
++  static constexpr PersonalUiString kStrings[] = {
++      {"personalBrowserUpdate", "Обновление браузера", "Browser update"},
++      {"personalDownloadingTheHrenOviumUpdate",
++       "Скачивание обновления HrenOvium",
++       "Downloading the HrenOvium update"},
++      {"personalLater", "Позже", "Later"},
++      {"personalUpdateAndRestart", "Обновить и перезапустить", "Update and restart"},
++      {"personalSearch", "Искать", "Search"},
++      {"personalSearchTheWeb", "Поиск в интернете", "Search the web"},
++      {"personalNewTabCollections", "Коллекции новой вкладки", "New tab collections"},
++      {"personalHome", "Главная", "Home"},
++      {"personalPinned", "Закреплённое", "Pinned"},
++      {"personalOverview", "Обзор", "Overview"},
++      {"personalBookmarks", "Закладки", "Bookmarks"},
++      {"personalRecent", "Недавнее", "Recent"},
++      {"personalFrequent", "Частое", "Frequent"},
++      {"personalGroups", "Группы", "Groups"},
++      {"personalDownloads", "Загрузки", "Downloads"},
++      {"personalReading", "Чтение", "Reading"},
++      {"personalSettings", "Настройки", "Settings"},
++      {"personalMySites", "Мои сайты", "My sites"},
++      {"personalGridDensityDescription",
++       "Переключить плотность сетки",
++       "Change grid density"},
++      {"personal43Grid", "Сетка 4×3", "4×3 grid"},
++      {"personalTileSizeDescription",
++       "Изменить размер плиток (1×1, 2×1, 2×2)",
++       "Change tile size (1×1, 2×1, 2×2)"},
++      {"personalCustomizeTiles", "Настроить плитки", "Customize tiles"},
++      {"personalShowGroups", "Показывать группы", "Show groups"},
++      {"personalShowMore", "Показать ещё", "Show more"},
++      {"personalWelcomeTitle", "Добро пожаловать в HrenOvium", "Welcome to HrenOvium"},
++      {"personalWelcomeImportFrom",
++       "Импортировать настройки из:",
++       "Import settings from:"},
++      {"personalBrowser", "Браузер", "Browser"},
++      {"personalBrowserProfile", "Профиль браузера", "Browser profile"},
++      {"personalHomeAndForwardButtons",
++       "Кнопки «Домой» и «Вперёд»",
++       "Home and Forward buttons"},
++      {"personalHomePageTiles", "Плитки на главную", "Home page tiles"},
++      {"personalHistory", "История", "History"},
++      {"personalFrequentlyVisitedSites", "Частые сайты", "Frequently visited sites"},
++      {"personalSearchEngines", "Поисковые системы", "Search engines"},
++      {"personalPasswordsFromCSV", "Пароли из CSV", "Passwords from CSV"},
++      {"personalLookingForBrowserProfiles",
++       "Ищем профили браузеров…",
++       "Looking for browser profiles…"},
++      {"personalMakeHrenOviumTheDefaultBrowser",
++       "Сделать HrenOvium браузером по умолчанию",
++       "Make HrenOvium the default browser"},
++      {"personalOpenAdvancedSettings",
++       "Открыть расширенные настройки",
++       "Open advanced settings"},
++      {"personalDone", "Готово", "Done"},
++      {"personalShortcutType", "Тип ярлыка", "Shortcut type"},
++      {"personalSite", "Сайт", "Site"},
++      {"personalGroup", "Группа", "Group"},
++      {"personalAddSite", "Добавить сайт", "Add site"},
++      {"personalSiteAddress", "Адрес", "Address"},
++      {"personalName", "Название", "Name"},
++      {"personalCancel", "Отмена", "Cancel"},
++      {"personalAdd", "Добавить", "Add"},
++      {"personalPinGroup", "Закрепить группу", "Pin group"},
++      {"personalSavedGroup", "Сохранённая группа", "Saved group"},
++      {"personalPin", "Закрепить", "Pin"},
++      {"personalSearchLabel", "Поиск · $1", "Search · $1"},
++      {"personalAHrenOviumUpdateIsAvailable",
++       "Доступно обновление HrenOvium.",
++       "A HrenOvium update is available."},
++      {"personalCheckingTheSignedManifest",
++       "Проверяем подписанный манифест…",
++       "Checking the signed manifest…"},
++      {"personalCouldNotStartTheInstallationTryAgain",
++       "Не удалось начать установку. Попробуйте ещё раз.",
++       "Could not start the installation. Try again."},
++      {"personalTabsMany", "вкладок", "tabs"},
++      {"personalTabOne", "вкладка", "tab"},
++      {"personalTabsFew", "вкладки", "tabs"},
++      {"personalUnnamedGroup", "Группа без названия", "Unnamed group"},
++      {"personalUnavailable", "$1 (недоступна)", "$1 (unavailable)"},
++      {"personalOpen", "открыта", "open"},
++      {"personalSaved", "сохранена", "saved"},
++      {"personalCouldNotSaveYourShortcuts",
++       "Не удалось сохранить ярлыки.",
++       "Could not save your shortcuts."},
++      {"personalCompact6N", "Мелкая 6×N", "Compact 6×N"},
++      {"personalThereAreNoAdjacentCellsAvailableFor",
++       "Для плитки такого размера нет свободных соседних ячеек.",
++       "There are no adjacent cells available for a tile of this size."},
++      {"personalReservedCell", "Зарезервированная ячейка $1", "Reserved cell $1"},
++      {"personalAddShortcutAtCell",
++       "Добавить ярлык, ячейка $1",
++       "Add shortcut to cell $1"},
++      {"personalThisGroupIsUnavailable",
++       "Эта группа недоступна.",
++       "This group is unavailable."},
++      {"personalCouldNotOpenTheGroup",
++       "Не удалось открыть группу.",
++       "Could not open the group."},
++      {"personalCloseNamedGroup", "Закрыть группу «$1»", "Close group “$1”"},
++      {"personalThisGroupIsAlreadyClosed",
++       "Группа уже закрыта.",
++       "This group is already closed."},
++      {"personalCouldNotCloseTheGroup",
++       "Не удалось закрыть группу.",
++       "Could not close the group."},
++      {"personalMoveNamedShortcut", "Переместить «$1»", "Move “$1”"},
++      {"personalSelectADestinationCellPressEscTo",
++       "Выберите ячейку назначения. Esc — отмена.",
++       "Select a destination cell. Press Esc to cancel."},
++      {"personalRemoveNamedShortcut", "Удалить «$1»", "Remove “$1”"},
++      {"personalNoSavedGroupsYet", "Сохранённых групп пока нет.", "No saved groups yet."},
++      {"personalCouldNotLoadGroups",
++       "Не удалось загрузить группы.",
++       "Could not load groups."},
++      {"personalLoadingGroups", "Загрузка групп…", "Loading groups…"},
++      {"personalTheGroupOrCellIsNoLonger",
++       "Группа или ячейка уже недоступна.",
++       "The group or cell is no longer available."},
++      {"personalCouldNotSaveTheGroupVisibilitySetting",
++       "Не удалось сохранить видимость групп.",
++       "Could not save the group visibility setting."},
++      {"personalEnterAnHTTPOrHTTPSAddress",
++       "Введите адрес сайта HTTP или HTTPS.",
++       "Enter an HTTP or HTTPS address."},
++      {"personalThisCellIsAlreadyOccupied",
++       "Эта ячейка уже занята.",
++       "This cell is already occupied."},
++      {"personalCouldNotSaveTheShortcut",
++       "Не удалось сохранить ярлык.",
++       "Could not save the shortcut."},
++      {"personalCheckYourSearchEngineInSettings",
++       "Проверьте поисковую систему в настройках.",
++       "Check your search engine in Settings."},
++      {"personalSearchIsUnavailableReloadTheTabAnd",
++       "Поиск недоступен. Обновите вкладку и повторите.",
++       "Search is unavailable. Reload the tab and try again."},
++      {"personalCouldNotSaveShortcutsToYourProfile",
++       "Не удалось сохранить ярлыки в профиле.",
++       "Could not save shortcuts to your profile."},
++      {"personalNothingHereYet", "Пока пусто", "Nothing here yet"},
++      {"personalNoFreeCellsInPinned",
++       "Нет свободных ячеек в «Закреплённом».",
++       "No free cells in Pinned."},
++      {"personalPinnedLabel", "Закреплено: $1", "Pinned: $1"},
++      {"personalFrequentlyVisited", "Часто посещаемые", "Frequently visited"},
++      {"personalPinLabel", "Закрепить $1", "Pin $1"},
++      {"personalHideFromHome", "Скрыть с главной", "Hide from home"},
++      {"personalHide", "Скрыть $1", "Hide $1"},
++      {"personalLoading", "Загрузка…", "Loading…"},
++      {"personalNoData", "Нет данных", "No data"},
++      {"personalNothingHereYetLabel", "Здесь пока ничего нет", "Nothing here yet"},
++      {"personalCouldNotOpenTheCollection",
++       "Не удалось открыть коллекцию",
++       "Could not open the collection"},
++      {"personalNoSavedGroupsYetLabel",
++       "Сохранённых групп пока нет",
++       "No saved groups yet"},
++      {"personalG", "Г", "G"},
++      {"personalCouldNotLoadMoreTryAgain",
++       "Не удалось загрузить ещё. Повторите попытку.",
++       "Could not load more. Try again."},
++      {"personalNoBrowserProfilesFoundYouCanImport",
++       "Профили браузеров не найдены. Можно импортировать пароли из CSV.",
++       "No browser profiles found. You can import passwords from CSV."},
++      {"personalCouldNotFindBrowserProfilesYouCan",
++       "Не удалось найти профили браузеров. Можно импортировать пароли из CSV.",
++       "Could not find browser profiles. You can import passwords from CSV."},
++      {"personalHrenOviumIsAlreadyTheDefaultBrowser",
++       "HrenOvium уже выбран браузером по умолчанию.",
++       "HrenOvium is already the default browser."},
++      {"personalTransferringData", "Переносим данные…", "Transferring data…"},
++      {"personalImportDidNotFinishTryAgain",
++       "Импорт не завершён. Попробуйте ещё раз.",
++       "Import did not finish. Try again."},
++      {"personalHrenOviumIsNowTheDefaultBrowser",
++       "HrenOvium установлен браузером по умолчанию.",
++       "HrenOvium is now the default browser."},
++      {"personalOpenWindowsSettingsToFinishSettingHrenOvium",
++       "Откройте системные настройки Windows, чтобы завершить выбор HrenOvium.",
++       "Open Windows Settings to finish setting HrenOvium as your default browser."},
++      {"personalPersonalBrowserSettings",
++       "Личные настройки браузера",
++       "Personal browser settings"},
++      {"personalSettingsSections", "Разделы настроек", "Settings sections"},
++      {"personalSearchSettings", "Поиск настроек...", "Search settings…"},
++      {"personalSearchSettingsLabel", "Поиск по настройкам", "Search settings"},
++      {"personalTabs", "Вкладки", "Tabs"},
++      {"personalMemory", "Память", "Memory"},
++      {"personalPrivacy", "Приватность", "Privacy"},
++      {"personalGeneral", "Общие", "General"},
++      {"personalSystem", "Системные", "System"},
++      {"personalSaveChanges", "Сохранить изменения", "Save changes"},
++      {"personalWindowTabsPrivacyAndDataTransfer",
++       "Окно, вкладки, приватность и перенос данных",
++       "Window, tabs, privacy and data transfer"},
++      {"personalGoToHome", "На главную", "Go to home"},
++      {"personalPanelsAndInterface", "Панели и интерфейс", "Panels and interface"},
++      {"personalPinTopBar",
++       "Закрепить верхнюю панель (вкладки и адресная строка)",
++       "Pin the top bar (tabs and address bar)"},
++      {"personalOverlaySidePanel",
++       "Боковая панель поверх страницы (без сдвига макета)",
++       "Overlay the side panel on the page"},
++      {"personalConfirmWindowClose",
++       "Запрашивать подтверждение при закрытии окна с несколькими вкладками",
++       "Confirm before closing a window with multiple tabs"},
++      {"personalAutomaticallyPutInactiveTabsToSleepMemory",
++       "Автоусыпление неактивных вкладок (Memory Saver)",
++       "Automatically put inactive tabs to sleep (Memory Saver)"},
++      {"personalDiscardInactiveTabsAfterMinutes",
++       "Выгружать неактивные вкладки (мин)",
++       "Discard inactive tabs after (minutes)"},
++      {"personalPutBackgroundTabsToSleepNow",
++       "Усыпить фоновые сейчас",
++       "Put background tabs to sleep now"},
++      {"personalDefaultTabWidth120360Px",
++       "Базовая ширина вкладки (120–360 px)",
++       "Default tab width (120–360 px)"},
++      {"personalMinimumTabWidth",
++       "Минимальная ширина вкладки (48–360 px)",
++       "Minimum tab width (48–360 px)"},
++      {"personalTabSleepExceptionsAndStatistics",
++       "Исключения сна вкладок и статистика",
++       "Tab sleep exceptions and statistics"},
++      {"personalKeepThisDomainAwakeMusicYoutubeCom",
++       "Не усыплять домен (music.youtube.com)",
++       "Keep this domain awake (music.youtube.com)"},
++      {"personalThemeAndTabCarousel",
++       "Тема и карусель вкладок",
++       "Theme and tab carousel"},
++      {"personalBuiltInTheme", "Встроенная тема", "Built-in theme"},
++      {"personalDusk", "Сумерки", "Dusk"},
++      {"personalTide", "Прилив", "Tide"},
++      {"personalApricot", "Абрикос", "Apricot"},
++      {"personalGraphite", "Графит", "Graphite"},
++      {"personalAurora", "Северное сияние", "Aurora"},
++      {"personalMidnight", "Полночь", "Midnight"},
++      {"personalSakura", "Сакура", "Sakura"},
++      {"personalEmerald", "Изумруд", "Emerald"},
++      {"personalAmber", "Янтарь", "Amber"},
++      {"personalOcean", "Океан", "Ocean"},
++      {"personalLavender", "Лаванда", "Lavender"},
++      {"personalCrimson", "Кармин", "Crimson"},
++      {"personalNordic", "Нордик", "Nordic"},
++      {"personalSunset", "Закат", "Sunset"},
++      {"personalEvergreenForest", "Хвойный лес", "Evergreen forest"},
++      {"personalNeon", "Неон", "Neon"},
++      {"personalSand", "Песок", "Sand"},
++      {"personalPlum", "Слива", "Plum"},
++      {"personalIce", "Лёд", "Ice"},
++      {"personalMint", "Мята", "Mint"},
++      {"personalScience", "Наука", "Science"},
++      {"personalChemistry", "Химия", "Chemistry"},
++      {"personalPhysics", "Физика", "Physics"},
++      {"personalNeuroscience", "Нейронаука", "Neuroscience"},
++      {"personalMathematics", "Математика", "Mathematics"},
++      {"personalCustomWallpaper", "Свои обои", "Custom wallpaper"},
++      {"personalThemeGallery", "Галерея тем", "Theme gallery"},
++      {"personalCustomizePanelAndTabColors",
++       "Тонкая настройка цветов панели и вкладок",
++       "Customize panel and tab colors"},
++      {"personalTabCarouselBackground",
++       "Фон карусели вкладок",
++       "Tab carousel background"},
++      {"personalNewTabWallpaper", "Обои стартовой страницы", "New tab wallpaper"},
++      {"personalWindowThemeGradient", "Градиент темы окна", "Window theme gradient"},
++      {"personalTopBarColor", "Цвет верхней панели", "Top bar color"},
++      {"personalCustom", "Свой", "Custom"},
++      {"personalActiveTab", "Активная вкладка", "Active tab"},
++      {"personalInactiveTabs", "Неактивные вкладки", "Inactive tabs"},
++      {"personalCustomWallpaperAndAutomaticLiquidGlassColors",
++       "Свои обои и автопалитра Liquid Glass",
++       "Custom wallpaper and automatic Liquid Glass colors"},
++      {"personalChooseFile", "Выбрать файл…", "Choose file…"},
++      {"personalNoFileSelected", "Файл не выбран", "No file selected"},
++      {"personalRemoveWallpaper", "Удалить обои", "Remove wallpaper"},
++      {"personalDimming080", "Затемнение (0–80%)", "Dimming (0–80%)"},
++      {"personalBackgroundBlur028Px",
++       "Размытие фона (0–28 px)",
++       "Background blur (0–28 px)"},
++      {"personalShowAMinimalistClockAboveTheSearch",
++       "Показывать минималистичные часы над поиском",
++       "Show a minimalist clock above the search box"},
++      {"personalRestoreTheDefaultTheme",
++       "Восстановить стандартную тему",
++       "Restore the default theme"},
++      {"personalTopBarButtons", "Кнопки верхней панели", "Top bar buttons"},
++      {"personalBack", "Назад", "Back"},
++      {"personalForward", "Вперёд", "Forward"},
++      {"personalReload", "Обновить", "Reload"},
++      {"personalHomeLabel", "Домой", "Home"},
++      {"personalExtensions", "Расширения", "Extensions"},
++      {"personalSidePanel", "Боковая панель", "Side panel"},
++      {"personalPinTopBarButton", "Кнопка фиксации панели", "Pin top bar button"},
++      {"personalMenu", "Меню", "Menu"},
++      {"personalCustomKeyboardShortcuts",
++       "Настраиваемые горячие клавиши",
++       "Custom keyboard shortcuts"},
++      {"personalRecordShortcutHint",
++       "Введите сочетание или нажмите «Записать». Tab переводит фокус, Esc завершает запись.",
++       "Enter a shortcut or select Record. Tab moves focus. Esc ends recording."},
++      {"personalTabCarousel", "Карусель вкладок", "Tab carousel"},
++      {"personalRecord", "Записать", "Record"},
++      {"personalReset", "Сброс", "Reset"},
++      {"personalSplitView", "Режим Split View", "Split view"},
++      {"personalCommandPalette", "Палитра команд", "Command palette"},
++      {"personalPrivacyCookiesAndPermissions",
++       "Приватность, cookies и разрешения",
++       "Privacy, cookies and permissions"},
++      {"personalStrictCookieModeBlockAllCookiesExcept",
++       "Строгий режим cookies (блокировать все cookies, кроме доверенных доменов)",
++       "Strict cookie mode (block all cookies except on trusted domains)"},
++      {"personalQuietModeBlockNotificationsAndLocationBy",
++       "Тихий режим: по умолчанию запрещать уведомления и геолокацию",
++       "Quiet mode: block notifications and location by default"},
++      {"personalOpenAnIsolatedWindow",
++       "Открыть изолированное окно",
++       "Open an isolated window"},
++      {"personalPrivacyHint",
++       "Сторонние отслеживающие cookies всегда заблокированы. Уведомления отключены по умолчанию; камера, микрофон и геолокация запрашиваются явно.",
++       "Third-party tracking cookies are always blocked. Notifications are off by default. Camera, microphone and location access require permission."},
++      {"personalExceptionDomainForExampleExampleCom",
++       "Домен исключения (например, example.com)",
++       "Exception domain (for example, example.com)"},
++      {"personalAddDomain", "Добавить домен", "Add domain"},
++      {"personalAdBlockerBannersAndVideosSD",
++       "Блокировщик рекламы, баннеры и видео (S/D)",
++       "Ad blocker, banners and videos (S/D)"},
++      {"personalCameraMicrophoneAndLocationPermissions",
++       "Разрешения камеры, микрофона и гео",
++       "Camera, microphone and location permissions"},
++      {"personalGeneralBrowserSettings",
++       "Общие настройки браузера",
++       "General browser settings"},
++      {"personalSystemSettingsUseTheLiquidGlassAppearance",
++       "Все системные разделы браузера оформлены в едином стиле Liquid Glass.",
++       "System settings use the Liquid Glass appearance."},
++      {"personalDefaultSearchEngine", "Поиск по умолчанию", "Default search engine"},
++      {"personalPasswordsAndPasskeys", "Пароли и ключи", "Passwords and passkeys"},
++      {"personalDownloadsAndSavedFiles",
++       "Загрузки и сохранения",
++       "Downloads and saved files"},
++      {"personalLanguagesAndTranslation", "Языки и перевод", "Languages and translation"},
++      {"personalSystemAndAcceleration", "Система и ускорение", "System and acceleration"},
++      {"personalResetSettings", "Сброс параметров", "Reset settings"},
++      {"personalAllChromiumSettings", "Все параметры Chromium", "All Chromium settings"},
++      {"personalTransferData", "Перенос данных", "Transfer data"},
++      {"personalTransferProfileHint",
++       "Перенесите данные выбранного профиля Chrome, Edge, Firefox или Яндекс Браузера. Для паролей экспортируйте CSV из нужного профиля и загрузите его в менеджер паролей.",
++       "Import data from a Chrome, Edge, Firefox or Yandex Browser profile. To transfer passwords, export a CSV from that profile and import it into the password manager."},
++      {"personalImportPasswordsFromCSVAndResolveConflicts",
++       "Пароли из CSV и разрешение конфликтов",
++       "Import passwords from CSV and resolve conflicts"},
++      {"personalBuiltInFirefoxImport",
++       "Штатный импорт из Firefox",
++       "Built-in Firefox import"},
++      {"personalAddressesNamesAndContacts",
++       "Адреса, ФИО и контакты",
++       "Addresses, names and contacts"},
++      {"personalPaymentCardsAndWindowsVerification",
++       "Банковские карты и подтверждение Windows",
++       "Payment cards and Windows verification"},
++      {"personalFindBrowserProfiles", "Найти профили браузеров", "Find browser profiles"},
++      {"personalProfileToImport", "Профиль для переноса", "Profile to import"},
++      {"personalImportLimits",
++       "Firefox переносит закладки. Из профилей Chromium импортируется до 400 адресов истории и до 40 поисковых систем. Частые сайты переносятся при включённых плитках.",
++       "Firefox imports bookmarks. Chromium profiles can import up to 400 history entries and 40 search engines. Enable home page tiles to include frequently visited sites."},
++      {"personalBookmarksAndFolders", "Закладки с папками", "Bookmarks and folders"},
++      {"personalBrowsingHistory", "История посещений", "Browsing history"},
++      {"personalTopSitesAndSpeedDial", "Топ сайтов и табло", "Top sites and speed dial"},
++      {"personalInterfaceSettings", "Настройки интерфейса", "Interface settings"},
++      {"personalImportSelectedProfile",
++       "Импортировать выбранный профиль",
++       "Import selected profile"},
++      {"personalImportPasswordsCSV",
++       "Импортировать пароли (CSV)...",
++       "Import passwords (CSV)…"},
++      {"personalManualHTMLImportWizard",
++       "Мастер HTML-импорта вручную",
++       "Manual HTML import wizard"},
++      {"personalEncryptedProfileBackup",
++       "Зашифрованная резервная копия профиля",
++       "Encrypted profile backup"},
++      {"personalBackupFilePrefix", "Локальный файл", "Local file"},
++      {"personalBackupContents",
++       "(PBKDF2-SHA256 + AES-256-GCM): закладки, группы вкладок, сетка стартовой страницы, настройки, приватность, история, открытые окна/вкладки и пароли (по согласию). История включает последний визит для каждого из 2000 наиболее недавних адресов.",
++       "(PBKDF2-SHA256 + AES-256-GCM) containing bookmarks, tab groups, the home page grid, settings, privacy preferences, history, open windows and tabs, and passwords if selected. History includes the last visit to each of the 2,000 most recent addresses."},
++      {"personalEncryptionPasswordAtLeast4Characters",
++       "Пароль шифрования (минимум 4 символа)",
++       "Encryption password (at least 4 characters)"},
++      {"personalEnterAPassword", "Введите пароль", "Enter a password"},
++      {"personalIncludeSavedPasswordsProtectedByTheBackup",
++       "Включить сохранённые пароли (защищено паролем копии)",
++       "Include saved passwords (protected by the backup password)"},
++      {"personalSaveBackup", "Сохранить резервную копию...", "Save backup…"},
++      {"personalRestoreFromFile", "Восстановить из файла...", "Restore from file…"},
++      {"personalLocalHrenOviumUpdates",
++       "Локальные обновления HrenOvium",
++       "Local HrenOvium updates"},
++      {"personalUpdateVerificationHint",
++       "Сборка проверяется по контрольной сумме SHA-256 и устанавливается только после явного подтверждения и перезапуска.",
++       "The browser verifies the SHA-256 checksum and installs the build after you confirm and restart."},
++      {"personalCheckingLocalBuilds",
++       "Проверка локальных сборок...",
++       "Checking local builds…"},
++      {"personalConfirmUpdate",
++       "Подтверждаю установку локального обновления и перезапуск браузера",
++       "I confirm that I want to install the local update and restart the browser"},
++      {"personalCheckForUpdates", "Проверить обновления", "Check for updates"},
++      {"personalInstallAndRestart", "Установить и перезапустить", "Install and restart"},
++      {"personalSystemBrowserSettings",
++       "Системные параметры браузера",
++       "System browser settings"},
++      {"personalOpenAdvancedBrowserSettings",
++       "Единый быстрый переход ко всем расширенным системным разделам в стиле HrenOvium.",
++       "Open advanced browser settings."},
++      {"personalCertificatesAndSecurity",
++       "Сертификаты и безопасность",
++       "Certificates and security"},
++      {"personalClearBrowsingDataAndCache",
++       "Очистка данных и кеша",
++       "Clear browsing data and cache"},
++      {"personalPasswordManager", "Менеджер паролей", "Password manager"},
++      {"personalDownloadsFolder", "Папка загрузок", "Downloads folder"},
++      {"personalLanguagesAndSpelling", "Языки и орфография", "Languages and spelling"},
++      {"personalAboutHrenOvium", "О HrenOvium", "About HrenOvium"},
++      {"personalTabCountSummary",
++       "Открыто вкладок: $1 · Спит (выгружено): $2",
++       "Open tabs: $1 · Sleeping (discarded): $2"},
++      {"personalNoTabSleepExceptions",
++       "Нет доменов в исключениях сна",
++       "No tab sleep exceptions"},
++      {"personalRemove", "Удалить", "Remove"},
++      {"personalNoTrustedDomainsAdded",
++       "Нет добавленных доверенных доменов",
++       "No trusted domains added"},
++      {"personalChooseAShortcutThatIsNotUsed",
++       "Выберите сочетание, которое не используется для перехода по форме.",
++       "Choose a shortcut that is not used for form navigation."},
++      {"personalWarningAlsoAssignedToAnotherPersonalAction",
++       "Предупреждение: совпадает с другим личным действием ($1)",
++       "Warning: also assigned to another personal action ($1)"},
++      {"personalShortcutAvailable", "Сочетание свободно", "Shortcut available"},
++      {"personalRecordShortcut", "Записать сочетание: $1", "Record shortcut: $1"},
++      {"personalPressAShortcutPressEscToCancel",
++       "Нажмите сочетание. Esc отменяет запись.",
++       "Press a shortcut. Press Esc to cancel."},
++      {"personalSettingsSavedAndApplied",
++       "Настройки сохранены и применены.",
++       "Settings saved and applied."},
++      {"personalCouldNotSaveSettingsTryAgain",
++       "Не удалось сохранить настройки. Повторите попытку.",
++       "Could not save settings. Try again."},
++      {"personalBackgroundTabsPutToSleep",
++       "Усыплено фоновых вкладок: $1",
++       "Background tabs put to sleep: $1"},
++      {"personalNoProfilesFound", "Профили не найдены", "No profiles found"},
++      {"personalPasswordsCSV", ", пароли (CSV)", ", passwords (CSV)"},
++      {"personalImportProfileDetails",
++       "$1 · $2 (закладок: $3$4)",
++       "$1 · $2 (bookmarks: $3$4)"},
++      {"personalLookingForProfiles", "Поиск профилей…", "Looking for profiles…"},
++      {"personalProfileListUpdated",
++       "Список профилей обновлён.",
++       "Profile list updated."},
++      {"personalCouldNotReadTheProfileList",
++       "Не удалось прочитать список профилей.",
++       "Could not read the profile list."},
++      {"personalGoToSetting", "Перейти к настройке", "Go to setting"},
++      {"personalGoToSettingLabel", "Перейти к настройке: $1", "Go to setting: $1"},
++      {"personalCheckingImage", "Проверяем изображение…", "Checking image…"},
++      {"personalWallpaperApplied", "Обои применены.", "Wallpaper applied."},
++      {"personalCouldNotApplyTheWallpaperChooseAn",
++       "Не удалось применить обои. Выберите изображение до 16 МиБ.",
++       "Could not apply the wallpaper. Choose an image up to 16 MiB."},
++      {"personalWallpaperRemoved", "Обои удалены.", "Wallpaper removed."},
++      {"personalCouldNotRemoveTheWallpaperTryAgain",
++       "Не удалось удалить обои. Повторите попытку.",
++       "Could not remove the wallpaper. Try again."},
++      {"personalImportingData", "Импорт данных…", "Importing data…"},
++      {"personalCouldNotImportTheProfileTryAgain",
++       "Не удалось импортировать профиль. Повторите попытку.",
++       "Could not import the profile. Try again."},
++      {"personalCouldNotOpenPasswordImport",
++       "Не удалось открыть импорт паролей.",
++       "Could not open password import."},
++      {"personalCheckingAndRestoringTheBackup",
++       "Проверяем и восстанавливаем копию…",
++       "Checking and restoring the backup…"},
++      {"personalCreatingAnEncryptedBackup",
++       "Создаём зашифрованную копию…",
++       "Creating an encrypted backup…"},
++      {"personalCouldNotCompleteTheBackupOperation",
++       "Операцию с копией не удалось завершить.",
++       "Could not complete the backup operation."},
++      {"personalCheckingTheUpdateChannel",
++       "Проверяем канал обновлений…",
++       "Checking the update channel…"},
++      {"personalCurrentVersionStatus", "Текущая: $1. $2", "Current version: $1. $2"},
++      {"personalPackageVerifiedConfirmInstallation",
++       "Пакет проверен. Подтвердите установку.",
++       "Package verified. Confirm installation."},
++      {"personalReleaseSignatureVerifiedConfirmDownloadAndInstallation",
++       "Подпись выпуска проверена. Подтвердите скачивание и установку.",
++       "Release signature verified. Confirm download and installation."},
++      {"personalCouldNotGetUpdateInformation",
++       "Не удалось получить сведения об обновлении.",
++       "Could not get update information."},
++      {"personalCheckAgain", "Повторите проверку.", "Check again."},
++      {"personalCouldNotStartInstallationCheckAgain",
++       "Не удалось начать установку. Повторите проверку.",
++       "Could not start installation. Check again."},
++      {"downloadOpenFile", "Открыть файл: $1", "Open file: $1"},
++      {"downloadOpenSource", "Открыть источник", "Open source"},
++      {"downloadOpenSourceLabel", "Открыть источник: $1", "Open source: $1"},
++      {"downloadFindInDownloads", "Найти в загрузках: $1", "Find in downloads: $1"},
++      {"downloadOpenUnavailable",
++       "Не удалось открыть файл. Проверьте его на странице загрузок.",
++       "Could not open the file. Check it on the Downloads page."},
++  };
++  AddPersonalStrings(source, kStrings);
++}
++
++}  // namespace hrenovium
+diff --git a/chrome/browser/ui/webui/BUILD.gn b/chrome/browser/ui/webui/BUILD.gn
+--- a/chrome/browser/ui/webui/BUILD.gn
++++ b/chrome/browser/ui/webui/BUILD.gn
+@@ -27,6 +27,18 @@
+   output_file = "webui_hosts.h"
+   tag = "variant"
+   allow_list_name = "WebUIHost"
++}
++
++source_set("personal_ui_strings") {
++  sources = [
++    "personal_ui_strings.cc",
++    "personal_ui_strings.h",
++  ]
++  deps = [
++    "//base",
++    "//chrome/browser:browser_process",
++    "//content/public/browser",
++  ]
+ }
+ 
+ source_set("configs") {
+diff --git a/chrome/browser/ui/webui/settings/BUILD.gn b/chrome/browser/ui/webui/settings/BUILD.gn
+--- a/chrome/browser/ui/webui/settings/BUILD.gn
++++ b/chrome/browser/ui/webui/settings/BUILD.gn
+@@ -291,6 +291,7 @@
+     "//chrome/browser/ui/views/tabs/organizer",
+     "//chrome/browser/ui/webui:extension_control_handler",
+     "//chrome/browser/ui/webui:favicon_source",
++    "//chrome/browser/ui/webui:personal_ui_strings",
+     "//chrome/browser/ui/webui:managed_ui_handler",
+     "//chrome/browser/ui/webui:metrics_handler",
+     "//chrome/browser/ui/webui:policy_indicator_localized_strings_provider",
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn b/chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn
+@@ -73,6 +73,7 @@
+     "//chrome/browser/ui/color:color_headers",
+     "//chrome/browser/ui/search",
+     "//chrome/browser/ui/webui:favicon_source",
++    "//chrome/browser/ui/webui:personal_ui_strings",
+     "//chrome/browser/ui/webui:theme_source",
+     "//chrome/browser/ui/webui/cr_components/most_visited",
+     "//chrome/browser/ui/webui/page_not_available_for_guest",

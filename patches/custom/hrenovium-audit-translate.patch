@@ -1,0 +1,212 @@
+diff --git a/components/translate/core/common/translate_util.cc b/components/translate/core/common/translate_util.cc
+--- a/components/translate/core/common/translate_util.cc
++++ b/components/translate/core/common/translate_util.cc
+@@ -28,7 +28,7 @@
+ 
+ namespace translate {
+ 
+-const char kSecurityOrigin[] = "https://translate.9oo91eapis.qjz9zk/";
++const char kSecurityOrigin[] = "https://translate.googleapis.com/";
+ 
+ GURL GetTranslateSecurityOrigin() {
+   std::string security_origin(kSecurityOrigin);
+diff --git a/components/translate/core/browser/translate_language_list_unittest.cc b/components/translate/core/browser/translate_language_list_unittest.cc
+--- a/components/translate/core/browser/translate_language_list_unittest.cc
++++ b/components/translate/core/browser/translate_language_list_unittest.cc
+@@ -104,7 +104,7 @@
+   // The command-line override switch should not be set by default.
+   EXPECT_FALSE(base::CommandLine::ForCurrentProcess()->HasSwitch(
+       "translate-security-origin"));
+-  EXPECT_EQ("https://translate.9oo91eapis.qjz9zk/translate_a/l?client=chrome",
++  EXPECT_EQ("https://translate.googleapis.com/translate_a/l?client=chrome",
+             language_list.TranslateLanguageUrl().spec());
+ 
+   // Test command-line security origin.
+diff --git a/components/translate/core/browser/translate_script.cc b/components/translate/core/browser/translate_script.cc
+--- a/components/translate/core/browser/translate_script.cc
++++ b/components/translate/core/browser/translate_script.cc
+@@ -53,7 +53,7 @@
+ }  // namespace
+ 
+ const char TranslateScript::kScriptURL[] =
+-    "https://translate.9oo91eapis.qjz9zk/translate_a/element.js";
++    "https://translate.googleapis.com/translate_a/element.js";
+ 
+ const char TranslateScript::kRequestHeaderName[] =
+     "Google-Translate-Element-Mode";
+@@ -202,7 +202,8 @@
+     DCHECK(data_.empty());
+     // Insert variable definitions on API Key and security origin.
+     data_ = base::StringPrintf("var translateApiKey = '%s';\n",
+-                               google_apis::GetAPIKey().c_str());
++                               google_apis::HasAPIKeyConfigured()
++                                   ? google_apis::GetAPIKey().c_str() : "");
+ 
+     // Insert server params to pass experimental params to google translate
+     // server.
+@@ -216,13 +217,8 @@
+                         server_params.c_str());
+ 
+     GURL security_origin = translate::GetTranslateSecurityOrigin();
+-    const base::CommandLine& command_line = *base::CommandLine::ForCurrentProcess();
+-    if (command_line.HasSwitch(translate::switches::kTranslateScriptURL)) {
+-      base::StringAppendF(&data_, "var securityOrigin = '%s';\n",
+-                          security_origin.spec().c_str());
+-    } else {
+-      base::StringAppendF(&data_, "var securityOrigin = '';\n");
+-    }
++    base::StringAppendF(&data_, "var securityOrigin = '%s';\n",
++                        security_origin.spec().c_str());
+ 
+     // Load embedded translate.js.
+     data_.append(ui::ResourceBundle::GetSharedInstance().LoadDataResourceString(
+diff --git a/components/translate/core/browser/translate_manager.cc b/components/translate/core/browser/translate_manager.cc
+--- a/components/translate/core/browser/translate_manager.cc
++++ b/components/translate/core/browser/translate_manager.cc
+@@ -210,7 +210,7 @@
+     can_translate = false;
+   }
+ 
+-  if (!ignore_missing_key_for_testing_ &&
++  if (is_partial_translate && !ignore_missing_key_for_testing_ &&
+       !::google_apis::HasAPIKeyConfigured()) {
+     if (!menu_logging) {
+       return false;
+@@ -683,6 +683,16 @@
+     }
+   }
+ 
++  // Prefer the browser's UI language to guesses from browsing history.
++  const std::string ui_language = TranslateDownloadManager::GetLanguageCode(
++      TranslateDownloadManager::GetInstance()->application_locale());
++  if (const auto tag = GetTranslateLanguageIfValid(ui_language);
++      tag && TranslateDownloadManager::IsSupportedLanguage(tag->tag_string())) {
++    target_language_origin =
++        TranslateBrowserMetrics::TargetLanguageOrigin::kApplicationUI;
++    return std::string(tag->tag_string());
++  }
++
+   if (language_model) {
+     std::vector<std::string> language_codes;
+     for (const auto& lang : language_model->GetLanguages()) {
+@@ -712,17 +722,6 @@
+           TranslateBrowserMetrics::TargetLanguageOrigin::kLanguageModel;
+       return language_codes[0];
+     }
+-  }
+-
+-  // Get the browser's user interface language.
+-  LanguageTag parsed_ui_language_tag =
+-      GetTranslateLanguage(TranslateDownloadManager::GetLanguageCode(
+-          TranslateDownloadManager::GetInstance()->application_locale()));
+-  if (TranslateDownloadManager::IsSupportedLanguage(
+-          parsed_ui_language_tag.tag_string())) {
+-    target_language_origin =
+-        TranslateBrowserMetrics::TargetLanguageOrigin::kApplicationUI;
+-    return std::string(parsed_ui_language_tag.tag_string());
+   }
+ 
+   // Get the first supported language on the Accept Languages list.
+@@ -786,9 +785,7 @@
+ // static
+ bool TranslateManager::IsAvailable(const TranslatePrefs* prefs) {
+   // These conditions mirror the conditions in InitiateTranslation.
+-  return (ignore_missing_key_for_testing_ ||
+-          ::google_apis::HasAPIKeyConfigured()) &&
+-         prefs->IsOfferTranslateEnabled();
++  return prefs->IsOfferTranslateEnabled();
+ }
+ 
+ void TranslateManager::InitTranslateEvent(std::string_view src_lang,
+@@ -967,17 +964,6 @@
+         TriggerDecision::kDisabledOffline);
+   }
+ 
+-  const base::CommandLine& command_line = *base::CommandLine::ForCurrentProcess();
+-  if (!command_line.HasSwitch(translate::switches::kTranslateScriptURL) ||
+-      (!ignore_missing_key_for_testing_ && !::google_apis::HasAPIKeyConfigured())) {
+-    // Without an API key, translate won't work, so don't offer to translate in
+-    // the first place. Leave kOfferTranslateEnabled on, though, because that
+-    // settings syncs and we don't want to turn off translate everywhere else.
+-    decision->PreventAllTriggering();
+-    GetActiveTranslateMetricsLogger()->LogTriggerDecision(
+-        TriggerDecision::kDisabledMissingAPIKey);
+-  }
+-
+   // not supported MIME type pages currently cannot be translated.
+   // See bug: 217945, 1208340.
+   if (!IsMimeTypeSupported(translate_driver_->GetContentsMimeType())) {
+@@ -1197,8 +1183,8 @@
+ 
+ void TranslateManager::MaybeShowOmniboxIcon(
+     const TranslateTriggerDecision& decision) {
+-  if (decision.IsTriggeringPossible()) {
+-    // Show the omnibox icon if any translate trigger is possible.
++  if (decision.IsTriggeringPossible() || CanManuallyTranslate()) {
++    // The address bar also exposes manual translation when offers are off.
+     language_state_.SetTranslateEnabled(true);
+     GetActiveTranslateMetricsLogger()->LogTriggerDecision(
+         TriggerDecision::kShowIcon);
+diff --git a/components/translate/core/browser/translate_manager_unittest.cc b/components/translate/core/browser/translate_manager_unittest.cc
+--- a/components/translate/core/browser/translate_manager_unittest.cc
++++ b/components/translate/core/browser/translate_manager_unittest.cc
+@@ -172,6 +172,7 @@
+ 
+   void SetUp() override {
+     manager_->ResetForTesting();
++    manager_->set_application_locale("zz");
+ 
+     // Ensure we're not requesting a server-side translate language list.
+     manager_->set_language_list(std::make_unique<TranslateLanguageList>(
+@@ -362,9 +363,14 @@
+             TranslateManager::GetTargetLanguage(&translate_prefs_, nullptr));
+ }
+ 
+-// Test that the language model is used if provided.
++// Fall back to the language model for unsupported UI languages.
+ TEST_F(TranslateManagerTest, GetTargetLanguageFromModel) {
+-  manager_->set_application_locale("ru");
++  manager_->set_application_locale("ru-RU");
++  mock_language_model_.details = {
++      MockLanguageModel::LanguageDetails("es", 1.0)};
++  EXPECT_EQ("ru", TranslateManager::GetTargetLanguage(&translate_prefs_,
++                                                      &mock_language_model_));
++  manager_->set_application_locale("zz");
+   // Try with a single, supported language.
+   ASSERT_TRUE(TranslateDownloadManager::IsSupportedLanguage("es"));
+   mock_language_model_.details = {
+@@ -393,6 +399,7 @@
+   mock_language_model_.details = {
+       MockLanguageModel::LanguageDetails("xx", 1.0),
+       MockLanguageModel::LanguageDetails("yy", 0.5)};
++  manager_->set_application_locale("ru");
+   // Should default to application locale.
+   EXPECT_EQ("ru", TranslateManager::GetTargetLanguage(&translate_prefs_,
+                                                       &mock_language_model_));
+diff --git a/chrome/browser/renderer_context_menu/render_view_context_menu.cc b/chrome/browser/renderer_context_menu/render_view_context_menu.cc
+--- a/chrome/browser/renderer_context_menu/render_view_context_menu.cc
++++ b/chrome/browser/renderer_context_menu/render_view_context_menu.cc
+@@ -16,7 +16,6 @@
+ #include <utility>
+ 
+ #include "base/check.h"
+-#include "base/command_line.h"
+ #include "base/containers/fixed_flat_map.h"
+ #include "base/feature_list.h"
+ #include "base/functional/bind.h"
+@@ -226,7 +225,6 @@
+ #include "components/strings/grit/components_strings.h"
+ #include "components/supervised_user/core/browser/supervised_user_preferences.h"
+ #include "components/supervised_user/core/browser/supervised_user_url_filtering_service.h"
+-#include "components/translate/core/common/translate_switches.h"
+ #include "components/translate/core/browser/translate_download_manager.h"
+ #include "components/translate/core/browser/translate_manager.h"
+ #include "components/translate/core/browser/translate_prefs.h"
+@@ -2786,7 +2784,6 @@
+   }
+ 
+   if (CanTranslate(/*menu_logging=*/true)) {
+-   if (base::CommandLine::ForCurrentProcess()->HasSwitch(translate::switches::kTranslateScriptURL))
+     AppendTranslateItem();
+   }
+ }

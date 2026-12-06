@@ -1,0 +1,81 @@
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.h b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.h
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.h
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.h
+@@ -16,6 +16,7 @@
+   std::string installer_url;
+   std::string sha256;
+   bool sha256_verified = false;
++  bool check_completed = false;
+   std::string message;
+ };
+ 
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
+@@ -277,6 +277,7 @@
+   info.installer_name = *exe_file;
+   info.installer_url = exe_url;
+   info.sha256 = expected_sha;
++  info.check_completed = true;
+   if (!IsNewerThanCurrent(version, revision)) {
+     if (!is_remote) {
+       return false;
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
+@@ -186,6 +186,7 @@
+   string installer_name;
+   string sha256;
+   bool sha256_verified;
++  bool check_completed;
+   string message;
+ };
+ 
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+@@ -1398,6 +1398,7 @@
+                       out->installer_name = info.installer_name;
+                       out->sha256 = info.sha256;
+                       out->sha256_verified = info.sha256_verified;
++                      out->check_completed = info.check_completed;
+                       out->message = info.message;
+                       std::move(cb).Run(std::move(out));
+                     },
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+@@ -79,9 +79,11 @@
+ const updateNoticeLater =
+     document.querySelector<HTMLButtonElement>('#update-notice-later')!;
+ const updateCheckKey = 'personal-new-tab.last-update-check';
++const updateAttemptKey = 'personal-new-tab.last-update-attempt';
+ const updateAvailableKey = 'personal-new-tab.available-update';
+ const updateSnoozeKey = 'personal-new-tab.update-snooze';
+ const updateCheckInterval = 6 * 60 * 60 * 1000;
++const failedCheckRetryInterval = 15 * 60 * 1000;
+ const updateSnoozeInterval = 24 * 60 * 60 * 1000;
+ 
+ function showUpdateNotice(): void {
+@@ -99,12 +101,17 @@
+ async function checkForUpdateNotice(): Promise<void> {
+   const now = Date.now();
+   if (document.hidden ||
+-      now - Number(localStorage.getItem(updateCheckKey)) < updateCheckInterval) {
+-    return;
+-  }
+-  localStorage.setItem(updateCheckKey, String(now));
++      now - Number(localStorage.getItem(updateCheckKey)) < updateCheckInterval ||
++      now - Number(localStorage.getItem(updateAttemptKey)) < failedCheckRetryInterval) {
++    return;
++  }
++  localStorage.setItem(updateAttemptKey, String(now));
+   try {
+     const {status} = await handler.checkLocalUpdate();
++    if (!status.checkCompleted) {
++      return;
++    }
++    localStorage.setItem(updateCheckKey, String(now));
+     const previous = localStorage.getItem(updateAvailableKey);
+     if (status.available) {
+       if (previous !== status.sha256) {

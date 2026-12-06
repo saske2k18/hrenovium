@@ -1,0 +1,249 @@
+diff --git a/chrome/common/pref_names.h b/chrome/common/pref_names.h
+index e7b187a..3729216 100644
+--- a/chrome/common/pref_names.h
++++ b/chrome/common/pref_names.h
+@@ -651,6 +651,8 @@ inline constexpr char kPersonalNtpGridJson[] =
+     "personal_browser.ntp.grid_json";
+ inline constexpr char kPersonalNtpShowGroups[] =
+     "personal_browser.ntp.show_groups";
++inline constexpr char kPersonalNtpPresentationJson[] =
++    "personal_browser.ntp.presentation_json";
+ inline constexpr char kPersonalNtpSyncVersion[] =
+     "personal_browser.ntp.sync_version";
+ inline constexpr char kPersonalImportTestRoot[] =
+diff --git a/chrome/browser/ui/browser_ui_prefs.cc b/chrome/browser/ui/browser_ui_prefs.cc
+index 8f23b05..3aef7af 100644
+--- a/chrome/browser/ui/browser_ui_prefs.cc
++++ b/chrome/browser/ui/browser_ui_prefs.cc
+@@ -154,6 +154,7 @@ void RegisterBrowserUserPrefs(user_prefs::PrefRegistrySyncable* registry) {
+   registry->RegisterListPref(kHrenoviumSavedSplitLayouts);
+   registry->RegisterStringPref(prefs::kPersonalNtpGridJson, "");
+   registry->RegisterBooleanPref(prefs::kPersonalNtpShowGroups, true);
++  registry->RegisterStringPref(prefs::kPersonalNtpPresentationJson, "");
+   registry->RegisterIntegerPref(prefs::kPersonalNtpSyncVersion, 0);
+   registry->RegisterStringPref(prefs::kPersonalImportTestRoot, "");
+   registry->RegisterStringPref(prefs::kPersonalUpdateFeedDir, "");
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
+index ed2070c..de251df 100644
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
+@@ -135,6 +135,7 @@ struct ShortcutValidationResult {
+ struct PersonalNtpState {
+   string grid_json;
+   bool show_groups;
++  string presentation_json;
+   int32 sync_version;
+ };
+ 
+@@ -251,7 +252,8 @@ interface PageHandler {
+       => (int32 discarded_count, PersonalSettingsState updated);
+   OpenSandboxWindowNow() => (bool ok);
+   GetPersonalNtpState() => (PersonalNtpState state);
+-  SavePersonalNtpState(string grid_json, bool show_groups, int32 sync_version)
++  SavePersonalNtpState(string grid_json, bool show_groups,
++                       string presentation_json, int32 sync_version)
+       => (bool ok);
+   DetectImportProfiles() => (array<ImportProfileCandidate> profiles);
+   ImportFromDetectedProfile(string profile_id,
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
+index b0f3327..183b1a3 100644
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
+@@ -104,6 +104,7 @@ class NewTabPageThirdPartyHandler
+   void GetPersonalNtpState(GetPersonalNtpStateCallback callback) override;
+   void SavePersonalNtpState(const std::string& grid_json,
+                             bool show_groups,
++                            const std::string& presentation_json,
+                             int32_t sync_version,
+                             SavePersonalNtpStateCallback callback) override;
+   void DetectImportProfiles(DetectImportProfilesCallback callback) override;
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+index cbe70c7..b7780bd 100644
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+@@ -1091,6 +1091,8 @@ void NewTabPageThirdPartyHandler::GetPersonalNtpState(
+   if (PrefService* prefs = profile_ ? profile_->GetPrefs() : nullptr) {
+     state->grid_json = prefs->GetString(prefs::kPersonalNtpGridJson);
+     state->show_groups = prefs->GetBoolean(prefs::kPersonalNtpShowGroups);
++    state->presentation_json =
++        prefs->GetString(prefs::kPersonalNtpPresentationJson);
+     state->sync_version = prefs->GetInteger(prefs::kPersonalNtpSyncVersion);
+   }
+   std::move(callback).Run(std::move(state));
+@@ -1099,16 +1101,19 @@ void NewTabPageThirdPartyHandler::GetPersonalNtpState(
+ void NewTabPageThirdPartyHandler::SavePersonalNtpState(
+     const std::string& grid_json,
+     bool show_groups,
++    const std::string& presentation_json,
+     int32_t sync_version,
+     SavePersonalNtpStateCallback callback) {
+   PrefService* prefs = profile_ ? profile_->GetPrefs() : nullptr;
+   if (!prefs || grid_json.size() > 512 * 1024 ||
++      presentation_json.size() > 512 * 1024 ||
+       prefs->GetInteger(prefs::kPersonalNtpSyncVersion) != sync_version) {
+     std::move(callback).Run(false);
+     return;
+   }
+   prefs->SetString(prefs::kPersonalNtpGridJson, grid_json);
+   prefs->SetBoolean(prefs::kPersonalNtpShowGroups, show_groups);
++  prefs->SetString(prefs::kPersonalNtpPresentationJson, presentation_json);
+   std::move(callback).Run(true);
+ }
+ 
+@@ -1500,6 +1505,7 @@ void NewTabPageThirdPartyHandler::GetPersonalNtpState(
+ void NewTabPageThirdPartyHandler::SavePersonalNtpState(
+     const std::string& grid_json,
+     bool show_groups,
++    const std::string& presentation_json,
+     int32_t sync_version,
+     SavePersonalNtpStateCallback callback) {
+   std::move(callback).Run(false);
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.cc b/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.cc
+index a450299..06d5745 100644
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.cc
+@@ -1806,6 +1806,11 @@ void PersonalDataExchange::StartBackupToPath(const base::FilePath& path,
+   if (prefs) {
+     ntp_dict.Set("grid_json", prefs->GetString(prefs::kPersonalNtpGridJson));
+     ntp_dict.Set("show_groups", prefs->GetBoolean(prefs::kPersonalNtpShowGroups));
++    const auto& presentation =
++        prefs->GetString(prefs::kPersonalNtpPresentationJson);
++    if (!presentation.empty()) {
++      ntp_dict.Set("presentation_json", presentation);
++    }
+   }
+   payload->Set("ntp", std::move(ntp_dict));
+ 
+@@ -2134,6 +2139,12 @@ void PersonalDataExchange::StartRestoreFromPath(const base::FilePath& path,
+                 if (auto sg = ntp->FindBool("show_groups")) {
+                   prefs->SetBoolean(prefs::kPersonalNtpShowGroups, *sg);
+                 }
++                if (const std::string* presentation =
++                        ntp->FindString("presentation_json");
++                    presentation && presentation->size() <= 512 * 1024) {
++                  prefs->SetString(prefs::kPersonalNtpPresentationJson,
++                                   *presentation);
++                }
+                 prefs->SetInteger(
+                     prefs::kPersonalNtpSyncVersion,
+                     prefs->GetInteger(prefs::kPersonalNtpSyncVersion) + 1);
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+index fc1f3ad..dccc7bc 100644
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+@@ -29,6 +29,7 @@ const groupColors = [
+ ];
+ const defaultCellCount = 12;
+ const compactDensityKey = 'personal-new-tab.compact-grid.v1';
++const hiddenHomeKey = 'personal-new-tab.hidden-home.v1';
+ let compactGrid = localStorage.getItem(compactDensityKey) === 'true';
+ let customizeTilesMode = false;
+ const grid = document.querySelector<HTMLOListElement>('#grid')!;
+@@ -386,17 +387,19 @@ function button(text: string, label: string): HTMLButtonElement {
+ 
+ const gridDensityBtn = document.querySelector<HTMLButtonElement>('#grid-density')!;
+ const customizeTilesBtn = document.querySelector<HTMLButtonElement>('#customize-tiles-btn')!;
+-gridDensityBtn.setAttribute('aria-pressed', String(compactGrid));
+-gridDensityBtn.textContent = compactGrid ? 'Мелкая 6×N' : 'Сетка 4×3';
+-grid.classList.toggle('compact-grid', compactGrid);
+-
+-gridDensityBtn.addEventListener('click', () => {
+-  compactGrid = !compactGrid;
+-  localStorage.setItem(compactDensityKey, String(compactGrid));
++function syncGridDensity(): void {
++  compactGrid = localStorage.getItem(compactDensityKey) === 'true';
+   gridDensityBtn.setAttribute('aria-pressed', String(compactGrid));
+   gridDensityBtn.textContent = compactGrid ? 'Мелкая 6×N' : 'Сетка 4×3';
+   grid.classList.toggle('compact-grid', compactGrid);
++}
++
++syncGridDensity();
++gridDensityBtn.addEventListener('click', () => {
++  localStorage.setItem(compactDensityKey, String(!compactGrid));
++  syncGridDensity();
+   renderGrid();
++  void mirrorNtpStateToBrowser();
+ });
+ 
+ customizeTilesBtn.addEventListener('click', () => {
+@@ -828,9 +831,13 @@ document.addEventListener('keydown', event => {
+   }
+ });
+ window.addEventListener('storage', event => {
++  if (event.key === hiddenHomeKey || event.key === null) {
++    void refreshHomeThreeCols();
++  }
+   if (event.key === storageKey || event.key === groupVisibilityKey ||
+-      event.key === null) {
++      event.key === compactDensityKey || event.key === null) {
+     syncGroupSwitch();
++    syncGridDensity();
+     movingFrom = null;
+     gridStatus.textContent = '';
+     renderGrid();
+@@ -859,8 +866,13 @@ callbackRouter.onSavedGroupsChanged.addListener(() => {
+ async function mirrorNtpStateToBrowser(): Promise<void> {
+   try {
+     const version = Number(localStorage.getItem(syncVersionKey) || '0');
++    const presentationJson = JSON.stringify({
++      compactGrid: localStorage.getItem(compactDensityKey) === 'true',
++      hiddenHomeUrls: [...readHiddenHomeUrls()],
++    });
+     const {ok} = await handler.savePersonalNtpState(
+-        localStorage.getItem(storageKey) || '[]', visibleGroups(), version);
++        localStorage.getItem(storageKey) || '[]', visibleGroups(),
++        presentationJson, version);
+     if (!ok) {
+       await syncNtpStateFromBrowser(false);
+     }
+@@ -873,14 +885,30 @@ async function syncNtpStateFromBrowser(mirrorLocal = true): Promise<void> {
+   try {
+     const {state} = await handler.getPersonalNtpState();
+     const localVer = Number(localStorage.getItem(syncVersionKey) || '0');
+-    if ((state.syncVersion > localVer) ||
+-        (!localStorage.getItem(storageKey) && state.gridJson)) {
++    const applySavedGrid = state.syncVersion > localVer ||
++        (!localStorage.getItem(storageKey) && state.gridJson);
++    if (state.presentationJson && (applySavedGrid ||
++        (!localStorage.getItem(compactDensityKey) &&
++         !localStorage.getItem(hiddenHomeKey)))) {
++      const presentation = JSON.parse(state.presentationJson);
++      if (typeof presentation?.compactGrid === 'boolean' &&
++          Array.isArray(presentation.hiddenHomeUrls)) {
++        localStorage.setItem(compactDensityKey, String(presentation.compactGrid));
++        localStorage.setItem(hiddenHomeKey, JSON.stringify(
++            presentation.hiddenHomeUrls.filter((url: unknown) =>
++                typeof url === 'string')));
++        syncGridDensity();
++        void refreshHomeThreeCols();
++      }
++    }
++    if (applySavedGrid) {
+       localStorage.setItem(storageKey, state.gridJson || '[]');
+       localStorage.setItem(groupVisibilityKey, String(state.showGroups));
+       localStorage.setItem(syncVersionKey, String(state.syncVersion));
+       syncGroupSwitch();
+       renderGrid();
+-    } else if (mirrorLocal) {
++    }
++    if (mirrorLocal && (!applySavedGrid || !state.presentationJson)) {
+       await mirrorNtpStateToBrowser();
+     }
+   } catch {}
+@@ -963,8 +991,6 @@ function renderOverviewInto(
+   }
+ }
+ 
+-const hiddenHomeKey = 'personal-new-tab.hidden-home.v1';
+-
+ function readHiddenHomeUrls(): Set<string> {
+   try {
+     const raw = localStorage.getItem(hiddenHomeKey);
+@@ -980,6 +1006,7 @@ function hideHomeUrl(url: string): void {
+   hidden.add(url);
+   try {
+     localStorage.setItem(hiddenHomeKey, JSON.stringify([...hidden]));
++    void mirrorNtpStateToBrowser();
+   } catch {}
+   void refreshHomeThreeCols();
+ }

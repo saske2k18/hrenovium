@@ -80,13 +80,17 @@ try {
   console.log('PASS video speed, editable focus, recognized consent widget');
   await go(ext);
   await evaluate(page, "document.getElementById('blockAds').checked=false;document.getElementById('exceptSites').value='127.0.0.1';document.getElementById('faster').value='KeyF';document.querySelector('form').requestSubmit()");
-  await waitFor(() => evaluate(page, "chrome.declarativeNetRequest.getDynamicRules().then(r=>r.length===0)"), 'disable filter');
+  await waitFor(() => evaluate(page, `chrome.declarativeNetRequest.getDynamicRules()
+      .then(rules => !rules.some(rule => rule.action.type === 'block') &&
+          rules.some(rule => rule.action.type === 'redirect' &&
+              rule.action.redirect?.transform?.queryTransform?.removeParams?.includes('utm_source')))`),
+  'disable ad blocking while keeping tracking-parameter cleanup');
   await go(origin + '/');
   await delay(300);
   assert.equal(await evaluate(page, 'document.title'), 'Local workspace fixture');
   await key('F');
   assert.equal(await evaluate(page, "document.querySelector('video').playbackRate"), 1.05);
-  console.log('PASS disable rules, site exception and reassigned video key');
+  console.log('PASS independent ad blocking and link cleanup, site exception and reassigned video key');
   if (!testExtension) {
     assert.equal(await evaluate(page, 'Notification.permission'), 'denied');
     for (const [i, file] of [[0,'Archives/check.ZIP'],[1,'check.unknown']]) {

@@ -41,8 +41,16 @@ if (-not (Test-Path (Join-Path $repoDir ".git"))) {
     git clone --recurse-submodules --branch $Tag --depth 1 https://github.com/ungoogled-software/ungoogled-chromium-windows.git $repoDir
     if ($LASTEXITCODE -ne 0) { throw "Ошибка git clone ungoogled-chromium-windows." }
 } else {
-    Write-Host "Репозиторий уже существует в $repoDir, проверяю коммит..."
-    git -C $repoDir status -sb
+    $currentHead = & git -C $repoDir rev-parse HEAD
+    if ($LASTEXITCODE -ne 0) { throw "Не удалось определить коммит $repoDir." }
+    $expectedHead = & git -C $repoDir rev-parse --verify "refs/tags/${Tag}^{commit}"
+    if ($LASTEXITCODE -ne 0 -or $currentHead -ne $expectedHead) {
+        throw "Дерево $repoDir не соответствует $Tag. Укажите отдельный -BuildRoot."
+    }
+    $submoduleState = & git -C $repoDir submodule status --recursive
+    if ($LASTEXITCODE -ne 0 -or ($submoduleState | Where-Object { $_ -match '^[-+U]' })) {
+        throw "Подмодули в $repoDir не соответствуют $Tag."
+    }
 }
 
 Push-Location $repoDir

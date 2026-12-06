@@ -1,0 +1,275 @@
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
+@@ -212,6 +212,8 @@
+ struct PersonalSite {
+   string title;
+   string url;
++  // Set for completed downloads that can be opened in this profile.
++  string? download_guid;
+ };
+ 
+ struct NtpOverviewColumn {
+@@ -230,6 +232,7 @@
+   GetPersonalSites(PersonalSiteSource source) => (array<PersonalSite> sites);
+   GetPersonalSitesPage(PersonalSiteSource source, uint32 offset)
+       => (array<PersonalSite> sites, bool has_more);
++  OpenPersonalDownloadRequiringGesture(string guid) => (bool accepted);
+   GetNtpOverviewColumns() => (array<NtpOverviewColumn> columns);
+   GetSavedGroups() => (array<GroupTile> groups);
+   OpenSavedGroup(string id) => (bool accepted);
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
+@@ -70,6 +70,9 @@
+       new_tab_page_third_party::mojom::PersonalSiteSource source,
+       uint32_t offset,
+       GetPersonalSitesPageCallback callback) override;
++  void OpenPersonalDownloadRequiringGesture(
++      const std::string& guid,
++      OpenPersonalDownloadRequiringGestureCallback callback) override;
+   void GetNtpOverviewColumns(
+       GetNtpOverviewColumnsCallback callback) override;
+   void GetSavedGroups(GetSavedGroupsCallback callback) override;
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+@@ -273,14 +273,24 @@
+ using new_tab_page_third_party::mojom::PersonalSite;
+ using new_tab_page_third_party::mojom::PersonalSitePtr;
+ 
++bool IsPersonalSiteUrl(const GURL& url) {
++  return url.SchemeIsHTTPOrHTTPS() && !url.has_username() && !url.has_password();
++}
++
++bool CanOpenPersonalDownload(download::DownloadItem& item) {
++  return item.GetState() == download::DownloadItem::COMPLETE &&
++         !item.IsDangerous() && !item.IsInsecure() && !item.IsTransient() &&
++         !item.GetTargetFilePath().empty() && item.CanOpenDownload();
++}
++
+ void AddPersonalSite(std::vector<PersonalSitePtr>& sites,
+                      const GURL& url,
+                      const std::u16string& title,
+                      size_t max_sites = 48) {
+-  if (sites.size() < max_sites && url.SchemeIsHTTPOrHTTPS() &&
+-      !url.has_username() && !url.has_password()) {
++  if (sites.size() < max_sites && IsPersonalSiteUrl(url)) {
+     sites.push_back(PersonalSite::New(
+-        title.empty() ? std::string(url.host()) : base::UTF16ToUTF8(title), url.spec()));
++        title.empty() ? std::string(url.host()) : base::UTF16ToUTF8(title),
++        url.spec(), std::nullopt));
+   }
+ }
+ 
+@@ -361,7 +371,7 @@
+           out.push_back(PersonalSite::New(
+               node->GetTitle().empty() ? std::string(node->url().host())
+                                        : base::UTF16ToUTF8(node->GetTitle()),
+-              node->url().spec()));
++              node->url().spec(), std::nullopt));
+         } else {
+           *has_more = true;
+           return out;
+@@ -418,14 +428,24 @@
+                    const download::DownloadItem* b) {
+                   return a->GetStartTime() > b->GetStartTime();
+                 });
+-      for (const auto& item : items) {
+-        if (item->GetState() != download::DownloadItem::COMPLETE) continue;
+-        const GURL& u = item->GetURL().SchemeIsHTTPOrHTTPS()
+-                            ? item->GetURL()
+-                            : item->GetTabUrl();
+-        std::u16string name =
+-            base::UTF8ToUTF16(item->GetFileNameToReportUser().AsUTF8Unsafe());
+-        AddPersonalSite(sites, u, name, 48);
++      for (const auto& item : items) {
++        if (sites.size() == 48) {
++          break;
++        }
++        if (item->GetState() != download::DownloadItem::COMPLETE ||
++            item->IsTemporary() || item->IsTransient()) {
++          continue;
++        }
++        const std::string name = item->GetFileNameToReportUser().AsUTF8Unsafe();
++        if (name.empty()) {
++          continue;
++        }
++        const GURL& url = IsPersonalSiteUrl(item->GetURL()) ? item->GetURL()
++                                                           : item->GetTabUrl();
++        sites.push_back(PersonalSite::New(
++            name, IsPersonalSiteUrl(url) ? url.spec() : std::string(),
++            CanOpenPersonalDownload(*item) ? std::make_optional(item->GetGuid())
++                                           : std::nullopt));
+       }
+     }
+     std::move(callback).Run(std::move(sites), false);
+@@ -506,6 +526,24 @@
+   }
+ #endif
+   std::move(callback).Run({}, false);
++}
++
++void NewTabPageThirdPartyHandler::OpenPersonalDownloadRequiringGesture(
++    const std::string& guid,
++    OpenPersonalDownloadRequiringGestureCallback callback) {
++#if BUILDFLAG(IS_WIN)
++  if (profile_->IsRegularProfile() && web_contents_->HasRecentInteraction()) {
++    auto* manager = profile_->GetDownloadManager();
++    auto* item = manager ? manager->GetDownloadByGuid(guid) : nullptr;
++    if (item && CanOpenPersonalDownload(*item)) {
++      // Use the same download open path as chrome://downloads.
++      item->OpenDownload();
++      std::move(callback).Run(true);
++      return;
++    }
++  }
++#endif
++  std::move(callback).Run(false);
+ }
+ 
+ void NewTabPageThirdPartyHandler::GetNtpOverviewColumns(
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+@@ -1033,16 +1033,27 @@
+ function createSiteCardLink(
+     site: {title: string, url: string}): HTMLAnchorElement {
+   const link = document.createElement('a');
+-  link.className = 'site-card-link';
+   link.href = site.url;
+-  const host = new URL(site.url).hostname.replace(/^www\./, '');
++  populateSiteCard(link, site);
++  return link;
++}
++
++function populateSiteCard(
++    card: HTMLAnchorElement|HTMLButtonElement,
++    site: {title: string, url: string}) {
++  card.className = 'site-card-link';
++  const host = site.url ? new URL(site.url).hostname.replace(/^www\./, '') : '';
+   const title = site.title.trim() || host || site.url;
+-  link.title = title;
++  card.title = title;
+ 
+   const mark = document.createElement('span');
+   mark.className = 'site-mark';
+   mark.setAttribute('aria-hidden', 'true');
+-  mark.append(siteIcon(site.url));
++  if (site.url) {
++    mark.append(siteIcon(site.url));
++  } else {
++    mark.textContent = '\u2193';
++  }
+ 
+   const labels = document.createElement('span');
+   labels.className = 'site-labels';
+@@ -1057,8 +1068,7 @@
+     labels.append(domain);
+   }
+ 
+-  link.append(mark, labels);
+-  return link;
++  card.append(mark, labels);
+ }
+ 
+ async function refreshHomeThreeCols() {
+@@ -1129,25 +1139,58 @@
+ 
+ void refreshHomeThreeCols();
+ 
+-function appendCollectionSites(sites: Array<{title: string; url: string}>) {
++function appendCollectionSites(
++    sites: Array<{title: string, url: string, downloadGuid: string|null}>) {
+   for (const site of sites) {
+     const tile = document.createElement('li');
+     tile.className = 'slot site-card';
+-    const card = createSiteCardLink(site);
++    if (activeCollection === 'downloads') {
++      appendDownloadCard(tile, site);
++    } else {
++      tile.append(createSiteCardLink(site));
++    }
++    collectionList.append(tile);
++  }
++}
++
++function appendDownloadCard(
++    tile: HTMLLIElement,
++    site: {title: string, url: string, downloadGuid: string|null}) {
++  const guid = site.downloadGuid;
++  if (guid) {
++    const open = document.createElement('button');
++    open.type = 'button';
++    populateSiteCard(open, site);
++    open.title = loadTimeData.getStringF('downloadOpenFile', site.title);
++    open.setAttribute('aria-label', open.title);
++    open.addEventListener('click', async () => {
++      const serial = pendingCollection;
++      const {accepted} =
++          await handler.openPersonalDownloadRequiringGesture(guid)
++              .catch(() => ({accepted: false}));
++      if (serial === pendingCollection) {
++        collectionStatus.textContent = accepted ?
++            '' : loadTimeData.getString('downloadOpenUnavailable');
++      }
++    });
++    tile.append(open);
++  } else {
++    const destination = new URL('chrome://downloads/');
++    destination.searchParams.set('search', site.title);
++    const card = document.createElement('a');
++    card.href = destination.href;
++    populateSiteCard(card, site);
++    card.title = loadTimeData.getStringF('downloadFindInDownloads', site.title);
+     tile.append(card);
+-    if (activeCollection === 'downloads') {
+-      const destination = new URL('chrome://downloads/');
+-      destination.searchParams.set('search', site.title);
+-      card.href = destination.href;
+-      card.title = 'Найти в загрузках: ' + site.title;
+-      const source = document.createElement('a');
+-      source.className = 'download-source-link';
+-      source.href = site.url;
+-      source.textContent = 'Открыть источник';
+-      source.setAttribute('aria-label', 'Открыть источник: ' + site.title);
+-      tile.append(source);
+-    }
+-    collectionList.append(tile);
++  }
++  if (site.url) {
++    const source = document.createElement('a');
++    source.className = 'download-source-link';
++    source.href = site.url;
++    source.textContent = loadTimeData.getString('downloadOpenSource');
++    source.setAttribute('aria-label',
++        loadTimeData.getStringF('downloadOpenSourceLabel', site.title));
++    tile.append(source);
+   }
+ }
+ 
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+@@ -746,7 +746,7 @@
+   border-radius: 14px;
+ }
+ 
+-.slot > a.site-card-link:first-child {
++.slot > .site-card-link:first-child {
+   display: grid;
+   grid-template-columns: auto minmax(0, 1fr);
+   align-content: center;
+@@ -1480,6 +1480,12 @@
+   }
+ }
+ 
++#collection-list .slot > button.site-card-link {
++  font: inherit;
++  text-align: start;
++  cursor: pointer;
++}
++
+ #collection-list .slot:has(.download-source-link) {
+   display: flex;
+   flex-direction: column;

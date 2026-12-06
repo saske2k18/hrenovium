@@ -1,0 +1,3018 @@
+diff --git a/chrome/browser/resources/bookmarks/list.css b/chrome/browser/resources/bookmarks/list.css
+index 9811aae..5b71314 100644
+--- a/chrome/browser/resources/bookmarks/list.css
++++ b/chrome/browser/resources/bookmarks/list.css
+@@ -56,6 +56,21 @@
+   .card {
+     min-width: 0;
+   }
++
++  .centered-message {
++    box-sizing: border-box;
++    min-height: var(--hrenovium-empty-min-height);
++    height: auto;
++    justify-content: flex-start;
++    padding: var(--hrenovium-empty-padding);
++    border: var(--hrenovium-outline);
++    border-radius: var(--cr-card-border-radius);
++    background: var(--hrenovium-card);
++    color: var(--hrenovium-muted);
++    font-size: var(--hrenovium-empty-font-size);
++    text-align: start;
++    white-space: normal;
++  }
+ }
+ </if>
+ 
+diff --git a/chrome/browser/resources/downloads/manager.css b/chrome/browser/resources/downloads/manager.css
+index 694d9c1..43afc3e 100644
+--- a/chrome/browser/resources/downloads/manager.css
++++ b/chrome/browser/resources/downloads/manager.css
+@@ -147,13 +147,14 @@ managed-footnote {
+     text-align: start;
+     justify-content: flex-start;
+     flex: none;
+-    font-size: 13px;
++    box-sizing: border-box;
++    font-size: var(--hrenovium-empty-font-size);
+     margin: 12px 0;
+-    padding: 16px 18px;
+-    min-height: 80px;
++    padding: var(--hrenovium-empty-padding);
++    min-height: var(--hrenovium-empty-min-height);
+     background: var(--hrenovium-card);
+     border: var(--hrenovium-outline);
+-    border-radius: 16px;
++    border-radius: var(--cr-card-border-radius);
+   }
+ 
+   #no-downloads .illustration {
+diff --git a/chrome/browser/resources/downloads/manager.ts b/chrome/browser/resources/downloads/manager.ts
+index 2814c63..1eced62 100644
+--- a/chrome/browser/resources/downloads/manager.ts
++++ b/chrome/browser/resources/downloads/manager.ts
+@@ -163,8 +163,6 @@ export class DownloadsManagerElement extends DownloadsManagerElementBase {
+       });
+     });
+ 
+-    this.searchService_.loadMore();
+-
+     // Intercepts clicks on toast.
+     const toastManager = getToastManager();
+     toastManager.$.toast.onclick = e => this.onToastClicked_(e);
+@@ -188,6 +186,12 @@ export class DownloadsManagerElement extends DownloadsManagerElementBase {
+   override firstUpdated(changedProperties: PropertyValues<this>) {
+     super.firstUpdated(changedProperties);
+     this.listScrollTarget_ = this.$.mainContainer;
++    const search = new URLSearchParams(location.search).get('search')?.trim();
++    if (search) {
++      void this.$.toolbar.setSearchText(search);
++    } else {
++      this.searchService_.loadMore();
++    }
+   }
+ 
+   protected onSaveDangerousClick_(e: SaveDangerousClickEvent) {
+diff --git a/chrome/browser/resources/downloads/toolbar.ts b/chrome/browser/resources/downloads/toolbar.ts
+index 8085b3d..1687b96 100644
+--- a/chrome/browser/resources/downloads/toolbar.ts
++++ b/chrome/browser/resources/downloads/toolbar.ts
+@@ -79,6 +79,14 @@ export class DownloadsToolbarElement extends CrLitElement {
+     return this.$.toolbar.getSearchField().getValue();
+   }
+ 
++  async setSearchText(text: string): Promise<void> {
++    await this.updateComplete;
++    await this.$.toolbar.updateComplete;
++    const field = this.$.toolbar.getSearchField();
++    await field.updateComplete;
++    field.setValue(text);
++  }
++
+   focusOnSearchInput() {
+     this.$.toolbar.getSearchField().showAndFocus();
+   }
+diff --git a/chrome/browser/resources/extensions/item_list.css b/chrome/browser/resources/extensions/item_list.css
+index 314d96c..12ba6f1 100644
+--- a/chrome/browser/resources/extensions/item_list.css
++++ b/chrome/browser/resources/extensions/item_list.css
+@@ -135,15 +135,20 @@ managed-footnote {
+       max-width: none;
+     }
+ 
+-    .empty-list-message {
+-      margin: 0;
+-      text-align: start;
+-      padding: 16px 18px;
+-      border: var(--hrenovium-outline);
+-      border-radius: 16px;
+-      background: var(--hrenovium-card);
+-      font-size: 13px;
+-    }
++  }
++
++  .empty-list-message {
++    box-sizing: border-box;
++    min-height: var(--hrenovium-empty-min-height);
++    margin: 0;
++    padding: var(--hrenovium-empty-padding);
++    border: var(--hrenovium-outline);
++    border-radius: var(--cr-card-border-radius);
++    background: var(--hrenovium-card);
++    color: var(--hrenovium-muted);
++    font-size: var(--hrenovium-empty-font-size);
++    align-content: center;
++    text-align: start;
+   }
+ }
+ </if>
+diff --git a/chrome/browser/resources/extensions/item_list.html.ts b/chrome/browser/resources/extensions/item_list.html.ts
+index a274725..2042f08 100644
+--- a/chrome/browser/resources/extensions/item_list.html.ts
++++ b/chrome/browser/resources/extensions/item_list.html.ts
+@@ -32,6 +32,11 @@ export function getHtml(this: ExtensionsItemListElement) {
+       </div>
+     ` : ''}
+ 
++    <div id="no-items" class="empty-list-message"
++        ?hidden="${!this.shouldShowEmptyItemsMessage_()}">
++      <span>$i18n{noExtensionsOrApps}</span>
++    </div>
++
+     <div id="no-search-results" class="empty-list-message"
+         ?hidden="${!this.shouldShowEmptySearchMessage_()}">
+       <span>$i18n{noSearchResults}</span>
+diff --git a/chrome/browser/resources/history/history_list.css b/chrome/browser/resources/history/history_list.css
+index 968c7e5..5a8fa1f 100644
+--- a/chrome/browser/resources/history/history_list.css
++++ b/chrome/browser/resources/history/history_list.css
+@@ -35,12 +35,19 @@ dialog [slot=body] {
+ <if expr="is_win">
+ @media (forced-colors: none) {
+   :host([is-empty]) {
+-    padding: 18px;
++    padding: var(--hrenovium-empty-padding);
+     margin: 0;
+-    min-height: 96px;
++    min-height: var(--hrenovium-empty-min-height);
+     background: var(--hrenovium-card);
+     border: var(--hrenovium-outline);
+-    border-radius: 16px;
++    border-radius: var(--cr-card-border-radius);
++    color: var(--hrenovium-muted);
++    font-size: var(--hrenovium-empty-font-size);
++    align-content: center;
++  }
++
++  #noResults {
++    text-align: start;
+   }
+ }
+ </if>
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+index 8d971a5..9adaad7 100644
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+@@ -613,15 +613,6 @@ h2 { margin: 0 0 16px;
+   border-radius: 12px;
+ }
+ 
+-.slot[data-tile-size='2x1'] {
+-  grid-column: span 2;
+-}
+-
+-.slot[data-tile-size='2x2'] {
+-  grid-column: span 2;
+-  grid-row: span 2;
+-}
+-
+ .slot[data-tile-size='2x2'] .site-mark {
+   width: 76px;
+   height: 76px;
+@@ -670,17 +661,18 @@ h2 { margin: 0 0 16px;
+ 
+ .tile-size-bar {
+   position: absolute;
+-  left: 6px;
+-  bottom: 6px;
+-  display: flex;
+-  gap: 4px;
++  inset: auto 3px 4px;
++  display: grid;
++  grid-template-columns: repeat(3, minmax(0, 1fr));
++  gap: 2px;
+   z-index: 3;
+ }
+ 
+ .tile-size-bar button {
+   font-size: 10px;
+-  padding: 2px 5px;
+-  border-radius: 6px;
++  min-width: 0;
++  padding: 2px 0;
++  border-radius: 5px;
+   border: 1px solid rgba(255,255,255,0.3);
+   background: rgba(24, 22, 38, 0.78);
+   color: #fff;
+@@ -741,12 +733,13 @@ h2 { margin: 0 0 16px;
+   overflow: hidden;
+ }
+ 
+-.mini-tile-grid.dense-bookmarks {
+-  flex: 1 1 auto;
+-  min-height: 0;
+-  grid-template-columns: repeat(var(--bm-cols, 3), minmax(0, 1fr));
++.mini-tile-grid.bookmark-tiles {
++  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
++  grid-auto-rows: minmax(62px, auto);
+   align-content: start;
+-  overflow: hidden;
++  max-height: min(460px, 60dvh);
++  overflow: auto;
++  padding: 2px;
+ }
+ 
+ .slot.site-card {
+@@ -803,11 +796,6 @@ h2 { margin: 0 0 16px;
+   font-weight: 650;
+ }
+ 
+-.mini-tile-grid.ultra-compact .site-card-link .site-name {
+-  -webkit-line-clamp: 1;
+-  line-height: 1.15;
+-}
+-
+ .site-card-link .site-domain {
+   overflow: hidden;
+   text-overflow: ellipsis;
+@@ -817,14 +805,6 @@ h2 { margin: 0 0 16px;
+   line-height: 1.25;
+ }
+ 
+-.mini-tile-grid.ultra-compact .site-domain {
+-  display: none;
+-}
+-
+-.mini-tile-grid.ultra-compact .site-name {
+-  -webkit-line-clamp: 1;
+-}
+-
+ .mini-slot-actions {
+   position: absolute;
+   inset-block-start: 6px;
+@@ -1231,17 +1211,6 @@ dialog input { width: 100%; }
+   text-decoration: underline;
+ }
+ 
+-@media (prefers-reduced-transparency: reduce) {
+-  #search {
+-    background: var(--surface);
+-    color: var(--ink);
+-  }
+-
+-  #query::placeholder {
+-    color: var(--muted);
+-  }
+-}
+-
+ @media (forced-colors: active) {
+   .site-name,
+  #grid-heading,
+@@ -1430,9 +1399,104 @@ dialog input { width: 100%; }
+   }
+ }
+ 
++@media (forced-colors: none) {
++  html:root[data-personal-theme] {
++    --accent: var(--hrenovium-accent);
++    --on-accent: var(--hrenovium-on-accent);
++  }
++
++  #wallpaper-backdrop ~ main {
++    color: var(--ink);
++  }
++
++  .tile-size-bar button[aria-pressed='true'],
++  #welcome .primary-btn {
++    color: var(--on-accent);
++  }
++}
++
++@media (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
++  :root[data-personal-theme='wallpaper'] #search {
++    background: linear-gradient(145deg,
++        color-mix(in srgb, var(--custom-theme-tone, var(--surface)) 52%, var(--surface)),
++        var(--surface));
++    color: var(--ink);
++  }
++
++  :root[data-personal-theme='wallpaper'] #search button {
++    background: color-mix(in srgb,
++        var(--custom-search-accent, var(--accent)) 25%, var(--surface));
++    color: var(--ink);
++  }
++}
++
+ @media (prefers-reduced-transparency: reduce) {
+-  dialog#welcome {
++  #search,
++  #search button,
++  .collections,
++  #update-notice,
++  #grid-density,
++  #customize-tiles-btn,
++  .slot,
++  .overview-col,
++  #collection-more-btn,
++  dialog#welcome,
++  .site-mark {
+     background: var(--surface);
++    color: var(--ink);
++    box-shadow: none;
++    backdrop-filter: none;
++  }
++
++  #query::placeholder {
++    color: var(--muted);
++  }
++
++  dialog::backdrop {
+     backdrop-filter: none;
+   }
+ }
++
++@media (forced-colors: active) {
++  #search,
++  .collections,
++  #update-notice,
++  .slot,
++  .site-mark,
++  .overview-col,
++  dialog,
++  dialog::backdrop {
++    backdrop-filter: none;
++  }
++}
++
++@media (prefers-reduced-motion: reduce) {
++  *,
++  *::before,
++  *::after {
++    animation: none !important;
++    transition: none !important;
++    scroll-behavior: auto !important;
++  }
++}
++
++#collection-list .slot:has(.download-source-link) {
++  display: flex;
++  flex-direction: column;
++  min-height: 92px;
++}
++
++#collection-list .slot:has(.download-source-link) .site-card-link {
++  height: auto;
++  flex: 1;
++}
++
++.download-source-link {
++  align-self: flex-start;
++  margin: 0 9px 5px;
++  padding: 2px 6px;
++  border-radius: 6px;
++  background: var(--surface);
++  color: var(--ink);
++  font-size: 11px;
++}
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
+index 8340663..ccf19d5 100644
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
+@@ -6,6 +6,7 @@
+   <title>$i18n{title}</title>
+   <link rel="stylesheet" href="personal_new_tab.css">
+   <link rel="stylesheet" href="personal_theme_art.css">
++  <link rel="stylesheet" href="chrome://resources/css/hrenovium_surfaces.css">
+   <script type="module" src="personal_new_tab.js"></script>
+ </head>
+ <body>
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+index 2bcbacc..0a2e40b 100644
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+@@ -68,8 +68,6 @@ document.addEventListener('visibilitychange', () => {
+   }
+ });
+ const ntpClock = document.querySelector<HTMLElement>('#ntp-clock')!;
+-const searchBoxEl = document.querySelector<HTMLElement>('#search')!;
+-const searchBtnEl = document.querySelector<HTMLElement>('#search button')!;
+ 
+ const updateNotice = document.querySelector<HTMLElement>('#update-notice')!;
+ const updateNoticeMessage =
+@@ -108,7 +106,7 @@ async function checkForUpdateNotice(): Promise<void> {
+   try {
+     const {status} = await handler.checkLocalUpdate();
+     const previous = localStorage.getItem(updateAvailableKey);
+-    if (status.available && status.sha256Verified) {
++    if (status.available) {
+       if (previous !== status.sha256) {
+         localStorage.removeItem(updateSnoozeKey);
+         localStorage.setItem(updateAvailableKey, status.sha256);
+@@ -180,7 +178,7 @@ function scheduleClock() {
+   if (document.hidden || ntpClock.hidden) {
+     return;
+   }
+-  clockFormat ??= new Intl.DateTimeFormat('ru-RU', {
++  clockFormat ??= new Intl.DateTimeFormat(navigator.language, {
+     hour: '2-digit', minute: '2-digit',
+   });
+   const now = Date.now();
+@@ -201,6 +199,12 @@ document.addEventListener('visibilitychange', syncVisibleTimers);
+ syncVisibleTimers();
+ 
+ callbackRouter.setTheme.addListener(theme => {
++  const themeStyle = document.documentElement.style;
++  themeStyle.setProperty('--color-toolbar', theme.frameTone);
++  themeStyle.setProperty('--color-tab-background-active-frame-active',
++                         theme.activeTabTone);
++  themeStyle.setProperty('--color-sys-primary', theme.accent);
++  themeStyle.setProperty('--color-sys-on-primary', theme.onAccent);
+   document.documentElement.dataset['personalTheme'] = theme.personalTheme;
+   const rootStyle = document.documentElement.style;
+   if (theme.personalTheme === 'wallpaper' &&
+@@ -209,35 +213,18 @@ callbackRouter.setTheme.addListener(theme => {
+     rootStyle.setProperty('--wallpaper-blur-px', String(theme.wallpaperBlur));
+     const brightness = Math.max(0.25, 1 - theme.wallpaperDim / 110);
+     rootStyle.setProperty('--wallpaper-brightness', brightness.toFixed(2));
+-    rootStyle.removeProperty('--custom-theme-tone');
+-    if (theme.wallpaperPrimaryColor) {
+-      rootStyle.setProperty('--custom-theme-tone', theme.wallpaperPrimaryColor);
+-      searchBoxEl.style.background = `linear-gradient(145deg, ${theme.wallpaperPrimaryColor}cc, ${theme.wallpaperAccentColor || theme.wallpaperPrimaryColor}99)`;
+-    }
+-    if (theme.wallpaperAccentColor) {
+-      searchBtnEl.style.background = `${theme.wallpaperAccentColor}d9`;
+-      searchBtnEl.style.color = '#ffffff';
+-    }
++    rootStyle.setProperty('--custom-theme-tone', theme.wallpaperPrimaryColor);
++    rootStyle.setProperty('--custom-search-accent', theme.wallpaperAccentColor);
+   } else {
+     rootStyle.removeProperty('--wallpaper-url');
+     rootStyle.removeProperty('--custom-theme-tone');
++    rootStyle.removeProperty('--custom-search-accent');
+     rootStyle.removeProperty('--wallpaper-blur-px');
+     rootStyle.removeProperty('--wallpaper-brightness');
+-    searchBoxEl.style.background = '';
+-    searchBtnEl.style.background = '';
+-    searchBtnEl.style.color = '';
+   }
+   ntpClock.hidden = !theme.wallpaperShowClock;
+   scheduleClock();
+ });
+-callbackRouter.onSiteIconUpdated.addListener(pageUrl => {
+-  for (const img of document.querySelectorAll<HTMLImageElement>('img.site-icon')) {
+-    if (img.dataset['pageUrl'] === pageUrl) {
+-      const base = img.dataset['baseSrc'] || img.src;
+-      img.src = `${base}&r=${Date.now()}`;
+-    }
+-  }
+-});
+ handler.updateTheme();
+ 
+ let groups = new Map<string, GroupTile>();
+@@ -411,14 +398,52 @@ customizeTilesBtn.addEventListener('click', () => {
+   renderGrid();
+ });
+ 
++function tileFootprint(index: number, size: TileSize, cols: number):
++    number[] {
++  if (size === '1x1') {
++    return [];
++  }
++  if (index % cols === cols - 1) {
++    return [-1];
++  }
++  return size === '2x1' ? [index + 1] :
++                         [index + 1, index + cols, index + cols + 1];
++}
++
++function layoutTiles(cells: Array<Shortcut|null>, cols: number) {
++  const absorbed = new Set<number>();
++  const sizes: TileSize[] = [];
++  for (const [index, cell] of cells.entries()) {
++    const requested = cell?.size ?? '1x1';
++    const footprint = tileFootprint(index, requested, cols);
++    const fits = footprint.every(next =>
++      next >= 0 && next < cells.length && !cells[next] && !absorbed.has(next));
++    sizes.push(fits ? requested : '1x1');
++    if (fits) {
++      footprint.forEach(next => absorbed.add(next));
++    }
++  }
++  return {absorbed, sizes};
++}
++
+ function setTileSize(index: number, size: TileSize) {
+   const cells = readGrid();
+   const item = cells[index];
+-  if (!item) return;
++  if (!item) {
++    return;
++  }
++  const cols = compactGrid ? 6 : 4;
++  const before = layoutTiles(cells, cols);
++  item.size = size;
++  const after = layoutTiles(cells, cols);
++  if (after.sizes[index] !== size ||
++      after.sizes.some((next, other) =>
++        other !== index && before.sizes[other] !== next && next === '1x1')) {
++    gridStatus.textContent = 'Для плитки такого размера нет свободных соседних ячеек.';
++    return;
++  }
+   if (size === '1x1') {
+     delete item.size;
+-  } else {
+-    item.size = size;
+   }
+   commitGrid(cells, index);
+ }
+@@ -426,32 +451,18 @@ function setTileSize(index: number, size: TileSize) {
+ function renderGrid() {
+   const cells = readGrid();
+   const cols = compactGrid ? 6 : 4;
+-  const absorbed = new Set<number>();
+-  for (let i = 0; i < cells.length; i++) {
+-    const sc = cells[i];
+-    if (!sc || !sc.size) continue;
+-    if ((sc.size === '2x1' || sc.size === '2x2') &&
+-        (i + 1) % cols !== 0 && i + 1 < cells.length && !cells[i + 1]) {
+-      absorbed.add(i + 1);
+-    }
+-    if (sc.size === '2x2' && i + cols < cells.length && !cells[i + cols]) {
+-      absorbed.add(i + cols);
+-    }
+-    if (sc.size === '2x2' && (i + 1) % cols !== 0 &&
+-        i + cols + 1 < cells.length && !cells[i + cols + 1]) {
+-      absorbed.add(i + cols + 1);
+-    }
+-  }
+-  const urlsToEnsure: string[] = [];
++  const {absorbed, sizes} = layoutTiles(cells, cols);
+   grid.replaceChildren();
+   for (const [index, shortcut] of cells.entries()) {
+     const slot = document.createElement('li');
+     slot.className = shortcut ? 'slot' : 'slot empty';
+     slot.classList.toggle('move-source', movingFrom === index);
+     slot.dataset['cell'] = String(index);
+-    if (absorbed.has(index)) {
+-      slot.hidden = true;
+-    }
++    const columnSpan = sizes[index] !== '1x1' ? 2 : 1;
++    const rowSpan = sizes[index] === '2x2' ? 2 : 1;
++    slot.style.gridColumn = (index % cols + 1) + ' / span ' + columnSpan;
++    slot.style.gridRow = (Math.floor(index / cols) + 1) + ' / span ' + rowSpan;
++    slot.hidden = absorbed.has(index);
+     grid.append(slot);
+ 
+     if (shortcut && 'groupId' in shortcut && !visibleGroups()) {
+@@ -479,11 +490,8 @@ function renderGrid() {
+       continue;
+     }
+ 
+-    if (shortcut.size) {
+-      slot.dataset['tileSize'] = shortcut.size;
+-    }
+-    if (!('groupId' in shortcut)) {
+-      urlsToEnsure.push(shortcut.url);
++    if (sizes[index] !== '1x1') {
++      slot.dataset['tileSize'] = sizes[index]!;
+     }
+     let link: HTMLElement;
+     let title: string;
+@@ -591,7 +599,7 @@ function renderGrid() {
+         const b = document.createElement('button');
+         b.type = 'button';
+         b.textContent = sz;
+-        b.setAttribute('aria-pressed', String((shortcut.size ?? '1x1') === sz));
++        b.setAttribute('aria-pressed', String(sizes[index] === sz));
+         b.addEventListener('click', ev => {
+           ev.preventDefault();
+           ev.stopPropagation();
+@@ -602,9 +610,6 @@ function renderGrid() {
+       slot.append(sizeBar);
+     }
+   }
+-  if (urlsToEnsure.length) {
+-    handler.ensureSiteIcons(urlsToEnsure);
+-  }
+ }
+ 
+ function dropCell(event: DragEvent): HTMLElement|null {
+@@ -662,6 +667,9 @@ async function refreshGroups(updatePicker = false) {
+       return;
+     }
+     groups = new Map(response.groups.map(group => [group.id, group]));
++    if (activeCollection === 'groups') {
++      renderGroupCollection();
++    }
+     // Keep the focused tile and drag source stable if the data did not change.
+     for (const slot of grid.querySelectorAll<HTMLElement>('.slot')) {
+       const tile = slot.querySelector<HTMLButtonElement>('.group-link');
+@@ -707,8 +715,13 @@ async function refreshGroups(updatePicker = false) {
+       groupStatus.textContent = groups.size ? '' : 'Сохранённых групп пока нет.';
+     }
+   } catch {
+-    if (updatePicker && request === groupRequest) {
+-      groupStatus.textContent = 'Не удалось загрузить группы.';
++    if (request === groupRequest) {
++      if (updatePicker) {
++        groupStatus.textContent = 'Не удалось загрузить группы.';
++      }
++      if (activeCollection === 'groups') {
++        collectionStatus.textContent = 'Не удалось загрузить группы.';
++      }
+     }
+   }
+ }
+@@ -838,12 +851,18 @@ callbackRouter.onSavedGroupsChanged.addListener(() => {
+ });
+ async function mirrorNtpStateToBrowser(): Promise<void> {
+   try {
+-    await handler.savePersonalNtpState(
+-        localStorage.getItem(storageKey) || '[]', visibleGroups());
+-  } catch {}
++    const version = Number(localStorage.getItem(syncVersionKey) || '0');
++    const {ok} = await handler.savePersonalNtpState(
++        localStorage.getItem(storageKey) || '[]', visibleGroups(), version);
++    if (!ok) {
++      await syncNtpStateFromBrowser(false);
++    }
++  } catch {
++    gridStatus.textContent = 'Не удалось сохранить ярлыки в профиле.';
++  }
+ }
+ 
+-async function syncNtpStateFromBrowser(): Promise<void> {
++async function syncNtpStateFromBrowser(mirrorLocal = true): Promise<void> {
+   try {
+     const {state} = await handler.getPersonalNtpState();
+     const localVer = Number(localStorage.getItem(syncVersionKey) || '0');
+@@ -854,12 +873,15 @@ async function syncNtpStateFromBrowser(): Promise<void> {
+       localStorage.setItem(syncVersionKey, String(state.syncVersion));
+       syncGroupSwitch();
+       renderGrid();
+-    } else {
++    } else if (mirrorLocal) {
+       await mirrorNtpStateToBrowser();
+     }
+   } catch {}
+ }
+ 
++callbackRouter.onNtpStateRestored.addListener(() => {
++  void syncNtpStateFromBrowser(false);
++});
+ renderGrid();
+ void refreshGroups();
+ void syncNtpStateFromBrowser();
+@@ -875,8 +897,6 @@ function siteIcon(url: string): HTMLImageElement {
+   icon.alt = '';
+   icon.draggable = false;
+   icon.className = 'site-icon';
+-  icon.dataset['pageUrl'] = url;
+-  icon.dataset['baseSrc'] = baseSrc;
+   icon.src = baseSrc;
+   return icon;
+ }
+@@ -906,7 +926,6 @@ function renderOverviewInto(
+     container: HTMLElement,
+     columns: Array<{label: string; sites: Array<{title: string; url: string}>}>) {
+   container.replaceChildren();
+-  const urls: string[] = [];
+   for (const col of columns) {
+     const box = document.createElement('section');
+     box.className = 'overview-col';
+@@ -923,7 +942,6 @@ function renderOverviewInto(
+       a.append(siteIcon(s.url), sp);
+       li.append(a);
+       ul.append(li);
+-      urls.push(s.url);
+     }
+     if (!col.sites.length) {
+       const empty = document.createElement('p');
+@@ -936,9 +954,6 @@ function renderOverviewInto(
+     }
+     container.append(box);
+   }
+-  if (urls.length) {
+-    handler.ensureSiteIcons(urls);
+-  }
+ }
+ 
+ const hiddenHomeKey = 'personal-new-tab.hidden-home.v1';
+@@ -1022,7 +1037,6 @@ async function refreshHomeThreeCols() {
+       return;
+     }
+     homeThreeColsEl.replaceChildren();
+-    const urls: string[] = [];
+     for (const col of pages) {
+       const box = document.createElement('section');
+       box.className = 'home-grid-col';
+@@ -1031,8 +1045,8 @@ async function refreshHomeThreeCols() {
+       const ol = document.createElement('ol');
+       const isBookmarks = col.label === 'Закладки';
+       const items = isBookmarks ? col.sites : col.sites.slice(0, 10);
+-      ol.className = isBookmarks && items.length > 10 ?
+-          'mini-tile-grid dense-bookmarks' : 'mini-tile-grid';
++      ol.className = isBookmarks ?
++          'mini-tile-grid bookmark-tiles' : 'mini-tile-grid';
+       for (const s of items) {
+         const li = document.createElement('li');
+         li.className = 'slot site-card mini-slot';
+@@ -1065,89 +1079,34 @@ async function refreshHomeThreeCols() {
+ 
+         li.append(a, actions);
+         ol.append(li);
+-        urls.push(s.url);
+       }
+       box.append(h, ol);
+       homeThreeColsEl.append(box);
+-      if (isBookmarks) {
+-        fitBookmarksGrid(ol, items.length);
+-      }
+-    }
+-    if (urls.length) {
+-      handler.ensureSiteIcons(urls);
+     }
+   } catch {}
+ }
+ 
+-function fitBookmarksGrid(ol: HTMLOListElement, count: number) {
+-  if (count <= 0) return;
+-  const colWidth = ol.parentElement?.clientWidth || 360;
+-  const rect = ol.getBoundingClientRect();
+-  const topOffset = rect.top > 0 ? rect.top : 240;
+-  const availH = Math.max(180, window.innerHeight - topOffset - 24);
+-  ol.style.maxHeight = `${Math.floor(availH)}px`;
+-
+-  let bestCols = count > 10 ? 3 : 2;
+-  let bestScale = 1.0;
+-
+-  const maxCols = Math.min(8, Math.max(2, Math.floor(colWidth / 74)));
+-  let chosen = false;
+-  for (let cols = 2; cols <= maxCols; cols++) {
+-    const rows = Math.ceil(count / cols);
+-    const rawScale = availH / (rows * 72);
+-    if (rawScale >= 0.72) {
+-      bestCols = cols;
+-      bestScale = Math.min(1, rawScale);
+-      chosen = true;
+-      break;
+-    }
+-  }
+-  if (!chosen) {
+-    bestCols = maxCols;
+-    const rows = Math.ceil(count / bestCols);
+-    const estGap = 3;
+-    const maxCardH = Math.max(18, (availH - Math.max(0, rows - 1) * estGap) / rows);
+-    bestScale = Math.max(0.28, Math.min(1, maxCardH / 64));
+-  }
+-
+-  const s = bestScale;
+-  const rows = Math.ceil(count / bestCols);
+-  const gap = Math.max(2, Math.round(8 * s));
+-  const maxFitCardH = Math.max(18, Math.floor((availH - Math.max(0, rows - 1) * gap) / rows));
+-  const minH = Math.min(maxFitCardH, Math.max(20, Math.round(64 * s)));
+-
+-  ol.style.setProperty('--bm-cols', String(bestCols));
+-  ol.style.setProperty('--bm-gap', `${gap}px`);
+-  ol.style.setProperty('--bm-min-h', `${minH}px`);
+-  ol.style.setProperty('--bm-pad-y', `${Math.max(2, Math.round(8 * s))}px`);
+-  ol.style.setProperty('--bm-pad-x', `${Math.max(4, Math.round(10 * s))}px`);
+-  ol.style.setProperty('--bm-link-gap', `${Math.max(4, Math.round(10 * s))}px`);
+-  ol.style.setProperty('--bm-mark', `${Math.max(16, Math.round(40 * s))}px`);
+-  ol.style.setProperty('--bm-icon', `${Math.max(13, Math.round(32 * s))}px`);
+-  ol.style.setProperty('--bm-font', `${Math.max(8.5, 12.6 * s).toFixed(1)}px`);
+-  ol.style.setProperty('--bm-subfont', `${Math.max(7.2, 10 * s).toFixed(1)}px`);
+-  ol.classList.toggle('ultra-compact', s < 0.78);
+-}
+-
+-window.addEventListener('resize', () => {
+-  const ol = homeThreeColsEl.querySelector<HTMLOListElement>('.home-grid-col:first-child .mini-tile-grid');
+-  if (ol && !homeThreeColsEl.hidden) {
+-    fitBookmarksGrid(ol, ol.children.length);
+-  }
+-});
+ void refreshHomeThreeCols();
+ 
+ function appendCollectionSites(sites: Array<{title: string; url: string}>) {
+-  const urls: string[] = [];
+   for (const site of sites) {
+     const tile = document.createElement('li');
+     tile.className = 'slot site-card';
+-    tile.append(createSiteCardLink(site));
++    const card = createSiteCardLink(site);
++    tile.append(card);
++    if (activeCollection === 'downloads') {
++      const destination = new URL('chrome://downloads/');
++      destination.searchParams.set('search', site.title);
++      card.href = destination.href;
++      card.title = 'Найти в загрузках: ' + site.title;
++      const source = document.createElement('a');
++      source.className = 'download-source-link';
++      source.href = site.url;
++      source.textContent = 'Открыть источник';
++      source.setAttribute('aria-label', 'Открыть источник: ' + site.title);
++      tile.append(source);
++    }
+     collectionList.append(tile);
+-    urls.push(site.url);
+-  }
+-  if (urls.length) {
+-    handler.ensureSiteIcons(urls);
+   }
+ }
+ 
+@@ -1170,6 +1129,7 @@ async function selectCollection(key: string) {
+   overviewColumnsEl.hidden = key !== 'overview';
+   collectionList.hidden = isHome || isPinned || key === 'overview';
+   collectionMoreWrap.hidden = true;
++  collectionMoreBtn.disabled = false;
+   collectionList.replaceChildren();
+   overviewColumnsEl.replaceChildren();
+   collectionStatus.textContent = '';
+@@ -1190,28 +1150,7 @@ async function selectCollection(key: string) {
+       return;
+     }
+     if (key === 'groups') {
+-      const {groups: list} = await handler.getSavedGroups();
+-      if (serial !== pendingCollection) return;
+-      collectionStatus.textContent = list.length ? '' : 'Сохранённых групп пока нет';
+-      for (const g of list) {
+-        const tile = document.createElement('li');
+-        tile.className = 'slot group-slot';
+-        tile.style.setProperty('--group-color', groupColor(g.color));
+-        const btn = document.createElement('button');
+-        btn.type = 'button';
+-        btn.className = 'group-link';
+-        const mk = document.createElement('span');
+-        mk.className = 'site-mark group-mark';
+-        mk.style.setProperty('--group-color', groupColor(g.color));
+-        mk.textContent = Array.from(g.title || 'Г')[0]?.toLocaleUpperCase() || 'Г';
+-        const lb = document.createElement('span');
+-        lb.className = 'site-name';
+-        lb.textContent = `${g.title || 'Группа'} (${g.tabCount})`;
+-        btn.append(mk, lb);
+-        btn.addEventListener('click', () => void handler.openSavedGroup(g.id));
+-        tile.append(btn);
+-        collectionList.append(tile);
+-      }
++      await refreshGroups();
+       return;
+     }
+     const source = collections.get(key);
+@@ -1229,16 +1168,63 @@ async function selectCollection(key: string) {
+   }
+ }
+ 
++function renderGroupCollection() {
++  const active = document.activeElement;
++  const focusedGroup = active instanceof HTMLElement ?
++      active.dataset['groupId'] : undefined;
++  collectionList.replaceChildren();
++  collectionStatus.textContent = groups.size ? '' : 'Сохранённых групп пока нет';
++  for (const group of groups.values()) {
++    const tile = document.createElement('li');
++    tile.className = 'slot group-slot';
++    tile.style.setProperty('--group-color', groupColor(group.color));
++    const label = group.title || 'Группа';
++    const groupButton = button('', label);
++    groupButton.className = 'group-link';
++    groupButton.dataset['groupId'] = group.id;
++    const mark = document.createElement('span');
++    mark.className = 'site-mark group-mark';
++    mark.setAttribute('aria-hidden', 'true');
++    mark.textContent = Array.from(label)[0]?.toLocaleUpperCase() || 'Г';
++    const name = document.createElement('span');
++    name.className = 'site-name';
++    name.textContent = `${label} (${group.tabCount})`;
++    groupButton.append(mark, name);
++    groupButton.addEventListener('click', () => void handler.openSavedGroup(group.id));
++    tile.append(groupButton);
++    collectionList.append(tile);
++    if (focusedGroup === group.id) {
++      groupButton.focus();
++    }
++  }
++}
++
+ collectionMoreBtn.addEventListener('click', async () => {
+   const source = collections.get(activeCollection);
+-  if (source === undefined) return;
++  if (source === undefined || collectionMoreBtn.disabled) {
++    return;
++  }
+   const serial = pendingCollection;
+-  const {sites, hasMore} = await handler.getPersonalSitesPage(
+-      source, currentCollectionOffset);
+-  if (serial !== pendingCollection) return;
+-  currentCollectionOffset += sites.length;
+-  appendCollectionSites(sites);
+-  collectionMoreWrap.hidden = !hasMore;
++  const offset = currentCollectionOffset;
++  collectionMoreBtn.disabled = true;
++  try {
++    const {sites, hasMore} = await handler.getPersonalSitesPage(source, offset);
++    if (serial !== pendingCollection) {
++      return;
++    }
++    collectionStatus.textContent = '';
++    currentCollectionOffset += sites.length;
++    appendCollectionSites(sites);
++    collectionMoreWrap.hidden = !hasMore;
++  } catch {
++    if (serial === pendingCollection) {
++      collectionStatus.textContent = 'Не удалось загрузить ещё. Повторите попытку.';
++    }
++  } finally {
++    if (serial === pendingCollection) {
++      collectionMoreBtn.disabled = false;
++    }
++  }
+ });
+ for (const button of collectionButtons) {
+   button.addEventListener('click', () => void selectCollection(button.dataset['collection']!));
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+index 4786c2a..8460123 100644
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+@@ -503,11 +503,17 @@ section h2 {
+ }
+ 
+ @media (forced-colors: none) {
+-  :root[data-personal-theme]:not([data-personal-theme='dusk']) {
+-    --background: color-mix(in oklab, var(--theme-base) 29%, light-dark(#f5f5f7, #171c26));
+-    --surface: color-mix(in oklab, var(--theme-highlight) 19%, light-dark(#fff, #292e3a));
+-    --surface-alt: color-mix(in oklab, var(--theme-highlight) 13%, light-dark(#fbfbfd, #363b45));
+-    --accent: light-dark(var(--theme-base), var(--theme-accent));
++  html:root {
++    --background: var(--hrenovium-canvas);
++    --surface: var(--hrenovium-card);
++    --surface-alt: var(--hrenovium-control);
++    --ink: var(--hrenovium-ink);
++    --muted: var(--hrenovium-muted);
++    --line: var(--hrenovium-line);
++    --accent: var(--hrenovium-accent);
++    --on-accent: var(--hrenovium-on-accent);
++    --glass-rim: var(--hrenovium-line);
++    --glass-sheen: var(--hrenovium-rim);
+   }
+ }
+ 
+@@ -792,15 +798,19 @@ input[type='range'] {
+ }
+ 
+ @media (forced-colors: none) {
+-  :root[data-personal-theme='wallpaper'] {
+-    --accent: light-dark(
+-        color-mix(in oklab, var(--wallpaper-settings-accent, #59458d) 68%, #141821),
+-        color-mix(in oklab, var(--wallpaper-settings-accent, #bfadf0) 65%, white));
+-  }
+-
+   .nav-link {
+     max-width: 100%;
+     white-space: normal;
+     overflow-wrap: anywhere;
+   }
+ }
++
++@media (prefers-reduced-motion: reduce) {
++  *,
++  *::before,
++  *::after {
++    animation: none !important;
++    transition: none !important;
++    scroll-behavior: auto !important;
++  }
++}
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.html b/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
+index 1d6d8ee..86b53e2 100644
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
+@@ -6,6 +6,7 @@
+   <title>Личные настройки браузера</title>
+   <link rel="stylesheet" href="personal_settings.css">
+   <link rel="stylesheet" href="personal_theme_art.css">
++  <link rel="stylesheet" href="chrome://resources/css/hrenovium_surfaces.css">
+   <script type="module" src="personal_settings.js"></script>
+ </head>
+ <body>
+@@ -231,12 +232,13 @@
+ 
+     <section class="card" aria-labelledby="shortcuts-title">
+       <h2 id="shortcuts-title">Настраиваемые горячие клавиши</h2>
+-      <p class="hint">Кликните в поле и нажмите новое сочетание (с Ctrl, Alt или Shift, либо F1–F12), или введите вручную.</p>
++      <p class="hint">Введите сочетание или нажмите «Записать». Tab переводит фокус, Esc завершает запись.</p>
+ 
+       <div class="shortcut-item">
+         <label for="sc-carousel">Карусель вкладок</label>
+         <div class="shortcut-row">
+-          <input id="sc-carousel" type="text" placeholder="Ctrl+Shift+Y">
++          <input id="sc-carousel" aria-describedby="sc-carousel-msg" type="text" placeholder="Ctrl+Shift+Y">
++          <button type="button" data-record="sc-carousel" aria-pressed="false">Записать</button>
+           <button type="button" data-reset="carousel" data-default="Ctrl+Shift+Y">Сброс</button>
+         </div>
+         <p id="sc-carousel-msg" class="shortcut-msg" role="status"></p>
+@@ -245,7 +247,8 @@
+       <div class="shortcut-item">
+         <label for="sc-side-panel">Боковая панель</label>
+         <div class="shortcut-row">
+-          <input id="sc-side-panel" type="text" placeholder="Ctrl+Shift+S">
++          <input id="sc-side-panel" aria-describedby="sc-side-panel-msg" type="text" placeholder="Ctrl+Shift+S">
++          <button type="button" data-record="sc-side-panel" aria-pressed="false">Записать</button>
+           <button type="button" data-reset="side_panel" data-default="Ctrl+Shift+S">Сброс</button>
+         </div>
+         <p id="sc-side-panel-msg" class="shortcut-msg" role="status"></p>
+@@ -254,7 +257,8 @@
+       <div class="shortcut-item">
+         <label for="sc-split-view">Режим Split View</label>
+         <div class="shortcut-row">
+-          <input id="sc-split-view" type="text" placeholder="Alt+Shift+N">
++          <input id="sc-split-view" aria-describedby="sc-split-view-msg" type="text" placeholder="Alt+Shift+N">
++          <button type="button" data-record="sc-split-view" aria-pressed="false">Записать</button>
+           <button type="button" data-reset="split_view" data-default="Alt+Shift+N">Сброс</button>
+         </div>
+         <p id="sc-split-view-msg" class="shortcut-msg" role="status"></p>
+@@ -263,7 +267,8 @@
+       <div class="shortcut-item">
+         <label for="sc-command-palette">Палитра команд</label>
+         <div class="shortcut-row">
+-          <input id="sc-command-palette" type="text" placeholder="Ctrl+Shift+K">
++          <input id="sc-command-palette" aria-describedby="sc-command-palette-msg" type="text" placeholder="Ctrl+Shift+K">
++          <button type="button" data-record="sc-command-palette" aria-pressed="false">Записать</button>
+           <button type="button" data-reset="command_palette" data-default="Ctrl+Shift+K">Сброс</button>
+         </div>
+         <p id="sc-command-palette-msg" class="shortcut-msg" role="status"></p>
+@@ -320,8 +325,9 @@
+       </div>
+       <div class="inline-actions">
+         <button id="detect-profiles-btn" type="button">Найти профили браузеров</button>
+-        <select id="import-profile-select"></select>
++        <select id="import-profile-select" aria-label="Профиль для переноса"></select>
+       </div>
++      <p class="hint">Firefox переносит закладки. Из профилей Chromium импортируется до 400 адресов истории и до 40 поисковых систем. Частые сайты переносятся при включённых плитках.</p>
+       <div class="toolbar-toggles">
+         <label class="toggle-chip"><input id="import-opt-bookmarks" type="checkbox" checked><span>Закладки с папками</span></label>
+         <label class="toggle-chip"><input id="import-opt-tiles" type="checkbox" checked><span>Плитки на главную</span></label>
+@@ -340,7 +346,7 @@
+ 
+     <section class="card" aria-labelledby="backup-title">
+       <h2 id="backup-title">Зашифрованная резервная копия профиля</h2>
+-      <p class="hint">Локальный файл <code>.hrenbak</code> (PBKDF2-SHA256 + AES-256-GCM): закладки, группы вкладок, сетка стартовой страницы, настройки, приватность, история, открытые окна/вкладки и пароли (по согласию).</p>
++      <p class="hint">Локальный файл <code>.hrenbak</code> (PBKDF2-SHA256 + AES-256-GCM): закладки, группы вкладок, сетка стартовой страницы, настройки, приватность, история, открытые окна/вкладки и пароли (по согласию). История включает последний визит для каждого из 2000 наиболее недавних адресов.</p>
+       <div class="field-grid">
+         <label class="number-field">
+           <span>Пароль шифрования (минимум 4 символа)</span>
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+index c475107..459f33c 100644
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+@@ -2,7 +2,7 @@
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
+ 
+-import type {PersonalSettingsState} from './new_tab_page_third_party.mojom-webui.js';
++import type {ImportProfileCandidate, PersonalSettingsChanges, PersonalSettingsState} from './new_tab_page_third_party.mojom-webui.js';
+ import {browserProxyFactory} from './new_tab_page_third_party.mojom-webui.js';
+ 
+ const {callbackRouter, handler} = browserProxyFactory.getInstance();
+@@ -155,17 +155,46 @@ for (const slider of [
+   refreshRange(slider);
+ }
+ 
+-function applyState(state: PersonalSettingsState): void {
++const manualInputs = {
++  discardMinutes: elDiscardMinutes,
++  tabNormalWidth: elTabNormal,
++  tabMinWidth: elTabMin,
++  carouselShortcut: scInputs.carousel.input,
++  sidePanelShortcut: scInputs.sidePanel.input,
++  splitViewShortcut: scInputs.splitView.input,
++  commandPaletteShortcut: scInputs.commandPalette.input,
++};
++type ManualField = keyof typeof manualInputs;
++const manualFields = Object.keys(manualInputs) as ManualField[];
++let lastManualValues: Record<ManualField, string>|null = null;
++
++function applyState(
++    state: PersonalSettingsState,
++    savedDrafts?: ReadonlyMap<ManualField, string>): void {
++  const values = {
++    discardMinutes: String(state.discardMinutes),
++    tabNormalWidth: String(state.tabNormalWidth),
++    tabMinWidth: String(state.tabMinWidth),
++    carouselShortcut: state.shortcuts.carousel,
++    sidePanelShortcut: state.shortcuts.sidePanel,
++    splitViewShortcut: state.shortcuts.splitView,
++    commandPaletteShortcut: state.shortcuts.commandPalette,
++  };
++  for (const key of manualFields) {
++    const input = manualInputs[key];
++    if (!lastManualValues || input.value === lastManualValues[key] ||
++        input.value === savedDrafts?.get(key)) {
++      input.value = values[key];
++    }
++  }
++  lastManualValues = values;
+   elTopPinned.checked = state.topBarPinned;
+   elSideOverlay.checked = state.sidePanelOverlay;
+   elConfirmClose.checked = state.confirmWindowClose;
+   elMemorySaver.checked = state.memorySaverEnabled;
+-  elDiscardMinutes.value = String(state.discardMinutes);
+   memoryStats.textContent = `Открыто вкладок: ${state.openTabsCount} · Спит (выгружено): ${state.sleepingTabsCount}`;
+   renderDiscardExceptions(state.tabDiscardExceptions || []);
+   elQuietPerms.checked = state.quietPermissions;
+-  elTabNormal.value = String(state.tabNormalWidth);
+-  elTabMin.value = String(state.tabMinWidth);
+   for (const {number, slider} of numericSliders) {
+     slider.value = number.value;
+     refreshRange(slider);
+@@ -193,10 +222,6 @@ function applyState(state: PersonalSettingsState): void {
+   btnCheckboxes.pinTopBar.checked = state.toolbar.pinTopBar;
+   btnCheckboxes.appMenu.checked = state.toolbar.appMenu;
+ 
+-  scInputs.carousel.input.value = state.shortcuts.carousel;
+-  scInputs.sidePanel.input.value = state.shortcuts.sidePanel;
+-  scInputs.splitView.input.value = state.shortcuts.splitView;
+-  scInputs.commandPalette.input.value = state.shortcuts.commandPalette;
+ }
+ 
+ function renderDiscardExceptions(domains: string[]): void {
+@@ -251,15 +276,25 @@ function renderTrustedCookieDomains(domains: string[]): void {
+   }
+ }
+ 
+-async function validateField(
+-    entry: {role: string; input: HTMLInputElement; msg: HTMLParagraphElement}):
+-    Promise<boolean> {
+-  const {result} = await handler.validatePersonalShortcut(
+-      entry.input.value.trim(), entry.role);
++type ShortcutEntry = typeof scInputs[keyof typeof scInputs];
++const validationRequests = new WeakMap<HTMLInputElement, object>();
++
++async function validateField(entry: ShortcutEntry): Promise<boolean> {
++  const value = entry.input.value;
++  const request = {};
++  validationRequests.set(entry.input, request);
++  const {result} =
++      await handler.validatePersonalShortcut(value.trim(), entry.role);
++  if (validationRequests.get(entry.input) !== request ||
++      entry.input.value !== value) {
++    return false;
++  }
+   entry.msg.className = 'shortcut-msg';
+-  if (!result.valid) {
++  if (!result.valid ||
++      /^(?:Shift\+)?Tab$/i.test(result.normalized || value.trim())) {
+     entry.msg.classList.add('err');
+-    entry.msg.textContent = result.error || 'Некорректное сочетание клавиш';
++    entry.msg.textContent = result.error ||
++        'Выберите сочетание, которое не используется для перехода по форме.';
+     return false;
+   }
+   if (result.normalized) {
+@@ -325,12 +360,46 @@ function keyEventToShortcut(e: KeyboardEvent): string|null {
+ }
+ 
+ for (const entry of Object.values(scInputs)) {
+-  entry.input.addEventListener('keydown', async (e: KeyboardEvent) => {
+-    const combo = keyEventToShortcut(e);
+-    if (!combo) return;
+-    e.preventDefault();
+-    entry.input.value = combo;
+-    await validateField(entry);
++  const recordButton = document.querySelector<HTMLButtonElement>(
++      'button[data-record="' + entry.input.id + '"]')!;
++  const label = entry.input.labels?.[0]?.textContent?.trim();
++  if (label) {
++    recordButton.setAttribute('aria-label', 'Записать сочетание: ' + label);
++  }
++
++  const stopRecording = () => {
++    if (recordButton.getAttribute('aria-pressed') !== 'true') {
++      return;
++    }
++    recordButton.setAttribute('aria-pressed', 'false');
++    void validateField(entry);
++  };
++
++  recordButton.addEventListener('click', () => {
++    recordButton.setAttribute('aria-pressed', 'true');
++    validationRequests.delete(entry.input);
++    entry.input.focus();
++    entry.msg.className = 'shortcut-msg';
++    entry.msg.textContent = 'Нажмите сочетание. Esc отменяет запись.';
++  });
++  entry.input.addEventListener('blur', stopRecording);
++  entry.input.addEventListener('keydown', (event: KeyboardEvent) => {
++    if (recordButton.getAttribute('aria-pressed') !== 'true' ||
++        event.isComposing || event.key === 'Tab') {
++      return;
++    }
++    if (event.key === 'Escape') {
++      event.preventDefault();
++      event.stopPropagation();
++      stopRecording();
++      return;
++    }
++    const combo = keyEventToShortcut(event);
++    if (combo) {
++      event.preventDefault();
++      entry.input.value = combo;
++      stopRecording();
++    }
+   });
+   entry.input.addEventListener('change', () => {
+     void validateField(entry);
+@@ -350,92 +419,157 @@ document.querySelectorAll<HTMLButtonElement>('button[data-reset]').forEach((btn)
+   });
+ });
+ 
+-let settingsSaveVersion = 0;
+-async function saveAll(): Promise<void> {
+-  const version = ++settingsSaveVersion;
+-  const normal = Number(elTabNormal.value) || 232;
+-  const min = Number(elTabMin.value) || 72;
+-  const payload: PersonalSettingsState = {
+-    topBarPinned: elTopPinned.checked,
+-    sidePanelOverlay: elSideOverlay.checked,
+-    confirmWindowClose: elConfirmClose.checked,
+-    memorySaverEnabled: elMemorySaver.checked,
+-    discardMinutes: Number(elDiscardMinutes.value) || 15,
+-    tabDiscardExceptions: [],
+-    openTabsCount: 0,
+-    sleepingTabsCount: 0,
+-    tabNormalWidth: normal,
+-    tabMinWidth: min,
+-    carouselBackground: elCarouselBg.value === 'gradient' ? 'gradient' : 'wallpaper',
+-    personalTheme: elTheme.value,
+-    topBarColor: elTopBarCustom.checked ? elTopBarColor.value : '',
+-    tabActiveColor: elTabActiveCustom.checked ? elTabActiveColor.value : '',
+-    tabInactiveColor: elTabInactiveCustom.checked ? elTabInactiveColor.value : '',
+-    strictCookies: elStrictCookies.checked,
+-    trustedCookieDomains: [],
+-    quietPermissions: elQuietPerms.checked,
+-    toolbar: {
+-      back: btnCheckboxes.back.checked,
+-      forward: btnCheckboxes.forward.checked,
+-      reload: btnCheckboxes.reload.checked,
+-      home: btnCheckboxes.home.checked,
+-      splitTabs: btnCheckboxes.splitTabs.checked,
+-      extensions: btnCheckboxes.extensions.checked,
+-      downloads: btnCheckboxes.downloads.checked,
+-      sidePanel: btnCheckboxes.sidePanel.checked,
+-      pinTopBar: btnCheckboxes.pinTopBar.checked,
+-      appMenu: btnCheckboxes.appMenu.checked,
+-    },
+-    shortcuts: {
+-      carousel: scInputs.carousel.input.value.trim(),
+-      sidePanel: scInputs.sidePanel.input.value.trim(),
+-      splitView: scInputs.splitView.input.value.trim(),
+-      commandPalette: scInputs.commandPalette.input.value.trim(),
+-    },
+-  };
+-  const {updated} = await handler.setPersonalSettings(payload);
+-  if (version !== settingsSaveVersion) {
++const noChanges: PersonalSettingsChanges = {
++  topBarPinned: null,
++  sidePanelOverlay: null,
++  confirmWindowClose: null,
++  memorySaverEnabled: null,
++  discardMinutes: null,
++  tabNormalWidth: null,
++  tabMinWidth: null,
++  carouselBackground: null,
++  personalTheme: null,
++  topBarColor: null,
++  tabActiveColor: null,
++  tabInactiveColor: null,
++  strictCookies: null,
++  quietPermissions: null,
++  back: null,
++  forward: null,
++  reload: null,
++  home: null,
++  splitTabs: null,
++  extensions: null,
++  downloads: null,
++  sidePanel: null,
++  pinTopBar: null,
++  appMenu: null,
++  carouselShortcut: null,
++  sidePanelShortcut: null,
++  splitViewShortcut: null,
++  commandPaletteShortcut: null,
++};
++
++let settingsVersion = 0;
++let pendingSaves = 0;
++async function saveSettings(
++    changes: Partial<PersonalSettingsChanges>,
++    drafts?: ReadonlyMap<ManualField, string>): Promise<void> {
++  const version = ++settingsVersion;
++  ++pendingSaves;
++  try {
++    const {updated} = await handler.setPersonalSettings({...noChanges, ...changes});
++    if (version === settingsVersion) {
++      applyState(updated, drafts);
++      saveStatus.textContent = 'Настройки сохранены и применены.';
++    }
++  } catch {
++    if (version === settingsVersion) {
++      saveStatus.textContent = 'Не удалось сохранить настройки. Повторите попытку.';
++    }
++  } finally {
++    --pendingSaves;
++  }
++}
++
++async function refreshSettings(): Promise<void> {
++  if (pendingSaves || !lastManualValues) {
+     return;
+   }
+-  applyState(updated);
+-  for (const entry of Object.values(scInputs)) {
+-    await validateField(entry);
++  const version = ++settingsVersion;
++  const {state} = await handler.getPersonalSettings();
++  if (version === settingsVersion) {
++    applyState(state);
+   }
+-  saveStatus.textContent = 'Настройки сохранены и применены.';
+ }
+ 
+-saveBtn.addEventListener('click', () => {
+-  void saveAll();
++let savingDrafts = false;
++saveBtn.addEventListener('click', async () => {
++  if (!lastManualValues || savingDrafts) {
++    return;
++  }
++  savingDrafts = true;
++  try {
++    const changes: Partial<PersonalSettingsChanges> = {};
++    const drafts = new Map<ManualField, string>();
++    for (const key of ['discardMinutes', 'tabNormalWidth', 'tabMinWidth'] as const) {
++      const field = manualInputs[key];
++      if (field.value !== lastManualValues[key]) {
++        if (!field.checkValidity() || !Number.isInteger(field.valueAsNumber)) {
++          field.reportValidity();
++          return;
++        }
++        changes[key] = field.valueAsNumber;
++        drafts.set(key, field.value);
++      }
++    }
++    for (const [key, entry] of [
++           ['carouselShortcut', scInputs.carousel],
++           ['sidePanelShortcut', scInputs.sidePanel],
++           ['splitViewShortcut', scInputs.splitView],
++           ['commandPaletteShortcut', scInputs.commandPalette],
++         ] as const) {
++      if (entry.input.value !== lastManualValues[key]) {
++        if (!await validateField(entry)) {
++          return;
++        }
++        changes[key] = entry.input.value.trim();
++        drafts.set(key, entry.input.value);
++      }
++    }
++    await saveSettings(changes, drafts);
++  } finally {
++    savingDrafts = false;
++  }
+ });
+ 
+-for (const cb of [
+-       elTopPinned, elSideOverlay, elConfirmClose, elMemorySaver, elCarouselBg,
+-       elTopBarCustom, elStrictCookies, elQuietPerms,
+-       elTabActiveCustom, elTabInactiveCustom, ...Object.values(btnCheckboxes),
+-     ]) {
+-  cb.addEventListener('change', () => {
+-    void saveAll();
++const toggles = {
++  topBarPinned: elTopPinned,
++  sidePanelOverlay: elSideOverlay,
++  confirmWindowClose: elConfirmClose,
++  memorySaverEnabled: elMemorySaver,
++  strictCookies: elStrictCookies,
++  quietPermissions: elQuietPerms,
++  ...btnCheckboxes,
++};
++for (const [field, input] of Object.entries(toggles)) {
++  input.addEventListener('change', () => {
++    void saveSettings({[field]: input.checked});
+   });
+ }
++elCarouselBg.addEventListener('change', () => {
++  void saveSettings({carouselBackground: elCarouselBg.value});
++});
+ 
+-for (const [picker, flag] of [
+-       [elTopBarColor, elTopBarCustom],
+-       [elTabActiveColor, elTabActiveCustom],
+-       [elTabInactiveColor, elTabInactiveCustom],
++for (const [field, picker, flag] of [
++       ['topBarColor', elTopBarColor, elTopBarCustom],
++       ['tabActiveColor', elTabActiveColor, elTabActiveCustom],
++       ['tabInactiveColor', elTabInactiveColor, elTabInactiveCustom],
+      ] as const) {
++  const saveColor = () => void saveSettings({[field]: flag.checked ? picker.value : ''});
++  flag.addEventListener('change', saveColor);
+   picker.addEventListener('change', () => {
+     flag.checked = true;
+-    void saveAll();
++    saveColor();
+   });
+ }
+ 
+ resetColorsBtn.addEventListener('click', () => {
+   elTheme.value = 'dusk';
+   syncThemeGallerySelection('dusk');
+-  elTopBarCustom.checked = false;
+-  elTabActiveCustom.checked = false;
+-  elTabInactiveCustom.checked = false;
+-  void saveAll();
++  void saveSettings({
++    personalTheme: 'dusk',
++    topBarColor: '',
++    tabActiveColor: '',
++    tabInactiveColor: '',
++  });
++});
++
++window.addEventListener('focus', () => void refreshSettings().catch(() => {}));
++document.addEventListener('visibilitychange', () => {
++  if (!document.hidden) {
++    void refreshSettings().catch(() => {});
++  }
+ });
+ 
+ addCookieDomainBtn.addEventListener('click', async () => {
+@@ -464,40 +598,126 @@ openSandboxBtn.addEventListener('click', () => {
+   void handler.openSandboxWindowNow();
+ });
+ 
++let importProfiles: ImportProfileCandidate[] = [];
++let importBusy = false;
++const importChoices = [
++  importOptBookmarks, importOptSettings, importOptHistory, importOptTopSites,
++  importOptSearch, importOptTiles,
++];
++function updateImportOptions(): void {
++  const selected = importProfiles.find(profile => profile.id === importProfileSelect.value);
++  const chromium = selected && selected.browserName !== 'Firefox';
++  const canPlaceTiles = Boolean(selected?.hasBookmarks || (chromium && selected.hasTopSites));
++  const available = [
++    selected?.hasBookmarks,
++    chromium,
++    chromium && selected.hasHistory,
++    chromium && selected.hasTopSites && importOptTiles.checked,
++    chromium,
++    canPlaceTiles,
++  ];
++  for (const [index, control] of importChoices.entries()) {
++    control.disabled = importBusy || !available[index];
++  }
++  detectProfilesBtn.disabled = importBusy;
++  importProfileSelect.disabled = importBusy || !selected;
++  importPasswordsCsvBtn.disabled = importBusy;
++  runImportBtn.disabled = importBusy ||
++      !importChoices.some(control => control.checked && !control.disabled);
++}
++importProfileSelect.addEventListener('change', updateImportOptions);
++for (const control of importChoices) {
++  control.addEventListener('change', updateImportOptions);
++}
++
+ async function refreshDetectedProfiles(): Promise<void> {
+-  importProfileSelect.replaceChildren();
++  const previous = importProfileSelect.value;
+   const {profiles} = await handler.detectImportProfiles();
++  importProfiles = profiles;
++  importProfileSelect.replaceChildren();
+   if (!profiles.length) {
+-    importProfileSelect.add(new Option('Профили не найдены (доступен ручной HTML-импорт)', ''));
+-    runImportBtn.disabled = true;
+-    return;
++    importProfileSelect.add(new Option('Профили не найдены', ''));
+   }
+-  runImportBtn.disabled = false;
+-  for (const p of profiles) {
+-    const pwHint = p.hasPasswords ? ', пароли (CSV)' : '';
+-    const label = `${p.browserName} · ${p.profileName} (закладок: ${p.bookmarksCount}${pwHint})`;
+-    importProfileSelect.add(new Option(label, p.id));
++  for (const profile of profiles) {
++    const passwordHint = profile.hasPasswords ? ', пароли (CSV)' : '';
++    const label = `${profile.browserName} · ${profile.profileName} (закладок: ${profile.bookmarksCount}${passwordHint})`;
++    importProfileSelect.add(new Option(label, profile.id));
+   }
++  if (profiles.some(profile => profile.id === previous)) {
++    importProfileSelect.value = previous;
++  }
++  updateImportOptions();
+ }
+ 
+-detectProfilesBtn.addEventListener('click', () => {
+-  importStatus.textContent = 'Поиск профилей...';
+-  void refreshDetectedProfiles().then(() => {
++detectProfilesBtn.addEventListener('click', async () => {
++  importBusy = true;
++  updateImportOptions();
++  importStatus.textContent = 'Поиск профилей…';
++  try {
++    await refreshDetectedProfiles();
+     importStatus.textContent = 'Список профилей обновлён.';
+-  });
++  } catch {
++    importStatus.textContent = 'Не удалось прочитать список профилей.';
++  } finally {
++    importBusy = false;
++    updateImportOptions();
++  }
+ });
+ 
+ function filterPersonalSettings(query: string) {
+-  const q = query.trim().toLocaleLowerCase();
++  const tokens = query.toLocaleLowerCase().trim().split(/\s+/).filter(Boolean);
+   for (const card of document.querySelectorAll<HTMLElement>('main section.card')) {
+-    const match = !q || (card.textContent || '').toLocaleLowerCase().includes(q);
+-    card.hidden = !match;
++    card.querySelector('.settings-search-jump')?.remove();
++    card.hidden = false;
++    if (!tokens.length) {
++      continue;
++    }
++
++    const labels = [...card.querySelectorAll<HTMLLabelElement>('label')].filter(
++        label => label.control && !label.closest('[hidden]') &&
++            label.getClientRects().length > 0);
++    const heading = card.querySelector<HTMLElement>('h2');
++    const normalize = (element: HTMLElement) => {
++      const copy = element.cloneNode(true) as HTMLElement;
++      copy.querySelectorAll('option, [role=status], [hidden]').forEach(node => node.remove());
++      return (copy.textContent || '').trim().toLocaleLowerCase();
++    };
++    const match = (text: string) => tokens.every(token => text.includes(token));
++    const label = labels.find(element => match(normalize(element)));
++    const text = [heading, ...labels, ...card.querySelectorAll<HTMLElement>(
++        'h3, .hint, a.nav-link, button:not([data-theme])')]
++        .filter((element): element is HTMLElement =>
++          Boolean(element && !element.closest('[hidden]') &&
++                  element.getClientRects().length))
++        .map(normalize).join(' ');
++    card.hidden = !match(text);
++    if (!card.hidden && label?.control && heading) {
++      const jump = document.createElement('button');
++      jump.type = 'button';
++      jump.className = 'settings-search-jump';
++      jump.textContent = 'Перейти к настройке';
++      jump.setAttribute('aria-label', 'Перейти к настройке: ' + normalize(label));
++      jump.addEventListener('click', () => {
++        const control = label.control;
++        if (control?.getClientRects().length && !control.hasAttribute('disabled')) {
++          control.focus();
++        } else {
++          label.scrollIntoView({block: 'nearest'});
++        }
++      });
++      heading.after(jump);
++    }
+   }
+ }
+ 
+ settingsSearchInput.addEventListener('input', () => {
+   filterPersonalSettings(settingsSearchInput.value);
+ });
++settingsSearchInput.addEventListener('keydown', event => {
++  if (event.key === 'Enter') {
++    document.querySelector<HTMLButtonElement>('.settings-search-jump')?.click();
++  }
++});
+ 
+ if (window.parent !== window &&
+     new URLSearchParams(location.search).has('embedded')) {
+@@ -535,65 +755,110 @@ function rgbToHex(r: number, g: number, b: number): string {
+   return '#' + [r, g, b].map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+ }
+ 
+-function extractWallpaperPalette(dataUrl: string): Promise<{primary: string; accent: string}> {
+-  return new Promise(resolve => {
+-    const img = new Image();
+-    img.onload = () => {
+-      const canvas = document.createElement('canvas');
+-      canvas.width = 48;
+-      canvas.height = 48;
+-      const ctx = canvas.getContext('2d');
+-      if (!ctx) return resolve({primary: '#35314d', accent: '#7c73d6'});
+-      ctx.drawImage(img, 0, 0, 48, 48);
+-      const data = ctx.getImageData(0, 0, 48, 48).data;
+-      let rSum = 0, gSum = 0, bSum = 0, cnt = 0;
+-      let bestSat = -1, ar = 124, ag = 115, ab = 214;
+-      for (let i = 0; i < data.length; i += 4) {
+-        const r = data[i]!, g = data[i + 1]!, b = data[i + 2]!;
+-        rSum += r; gSum += g; bSum += b; cnt++;
+-        const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+-        const sat = mx - mn;
+-        if (sat > bestSat && mx > 50 && mn < 220) {
+-          bestSat = sat; ar = r; ag = g; ab = b;
+-        }
+-      }
+-      const pr = cnt ? rSum / cnt : 53, pg = cnt ? gSum / cnt : 49, pb = cnt ? bSum / cnt : 77;
+-      resolve({primary: rgbToHex(pr, pg, pb), accent: rgbToHex(ar, ag, ab)});
+-    };
+-    img.onerror = () => resolve({primary: '#35314d', accent: '#7c73d6'});
+-    img.src = dataUrl;
++async function extractWallpaperPalette(dataUrl: string) {
++  const img = new Image();
++  img.src = dataUrl;
++  await img.decode();
++  if (!img.naturalWidth || !img.naturalHeight ||
++      img.naturalWidth > 8192 || img.naturalHeight > 8192 ||
++      img.naturalWidth * img.naturalHeight > 32_000_000) {
++    throw new Error('Unsupported wallpaper dimensions');
++  }
++
++  const canvas = document.createElement('canvas');
++  canvas.width = 48;
++  canvas.height = 48;
++  const ctx = canvas.getContext('2d');
++  if (!ctx) {
++    return {primary: '#35314d', accent: '#7c73d6'};
++  }
++  ctx.drawImage(img, 0, 0, 48, 48);
++  const data = ctx.getImageData(0, 0, 48, 48).data;
++  let rSum = 0, gSum = 0, bSum = 0, count = 0;
++  let bestSat = -1, ar = 124, ag = 115, ab = 214;
++  for (let i = 0; i < data.length; i += 4) {
++    if (!data[i + 3]) {
++      continue;
++    }
++    const r = data[i]!, g = data[i + 1]!, b = data[i + 2]!;
++    rSum += r;
++    gSum += g;
++    bSum += b;
++    ++count;
++    const max = Math.max(r, g, b), min = Math.min(r, g, b);
++    const saturation = max - min;
++    if (saturation > bestSat && max > 50 && min < 220) {
++      bestSat = saturation;
++      ar = r;
++      ag = g;
++      ab = b;
++    }
++  }
++  return {
++    primary: count ? rgbToHex(rSum / count, gSum / count, bSum / count) :
++                     '#35314d',
++    accent: rgbToHex(ar, ag, ab),
++  };
++}
++
++function readWallpaper(file: File): Promise<string> {
++  const reader = new FileReader();
++  return new Promise((resolve, reject) => {
++    reader.onload = () => resolve(String(reader.result));
++    reader.onerror = () => reject(reader.error);
++    reader.onabort = () => reject(new Error('Wallpaper read cancelled'));
++    reader.readAsDataURL(file);
+   });
+ }
+ 
+-wallpaperFileInput.addEventListener('change', () => {
++function setWallpaperBusy(busy: boolean) {
++  wallpaperFileInput.disabled = busy;
++  clearWallpaperBtn.disabled = busy;
++}
++
++wallpaperFileInput.addEventListener('change', async () => {
+   const file = wallpaperFileInput.files?.[0];
++  if (!file || wallpaperFileInput.disabled) {
++    return;
++  }
+   if (wallpaperFileName) {
+-    wallpaperFileName.textContent = file ? file.name : 'Файл не выбран';
++    wallpaperFileName.textContent = file.name;
+   }
+-  if (!file) return;
+-  wallpaperStatus.textContent = 'Применение обоев и палитры...';
+-  const reader = new FileReader();
+-  reader.onload = async () => {
+-    const dataUrl = String(reader.result || '');
++  setWallpaperBusy(true);
++  wallpaperStatus.className = 'shortcut-msg';
++  wallpaperStatus.textContent = 'Проверяем изображение…';
++  try {
++    if (!file.size || file.size > 16 * 1024 * 1024) {
++      throw new Error('Wallpaper file size');
++    }
++    const dataUrl = await readWallpaper(file);
++    const palette = await extractWallpaperPalette(dataUrl);
+     const comma = dataUrl.indexOf(',');
+-    if (comma < 0) return;
+-    const b64 = dataUrl.slice(comma + 1);
+-    const pal = await extractWallpaperPalette(dataUrl);
++    if (comma < 0) {
++      throw new Error('Invalid wallpaper data URL');
++    }
+     const {ok} = await handler.setPersonalWallpaper(
+-        b64, pal.primary, pal.accent,
+-        Number(elWallpaperDim.value),
+-        Number(elWallpaperBlur.value) || 0,
++        dataUrl.slice(comma + 1), palette.primary, palette.accent,
++        Number(elWallpaperDim.value), Number(elWallpaperBlur.value),
+         elWallpaperClock.checked);
+-    wallpaperStatus.className = ok ? 'shortcut-msg ok' : 'shortcut-msg err';
+-    wallpaperStatus.textContent = ok
+-        ? `Обои применены (палитра: ${pal.primary}, ${pal.accent}).`
+-        : 'Не удалось сохранить обои (лимит 16 МБ).';
+-    if (ok) {
+-      elTheme.value = 'wallpaper';
+-      syncThemeGallerySelection('wallpaper');
++    if (!ok) {
++      throw new Error('Wallpaper write failed');
+     }
+-  };
+-  reader.readAsDataURL(file);
++    elTheme.value = 'wallpaper';
++    syncThemeGallerySelection('wallpaper');
++    wallpaperStatus.className = 'shortcut-msg ok';
++    wallpaperStatus.textContent = 'Обои применены.';
++  } catch {
++    wallpaperStatus.className = 'shortcut-msg err';
++    wallpaperStatus.textContent =
++        'Не удалось применить обои. Выберите изображение до 16 МиБ.';
++    wallpaperFileInput.value = '';
++    if (wallpaperFileName) {
++      wallpaperFileName.textContent = 'Файл не выбран';
++    }
++  } finally {
++    setWallpaperBusy(false);
++  }
+ });
+ 
+ for (const ctrl of [elWallpaperDim, elWallpaperBlur, elWallpaperClock]) {
+@@ -607,60 +872,112 @@ for (const ctrl of [elWallpaperDim, elWallpaperBlur, elWallpaperClock]) {
+ }
+ 
+ clearWallpaperBtn.addEventListener('click', async () => {
+-  const {ok} = await handler.clearPersonalWallpaper();
+-  if (wallpaperFileName) {
+-    wallpaperFileName.textContent = 'Файл не выбран';
+-  }
+-  wallpaperFileInput.value = '';
+-  if (ok && elTheme.value === 'wallpaper') {
+-    elTheme.value = 'dusk';
+-    syncThemeGallerySelection('dusk');
++  setWallpaperBusy(true);
++  try {
++    const {ok} = await handler.clearPersonalWallpaper();
++    if (!ok) {
++      throw new Error('Wallpaper removal failed');
++    }
++    if (wallpaperFileName) {
++      wallpaperFileName.textContent = 'Файл не выбран';
++    }
++    wallpaperFileInput.value = '';
++    if (elTheme.value === 'wallpaper') {
++      elTheme.value = 'dusk';
++      syncThemeGallerySelection('dusk');
++    }
++    wallpaperStatus.className = 'shortcut-msg ok';
++    wallpaperStatus.textContent = 'Обои удалены.';
++  } catch {
++    wallpaperStatus.className = 'shortcut-msg err';
++    wallpaperStatus.textContent = 'Не удалось удалить обои. Повторите попытку.';
++  } finally {
++    setWallpaperBusy(false);
+   }
+-  wallpaperStatus.textContent = ok ? 'Обои удалены.' : '';
+ });
+ 
+ runImportBtn.addEventListener('click', async () => {
++  if (runImportBtn.disabled) {
++    return;
++  }
+   const id = importProfileSelect.value;
+-  if (!id) return;
++  const selected = (control: HTMLInputElement) => control.checked && !control.disabled;
++  const bookmarks = selected(importOptBookmarks);
++  const settings = selected(importOptSettings);
++  const history = selected(importOptHistory);
++  const topSites = selected(importOptTopSites);
++  const search = selected(importOptSearch);
++  const tiles = selected(importOptTiles);
++  importBusy = true;
++  updateImportOptions();
+   importStatus.className = 'shortcut-msg';
+-  importStatus.textContent = 'Импорт данных...';
+-  const {result} = await handler.importFromDetectedProfileDeep(
+-      id, importOptBookmarks.checked, importOptSettings.checked,
+-      importOptHistory.checked, importOptTopSites.checked,
+-      importOptSearch.checked, importOptTiles.checked);
+-  importStatus.className = result.ok ? 'shortcut-msg ok' : 'shortcut-msg err';
+-  importStatus.textContent = result.message;
++  importStatus.textContent = 'Импорт данных…';
++  try {
++    const {result} = await handler.importFromDetectedProfileDeep(
++        id, bookmarks, settings, history, topSites, search, tiles);
++    importStatus.className = result.ok ? 'shortcut-msg ok' : 'shortcut-msg err';
++    importStatus.textContent = result.message;
++  } catch {
++    importStatus.className = 'shortcut-msg err';
++    importStatus.textContent = 'Не удалось импортировать профиль. Повторите попытку.';
++  } finally {
++    importBusy = false;
++    updateImportOptions();
++  }
+ });
+ 
+ importPasswordsCsvBtn.addEventListener('click', async () => {
++  if (importBusy) {
++    return;
++  }
++  importBusy = true;
++  updateImportOptions();
+   importStatus.className = 'shortcut-msg';
+-  const {result} = await handler.importPasswordsFromCsv('');
+-  importStatus.className = result.ok ? 'shortcut-msg ok' : 'shortcut-msg err';
+-  importStatus.textContent = result.message;
+-});
+-
+-createBackupBtn.addEventListener('click', async () => {
+-  backupStatus.className = 'shortcut-msg';
+-  backupStatus.textContent = 'Создание зашифрованной копии...';
+-  const {result} = await handler.createEncryptedBackup(
+-      backupPasswordInput.value, backupWithPasswords.checked, '');
+-  backupStatus.className = result.ok ? 'shortcut-msg ok' : 'shortcut-msg err';
+-  backupStatus.textContent = result.message;
+-});
+-
+-restoreBackupBtn.addEventListener('click', async () => {
+-  backupStatus.className = 'shortcut-msg';
+-  backupStatus.textContent = 'Проверка и восстановление копии...';
+-  const {result} = await handler.restoreEncryptedBackup(
+-      backupPasswordInput.value, backupWithPasswords.checked, '');
+-  backupStatus.className = result.ok ? 'shortcut-msg ok' : 'shortcut-msg err';
+-  backupStatus.textContent = result.message;
+-  if (result.ok) {
+-    const {state} = await handler.getPersonalSettings();
+-    applyState(state);
++  try {
++    const {result} = await handler.importPasswordsFromCsv('');
++    importStatus.className = result.ok ? 'shortcut-msg ok' : 'shortcut-msg err';
++    importStatus.textContent = result.message;
++  } catch {
++    importStatus.className = 'shortcut-msg err';
++    importStatus.textContent = 'Не удалось открыть импорт паролей.';
++  } finally {
++    importBusy = false;
++    updateImportOptions();
+   }
+ });
+ 
++for (const [button, restore] of [
++       [createBackupBtn, false], [restoreBackupBtn, true],
++     ] as const) {
++  button.addEventListener('click', async () => {
++    if (button.disabled) {
++      return;
++    }
++    createBackupBtn.disabled = restoreBackupBtn.disabled = true;
++    backupStatus.className = 'shortcut-msg';
++    backupStatus.textContent = restore ? 'Проверяем и восстанавливаем копию…' :
++                                         'Создаём зашифрованную копию…';
++    try {
++      const password = backupPasswordInput.value;
++      const includePasswords = backupWithPasswords.checked;
++      const reply = restore ?
++          await handler.restoreEncryptedBackup(password, includePasswords, '') :
++          await handler.createEncryptedBackup(password, includePasswords, '');
++      backupStatus.className = reply.result.ok ? 'shortcut-msg ok' : 'shortcut-msg err';
++      backupStatus.textContent = reply.result.message;
++      if (restore && reply.result.ok) {
++        const {state} = await handler.getPersonalSettings();
++        applyState(state);
++      }
++    } catch {
++      backupStatus.className = 'shortcut-msg err';
++      backupStatus.textContent = 'Операцию с копией не удалось завершить.';
++    } finally {
++      createBackupBtn.disabled = restoreBackupBtn.disabled = false;
++    }
++  });
++}
++
+ let updateBusy = false;
+ function syncInstallUpdateButton(): void {
+   checkUpdateBtn.disabled = updateBusy;
+@@ -677,13 +994,15 @@ async function refreshLocalUpdate(manual = false): Promise<void> {
+   updateStatus.textContent = manual ? 'Проверяем канал обновлений…' : '';
+   try {
+     const {status} = await handler.checkLocalUpdate();
+-    verifiedUpdateReady = status.available && status.sha256Verified;
++    verifiedUpdateReady = status.available;
+     confirmLocalUpdate.checked = false;
+     updateSummary.textContent =
+         `Текущая: ${status.currentVersion}. ${status.message}`;
+-    updateStatus.textContent = manual ?
+-        (verifiedUpdateReady ? 'Пакет проверен. Подтвердите установку.' :
+-                               'Проверка завершена.') : '';
++    if (manual) {
++      updateStatus.textContent = !status.available ? status.message :
++          status.sha256Verified ? 'Пакет проверен. Подтвердите установку.' :
++          'Подпись выпуска проверена. Подтвердите скачивание и установку.';
++    }
+   } catch {
+     verifiedUpdateReady = false;
+     updateSummary.textContent = 'Не удалось получить сведения об обновлении.';
+@@ -770,7 +1089,9 @@ function syncThemeGallerySelection(activeId: string): void {
+   document.documentElement.dataset['personalTheme'] = activeId;
+   if (!themeGalleryEl) return;
+   for (const btn of themeGalleryEl.querySelectorAll<HTMLButtonElement>('.theme-swatch')) {
+-    btn.setAttribute('aria-selected', String(btn.dataset['theme'] === activeId));
++    const selected = btn.dataset['theme'] === activeId;
++    btn.setAttribute('aria-selected', String(selected));
++    btn.tabIndex = selected ? 0 : -1;
+   }
+ }
+ 
+@@ -781,7 +1102,9 @@ if (themeGalleryEl) {
+     btn.className = 'theme-swatch';
+     btn.role = 'option';
+     btn.dataset['theme'] = preset.id;
+-    btn.setAttribute('aria-selected', String(elTheme.value === preset.id));
++    const selected = elTheme.value === preset.id;
++    btn.setAttribute('aria-selected', String(selected));
++    btn.tabIndex = selected ? 0 : -1;
+     const preview = document.createElement('span');
+     preview.className = 'theme-swatch-preview';
+     const label = document.createElement('span');
+@@ -793,34 +1116,64 @@ if (themeGalleryEl) {
+     });
+     themeGalleryEl.append(btn);
+   }
++  themeGalleryEl.addEventListener('keydown', event => {
++    const buttons = Array.from(
++        themeGalleryEl.querySelectorAll<HTMLButtonElement>('.theme-swatch'));
++    const index = buttons.findIndex(button => button === event.target);
++    if (index < 0) {
++      return;
++    }
++    const columns = getComputedStyle(themeGalleryEl).gridTemplateColumns.split(' ').length;
++    const offsets: Record<string, number> = {
++      ArrowLeft: -1,
++      ArrowRight: 1,
++      ArrowUp: -columns,
++      ArrowDown: columns,
++      Home: -index,
++      End: buttons.length - 1 - index,
++    };
++    const offset = offsets[event.key];
++    if (offset === undefined) {
++      return;
++    }
++    event.preventDefault();
++    const next = Math.min(buttons.length - 1, Math.max(0, index + offset));
++    buttons[index]!.tabIndex = -1;
++    buttons[next]!.tabIndex = 0;
++    buttons[next]!.focus();
++  });
+ }
+ 
+ function applySelectedTheme(): void {
+   syncThemeGallerySelection(elTheme.value);
+-  void saveAll().catch(() => {
+-    saveStatus.textContent = 'Не удалось применить тему.';
+-  });
++  void saveSettings({personalTheme: elTheme.value});
+ }
+ 
+ elTheme.addEventListener('change', applySelectedTheme);
+ 
+ callbackRouter.setTheme.addListener(theme => {
++  const themeStyle = document.documentElement.style;
++  themeStyle.setProperty('--color-toolbar', theme.frameTone);
++  themeStyle.setProperty('--color-tab-background-active-frame-active',
++                         theme.activeTabTone);
++  themeStyle.setProperty('--color-sys-primary', theme.accent);
++  themeStyle.setProperty('--color-sys-on-primary', theme.onAccent);
++  if (elTheme.value !== theme.personalTheme) {
++    void refreshSettings().catch(() => {});
++  }
+   elWallpaperDim.value = String(theme.wallpaperDim);
+   elWallpaperBlur.value = String(theme.wallpaperBlur);
+   elWallpaperClock.checked = theme.wallpaperShowClock;
+-  if (theme.wallpaperAccentColor && /^#[0-9a-f]{6}$/i.test(theme.wallpaperAccentColor)) {
+-    document.documentElement.style.setProperty(
+-        '--wallpaper-settings-accent', theme.wallpaperAccentColor);
+-  } else {
+-    document.documentElement.style.removeProperty('--wallpaper-settings-accent');
+-  }
+   refreshRange(elWallpaperDim);
+   refreshRange(elWallpaperBlur);
+ });
+ 
+ async function init(): Promise<void> {
+   handler.updateTheme();
+-  void refreshDetectedProfiles();
++  updateImportOptions();
++  void refreshDetectedProfiles().catch(() => {
++    importStatus.textContent = 'Не удалось прочитать список профилей.';
++  });
+   void refreshLocalUpdate();
+   const {state} = await handler.getPersonalSettings();
+   applyState(state);
+diff --git a/chrome/browser/resources/print_preview/BUILD.gn b/chrome/browser/resources/print_preview/BUILD.gn
+index 0e87d57..9cc6c7f 100644
+--- a/chrome/browser/resources/print_preview/BUILD.gn
++++ b/chrome/browser/resources/print_preview/BUILD.gn
+@@ -155,6 +155,7 @@ build_webui("build") {
+   ts_deps = [
+     "//chrome/browser/resources/pdf:build_ts",
+     "//third_party/lit/v3_0:build_ts",
++    "//ui/webui/resources/cr_components/color_change_listener:build_ts",
+     "//ui/webui/resources/cr_elements:build_ts",
+     "//ui/webui/resources/js:build_ts",
+   ]
+diff --git a/chrome/browser/resources/print_preview/ui/app.ts b/chrome/browser/resources/print_preview/ui/app.ts
+index 29e6c99..ad350a0 100644
+--- a/chrome/browser/resources/print_preview/ui/app.ts
++++ b/chrome/browser/resources/print_preview/ui/app.ts
+@@ -9,6 +9,7 @@ import '../data/state.js';
+ import './preview_area.js';
+ import './sidebar.js';
+ 
++import {ColorChangeUpdater} from 'chrome://resources/cr_components/color_change_listener/colors_css_updater.js';
+ import {WebUiListenerMixinLit} from 'chrome://resources/cr_elements/web_ui_listener_mixin_lit.js';
+ import {assert} from 'chrome://resources/js/assert.js';
+ import {EventTracker} from 'chrome://resources/js/event_tracker.js';
+@@ -119,6 +120,9 @@ export class PrintPreviewAppElement extends PrintPreviewAppElementBase {
+     super.connectedCallback();
+ 
+     document.documentElement.classList.remove('loading');
++    if (isWindows) {
++      ColorChangeUpdater.forDocument().start();
++    }
+     this.nativeLayer_ = NativeLayerImpl.getInstance();
+     this.addWebUiListener(
+         'print-preset-options', this.onPrintPresetOptions_.bind(this));
+diff --git a/chrome/browser/ui/webui/extensions/extensions_ui.cc b/chrome/browser/ui/webui/extensions/extensions_ui.cc
+index d6fc16a..04f6bee 100644
+--- a/chrome/browser/ui/webui/extensions/extensions_ui.cc
++++ b/chrome/browser/ui/webui/extensions/extensions_ui.cc
+@@ -123,7 +123,7 @@ content::WebUIDataSource* CreateAndAddExtensionsSource(Profile* profile,
+       {"clearSearch", IDS_CLEAR_SEARCH},
+       {"sidebarExtensions", IDS_EXTENSIONS_SIDEBAR_EXTENSIONS},
+       {"appsTitle", IDS_EXTENSIONS_APPS_TITLE},
+-      {"noExtensionsOrApps", IDS_EXTENSIONS_NO_INSTALLED_ITEMS},
++      {"noExtensionsOrApps", IDS_EXTENSIONS_MENU_ZERO_STATE_HEADER},
+       {"noDescription", IDS_EXTENSIONS_NO_DESCRIPTION},
+       {"viewInStore", IDS_EXTENSIONS_ITEM_CHROME_WEB_STORE},
+       {"extensionWebsite", IDS_EXTENSIONS_ITEM_EXTENSION_WEBSITE},
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn b/chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn
+index 4e0ba0c..2b8dd0f 100644
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/BUILD.gn
+@@ -114,25 +114,22 @@ source_set("impl") {
+       "//components/history/core/browser",
+       "//components/password_manager/core/browser",
+       "//components/password_manager/core/browser/password_store:password_store_interface",
++      "//components/password_manager/services/csv_password:service",
+       "//components/tab_groups",
+       "//crypto",
+       "//sql",
+       "//third_party/boringssl",
++      "//services/data_decoder/public/cpp",
+       "//ui/shell_dialogs",
+       "//chrome/browser:shell_integration",
+-      "//chrome/browser/favicon",
+-      "//chrome/browser/image_fetcher",
+       "//chrome/browser/reading_list",
+       "//chrome/browser/sessions",
+       "//chrome/browser/tab_group_sync:factories",
+       "//chrome/browser/ui:accelerator_table",
+       "//components/download/public/common:public",
+-      "//components/favicon/core",
+-      "//components/image_fetcher/core",
+       "//components/reading_list/core",
+       "//components/sessions:session_id",
+       "//components/sessions",
+-      "//net/traffic_annotation",
+       "//chrome/browser/ui/tabs/saved_tab_groups",
+       "//components/saved_tab_groups/public",
+       "//components/tabs:public",
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
+index 075809f..83ef804 100644
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
+@@ -32,6 +32,10 @@ struct Theme {
+   bool wallpaper_show_clock = false;
+   string wallpaper_primary_color;
+   string wallpaper_accent_color;
++  string frame_tone;
++  string active_tab_tone;
++  string accent;
++  string on_accent;
+ 
+   // Theme settings for the NTP MV tiles.
+   most_visited.mojom.MostVisitedTheme most_visited;
+@@ -89,6 +93,38 @@ struct PersonalSettingsState {
+   PersonalShortcuts shortcuts;
+ };
+ 
++// Absent fields leave the corresponding preference unchanged.
++struct PersonalSettingsChanges {
++  bool? top_bar_pinned;
++  bool? side_panel_overlay;
++  bool? confirm_window_close;
++  bool? memory_saver_enabled;
++  int32? discard_minutes;
++  int32? tab_normal_width;
++  int32? tab_min_width;
++  string? carousel_background;
++  string? personal_theme;
++  string? top_bar_color;
++  string? tab_active_color;
++  string? tab_inactive_color;
++  bool? strict_cookies;
++  bool? quiet_permissions;
++  bool? back;
++  bool? forward;
++  bool? reload;
++  bool? home;
++  bool? split_tabs;
++  bool? extensions;
++  bool? downloads;
++  bool? side_panel;
++  bool? pin_top_bar;
++  bool? app_menu;
++  string? carousel_shortcut;
++  string? side_panel_shortcut;
++  string? split_view_shortcut;
++  string? command_palette_shortcut;
++};
++
+ struct ShortcutValidationResult {
+   bool valid;
+   string normalized;
+@@ -193,13 +229,12 @@ interface PageHandler {
+   GetPersonalSitesPage(PersonalSiteSource source, uint32 offset)
+       => (array<PersonalSite> sites, bool has_more);
+   GetNtpOverviewColumns() => (array<NtpOverviewColumn> columns);
+-  EnsureSiteIcons(array<string> urls);
+   GetSavedGroups() => (array<GroupTile> groups);
+   OpenSavedGroup(string id) => (bool accepted);
+   CloseSavedGroup(string id) => (bool accepted);
+ 
+   GetPersonalSettings() => (PersonalSettingsState state);
+-  SetPersonalSettings(PersonalSettingsState state)
++  SetPersonalSettings(PersonalSettingsChanges changes)
+       => (PersonalSettingsState updated);
+   ValidatePersonalShortcut(string shortcut, string role)
+       => (ShortcutValidationResult result);
+@@ -215,7 +250,8 @@ interface PageHandler {
+       => (int32 discarded_count, PersonalSettingsState updated);
+   OpenSandboxWindowNow() => (bool ok);
+   GetPersonalNtpState() => (PersonalNtpState state);
+-  SavePersonalNtpState(string grid_json, bool show_groups) => (bool ok);
++  SavePersonalNtpState(string grid_json, bool show_groups, int32 sync_version)
++      => (bool ok);
+   DetectImportProfiles() => (array<ImportProfileCandidate> profiles);
+   ImportFromDetectedProfile(string profile_id,
+                             bool import_bookmarks,
+@@ -264,9 +300,9 @@ interface Page {
+ 
+   // Notifies the page that profile saved tab groups changed.
+   OnSavedGroupsChanged();
++  OnNtpStateRestored();
+ 
+   // Notifies the page that an on-demand favicon is now cached.
+-  OnSiteIconUpdated(string page_url);
+ 
+   OnUpdateProgress(string message, int32 percent);
+ };
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+index a4bd6e8..697f6f9 100644
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+@@ -4,7 +4,11 @@
+ 
+ #include "chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h"
+ 
++#include <algorithm>
++#include <memory>
++#include <optional>
+ #include <set>
++#include <string_view>
+ 
+ #include "base/strings/string_util.h"
+ #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
+@@ -25,29 +29,26 @@
+ #include "chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.h"
+ #include "base/base64.h"
+ #include "base/files/file_util.h"
++#include "base/files/important_file_writer.h"
+ #include "base/task/thread_pool.h"
+-#include "chrome/browser/favicon/favicon_service_factory.h"
+ #include "chrome/browser/history/top_sites_factory.h"
+-#include "chrome/browser/image_fetcher/image_decoder_impl.h"
+ #include "chrome/browser/reading_list/reading_list_model_factory.h"
+ #include "chrome/browser/sessions/tab_restore_service_factory.h"
+ #include "chrome/browser/shell_integration.h"
+ #include "components/download/public/common/download_item.h"
+-#include "components/favicon/core/favicon_service.h"
+-#include "components/favicon_base/favicon_types.h"
+ #include "components/history/core/browser/top_sites.h"
+-#include "components/image_fetcher/core/image_fetcher_impl.h"
+ #include "components/reading_list/core/reading_list_entry.h"
+ #include "components/reading_list/core/reading_list_model.h"
+ #include "components/sessions/core/tab_restore_service.h"
+ #include "components/sessions/core/tab_restore_types.h"
+ #include "content/public/browser/download_manager.h"
+-#include "content/public/browser/storage_partition.h"
+-#include "net/traffic_annotation/network_traffic_annotation.h"
++#include "services/data_decoder/public/cpp/decode_image.h"
++#include "services/data_decoder/public/mojom/image_decoder.mojom-shared.h"
++#include "third_party/skia/include/core/SkBitmap.h"
+ #include "ui/base/models/tree_node_iterator.h"
++#include "ui/gfx/geometry/size.h"
+ #endif
+ 
+-#include <algorithm>
+ #include <utility>
+ #include <vector>
+ 
+@@ -72,6 +73,7 @@
+ #include "content/public/browser/web_contents.h"
+ #include "services/network/public/cpp/resource_request_body.h"
+ #include "ui/base/page_transition_types.h"
++#include "ui/color/color_id.h"
+ #include "ui/color/color_provider.h"
+ #include "ui/gfx/color_utils.h"
+ #include "ui/native_theme/native_theme.h"
+@@ -192,6 +194,15 @@ NewTabPageThirdPartyHandler::NewTabPageThirdPartyHandler(
+          }) {
+       pref_change_registrar_.Add(pref_name, notify_cb);
+     }
++    pref_change_registrar_.Add(
++        prefs::kPersonalNtpSyncVersion,
++        base::BindRepeating(
++            [](base::WeakPtr<NewTabPageThirdPartyHandler> handler) {
++              if (handler && handler->page_.is_connected()) {
++                handler->page_->OnNtpStateRestored();
++              }
++            },
++            weak_ptr_factory_.GetWeakPtr()));
+   }
+ #endif
+ #if BUILDFLAG(IS_ANDROID)
+@@ -574,104 +585,6 @@ void NewTabPageThirdPartyHandler::GetNtpOverviewColumns(
+ #endif
+ }
+ 
+-void NewTabPageThirdPartyHandler::EnsureSiteIcons(
+-    const std::vector<std::string>& urls) {
+-#if BUILDFLAG(IS_WIN)
+-  if (!profile_ || !profile_->IsRegularProfile()) return;
+-  favicon::FaviconService* favicon_service =
+-      FaviconServiceFactory::GetForProfile(
+-          profile_, ServiceAccessType::EXPLICIT_ACCESS);
+-  if (!favicon_service) return;
+-  if (!icon_fetcher_) {
+-    icon_fetcher_ = std::make_unique<image_fetcher::ImageFetcherImpl>(
+-        std::make_unique<ImageDecoderImpl>(),
+-        profile_->GetDefaultStoragePartition()
+-            ->GetURLLoaderFactoryForBrowserProcess());
+-  }
+-  for (const auto& raw_url : urls) {
+-    GURL page_url(raw_url);
+-    if (!page_url.is_valid() || !page_url.SchemeIsHTTPOrHTTPS()) continue;
+-    if (!requested_icon_urls_.insert(page_url.spec()).second) continue;
+-    favicon_service->GetRawFaviconForPageURL(
+-        page_url, {favicon_base::IconType::kFavicon}, 32, false,
+-        base::BindOnce(
+-            [](base::WeakPtr<NewTabPageThirdPartyHandler> self,
+-               GURL target_url,
+-               const favicon_base::FaviconRawBitmapResult& res) {
+-              if (!self || !self->profile_ || !self->icon_fetcher_) return;
+-              if (res.is_valid()) return;
+-              self->TryFetchSiteFaviconCandidate(target_url, 0);
+-            },
+-            weak_ptr_factory_.GetWeakPtr(), page_url),
+-        &personal_sites_tasks_);
+-  }
+-#endif
+-}
+-
+-#if BUILDFLAG(IS_WIN)
+-void NewTabPageThirdPartyHandler::TryFetchSiteFaviconCandidate(
+-    const GURL& page_url,
+-    size_t idx) {
+-  static constexpr std::array<const char*, 3> kCandidates = {
+-      "/apple-touch-icon.png", "/favicon.ico", "/favicon.png"};
+-  if (!profile_ || !icon_fetcher_ || idx >= kCandidates.size()) {
+-    return;
+-  }
+-  GURL icon_url =
+-      page_url.DeprecatedGetOriginAsURL().Resolve(kCandidates[idx]);
+-  auto* fs = FaviconServiceFactory::GetForProfile(
+-      profile_, ServiceAccessType::EXPLICIT_ACCESS);
+-  if (!fs || fs->WasUnableToDownloadFavicon(icon_url)) {
+-    TryFetchSiteFaviconCandidate(page_url, idx + 1);
+-    return;
+-  }
+-  static constexpr net::NetworkTrafficAnnotationTag kTag =
+-      net::DefineNetworkTrafficAnnotation("hrenovium_ntp_favicon", R"(
+-        semantics {
+-          sender: "HrenOvium New Tab Page"
+-          description: "Fetches site favicon for NTP tiles."
+-          trigger: "Displaying a tile without a cached favicon."
+-          data: "Site origin icon URL only."
+-          destination: WEBSITE
+-        }
+-        policy {
+-          cookies_allowed: NO
+-          setting: "Always active for user tiles on NTP."
+-        }
+-      )");
+-  image_fetcher::ImageFetcherParams params(kTag, "hrenovium_ntp_favicon");
+-  params.set_max_download_size(512 * 1024);
+-  params.set_frame_size(gfx::Size(64, 64));
+-  icon_fetcher_->FetchImage(
+-      icon_url,
+-      base::BindOnce(
+-          [](base::WeakPtr<NewTabPageThirdPartyHandler> hh, GURL page_u,
+-             GURL i_url, size_t cur_idx, const gfx::Image& image,
+-             const image_fetcher::RequestMetadata&) {
+-            if (!hh || !hh->profile_) return;
+-            auto* fsvc = FaviconServiceFactory::GetForProfile(
+-                hh->profile_, ServiceAccessType::EXPLICIT_ACCESS);
+-            if (!fsvc) return;
+-            if (image.IsEmpty()) {
+-              fsvc->UnableToDownloadFavicon(i_url);
+-              hh->TryFetchSiteFaviconCandidate(page_u, cur_idx + 1);
+-              return;
+-            }
+-            fsvc->SetOnDemandFavicons(
+-                page_u, i_url, favicon_base::IconType::kFavicon, image,
+-                base::BindOnce(
+-                    [](base::WeakPtr<NewTabPageThirdPartyHandler> handler_ptr,
+-                       std::string spec, bool ok) {
+-                      if (handler_ptr && ok && handler_ptr->page_.is_bound()) {
+-                        handler_ptr->page_->OnSiteIconUpdated(spec);
+-                      }
+-                    },
+-                    hh, page_u.spec()));
+-          },
+-          weak_ptr_factory_.GetWeakPtr(), page_url, icon_url, idx),
+-      params);
+-}
+-#endif
+ 
+ void NewTabPageThirdPartyHandler::GetSavedGroups(
+     GetSavedGroupsCallback callback) {
+@@ -899,114 +812,124 @@ void NewTabPageThirdPartyHandler::GetPersonalSettings(
+ }
+ 
+ void NewTabPageThirdPartyHandler::SetPersonalSettings(
+-    new_tab_page_third_party::mojom::PersonalSettingsStatePtr state,
++    new_tab_page_third_party::mojom::PersonalSettingsChangesPtr changes,
+     SetPersonalSettingsCallback callback) {
+   PrefService* prefs = profile_ ? profile_->GetPrefs() : nullptr;
+-  if (prefs && state) {
+-    const int normal_width = std::clamp(state->tab_normal_width, 120, 360);
+-    const int min_width = std::clamp(state->tab_min_width, 48, normal_width);
+-    prefs->SetBoolean(prefs::kPersonalTopBarPinned, state->top_bar_pinned);
+-    prefs->SetBoolean(prefs::kPersonalSidePanelOverlay,
+-                      state->side_panel_overlay);
++  if (!prefs || !changes) {
++    std::move(callback).Run(BuildSettingsState(profile_, prefs));
++    return;
++  }
++
++  auto set_bool = [prefs](const char* key, std::optional<bool> value) {
++    if (value.has_value()) {
++      prefs->SetBoolean(key, *value);
++    }
++  };
++  set_bool(prefs::kPersonalTopBarPinned, changes->top_bar_pinned);
++  set_bool(prefs::kPersonalSidePanelOverlay, changes->side_panel_overlay);
++  set_bool(prefs::kPersonalConfirmWindowClose, changes->confirm_window_close);
++  if (changes->memory_saver_enabled.has_value()) {
++    namespace tuning = performance_manager::user_tuning::prefs;
+     g_browser_process->local_state()->SetInteger(
+-        performance_manager::user_tuning::prefs::kMemorySaverModeState,
+-        static_cast<int>(state->memory_saver_enabled
+-                             ? performance_manager::user_tuning::prefs::MemorySaverModeState::kEnabled
+-                             : performance_manager::user_tuning::prefs::MemorySaverModeState::kDisabled));
++        tuning::kMemorySaverModeState,
++        static_cast<int>(*changes->memory_saver_enabled
++                             ? tuning::MemorySaverModeState::kEnabled
++                             : tuning::MemorySaverModeState::kDisabled));
++  }
++  if (changes->discard_minutes.has_value()) {
+     g_browser_process->local_state()->SetInteger(
+-        performance_manager::user_tuning::prefs::kMemorySaverModeTimeBeforeDiscardInMinutes,
+-        std::clamp(state->discard_minutes, 1, 1440));
+-    prefs->SetBoolean(prefs::kPersonalConfirmWindowClose,
+-                      state->confirm_window_close);
+-    prefs->SetBoolean(prefs::kPersonalQuietPermissions,
+-                      state->quiet_permissions);
+-    prefs->SetInteger(prefs::kPersonalTabNormalWidth, normal_width);
+-    prefs->SetInteger(prefs::kPersonalTabMinWidth, min_width);
+-    prefs->SetString(prefs::kPersonalCarouselBackground,
+-                     state->carousel_background == "gradient"
+-                         ? "gradient"
+-                         : "wallpaper");
+-    auto clean_hex = [](const std::string& raw) -> std::string {
+-      if (raw.size() != 7 || raw[0] != '#') {
+-        return std::string();
+-      }
+-      std::string out = "#";
+-      for (size_t i = 1; i < raw.size(); ++i) {
+-        char c = raw[i];
+-        if (c >= 'A' && c <= 'F') {
+-          c = static_cast<char>(c + 32);
+-        }
+-        if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) {
+-          return std::string();
+-        }
+-        out.push_back(c);
+-      }
+-      return out;
+-    };
+-    prefs->SetString(prefs::kPersonalTheme,
+-                     ThemeService::CanonicalPersonalTheme(state->personal_theme));
+-    prefs->SetString(prefs::kPersonalTopBarColor,
+-                     clean_hex(state->top_bar_color));
+-    prefs->SetString(prefs::kPersonalTabActiveColor,
+-                     clean_hex(state->tab_active_color));
+-    prefs->SetString(prefs::kPersonalTabInactiveColor,
+-                     clean_hex(state->tab_inactive_color));
+-    prefs->SetInteger(
+-        prefs::kCookieControlsMode,
+-        static_cast<int>(content_settings::CookieControlsMode::kBlockThirdParty));
+-    if (HostContentSettingsMap* hcsm =
+-            HostContentSettingsMapFactory::GetForProfile(profile_)) {
+-      hcsm->SetDefaultContentSetting(
+-          ContentSettingsType::COOKIES,
+-          state->strict_cookies ? CONTENT_SETTING_BLOCK : CONTENT_SETTING_ALLOW);
+-      hcsm->SetDefaultContentSetting(
+-          ContentSettingsType::NOTIFICATIONS,
+-          state->quiet_permissions ? CONTENT_SETTING_BLOCK : CONTENT_SETTING_ASK);
+-      hcsm->SetDefaultContentSetting(
+-          ContentSettingsType::GEOLOCATION,
+-          state->quiet_permissions ? CONTENT_SETTING_BLOCK : CONTENT_SETTING_ASK);
++        performance_manager::user_tuning::prefs::
++            kMemorySaverModeTimeBeforeDiscardInMinutes,
++        std::clamp(*changes->discard_minutes, 1, 1440));
++  }
++  if (changes->tab_normal_width || changes->tab_min_width) {
++    const int current_normal = prefs->GetInteger(prefs::kPersonalTabNormalWidth);
++    const int current_min = prefs->GetInteger(prefs::kPersonalTabMinWidth);
++    const int normal_width = std::clamp(
++        changes->tab_normal_width.value_or(current_normal), 120, 360);
++    const int min_width = std::clamp(
++        changes->tab_min_width.value_or(current_min), 48, normal_width);
++    if (changes->tab_normal_width) {
++      prefs->SetInteger(prefs::kPersonalTabNormalWidth, normal_width);
+     }
+-
+-    if (state->toolbar) {
+-      prefs->SetBoolean(prefs::kPersonalShowBackButton, state->toolbar->back);
+-      prefs->SetBoolean(prefs::kShowForwardButton, state->toolbar->forward);
+-      prefs->SetBoolean(prefs::kPersonalShowReloadButton,
+-                        state->toolbar->reload);
+-      prefs->SetBoolean(prefs::kShowHomeButton, state->toolbar->home);
+-      prefs->SetBoolean(prefs::kPersonalShowSplitTabsButton,
+-                        state->toolbar->split_tabs);
+-      prefs->SetBoolean(prefs::kPersonalShowExtensionsButton,
+-                        state->toolbar->extensions);
+-      prefs->SetBoolean(prefs::kPersonalShowDownloadsButton,
+-                        state->toolbar->downloads);
+-      prefs->SetBoolean(prefs::kPersonalShowSidePanelButton,
+-                        state->toolbar->side_panel);
+-      prefs->SetBoolean(prefs::kPersonalShowPinTopBarButton,
+-                        state->toolbar->pin_top_bar);
+-      prefs->SetBoolean(prefs::kPersonalShowAppMenuButton,
+-                        state->toolbar->app_menu);
++    if (changes->tab_min_width || min_width != current_min) {
++      prefs->SetInteger(prefs::kPersonalTabMinWidth, min_width);
+     }
+-
+-    if (state->shortcuts) {
+-      ui::Accelerator acc;
+-      if (ParsePersonalAccelerator(state->shortcuts->carousel, &acc)) {
+-        prefs->SetString(prefs::kPersonalShortcutCarousel,
+-                         FormatPersonalAccelerator(acc));
+-      }
+-      if (ParsePersonalAccelerator(state->shortcuts->side_panel, &acc)) {
+-        prefs->SetString(prefs::kPersonalShortcutSidePanel,
+-                         FormatPersonalAccelerator(acc));
+-      }
+-      if (ParsePersonalAccelerator(state->shortcuts->split_view, &acc)) {
+-        prefs->SetString(prefs::kPersonalShortcutSplitView,
+-                         FormatPersonalAccelerator(acc));
++  }
++  if (changes->carousel_background) {
++    prefs->SetString(
++        prefs::kPersonalCarouselBackground,
++        *changes->carousel_background == "gradient" ? "gradient" : "wallpaper");
++  }
++  if (changes->personal_theme) {
++    prefs->SetString(
++        prefs::kPersonalTheme,
++        ThemeService::CanonicalPersonalTheme(*changes->personal_theme));
++  }
++  auto set_color = [prefs](const char* key,
++                           const std::optional<std::string>& value) {
++    if (!value) {
++      return;
++    }
++    const std::string& raw = *value;
++    if (raw.size() == 7 && raw[0] == '#' &&
++        std::ranges::all_of(std::string_view(raw).substr(1),
++                            [](char c) { return base::IsHexDigit(c); })) {
++      prefs->SetString(key, base::ToLowerASCII(raw));
++    } else {
++      prefs->SetString(key, std::string());
++    }
++  };
++  set_color(prefs::kPersonalTopBarColor, changes->top_bar_color);
++  set_color(prefs::kPersonalTabActiveColor, changes->tab_active_color);
++  set_color(prefs::kPersonalTabInactiveColor, changes->tab_inactive_color);
++
++  set_bool(prefs::kPersonalQuietPermissions, changes->quiet_permissions);
++  if (changes->strict_cookies.has_value() ||
++      changes->quiet_permissions.has_value()) {
++    if (HostContentSettingsMap* settings =
++            HostContentSettingsMapFactory::GetForProfile(profile_)) {
++      if (changes->strict_cookies.has_value()) {
++        settings->SetDefaultContentSetting(
++            ContentSettingsType::COOKIES,
++            *changes->strict_cookies ? CONTENT_SETTING_BLOCK
++                                     : CONTENT_SETTING_ALLOW);
+       }
+-      if (ParsePersonalAccelerator(state->shortcuts->command_palette, &acc)) {
+-        prefs->SetString(prefs::kPersonalShortcutCommandPalette,
+-                         FormatPersonalAccelerator(acc));
++      if (changes->quiet_permissions.has_value()) {
++        const auto setting = *changes->quiet_permissions ? CONTENT_SETTING_BLOCK
++                                                          : CONTENT_SETTING_ASK;
++        settings->SetDefaultContentSetting(ContentSettingsType::NOTIFICATIONS,
++                                           setting);
++        settings->SetDefaultContentSetting(ContentSettingsType::GEOLOCATION,
++                                           setting);
+       }
+     }
+   }
++
++  set_bool(prefs::kPersonalShowBackButton, changes->back);
++  set_bool(prefs::kShowForwardButton, changes->forward);
++  set_bool(prefs::kPersonalShowReloadButton, changes->reload);
++  set_bool(prefs::kShowHomeButton, changes->home);
++  set_bool(prefs::kPersonalShowSplitTabsButton, changes->split_tabs);
++  set_bool(prefs::kPersonalShowExtensionsButton, changes->extensions);
++  set_bool(prefs::kPersonalShowDownloadsButton, changes->downloads);
++  set_bool(prefs::kPersonalShowSidePanelButton, changes->side_panel);
++  set_bool(prefs::kPersonalShowPinTopBarButton, changes->pin_top_bar);
++  set_bool(prefs::kPersonalShowAppMenuButton, changes->app_menu);
++
++  auto set_shortcut = [prefs](const char* key,
++                              const std::optional<std::string>& value) {
++    ui::Accelerator accelerator;
++    if (value && ParsePersonalAccelerator(*value, &accelerator)) {
++      prefs->SetString(key, FormatPersonalAccelerator(accelerator));
++    }
++  };
++  set_shortcut(prefs::kPersonalShortcutCarousel, changes->carousel_shortcut);
++  set_shortcut(prefs::kPersonalShortcutSidePanel, changes->side_panel_shortcut);
++  set_shortcut(prefs::kPersonalShortcutSplitView, changes->split_view_shortcut);
++  set_shortcut(prefs::kPersonalShortcutCommandPalette,
++               changes->command_palette_shortcut);
++
+   std::move(callback).Run(BuildSettingsState(profile_, prefs));
+ }
+ 
+@@ -1176,16 +1099,17 @@ void NewTabPageThirdPartyHandler::GetPersonalNtpState(
+ void NewTabPageThirdPartyHandler::SavePersonalNtpState(
+     const std::string& grid_json,
+     bool show_groups,
++    int32_t sync_version,
+     SavePersonalNtpStateCallback callback) {
+-  if (PrefService* prefs = profile_ ? profile_->GetPrefs() : nullptr) {
+-    if (grid_json.size() <= 512 * 1024) {
+-      prefs->SetString(prefs::kPersonalNtpGridJson, grid_json);
+-    }
+-    prefs->SetBoolean(prefs::kPersonalNtpShowGroups, show_groups);
+-    std::move(callback).Run(true);
++  PrefService* prefs = profile_ ? profile_->GetPrefs() : nullptr;
++  if (!prefs || grid_json.size() > 512 * 1024 ||
++      prefs->GetInteger(prefs::kPersonalNtpSyncVersion) != sync_version) {
++    std::move(callback).Run(false);
+     return;
+   }
+-  std::move(callback).Run(false);
++  prefs->SetString(prefs::kPersonalNtpGridJson, grid_json);
++  prefs->SetBoolean(prefs::kPersonalNtpShowGroups, show_groups);
++  std::move(callback).Run(true);
+ }
+ 
+ void NewTabPageThirdPartyHandler::DetectImportProfiles(
+@@ -1237,6 +1161,36 @@ void NewTabPageThirdPartyHandler::ImportPasswordsFromCsv(
+   data_exchange_->ImportPasswordsFromCsv(optional_path, std::move(callback));
+ }
+ 
++namespace {
++
++constexpr char kWallpaperWriteKey[] = "hrenovium-wallpaper-write";
++constexpr size_t kMaxWallpaperFileBytes = 16 * 1024 * 1024;
++constexpr int kMaxWallpaperDimension = 8192;
++
++base::FilePath WallpaperPath(Profile* profile) {
++  return profile->GetPath().Append(FILE_PATH_LITERAL("PersonalWallpaper.dat"));
++}
++
++void SetWallpaperPrefs(Profile* profile,
++                       const std::string& primary,
++                       const std::string& accent,
++                       int dim,
++                       int blur,
++                       bool show_clock) {
++  PrefService* prefs = profile->GetPrefs();
++  prefs->SetInteger(prefs::kPersonalWallpaperDim, std::clamp(dim, 0, 80));
++  prefs->SetInteger(prefs::kPersonalWallpaperBlur, std::clamp(blur, 0, 28));
++  prefs->SetBoolean(prefs::kPersonalWallpaperShowClock, show_clock);
++  prefs->SetString(prefs::kPersonalWallpaperPrimaryColor, primary);
++  prefs->SetString(prefs::kPersonalWallpaperAccentColor, accent);
++  prefs->SetBoolean(prefs::kPersonalWallpaperEnabled, true);
++  prefs->SetInteger(prefs::kPersonalWallpaperVersion,
++                    prefs->GetInteger(prefs::kPersonalWallpaperVersion) + 1);
++  prefs->SetString(prefs::kPersonalTheme, "wallpaper");
++}
++
++}  // namespace
++
+ void NewTabPageThirdPartyHandler::SetPersonalWallpaper(
+     const std::string& data_base64,
+     const std::string& primary_color,
+@@ -1245,45 +1199,72 @@ void NewTabPageThirdPartyHandler::SetPersonalWallpaper(
+     int32_t blur,
+     bool show_clock,
+     SetPersonalWallpaperCallback callback) {
+-  std::string decoded;
+-  if (!profile_ || !base::Base64Decode(data_base64, &decoded) ||
+-      decoded.empty() || decoded.size() > 16 * 1024 * 1024) {
++  if (!profile_ || profile_->GetUserData(kWallpaperWriteKey) ||
++      data_base64.size() > 4 * ((kMaxWallpaperFileBytes + 2) / 3)) {
+     std::move(callback).Run(false);
+     return;
+   }
+-  base::FilePath target =
+-      profile_->GetPath().Append(FILE_PATH_LITERAL("PersonalWallpaper.dat"));
+-  base::ThreadPool::PostTaskAndReplyWithResult(
+-      FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
+-      base::BindOnce(
+-          [](base::FilePath p, std::string bytes) {
+-            return base::WriteFile(p, bytes);
+-          },
+-          target, std::move(decoded)),
++  auto bytes = std::make_shared<std::string>();
++  if (!base::Base64Decode(data_base64, bytes.get()) || bytes->empty() ||
++      bytes->size() > kMaxWallpaperFileBytes) {
++    std::move(callback).Run(false);
++    return;
++  }
++
++  profile_->SetUserData(kWallpaperWriteKey,
++                        std::make_unique<base::SupportsUserData::Data>());
++  data_decoder::DecodeImageIsolated(
++      base::as_byte_span(*bytes), data_decoder::mojom::ImageCodec::kDefault,
++      /*shrink_to_fit=*/false, data_decoder::kDefaultMaxSizeInBytes, gfx::Size(),
+       base::BindOnce(
+-          [](base::WeakPtr<NewTabPageThirdPartyHandler> self,
+-             std::string primary, std::string accent, int32_t d,
+-             int32_t b, bool clk, SetPersonalWallpaperCallback cb, bool ok) {
+-            if (ok && self && self->profile_ && self->profile_->GetPrefs()) {
+-              PrefService* prefs = self->profile_->GetPrefs();
+-              prefs->SetBoolean(prefs::kPersonalWallpaperEnabled, true);
+-              prefs->SetInteger(
+-                  prefs::kPersonalWallpaperVersion,
+-                  prefs->GetInteger(prefs::kPersonalWallpaperVersion) + 1);
+-              prefs->SetInteger(prefs::kPersonalWallpaperDim,
+-                                std::clamp(d, 0, 80));
+-              prefs->SetInteger(prefs::kPersonalWallpaperBlur,
+-                                std::clamp(b, 0, 28));
+-              prefs->SetBoolean(prefs::kPersonalWallpaperShowClock, clk);
+-              prefs->SetString(prefs::kPersonalWallpaperPrimaryColor, primary);
+-              prefs->SetString(prefs::kPersonalWallpaperAccentColor, accent);
+-              prefs->SetString(prefs::kPersonalTheme, "wallpaper");
+-              self->NotifyAboutTheme();
++          [](base::WeakPtr<Profile> profile,
++             base::WeakPtr<NewTabPageThirdPartyHandler> handler,
++             std::shared_ptr<std::string> bytes,
++             std::string primary, std::string accent, int32_t dim,
++             int32_t blur, bool show_clock, SetPersonalWallpaperCallback callback,
++             const SkBitmap& bitmap) {
++            if (!profile || bitmap.drawsNothing() ||
++                bitmap.width() > kMaxWallpaperDimension ||
++                bitmap.height() > kMaxWallpaperDimension) {
++              if (profile) {
++                profile->RemoveUserData(kWallpaperWriteKey);
++              }
++              std::move(callback).Run(false);
++              return;
+             }
+-            std::move(cb).Run(ok);
++
++            base::ThreadPool::PostTaskAndReplyWithResult(
++                FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
++                base::BindOnce(
++                    [](base::FilePath target, std::shared_ptr<std::string> bytes) {
++                      return base::ImportantFileWriter::WriteFileAtomically(
++                          target, *bytes);
++                    },
++                    WallpaperPath(profile.get()), std::move(bytes)),
++                base::BindOnce(
++                    [](base::WeakPtr<Profile> profile,
++                       base::WeakPtr<NewTabPageThirdPartyHandler> handler,
++                       std::string primary, std::string accent, int32_t dim,
++                       int32_t blur, bool show_clock,
++                       SetPersonalWallpaperCallback callback, bool ok) {
++                      if (profile) {
++                        profile->RemoveUserData(kWallpaperWriteKey);
++                        if (ok) {
++                          SetWallpaperPrefs(profile.get(), primary, accent, dim,
++                                            blur, show_clock);
++                        }
++                      }
++                      if (ok && handler) {
++                        handler->NotifyAboutTheme();
++                      }
++                      std::move(callback).Run(ok && profile);
++                    },
++                    profile, handler, std::move(primary), std::move(accent),
++                    dim, blur, show_clock, std::move(callback)));
+           },
+-          weak_ptr_factory_.GetWeakPtr(), primary_color, accent_color,
+-          dim, blur, show_clock, std::move(callback)));
++          profile_->GetWeakPtr(), weak_ptr_factory_.GetWeakPtr(), bytes,
++          primary_color, accent_color, dim, blur, show_clock,
++          std::move(callback)));
+ }
+ 
+ void NewTabPageThirdPartyHandler::UpdateWallpaperOptions(
+@@ -1307,25 +1288,42 @@ void NewTabPageThirdPartyHandler::UpdateWallpaperOptions(
+ 
+ void NewTabPageThirdPartyHandler::ClearPersonalWallpaper(
+     ClearPersonalWallpaperCallback callback) {
+-  if (!profile_ || !profile_->GetPrefs()) {
++  if (!profile_ || profile_->GetUserData(kWallpaperWriteKey)) {
+     std::move(callback).Run(false);
+     return;
+   }
+-  PrefService* prefs = profile_->GetPrefs();
+-  prefs->SetBoolean(prefs::kPersonalWallpaperEnabled, false);
+-  prefs->SetString(prefs::kPersonalWallpaperPrimaryColor, "");
+-  prefs->SetString(prefs::kPersonalWallpaperAccentColor, "");
+-  if (prefs->GetString(prefs::kPersonalTheme) == "wallpaper") {
+-    prefs->SetString(prefs::kPersonalTheme, "dusk");
+-  }
+-  base::FilePath target =
+-      profile_->GetPath().Append(FILE_PATH_LITERAL("PersonalWallpaper.dat"));
+-  base::ThreadPool::PostTask(
+-      FROM_HERE, {base::MayBlock(), base::TaskPriority::BEST_EFFORT},
++
++  profile_->SetUserData(kWallpaperWriteKey,
++                        std::make_unique<base::SupportsUserData::Data>());
++  base::ThreadPool::PostTaskAndReplyWithResult(
++      FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
++      base::BindOnce([](base::FilePath path) { return base::DeleteFile(path); },
++                     WallpaperPath(profile_)),
+       base::BindOnce(
+-          [](base::FilePath p) { base::DeleteFile(p); }, target));
+-  NotifyAboutTheme();
+-  std::move(callback).Run(true);
++          [](base::WeakPtr<Profile> profile,
++             base::WeakPtr<NewTabPageThirdPartyHandler> handler,
++             ClearPersonalWallpaperCallback callback, bool ok) {
++            if (!profile) {
++              std::move(callback).Run(false);
++              return;
++            }
++            profile->RemoveUserData(kWallpaperWriteKey);
++            if (ok) {
++              PrefService* prefs = profile->GetPrefs();
++              prefs->SetBoolean(prefs::kPersonalWallpaperEnabled, false);
++              prefs->SetString(prefs::kPersonalWallpaperPrimaryColor, "");
++              prefs->SetString(prefs::kPersonalWallpaperAccentColor, "");
++              if (prefs->GetString(prefs::kPersonalTheme) == "wallpaper") {
++                prefs->SetString(prefs::kPersonalTheme, "dusk");
++              }
++              if (handler) {
++                handler->NotifyAboutTheme();
++              }
++            }
++            std::move(callback).Run(ok);
++          },
++          profile_->GetWeakPtr(), weak_ptr_factory_.GetWeakPtr(),
++          std::move(callback)));
+ }
+ 
+ void NewTabPageThirdPartyHandler::GetDefaultBrowserState(
+@@ -1437,7 +1435,7 @@ void NewTabPageThirdPartyHandler::GetPersonalSettings(
+ }
+ 
+ void NewTabPageThirdPartyHandler::SetPersonalSettings(
+-    new_tab_page_third_party::mojom::PersonalSettingsStatePtr state,
++    new_tab_page_third_party::mojom::PersonalSettingsChangesPtr changes,
+     SetPersonalSettingsCallback callback) {
+   GetPersonalSettings(std::move(callback));
+ }
+@@ -1501,6 +1499,7 @@ void NewTabPageThirdPartyHandler::GetPersonalNtpState(
+ void NewTabPageThirdPartyHandler::SavePersonalNtpState(
+     const std::string& grid_json,
+     bool show_groups,
++    int32_t sync_version,
+     SavePersonalNtpStateCallback callback) {
+   std::move(callback).Run(false);
+ }
+@@ -1637,6 +1636,15 @@ void NewTabPageThirdPartyHandler::NotifyAboutTheme() {
+ #endif
+   auto most_visited = most_visited::mojom::MostVisitedTheme::New();
+   const ui::ColorProvider& color_provider = web_contents_->GetColorProvider();
++#if BUILDFLAG(IS_WIN)
++  auto css_color = [&color_provider](ui::ColorId color_id) {
++    return color_utils::SkColorToRgbaString(color_provider.GetColor(color_id));
++  };
++  theme->frame_tone = css_color(kColorToolbar);
++  theme->active_tab_tone = css_color(kColorTabBackgroundActiveFrameActive);
++  theme->accent = css_color(ui::kColorSysPrimary);
++  theme->on_accent = css_color(ui::kColorSysOnPrimary);
++#endif
+   most_visited->background_color =
+       color_provider.GetColor(kColorNewTabPageMostVisitedTileBackground);
+   most_visited->use_white_tile_icon =
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
+index c6b3e4a..b0f3327 100644
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
+@@ -37,9 +37,6 @@ namespace content {
+ class WebContents;
+ }  // namespace content
+ 
+-namespace image_fetcher {
+-class ImageFetcher;
+-}  // namespace image_fetcher
+ 
+ class NewTabPageThirdPartyHandler
+     : public new_tab_page_third_party::mojom::PageHandler,
+@@ -75,7 +72,6 @@ class NewTabPageThirdPartyHandler
+       GetPersonalSitesPageCallback callback) override;
+   void GetNtpOverviewColumns(
+       GetNtpOverviewColumnsCallback callback) override;
+-  void EnsureSiteIcons(const std::vector<std::string>& urls) override;
+   void GetSavedGroups(GetSavedGroupsCallback callback) override;
+   void OpenSavedGroup(const std::string& id,
+                       OpenSavedGroupCallback callback) override;
+@@ -83,7 +79,7 @@ class NewTabPageThirdPartyHandler
+                        CloseSavedGroupCallback callback) override;
+   void GetPersonalSettings(GetPersonalSettingsCallback callback) override;
+   void SetPersonalSettings(
+-      new_tab_page_third_party::mojom::PersonalSettingsStatePtr state,
++      new_tab_page_third_party::mojom::PersonalSettingsChangesPtr changes,
+       SetPersonalSettingsCallback callback) override;
+   void ValidatePersonalShortcut(
+       const std::string& shortcut,
+@@ -108,6 +104,7 @@ class NewTabPageThirdPartyHandler
+   void GetPersonalNtpState(GetPersonalNtpStateCallback callback) override;
+   void SavePersonalNtpState(const std::string& grid_json,
+                             bool show_groups,
++                            int32_t sync_version,
+                             SavePersonalNtpStateCallback callback) override;
+   void DetectImportProfiles(DetectImportProfilesCallback callback) override;
+   void ImportFromDetectedProfile(
+@@ -164,7 +161,6 @@ class NewTabPageThirdPartyHandler
+ #if BUILDFLAG(IS_WIN)
+   class SavedGroupObserver;
+   void NotifySavedGroupsChanged();
+-  void TryFetchSiteFaviconCandidate(const GURL& page_url, size_t idx);
+ #endif
+ 
+   // ThemeServiceObserver:
+@@ -190,8 +186,6 @@ class NewTabPageThirdPartyHandler
+   std::unique_ptr<SavedGroupObserver> saved_group_observer_;
+   std::unique_ptr<PersonalDataExchange> data_exchange_;
+   PrefChangeRegistrar pref_change_registrar_;
+-  std::unique_ptr<image_fetcher::ImageFetcher> icon_fetcher_;
+-  std::set<std::string> requested_icon_urls_;
+ #endif
+ 
+ #if BUILDFLAG(IS_ANDROID)
+diff --git a/ui/webui/resources/cr_components/color_change_listener/colors_css_updater.ts b/ui/webui/resources/cr_components/color_change_listener/colors_css_updater.ts
+index 072dde3..a51483f 100644
+--- a/ui/webui/resources/cr_components/color_change_listener/colors_css_updater.ts
++++ b/ui/webui/resources/cr_components/color_change_listener/colors_css_updater.ts
+@@ -25,6 +25,7 @@ export const COLOR_PROVIDER_CHANGED: string = 'color-provider-changed';
+ export class ColorChangeUpdater {
+   private listenerId_: null|number = null;
+   private root_: Document|ShadowRoot;
++  private cssRequestId_ = 0;
+ 
+   eventTarget: EventTarget = new EventTarget();
+ 
+@@ -51,8 +52,9 @@ export class ColorChangeUpdater {
+   // `callbackRouter.onColorProviderChanged` listeners from tests and make this
+   // method private.
+   async onColorProviderChanged() {
+-    await this.refreshColorsCss();
+-    this.eventTarget.dispatchEvent(new CustomEvent(COLOR_PROVIDER_CHANGED));
++    if (await this.refreshColorsCss()) {
++      this.eventTarget.dispatchEvent(new CustomEvent(COLOR_PROVIDER_CHANGED));
++    }
+   }
+ 
+   /**
+@@ -60,13 +62,11 @@ export class ColorChangeUpdater {
+    * fetch an updated stylesheet when the ColorProvider associated with the
+    * WebUI has changed.
+    * @return A promise which resolves to true once the new colors are loaded and
+-   *     installed into the DOM. In the case of an error returns false. When a
+-   *     new colors.css is loaded, this will always freshly query the existing
+-   *     colors.css, allowing multiple calls to successfully remove existing,
+-   *     outdated CSS.
++   *     installed into the DOM. Errors and superseded requests return false.
+    */
+   async refreshColorsCss(): Promise<boolean> {
+-    const colorCssNode = this.root_.querySelector(COLORS_CSS_SELECTOR);
++    const colorCssNode =
++        this.root_.querySelector<HTMLLinkElement>(COLORS_CSS_SELECTOR);
+     if (!colorCssNode) {
+       return false;
+     }
+@@ -78,7 +78,8 @@ export class ColorChangeUpdater {
+ 
+     const hrefURL = new URL(href, location.href);
+     const params = new URLSearchParams(hrefURL.search);
+-    params.set('version', new Date().getTime().toString());
++    const requestId = ++this.cssRequestId_;
++    params.set('version', Date.now() + '-' + requestId);
+     const newHref = `${hrefURL.origin}${hrefURL.pathname}?${params.toString()}`;
+ 
+     // A flickering effect may take place when setting the href property of
+@@ -89,21 +90,20 @@ export class ColorChangeUpdater {
+     newColorsCssLink.setAttribute('href', newHref);
+     newColorsCssLink.rel = 'stylesheet';
+     newColorsCssLink.type = 'text/css';
+-    const newColorsLoaded = new Promise(resolve => {
+-      newColorsCssLink.onload = resolve;
++    // Load the replacement without letting the pending rule set take effect.
++    newColorsCssLink.media = 'not all';
++    const newColorsLoaded = new Promise<boolean>(resolve => {
++      newColorsCssLink.onload = () => resolve(true);
++      newColorsCssLink.onerror = () => resolve(false);
+     });
+-    if (this.root_ === document) {
+-      document.getElementsByTagName('body')[0]!.appendChild(newColorsCssLink);
+-    } else {
+-      this.root_.appendChild(newColorsCssLink);
++    colorCssNode.after(newColorsCssLink);
++    if (!await newColorsLoaded || requestId !== this.cssRequestId_) {
++      newColorsCssLink.remove();
++      return false;
+     }
+ 
+-    await newColorsLoaded;
+-
+-    const oldColorCssNode = document.querySelector(COLORS_CSS_SELECTOR);
+-    if (oldColorCssNode) {
+-      oldColorCssNode.remove();
+-    }
++    newColorsCssLink.media = colorCssNode.media;
++    colorCssNode.remove();
+     return true;
+   }
+ 
+diff --git a/ui/webui/resources/css/hrenovium_surfaces.css b/ui/webui/resources/css/hrenovium_surfaces.css
+index 2e12ca4..005f9fa 100644
+--- a/ui/webui/resources/css/hrenovium_surfaces.css
++++ b/ui/webui/resources/css/hrenovium_surfaces.css
+@@ -13,6 +13,9 @@
+     --hrenovium-nav-fill: linear-gradient(155deg, #fff5, transparent 65%),
+         var(--hrenovium-accent);
+     --hrenovium-outline: 1px solid var(--hrenovium-line);
++    --hrenovium-empty-min-height: 80px;
++    --hrenovium-empty-padding: 16px 18px;
++    --hrenovium-empty-font-size: 13px;
+     --hrenovium-rail-edge: inset 0 1px var(--hrenovium-rim);
+     --hrenovium-flat-card: inset 0 0 0 1px var(--hrenovium-line);
+     --hrenovium-ink: light-dark(#182035, #f1f4fb);

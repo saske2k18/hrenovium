@@ -1,0 +1,64 @@
+diff --git a/chrome/browser/devtools/BUILD.gn b/chrome/browser/devtools/BUILD.gn
+--- a/chrome/browser/devtools/BUILD.gn
++++ b/chrome/browser/devtools/BUILD.gn
+@@ -140,6 +140,7 @@
+     "//chrome/browser:file_select_helper",
+     "//chrome/browser/infobars",
+     "//chrome/browser/lifetime",
++    "//chrome/browser/lifetime:termination_notification",
+     "//chrome/browser/net",
+     "//chrome/browser/search",
+     "//chrome/browser/search_engines",
+diff --git a/chrome/browser/devtools/chrome_devtools_manager_delegate.h b/chrome/browser/devtools/chrome_devtools_manager_delegate.h
+--- a/chrome/browser/devtools/chrome_devtools_manager_delegate.h
++++ b/chrome/browser/devtools/chrome_devtools_manager_delegate.h
+@@ -10,6 +10,7 @@
+ #include <set>
+ #include <string>
+ 
++#include "base/callback_list.h"
+ #include "base/gtest_prod_util.h"
+ #include "chrome/browser/devtools/device/devtools_device_discovery.h"
+ #include "chrome/browser/devtools/global_confirm_info_bar.h"
+@@ -120,6 +121,7 @@
+   RemoteLocations remote_locations_;
+   std::unique_ptr<ScopedKeepAlive> keep_alive_;
+   std::unique_ptr<ScopedProfileKeepAlive> profile_keep_alive_;
++  base::CallbackListSubscription app_terminating_subscription_;
+ };
+ 
+ #endif  // CHROME_BROWSER_DEVTOOLS_CHROME_DEVTOOLS_MANAGER_DELEGATE_H_
+diff --git a/chrome/browser/devtools/chrome_devtools_manager_delegate.cc b/chrome/browser/devtools/chrome_devtools_manager_delegate.cc
+--- a/chrome/browser/devtools/chrome_devtools_manager_delegate.cc
++++ b/chrome/browser/devtools/chrome_devtools_manager_delegate.cc
+@@ -28,6 +28,7 @@
+ #include "chrome/browser/infobars/browser_infobar_manager.h"
+ #include "chrome/browser/infobars/infobar_features.h"
+ #include "chrome/browser/lifetime/application_lifetime.h"
++#include "chrome/browser/lifetime/termination_notification.h"
+ #include "chrome/browser/policy/developer_tools_policy_handler.h"
+ #include "chrome/browser/policy/profile_policy_connector.h"
+ #include "chrome/browser/profiles/keep_alive/profile_keep_alive_types.h"
+@@ -207,6 +208,10 @@
+     // protocol.
+     keep_alive_ = std::make_unique<ScopedKeepAlive>(
+         KeepAliveOrigin::REMOTE_DEBUGGING, KeepAliveRestartOption::DISABLED);
++    // Closing pages keeps an automation session alive. An accepted
++    // application exit, including a confirmed update, ends the session.
++    app_terminating_subscription_ = browser_shutdown::AddAppTerminatingCallback(
++        base::BindOnce(&ChromeDevToolsManagerDelegate::AllowBrowserToClose));
+ 
+     // Also keep the initial profile alive so that TargetHandler::CreateTarget()
+     // can retrieve it without risking disk access even when all pages are
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
+@@ -50,7 +50,7 @@
+ 
+ namespace {
+ 
+-constexpr int kCurrentHrenoviumBuildRevision = 5;
++constexpr int kCurrentHrenoviumBuildRevision = 6;
+ 
+ constexpr char kDefaultPublicUpdateManifestUrl[] =
+     "https://github.com/saske2k18/hrenovium/releases/latest/download/"

@@ -1,0 +1,306 @@
+diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.cc b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+--- a/chrome/browser/ui/views/toolbar/toolbar_view.cc
++++ b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+@@ -506,7 +506,7 @@
+         &ToolbarView::OnPersonalShieldButtonPressed,
+         base::Unretained(this)));
+     shield_btn->SetVectorIcon(kHrenoviumShieldIcon);
+-    const std::u16string shield_label = u"Щит приватности сайта";
++    const std::u16string shield_label = l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_SHIELD);
+     shield_btn->SetTooltipText(shield_label);
+     shield_btn->GetViewAccessibility().SetName(shield_label);
+     personal_shield_button_ = AddChildView(std::move(shield_btn));
+@@ -644,16 +644,17 @@
+         browser_->GetProfile(),
+         base::BindOnce(
+             [](base::WeakPtr<ToolbarView> self, PersonalUpdateInfo info) {
+-              if (!self || !self->personal_update_button_ ||
+-                  !info.available || !info.sha256_verified) {
++              if (!self || !self->personal_update_button_ || !info.available) {
+                 return;
+               }
+               self->personal_update_tag_ = info.tag;
+               self->personal_update_sha256_ = info.sha256;
+-              const std::u16string label =
+-                  u"Обновление " + base::UTF8ToUTF16(info.tag);
++              const std::u16string label = l10n_util::GetStringFUTF16(
++                  IDS_HRENOVIUM_NATIVE_UPDATE_VERSION,
++                  base::UTF8ToUTF16(info.tag));
+               self->personal_update_button_->SetHighlight(
+-                  u"Обновление", std::nullopt);
++                  l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_UPDATE),
++                  std::nullopt);
+               self->personal_update_button_->SetTooltipText(label);
+               self->personal_update_button_->GetViewAccessibility().SetName(
+                   label);
+@@ -667,7 +668,7 @@
+         &ToolbarView::OnPersonalDownloadsButtonPressed,
+         base::Unretained(this)));
+     downloads_btn->SetVectorIcon(kHrenoviumDownloadsIcon);
+-    const std::u16string downloads_label = u"Загрузки";
++    const std::u16string downloads_label = l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_DOWNLOADS);
+     downloads_btn->SetTooltipText(downloads_label);
+     downloads_btn->GetViewAccessibility().SetName(downloads_label);
+     personal_downloads_button_ = AddChildView(std::move(downloads_btn));
+@@ -676,7 +677,7 @@
+         &ToolbarView::OnPersonalSidePanelButtonPressed,
+         base::Unretained(this)));
+     side_panel_btn->SetVectorIcon(kHrenoviumSidePanelIcon);
+-    const std::u16string side_panel_label = u"Боковая панель";
++    const std::u16string side_panel_label = l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_SIDE_PANEL);
+     side_panel_btn->SetTooltipText(side_panel_label);
+     side_panel_btn->GetViewAccessibility().SetName(side_panel_label);
+     personal_side_panel_button_ = AddChildView(std::move(side_panel_btn));
+@@ -2304,8 +2305,8 @@
+   const bool pinned = personal_top_bar_pinned_.GetValue();
+   personal_pin_top_bar_button_->SetVectorIcon(pinned ? kHrenoviumPinOffIcon
+                                                      : kHrenoviumPinIcon);
+-  const std::u16string tooltip =
+-      pinned ? u"Открепить верхнюю панель" : u"Закрепить верхнюю панель";
++  const std::u16string tooltip = l10n_util::GetStringUTF16(
++      pinned ? IDS_HRENOVIUM_NATIVE_UNPIN : IDS_HRENOVIUM_NATIVE_PIN);
+   personal_pin_top_bar_button_->SetTooltipText(tooltip);
+   personal_pin_top_bar_button_->GetViewAccessibility().SetName(tooltip);
+ }
+@@ -2375,7 +2376,12 @@
+                               base::ScopedClosureRunner top_bar_hold)
+       : views::BubbleDialogDelegate(anchor, views::BubbleBorder::TOP_RIGHT),
+         top_bar_hold_(std::move(top_bar_hold)) {
+-    SetTitle(u"Обновление HrenOvium");
++    RegisterWindowClosingCallback(base::BindOnce(
++        [](PersonalUpdateConfirmBubble* bubble) {
++          bubble->top_bar_hold_.RunAndReset();
++        },
++        base::Unretained(this)));
++    SetTitle(l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_UPDATE_TITLE));
+     SetButtons(static_cast<int>(ui::mojom::DialogButton::kNone));
+     SetShowCloseButton(true);
+     set_corner_radius(18);
+@@ -2386,19 +2392,18 @@
+         views::BoxLayout::Orientation::kVertical, gfx::Insets(12), 10));
+     layout->set_cross_axis_alignment(
+         views::BoxLayout::CrossAxisAlignment::kStretch);
+-    const std::u16string summary =
+-        u"Доступна подписанная сборка " + base::UTF8ToUTF16(tag) +
+-        u" (SHA-256 " +
+-        base::UTF8ToUTF16(sha256.substr(0, std::min<size_t>(16, sha256.size()))) +
+-        u"...). Установка выполнится только после подтверждения и перезапуска.";
+-    auto* label = content->AddChildView(std::make_unique<views::Label>(summary));
++    const std::u16string summary = l10n_util::GetStringFUTF16(
++        IDS_HRENOVIUM_NATIVE_UPDATE_BODY, base::UTF8ToUTF16(tag),
++        base::UTF8ToUTF16(sha256.substr(0, 16)));
++    auto* label =
++        content->AddChildView(std::make_unique<views::Label>(summary));
+     label->SetMultiLine(true);
+     label->SetHorizontalAlignment(gfx::ALIGN_LEFT);
+     label->SetMaximumWidth(320);
+     status_ = label;
+-    progress_ =
+-        content->AddChildView(std::make_unique<views::ProgressBar>());
+-    progress_->GetViewAccessibility().SetName(u"Прогресс обновления");
++    progress_ = content->AddChildView(std::make_unique<views::ProgressBar>());
++    progress_->GetViewAccessibility().SetName(
++        l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_UPDATE_PROGRESS));
+     progress_->SetVisible(false);
+ 
+     auto* row = content->AddChildView(std::make_unique<views::View>());
+@@ -2407,17 +2412,18 @@
+     auto* later = row->AddChildView(std::make_unique<views::MdTextButton>(
+         base::BindRepeating(&PersonalUpdateConfirmBubble::OnLater,
+                             base::Unretained(this)),
+-        u"Позже"));
+-    later->GetViewAccessibility().SetName(u"Позже");
++        l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_UPDATE_LATER)));
++    later->GetViewAccessibility().SetName(
++        l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_UPDATE_LATER));
+     later_ = later;
+     auto* install = row->AddChildView(std::make_unique<views::MdTextButton>(
+         base::BindRepeating(&PersonalUpdateConfirmBubble::OnInstall,
+-                            base::Unretained(this),
+-                            profile),
+-        u"Установить и перезапустить"));
++                            base::Unretained(this), profile),
++        l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_UPDATE_INSTALL)));
+     install->SetStyle(ui::ButtonStyle::kProminent);
+     install_ = install;
+-    install->GetViewAccessibility().SetName(u"Установить и перезапустить");
++    install->GetViewAccessibility().SetName(
++        l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_UPDATE_INSTALL));
+     SetContentsView(std::move(content));
+   }
+ 
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
+@@ -250,7 +250,7 @@
+ 
+   const base::Version version = BuildVersion(*tag);
+   const int revision = dict->FindInt("build_revision").value_or(0);
+-  if (!IsNewerThanCurrent(version, revision)) {
++  if (!version.IsValid() || revision < 0) {
+     return false;
+   }
+ 
+@@ -277,12 +277,22 @@
+   info.installer_name = *exe_file;
+   info.installer_url = exe_url;
+   info.sha256 = expected_sha;
+-  info.sha256_verified = is_remote;
++  if (!IsNewerThanCurrent(version, revision)) {
++    if (!is_remote) {
++      return false;
++    }
++    const int comparison = version.CompareTo(BuildVersion(CurrentBuildTag()));
++    info.message = comparison < 0 || (comparison == 0 &&
++                                      revision < kCurrentHrenoviumBuildRevision)
++                       ? "Канал предлагает более раннюю сборку. Откат отклонён."
++                       : "Установлена актуальная версия HrenOvium.";
++    *out_info = std::move(info);
++    return true;
++  }
+   info.available = is_remote;
+   if (is_remote) {
+-    info.message =
+-        "Доступен подписанный релиз " + *tag +
+-        ". Требуется ваше подтверждение, скачивание и перезапуск.";
++    info.message = "Доступен подписанный релиз " + *tag +
++                   ". Требуется ваше подтверждение, скачивание и перезапуск.";
+   }
+   *out_info = std::move(info);
+   *out_version = version;
+@@ -399,12 +409,24 @@
+   return L"'" + text + L"'";
+ }
+ 
++constexpr char kPortableUpdateMessage[] =
++    "Для ZIP-версии HrenOvium скачайте и откройте установщик отдельно.";
++
++bool IsInstalledBrowser() {
++  base::FilePath browser;
++  return base::PathService::Get(base::FILE_EXE, &browser) &&
++         base::PathExists(browser.DirName()
++                              .AppendASCII(version_info::GetVersionNumber())
++                              .Append(FILE_PATH_LITERAL("Installer"))
++                              .Append(FILE_PATH_LITERAL("setup.exe")));
++}
++
+ LaunchWorkerResult VerifyAndLaunchOnWorker(
+     const PersonalUpdateInfo& info,
+     const base::FilePath& profile_path,
+     bool dry_run) {
+   LaunchWorkerResult res;
+-  if (!info.available || !info.sha256_verified || info.installer_path.empty()) {
++  if (!info.available || info.installer_path.empty()) {
+     res.message = "Нет проверенного пакета обновления для установки.";
+     return res;
+   }
+@@ -427,15 +449,8 @@
+       profile_path.empty()) {
+     return {false, "Не удалось определить пути для перезапуска HrenOvium."};
+   }
+-  const base::FilePath setup =
+-      chrome_exe.DirName()
+-          .AppendASCII(version_info::GetVersionNumber())
+-          .Append(FILE_PATH_LITERAL("Installer"))
+-          .Append(FILE_PATH_LITERAL("setup.exe"));
+-  if (!base::PathExists(setup)) {
+-    return {false,
+-            "Автоустановка доступна в установленном HrenOvium. Для ZIP-версии "
+-            "откройте установщик отдельно."};
++  if (!IsInstalledBrowser()) {
++    return {false, kPortableUpdateMessage};
+   }
+ 
+   base::CommandLine restart(chrome_exe);
+@@ -573,7 +588,7 @@
+             if (!ParseVerifiedManifest(*body, /*is_remote=*/true, &parsed,
+                                        &version, &revision)) {
+               result.message =
+-                  "Установлена актуальная версия HrenOvium (или откат отклонён).";
++                  "Публичный канал вернул некорректный манифест HrenOvium.";
+               std::move(cb).Run(std::move(result));
+               return;
+             }
+@@ -733,44 +748,61 @@
+   CheckForVerifiedLocalUpdate(
+       profile,
+       base::BindOnce(
+-          [](base::WeakPtr<Profile> weak_profile,
+-             base::FilePath path,
+-             bool dry_run_flag,
+-             base::OnceClosure exit_cb,
++          [](base::WeakPtr<Profile> weak_profile, base::FilePath path,
++             bool dry_run_flag, base::OnceClosure exit_cb,
+              base::OnceCallback<void(bool, const std::string&)> cb,
+-             base::OnceClosure reset_cb,
+-             PersonalUpdateProgress report,
++             base::OnceClosure reset_cb, PersonalUpdateProgress report,
+              PersonalUpdateInfo info) {
+-            if (!info.available || !info.sha256_verified) {
++            if (!info.available) {
+               std::move(reset_cb).Run();
+               std::move(cb).Run(false, info.message);
+               return;
+             }
+             if (info.installer_path.empty() && !info.installer_url.empty()) {
+-              if (!weak_profile) {
+-                std::move(reset_cb).Run();
+-                std::move(cb).Run(false, "Профиль закрыт.");
+-                return;
+-              }
+-              DownloadAndVerifyRemoteInstaller(
+-                  weak_profile.get(), std::move(info), std::move(path),
+-                  dry_run_flag, std::move(exit_cb), std::move(cb),
+-                  std::move(reset_cb), std::move(report));
++              base::ThreadPool::PostTaskAndReplyWithResult(
++                  FROM_HERE,
++                  {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
++                  base::BindOnce(
++                      [](bool dry_run) {
++                        return dry_run || IsInstalledBrowser();
++                      },
++                      dry_run_flag),
++                  base::BindOnce(
++                      [](base::WeakPtr<Profile> profile,
++                         PersonalUpdateInfo info, base::FilePath path,
++                         bool dry_run, base::OnceClosure exit_cb,
++                         base::OnceCallback<void(bool, const std::string&)> cb,
++                         base::OnceClosure reset_cb,
++                         PersonalUpdateProgress report, bool installed) {
++                        if (!profile || !installed) {
++                          std::move(reset_cb).Run();
++                          std::move(cb).Run(false, profile
++                                                       ? kPortableUpdateMessage
++                                                       : "Профиль закрыт.");
++                          return;
++                        }
++                        DownloadAndVerifyRemoteInstaller(
++                            profile.get(), std::move(info), std::move(path),
++                            dry_run, std::move(exit_cb), std::move(cb),
++                            std::move(reset_cb), std::move(report));
++                      },
++                      std::move(weak_profile), std::move(info), std::move(path),
++                      dry_run_flag, std::move(exit_cb), std::move(cb),
++                      std::move(reset_cb), std::move(report)));
+               return;
+             }
+             if (report) {
+               report.Run("Проверяем контрольную сумму установщика…", -1);
+             }
+             base::ThreadPool::PostTaskAndReplyWithResult(
+-                FROM_HERE,
+-                {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
++                FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
+                 base::BindOnce(&VerifyAndLaunchOnWorker, std::move(info),
+                                std::move(path), dry_run_flag),
+                 base::BindOnce(
+                     [](base::OnceClosure on_exit,
+-                       base::OnceCallback<void(bool, const std::string&)> done_cb,
+-                       base::OnceClosure reset_cb2,
+-                       LaunchWorkerResult result) {
++                       base::OnceCallback<void(bool, const std::string&)>
++                           done_cb,
++                       base::OnceClosure reset_cb2, LaunchWorkerResult result) {
+                       std::move(reset_cb2).Run();
+                       std::move(done_cb).Run(result.ok, result.message);
+                       if (result.ok && on_exit) {

@@ -1,4 +1,4 @@
-﻿#Requires -Version 7.0
+#Requires -Version 7.0
 [CmdletBinding()]
 param(
     [string]$BuildRoot = $(if ($env:HRENOVIUM_BUILD_ROOT) { $env:HRENOVIUM_BUILD_ROOT } else { Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) "chromium-base" }),
@@ -204,38 +204,48 @@ print('Preparation complete.')
     }
 
     if (-not $SkipRunTest) {
-        $chromeExe = Join-Path $srcDir "out\Default\chrome.exe"
-        if (-not (Test-Path $chromeExe)) {
-            throw "Не найден собранный бинарник: $chromeExe"
+        $zip = $artifacts | Where-Object Extension -eq ".zip" | Select-Object -First 1
+        $smokeDirectory = New-Item -ItemType Directory -Path (
+            Join-Path ([IO.Path]::GetTempPath()) "hrenovium-smoke-$([guid]::NewGuid().ToString('N'))")
+        $profile = Join-Path $smokeDirectory.FullName "profile"
+        $unpacked = Join-Path $smokeDirectory.FullName "portable"
+        $stdout = Join-Path $smokeDirectory.FullName "dom.html"
+        $stderr = Join-Path $smokeDirectory.FullName "browser.log"
+        $proc = $null
+        try {
+            [IO.Compression.ZipFile]::ExtractToDirectory($zip.FullName, $unpacked)
+            $chrome = @(Get-ChildItem -LiteralPath $unpacked -Filter "chrome.exe" -File -Recurse)
+            if ($chrome.Count -ne 1) { throw "В архиве должен быть один chrome.exe." }
+            $arguments = @(
+                "--user-data-dir=`"$profile`"", "--no-first-run",
+                "--no-default-browser-check", "--disable-background-networking",
+                "--headless=new", "--dump-dom",
+                "data:text/html,%3Ctitle%3Ehrenovium-build-smoke%3C%2Ftitle%3E"
+            )
+            $proc = Start-Process -FilePath $chrome[0].FullName -ArgumentList $arguments `
+                -RedirectStandardOutput $stdout -RedirectStandardError $stderr `
+                -PassThru -WindowStyle Hidden
+            if (-not $proc.WaitForExit(30000)) {
+                throw "Браузер из ZIP не завершил проверку за 30 секунд."
+            }
+            if ($proc.ExitCode -ne 0 -or
+                -not (Select-String -LiteralPath $stdout -SimpleMatch "hrenovium-build-smoke" -Quiet)) {
+                throw "Распакованный браузер не прошёл проверку загрузки страницы."
+            }
+            Write-Host "Распакованный релиз загрузил страницу и завершил работу."
+        } finally {
+            if ($proc -and -not $proc.HasExited) {
+                $proc.Kill($true)
+                $proc.WaitForExit()
+            }
+            # The isolated directory is the exact path created by this invocation.
+            if ((Resolve-Path -LiteralPath $smokeDirectory.FullName).Path -eq
+                $smokeDirectory.FullName) {
+                Remove-Item -LiteralPath $smokeDirectory.FullName -Recurse -Force
+            }
         }
-
-        $testProfile = if ($PersonalNewTab) {
-            Join-Path $ProjectRoot "test-profile\personal-ntp"
-        } else {
-            Join-Path $ProjectRoot "test-profile"
-        }
-        New-Item -ItemType Directory -Path $testProfile -Force | Out-Null
-
-        Write-Host "Проверяю headless запуск $chromeExe с изолированным профилем $testProfile ..."
-        & $chromeExe "--user-data-dir=$testProfile" "--no-first-run" "--no-default-browser-check" "--headless=new" "--dump-dom" "about:blank" | Out-Null
-        if ($LASTEXITCODE -ne 0) {
-            throw "Headless проверка chrome.exe завершилась с кодом $LASTEXITCODE."
-        }
-
-        Write-Host "Проверяю оконный запуск $chromeExe с изолированным профилем $testProfile ..."
-        $proc = Start-Process -FilePath $chromeExe -ArgumentList @(
-            "--user-data-dir=`"$testProfile`"",
-            "--no-first-run",
-            "--no-default-browser-check",
-            "about:version"
-        ) -PassThru
-        Start-Sleep -Seconds 5
-        if ($proc.HasExited) {
-            throw "chrome.exe завершился сразу после запуска (код $($proc.ExitCode))."
-        }
-        Write-Host "Браузер успешно запустился (PID $($proc.Id)), завершаю тестовый процесс..."
-        Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
     }
+
 }
 finally {
     Pop-Location

@@ -46,6 +46,8 @@ def get_paths(patches):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--check-only', action='store_true',
+                        help='Validate the series without modifying the source tree.')
     parser.add_argument('source', type=Path)
     parser.add_argument('series', type=Path)
     args = parser.parse_args()
@@ -79,6 +81,10 @@ def main():
         # Validate the whole series before applying any pending patches to Chromium.
         for patch in patches:
             require_patch(stage, patch)
+
+    if args.check_only:
+        print(f'Validated {len(patches)} patches; {len(pending)} pending.')
+        return
 
     for patch in reversed(pending):
         require_patch(source, patch)

@@ -170,20 +170,30 @@ async function launchChrome(profileDir, helperDir, extraArgs = []) {
 async function shutdownChrome(session) {
   try { session?.page?.close(); } catch {}
   try { session?.helper?.close(); } catch {}
-  if (session?.proc && session.proc.exitCode === null) {
+  if (session?.proc && session.proc.exitCode === null && session.proc.signalCode === null) {
     session.proc.kill();
-    await waitFor(() => session.proc.exitCode !== null, 'Chrome process exit', 10000).catch(() => {});
+    await waitFor(() => session.proc.exitCode !== null || session.proc.signalCode !== null,
+                  'Chrome process exit', 10000).catch(() => {});
   }
 }
 
 async function openTabConn(session, url) {
+  const listTargets = async () => (await fetch(`${session.cdpEndpoint}/json/list`)).json();
+  const previous = new Set((await listTargets()).map(item => item.id));
+  const destination = new URL(url);
   const tab = await evaluate(session.helper, `(async () => {
     const t = await chrome.tabs.create({url: ${JSON.stringify(url)}, active: true});
     return t.id;
   })()`);
   const target = await waitFor(async () => {
-    const list = await (await fetch(`${session.cdpEndpoint}/json/list`)).json();
-    return list.find(t => t.url.startsWith(url.split('#')[0]) && t.webSocketDebuggerUrl);
+    return (await listTargets()).find(target => {
+      if (target.type !== 'page' || previous.has(target.id) || !target.webSocketDebuggerUrl) {
+        return false;
+      }
+      const current = new URL(target.url);
+      return current.protocol === destination.protocol && current.host === destination.host &&
+          (current.pathname || '/') === (destination.pathname || '/');
+    });
   }, `tab target for ${url}`);
   const conn = await connectCdp(target.webSocketDebuggerUrl);
   await conn.send('Runtime.enable');
@@ -444,7 +454,6 @@ const sessions = [];
 try {
   // === PASS 1: Colors, Carousel, Import Wizard, Adblock, Strict Cookies, Backup Creation ===
   const sA = await launchChrome(profileA, helperDir);
-  sessions.push(sA);
 
   // Open site-test for consent banner + strict cookies + S/D speed
   const site = await openTabConn(sA, `${baseUrl}/site-test`);
@@ -531,16 +540,30 @@ try {
   await waitFor(() => evaluate(sA.page, 'document.querySelectorAll("#grid li").length === 12'), 'NTP grid');
   await evaluate(sA.page, `(() => {
     localStorage.setItem('personal-new-tab.shortcuts.v1', JSON.stringify([null,null,null,null,{name:'Бэкап Сайт',url:${JSON.stringify(baseUrl)} + '/b1'},null,null,null,null,null,null,null]));
-    localStorage.setItem('personal-new-tab.show-groups', 'false');
+    localStorage.setItem('personal-new-tab.compact-grid.v1', 'true');
+    localStorage.setItem('personal-new-tab.hidden-home.v1',
+        JSON.stringify([${JSON.stringify(baseUrl)} + '/hidden-before-backup']));
     window.dispatchEvent(new StorageEvent('storage', {key: null}));
   })()`);
   await sA.page.send('Page.reload');
-  await delay(500);
+  const savedNtp = `(async () => {
+    const mod = await import('./new_tab_page_third_party.mojom-webui.js');
+    return (await mod.browserProxyFactory.getInstance().handler.getPersonalNtpState()).state;
+  })()`;
+  await waitFor(async () => (await evaluate(sA.page, savedNtp)).gridJson.includes('Бэкап Сайт'),
+                'source profile saved the test grid');
+  await waitFor(async () => {
+    const state = await evaluate(sA.page, savedNtp);
+    const presentation = JSON.parse(state.presentationJson || '{}');
+    return presentation.compactGrid &&
+        presentation.hiddenHomeUrls.includes(baseUrl + '/hidden-before-backup');
+  }, 'source profile saved compact density and hidden home entries');
   await evaluate(sA.page, `(() => {
     const sw = document.querySelector('#show-groups');
     if (sw.getAttribute('aria-checked') !== 'false') sw.click();
   })()`);
-  await delay(400);
+  await waitFor(async () => !(await evaluate(sA.page, savedNtp)).showGroups,
+                'source profile saved the hidden groups setting');
 
   // Create a saved tab group in sA
   await evaluate(sA.helper, `(async () => {
@@ -708,7 +731,6 @@ try {
 
   // === PASS 2: Restore .hrenbak into fresh clean profileB (Wrong password rejected, right password restores!) ===
   const sB = await launchChrome(profileB, helperDir);
-  sessions.push(sB);
   const setB = await openTabConn(sB, 'chrome://personal-settings');
   await waitFor(() => evaluate(setB.conn, '!!document.querySelector("#restore-backup-btn")'), 'profile B settings ready');
 
@@ -744,9 +766,15 @@ try {
   assert(restoredBm.includes('Yandex API') && restoredBm.includes('FF Docs'), 'Restored bookmarks missing');
 
   await sB.page.send('Page.bringToFront');
-  await sB.page.send('Page.reload');
   await waitFor(() => evaluate(sB.page, 'localStorage.getItem("personal-new-tab.shortcuts.v1")?.includes("Бэкап Сайт")'), 'NTP grid restored cleanly from synced prefs');
-  assert.equal(await evaluate(sB.page, 'document.querySelector("#show-groups").getAttribute("aria-checked")'), 'false', 'NTP group visibility switch restored');
+  await waitFor(() => evaluate(sB.page, `(() => {
+    const hidden = JSON.parse(localStorage.getItem('personal-new-tab.hidden-home.v1') || '[]');
+    return document.querySelector('#grid').classList.contains('compact-grid') &&
+        hidden.includes(${JSON.stringify(baseUrl)} + '/hidden-before-backup');
+  })()`), 'NTP compact density and hidden home entries restored in the open tab');
+  await waitFor(() => evaluate(sB.page,
+      'document.querySelector("#show-groups")?.getAttribute("aria-checked") === "false"'),
+  'NTP group visibility switch restored');
   console.log('PASS: encrypted backup restoration verified (wrong-pass rejection + full state recovery)');
   await shutdownChrome(sB);
 
@@ -781,7 +809,6 @@ try {
   // First: corrupted manifest hash must be rejected
   await writeManifest('0'.repeat(64));
   const sUpdBad = await launchChrome(profileUpd, helperDir, updateArgs);
-  sessions.push(sUpdBad);
   const setBad = await openTabConn(sUpdBad, 'chrome://personal-settings');
   const badStatus = await waitFor(() => evaluate(setBad.conn, 'document.querySelector("#update-summary")?.textContent.includes("не совпала")'), 'corrupted update rejected by SHA-256');
   assert(badStatus, 'Corrupted installer checksum must fail verification');
@@ -790,7 +817,6 @@ try {
   // Second: valid SHA-256 -> notification, disabled until confirmed, install & clean exit
   await writeManifest(installerSha);
   const sUpdOk = await launchChrome(profileUpd, helperDir, updateArgs);
-  sessions.push(sUpdOk);
   const setOk = await openTabConn(sUpdOk, 'chrome://personal-settings');
   await waitFor(() => evaluate(setOk.conn, 'document.querySelector("#update-summary")?.textContent.includes("158.0.8127.88-1.2")'), 'verified local update shown');
   assert.equal(await evaluate(setOk.conn, 'document.querySelector("#install-update-btn").disabled'), true, 'Install button MUST stay disabled until user confirmation checkbox');
@@ -802,13 +828,14 @@ try {
   void evaluate(setOk.conn, 'document.querySelector("#install-update-btn").click()')
       .catch(() => {});  // A successful restart can close CDP before the reply.
   await waitFor(() => sUpdOk.proc.exitCode !== null, 'confirmed update triggers clean browser exit', 15000);
+  assert.equal(sUpdOk.proc.exitCode, 0, 'Confirmed update must exit normally');
   console.log('PASS: verified local update UI, SHA-256 check, explicit confirmation, and clean exit verified');
 
   // === PASS 4: Themes, Start-Tile Resizing, Overview Columns, Custom Wallpaper, Deep Import & CSV ===
   const profileP4 = path.join(workDir, 'profile-p4');
   const sP4 = await launchChrome(profileP4, helperDir, ['--no-first-run']);
-  sessions.push(sP4);
-  const ntp4 = await openTabConn(sP4, 'chrome://newtab/?firstRun=1');
+  await sP4.page.send('Page.navigate', {url: 'chrome://newtab/?firstRun=1'});
+  const ntp4 = {conn: sP4.page};
   const firstRunOpen = await waitFor(() => evaluate(ntp4.conn, 'document.querySelector("#welcome")?.open === true'), 'firstRun=1 opens welcome wizard');
   assert.equal(firstRunOpen, true);
   await evaluate(ntp4.conn, 'document.querySelector("#welcome-skip-btn").click()');

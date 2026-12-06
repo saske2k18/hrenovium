@@ -1,0 +1,1786 @@
+diff --git a/chrome/browser/resources/hrenovium_sites/content.js b/chrome/browser/resources/hrenovium_sites/content.js
+--- a/chrome/browser/resources/hrenovium_sites/content.js
++++ b/chrome/browser/resources/hrenovium_sites/content.js
+@@ -20,6 +20,8 @@
+   let darkStyle;
+   const rejected = new WeakSet();
+   const host = (location.hostname || '').toLowerCase();
++  const speedKey = 'videoSpeed:' + host;
++  defaults[speedKey] = null;
+   const selectors = [
+     '#onetrust-banner-sdk #onetrust-reject-all-handler',
+     '#CybotCookiebotDialog #CybotCookiebotDialogBodyButtonDecline',
+@@ -170,7 +172,7 @@
+ 
+   function applySavedSpeedToVideo(video) {
+     if (!config?.rememberVideoSpeed || !host) return;
+-    const saved = config.videoSpeedByHost?.[host];
++    const saved = config[speedKey] ?? config.videoSpeedByHost?.[host];
+     if (typeof saved === 'number' && saved >= 0.25 && saved <= 4.0 &&
+         Math.abs(video.playbackRate - saved) > 0.001) {
+       video.playbackRate = saved;
+@@ -179,14 +181,9 @@
+ 
+   function persistVideoSpeed(rate) {
+     if (!config?.rememberVideoSpeed || !host) return;
+-    const next = {...(config.videoSpeedByHost || {})};
+-    if (Math.abs(rate - 1.0) < 0.001) {
+-      delete next[host];
+-    } else {
+-      next[host] = Number(rate.toFixed(2));
+-    }
+-    config.videoSpeedByHost = next;
+-    void chrome.storage.local.set({videoSpeedByHost: next});
++    const value = Number(rate.toFixed(2));
++    config[speedKey] = value;
++    void chrome.storage.local.set({[speedKey]: value});
+   }
+ 
+   function formatRate(video) {
+diff --git a/chrome/browser/resources/hrenovium_sites/import.js b/chrome/browser/resources/hrenovium_sites/import.js
+--- a/chrome/browser/resources/hrenovium_sites/import.js
++++ b/chrome/browser/resources/hrenovium_sites/import.js
+@@ -49,7 +49,7 @@
+     const bar = root.children.find(node => node.folderType === 'bookmarks-bar' && !node.unmodifiable) ||
+         root.children.find(node => node.id === '1');
+     if (!bar) throw Error('Панель закладок недоступна.');
+-    createdRoot = await chrome.bookmarks.create({parentId: bar.id, title: 'Из ' + el('source').value});
++    createdRoot = await chrome.bookmarks.create({parentId: bar.id, title: 'Импорт · ' + el('source').value});
+     let links = 0, folders = 0;
+     async function populate(parentId, records) {
+       for (const record of records) {
+diff --git a/chrome/browser/resources/hrenovium_sites/options.html b/chrome/browser/resources/hrenovium_sites/options.html
+--- a/chrome/browser/resources/hrenovium_sites/options.html
++++ b/chrome/browser/resources/hrenovium_sites/options.html
+@@ -11,7 +11,7 @@
+ <label class="toggle"><input id="stripTracking" type="checkbox"><span>Автоматически вырезать трекинг-параметры (utm, fbclid, yclid...) при переходах</span></label>
+ <label for="adExceptSites">Исключения блокировщика рекламы и трекеров</label>
+ <textarea id="adExceptSites" rows="2" placeholder="Один домен в строке" spellcheck="false"></textarea>
+-<label for="customFilterRules">Пользовательские фильтры (домены, hosts, ||domain.com^ / RU AdList)</label>
++<label for="customFilterRules">Пользовательские фильтры (домены, hosts, ||domain.com^, $third-party и @@||domain.com^)</label>
+ <textarea id="customFilterRules" rows="4" placeholder="Пример: ||ads.example.com^ или 0.0.0.0 tracker.net" spellcheck="false"></textarea>
+ <label for="customFilterFile">Загрузить список правил из файла (.txt)</label>
+ <input id="customFilterFile" type="file" accept=".txt">
+diff --git a/chrome/browser/resources/hrenovium_sites/options.js b/chrome/browser/resources/hrenovium_sites/options.js
+--- a/chrome/browser/resources/hrenovium_sites/options.js
++++ b/chrome/browser/resources/hrenovium_sites/options.js
+@@ -35,7 +35,7 @@
+   await chrome.storage.local.set({filterSubscriptionUrls: urls});
+   status.textContent = 'Обновление...';
+   const res = await chrome.runtime.sendMessage({type: 'refreshSubscriptions'});
+-  status.textContent = res?.ok ? `Обновлено доменов: ${res.count}` : (res?.message || 'Ошибка обновления');
++  status.textContent = res?.ok ? `Обновлено доменов: ${res.count}. Пропущено правил: ${res.skipped}.` : (res?.message || 'Ошибка обновления');
+ });
+ el('customFilterFile').addEventListener('change', async () => {
+   const file = el('customFilterFile').files?.[0];
+diff --git a/chrome/browser/resources/hrenovium_sites/popup.js b/chrome/browser/resources/hrenovium_sites/popup.js
+--- a/chrome/browser/resources/hrenovium_sites/popup.js
++++ b/chrome/browser/resources/hrenovium_sites/popup.js
+@@ -59,6 +59,11 @@
+     const excepted = domain => host === domain || host.endsWith('.' + domain);
+     adsEl.checked = Boolean(state.blockAds) && !adExcept.some(excepted);
+     consentEl.checked = Boolean(state.rejectConsent) && !consentExcept.includes(host);
++    adsEl.disabled = !state.blockAds;
++    consentEl.disabled = !state.rejectConsent;
++    if (adsEl.disabled || consentEl.disabled) {
++      statusEl.value = 'Глобально отключённые функции можно включить в настройках защиты.';
++    }
+     darkEl.checked = darkSites.includes(host);
+ 
+     if (tabId !== null) {
+@@ -91,7 +96,7 @@
+           statusEl.value = 'Сайт входит в исключение для родительского домена.';
+           return;
+         }
+-        await chrome.storage.local.set({blockAds: true, adExceptSites: [...set]});
++        await chrome.storage.local.set({adExceptSites: [...set]});
+         statusEl.value = 'Блокировка включена. Обновите страницу для применения правил плеера.';
+       } else {
+         set.add(host);
+@@ -105,7 +110,7 @@
+       const set = new Set(Array.isArray(cur.exceptSites) ? cur.exceptSites : []);
+       if (consentEl.checked) {
+         set.delete(host);
+-        await chrome.storage.local.set({rejectConsent: true, exceptSites: [...set]});
++        await chrome.storage.local.set({exceptSites: [...set]});
+         statusEl.value = 'Автоотказ от баннеров включён';
+       } else {
+         set.add(host);
+diff --git a/chrome/browser/resources/hrenovium_sites/worker.js b/chrome/browser/resources/hrenovium_sites/worker.js
+--- a/chrome/browser/resources/hrenovium_sites/worker.js
++++ b/chrome/browser/resources/hrenovium_sites/worker.js
+@@ -50,44 +50,34 @@
+ }
+ 
+ function parseCustomFilterHosts(rawText) {
+-  const anyParty = [];
+-  const thirdPartyOnly = [];
++  const anyParty = new Set();
++  const thirdPartyOnly = new Set();
++  const exceptions = new Set();
++  const supportedLines = [];
++  let skipped = 0;
+   for (const rawLine of String(rawText || '').split(/\r?\n/)) {
+     const line = rawLine.trim();
+-    if (!line || line.startsWith('!') || line.startsWith('#') ||
+-        line.startsWith('@@') || line.includes('##') || line.includes('#@#')) {
++    if (!line || /^[!#\[]/.test(line)) continue;
++    const hosts = line.match(/^(?:0\.0\.0\.0|127\.0\.0\.1)\s+([a-z0-9.-]+)$/i);
++    const plain = line.match(/^([a-z0-9.-]+\.[a-z]{2,})$/i);
++    const filter = line.match(/^(?:(@@)?\|\|)([a-z0-9.-]+)\^(\$third-party)?$/i);
++    const host = (hosts?.[1] || plain?.[1] || filter?.[2] || '').toLowerCase();
++    if (!host.includes('.') || !normalizeHosts([host]).length ||
++        host.endsWith('.local') || (filter?.[1] && filter[3])) {
++      skipped++;
+       continue;
+     }
+-    const hostsMatch = line.match(/^(?:0\.0\.0\.0|127\.0\.0\.1)\s+([a-z0-9.-]+)$/i);
+-    if (hostsMatch) {
+-      const host = hostsMatch[1].toLowerCase();
+-      if (host !== 'localhost' && !host.endsWith('.local') && host.includes('.')) {
+-        anyParty.push(host);
+-      }
++    const group = filter?.[1] ? exceptions : filter?.[3] ? thirdPartyOnly : anyParty;
++    if (group.has(host)) continue;
++    if (group.size >= 5000) {
++      skipped++;
+       continue;
+     }
+-    if (line.startsWith('||')) {
+-      const rest = line.slice(2);
+-      const caretIdx = rest.indexOf('^');
+-      const host = (caretIdx >= 0 ? rest.slice(0, caretIdx) : rest.split('$')[0])
+-          .toLowerCase();
+-      if (host && /^[a-z0-9.-]+\.[a-z]{2,}$/.test(host)) {
+-        if (/\$(?:.*,\s*)?third-party\b/i.test(line)) {
+-          thirdPartyOnly.push(host);
+-        } else {
+-          anyParty.push(host);
+-        }
+-      }
+-      continue;
+-    }
+-    if (/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(line)) {
+-      anyParty.push(line.toLowerCase());
+-    }
+-  }
+-  return {
+-    anyParty: [...new Set(anyParty)].slice(0, 5000),
+-    thirdPartyOnly: [...new Set(thirdPartyOnly)].slice(0, 5000),
+-  };
++    group.add(host);
++    supportedLines.push(line);
++  }
++  return {anyParty: [...anyParty], thirdPartyOnly: [...thirdPartyOnly],
++          exceptions: [...exceptions], supportedLines, skipped};
+ }
+ 
+ async function syncYouTubeAdScript(blockAds, allowHosts) {
+@@ -151,6 +141,14 @@
+       });
+       const custom = parseCustomFilterHosts(
+           [customFilterRules, cachedSubscriptionRules].filter(Boolean).join('\n'));
++      if (custom.exceptions.length) {
++        addRules.push({
++          id: 102,
++          priority: 2,
++          action: {type: 'allow'},
++          condition: {requestDomains: custom.exceptions, resourceTypes},
++        });
++      }
+       if (custom.anyParty.length > 0) {
+         addRules.push({
+           id: 100,
+@@ -206,7 +204,7 @@
+         });
+       }
+     }
+-    if (blockAds && stripTracking) {
++    if (stripTracking) {
+       addRules.push({
+         id: 3,
+         priority: 1,
+@@ -234,25 +232,51 @@
+   return updates;
+ }
+ 
+-async function refreshSubscriptions() {
+-  const {filterSubscriptionUrls} = await chrome.storage.local.get({filterSubscriptionUrls: []});
+-  const chunks = [];
+-  for (const raw of filterSubscriptionUrls) {
++let refreshing;
++function refreshSubscriptions() {
++  refreshing ??= fetchSubscriptions().finally(() => { refreshing = undefined; });
++  return refreshing;
++}
++
++async function fetchSubscriptions() {
++  const {filterSubscriptionUrls, subscriptionCache, cachedSubscriptionRules} =
++      await chrome.storage.local.get({
++        filterSubscriptionUrls: [], subscriptionCache: {}, cachedSubscriptionRules: '',
++      });
++  const urls = [...new Set(filterSubscriptionUrls)];
++  const next = {};
++  let failed = 0;
++  let skipped = 0;
++  for (const raw of urls) {
+     try {
+-      const u = new URL(raw);
+-      const isLocal = (u.hostname === '127.0.0.1' || u.hostname === 'localhost') && u.protocol === 'http:';
+-      if (u.protocol !== 'https:' && !isLocal) continue;
+-      const resp = await fetch(u.href, {cache: 'no-store'});
+-      if (resp.ok) {
+-        chunks.push((await resp.text()).slice(0, 512 * 1024));
+-      }
+-    } catch {}
+-  }
+-  const combined = chunks.join('\n');
++      const url = new URL(raw);
++      const local = ['127.0.0.1', 'localhost'].includes(url.hostname);
++      if (url.protocol !== 'https:' && !(local && url.protocol === 'http:')) {
++        throw new Error('Unsupported subscription URL');
++      }
++      const response = await fetch(url.href, {cache: 'no-store', credentials: 'omit',
++                                             signal: AbortSignal.timeout(15000)});
++      if (!response.ok) throw new Error('Subscription unavailable');
++      const rules = parseCustomFilterHosts(await response.text());
++      if (!rules.supportedLines.length) throw new Error('No supported rules');
++      next[raw] = rules.supportedLines.join('\n');
++      skipped += rules.skipped;
++    } catch {
++      failed++;
++      if (Object.hasOwn(subscriptionCache, raw)) next[raw] = subscriptionCache[raw];
++    }
++  }
++  // Old versions cached one aggregate without attribution. Retain it until
++  // every requested subscription can be migrated without dropping a list.
++  if (failed && !Object.keys(subscriptionCache).length && cachedSubscriptionRules) {
++    return {ok: false, message: 'Не все списки доступны. Прежние правила сохранены.'};
++  }
++  const combined = Object.values(next).join('\n');
++  await chrome.storage.local.set({subscriptionCache: next, cachedSubscriptionRules: combined});
++  await updateFilter();
+   const parsed = parseCustomFilterHosts(combined);
+-  await chrome.storage.local.set({cachedSubscriptionRules: combined});
+-  await updateFilter();
+-  return {ok: true, count: parsed.anyParty.length + parsed.thirdPartyOnly.length};
++  return {ok: !failed, count: parsed.anyParty.length + parsed.thirdPartyOnly.length,
++          skipped, message: failed ? 'Часть списков недоступна. Сохранены последние доступные правила.' : ''};
+ }
+ 
+ // Only retain lookups in this worker's memory. The API receives four characters
+@@ -263,10 +287,10 @@
+   const fromYouTube = source.protocol === 'https:' &&
+       (source.hostname === 'youtube.com' || source.hostname.endsWith('.youtube.com'));
+   if (!fromYouTube || !/^[a-zA-Z0-9_-]{11}$/.test(videoId)) return [];
+-  const {skipSponsors, blockAds, adExceptSites} = await chrome.storage.local.get({
+-    skipSponsors: false, blockAds: true, adExceptSites: [],
++  const {skipSponsors, adExceptSites} = await chrome.storage.local.get({
++    skipSponsors: false, adExceptSites: [],
+   });
+-  if (!skipSponsors || !blockAds ||
++  if (!skipSponsors ||
+       normalizeHosts(adExceptSites).some(host =>
+         source.hostname === host || source.hostname.endsWith('.' + host))) {
+     return [];
+diff --git a/chrome/browser/resources/hrenovium_sites/youtube_sponsors.js b/chrome/browser/resources/hrenovium_sites/youtube_sponsors.js
+--- a/chrome/browser/resources/hrenovium_sites/youtube_sponsors.js
++++ b/chrome/browser/resources/hrenovium_sites/youtube_sponsors.js
+@@ -1,5 +1,5 @@
+ (() => {
+-  const defaults = {skipSponsors: false, blockAds: true, adExceptSites: []};
++  const defaults = {skipSponsors: false, adExceptSites: []};
+   let videoId;
+   let segments = [];
+   let generation = 0;
+@@ -30,7 +30,7 @@
+   async function configure() {
+     const state = await chrome.storage.local.get(defaults);
+     const exceptions = Array.isArray(state.adExceptSites) ? state.adExceptSites : [];
+-    enabled = state.skipSponsors && state.blockAds &&
++    enabled = state.skipSponsors &&
+         !exceptions.some(host => location.hostname === host ||
+           location.hostname.endsWith('.' + host));
+     await refresh();
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.cc b/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.cc
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.cc
+@@ -14,7 +14,7 @@
+ #include "base/base_paths.h"
+ #include "base/files/file_enumerator.h"
+ #include "base/files/file_util.h"
+-#include "base/files/scoped_temp_dir.h"
++#include "base/files/important_file_writer.h"
+ #include "base/functional/bind.h"
+ #include "base/json/json_reader.h"
+ #include "base/json/json_writer.h"
+@@ -35,12 +35,14 @@
+ #include "chrome/browser/search_engines/template_url_service_factory.h"
+ #include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
+ #include "chrome/browser/ui/browser_tabstrip.h"
++#include "chrome/browser/ui/browser_ui_prefs.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+ #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
+ #include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
+ #include "chrome/browser/ui/select_file_policy/chrome_select_file_policy.h"
+ #include "chrome/browser/ui/tabs/tab_group_model.h"
+ #include "chrome/browser/ui/tabs/tab_strip_model.h"
++#include "components/tabs/public/split_tab_data.h"
+ #include "components/tabs/public/tab_group.h"
+ #include "chrome/common/pref_names.h"
+ #include "components/bookmarks/browser/bookmark_model.h"
+@@ -59,6 +61,8 @@
+ #include "components/password_manager/core/browser/password_store/password_store_interface.h"
+ #include "components/password_manager/core/browser/password_store/stored_credential.h"
+ #include "components/password_manager/core/browser/password_string.h"
++#include "components/password_manager/services/csv_password/csv_password_parser_service.h"
++#include "mojo/public/cpp/bindings/callback_helpers.h"
+ #include "components/performance_manager/public/user_tuning/prefs.h"
+ #include "components/prefs/pref_service.h"
+ #include "components/search_engines/template_url.h"
+@@ -90,6 +94,7 @@
+ constexpr size_t kAes256KeyBytes = 32;
+ constexpr size_t kSaltBytes = 16;
+ constexpr size_t kNonceBytes = 12;
++constexpr size_t kMaxBackupFileBytes = 64 * 1024 * 1024;
+ 
+ struct BookmarkEntry {
+   bool is_folder = false;
+@@ -237,17 +242,15 @@
+   base::FilePath user_data_dir;
+ };
+ 
++sql::DatabaseOptions ImportDatabaseOptions() {
++  sql::DatabaseOptions options;
++  options.set_read_only(true).set_exclusive_locking(false);
++  return options;
++}
++
+ int CountFirefoxPlacesBookmarks(const base::FilePath& sqlite_path) {
+-  base::ScopedTempDir tmp;
+-  if (!tmp.CreateUniqueTempDir()) {
+-    return 0;
+-  }
+-  base::FilePath copy = tmp.GetPath().Append(FILE_PATH_LITERAL("places.sqlite"));
+-  if (!base::CopyFile(sqlite_path, copy)) {
+-    return 0;
+-  }
+-  sql::Database db(sql::Database::Tag("FirefoxImporter"));
+-  if (!db.Open(copy)) {
++  sql::Database db(ImportDatabaseOptions(), sql::Database::Tag("FirefoxImporter"));
++  if (!db.Open(sqlite_path)) {
+     return 0;
+   }
+   sql::Statement s(db.GetUniqueStatement(
+@@ -426,35 +429,12 @@
+   std::optional<bool> show_forward_button;
+ };
+ 
+-bool CopySqliteWithSidecars(const base::FilePath& src,
+-                            const base::FilePath& dst) {
+-  if (!base::PathExists(src) || !base::CopyFile(src, dst)) {
++bool ReadChromiumHistoryDb(const base::FilePath& profile_dir,
++                           std::vector<ImportedHistoryItem>* out) {
++  const base::FilePath src = profile_dir.Append(FILE_PATH_LITERAL("History"));
++  sql::Database db(ImportDatabaseOptions(), sql::Database::Tag("FirefoxImporter"));
++  if (!db.Open(src)) {
+     return false;
+-  }
+-  for (const auto* suffix : {FILE_PATH_LITERAL("-wal"),
+-                             FILE_PATH_LITERAL("-shm")}) {
+-    base::FilePath sidecar(src.value() + suffix);
+-    if (base::PathExists(sidecar)) {
+-      base::CopyFile(sidecar, base::FilePath(dst.value() + suffix));
+-    }
+-  }
+-  return true;
+-}
+-
+-void ReadChromiumHistoryDb(const base::FilePath& profile_dir,
+-                           std::vector<ImportedHistoryItem>* out) {
+-  base::ScopedTempDir tmp;
+-  base::FilePath src = profile_dir.Append(FILE_PATH_LITERAL("History"));
+-  if (!base::PathExists(src) || !tmp.CreateUniqueTempDir()) {
+-    return;
+-  }
+-  base::FilePath copy = tmp.GetPath().Append(FILE_PATH_LITERAL("History.db"));
+-  if (!CopySqliteWithSidecars(src, copy)) {
+-    return;
+-  }
+-  sql::Database db(sql::Database::Tag("FirefoxImporter"));
+-  if (!db.Open(copy)) {
+-    return;
+   }
+   sql::Statement st(db.GetUniqueStatement(
+       "SELECT url, title, last_visit_time FROM urls "
+@@ -467,9 +447,10 @@
+     }
+     out->push_back({gurl.spec(), st.ColumnString(1), st.ColumnInt64(2)});
+   }
+-}
+-
+-void ReadChromiumTopSitesAndTableau(const base::FilePath& profile_dir,
++  return st.is_valid() && st.Succeeded();
++}
++
++bool ReadChromiumTopSitesAndTableau(const base::FilePath& profile_dir,
+                                     std::vector<ImportedTopSite>* out) {
+   std::set<std::string> seen;
+   auto push_site = [&](const std::string& raw_url, const std::string& title) {
+@@ -505,58 +486,52 @@
+   // 2. Top Sites SQLite
+   base::FilePath ts_src = profile_dir.Append(FILE_PATH_LITERAL("Top Sites"));
+   if (base::PathExists(ts_src)) {
+-    base::ScopedTempDir tmp;
+-    if (tmp.CreateUniqueTempDir()) {
+-      base::FilePath copy = tmp.GetPath().Append(FILE_PATH_LITERAL("TopSites.db"));
+-      if (CopySqliteWithSidecars(ts_src, copy)) {
+-        sql::Database db(sql::Database::Tag("FirefoxImporter"));
+-        if (db.Open(copy)) {
+-          sql::Statement st(db.GetUniqueStatement(
+-              "SELECT url, title FROM top_sites ORDER BY url_rank ASC LIMIT 24"));
+-          while (st.is_valid() && st.Step()) {
+-            push_site(st.ColumnString(0), st.ColumnString(1));
+-          }
+-        }
+-      }
++    sql::Database db(ImportDatabaseOptions(), sql::Database::Tag("FirefoxImporter"));
++    if (!db.Open(ts_src)) {
++      return false;
++    }
++    sql::Statement st(db.GetUniqueStatement(
++        "SELECT url, title FROM top_sites ORDER BY url_rank ASC LIMIT 24"));
++    while (st.is_valid() && st.Step()) {
++      push_site(st.ColumnString(0), st.ColumnString(1));
++    }
++    if (!st.is_valid() || !st.Succeeded()) {
++      return false;
+     }
+   }
+   // 3. Yandex Tableau (SQLite or JSON)
+   base::FilePath tab_src = profile_dir.Append(FILE_PATH_LITERAL("Tableau"));
+   if (base::PathExists(tab_src)) {
+-    base::ScopedTempDir tmp;
+     bool parsed_sqlite = false;
+-    if (tmp.CreateUniqueTempDir()) {
+-      base::FilePath copy = tmp.GetPath().Append(FILE_PATH_LITERAL("Tableau.db"));
+-      if (CopySqliteWithSidecars(tab_src, copy)) {
+-        sql::Database db(sql::Database::Tag("FirefoxImporter"));
+-        if (db.Open(copy)) {
+-          sql::Statement tables(db.GetUniqueStatement(
+-              "SELECT name FROM sqlite_master WHERE type='table'"));
+-          while (tables.is_valid() && tables.Step()) {
+-            std::string tname = tables.ColumnString(0);
+-            if (tname.find_first_not_of(
+-                    "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_") !=
+-                std::string::npos) {
+-              continue;
+-            }
+-            sql::Statement cols(db.GetUniqueStatement(
+-                "PRAGMA table_info(" + tname + ")"));
+-            bool has_url = false;
+-            bool has_title = false;
+-            while (cols.is_valid() && cols.Step()) {
+-              std::string col = cols.ColumnString(1);
+-              if (col == "url") has_url = true;
+-              if (col == "title") has_title = true;
+-            }
+-            if (has_url) {
+-              std::string q = has_title
+-                                  ? ("SELECT url, title FROM " + tname + " LIMIT 32")
+-                                  : ("SELECT url, '' FROM " + tname + " LIMIT 32");
+-              sql::Statement rows(db.GetUniqueStatement(q));
+-              while (rows.is_valid() && rows.Step()) {
+-                push_site(rows.ColumnString(0), rows.ColumnString(1));
+-                parsed_sqlite = true;
+-              }
++    {
++      sql::Database db(ImportDatabaseOptions(), sql::Database::Tag("FirefoxImporter"));
++      if (db.Open(tab_src)) {
++        sql::Statement tables(db.GetUniqueStatement(
++            "SELECT name FROM sqlite_master WHERE type='table'"));
++        while (tables.is_valid() && tables.Step()) {
++          std::string tname = tables.ColumnString(0);
++          if (tname.find_first_not_of(
++                  "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_") !=
++              std::string::npos) {
++            continue;
++          }
++          sql::Statement cols(db.GetUniqueStatement(
++              "PRAGMA table_info(" + tname + ")"));
++          bool has_url = false;
++          bool has_title = false;
++          while (cols.is_valid() && cols.Step()) {
++            std::string col = cols.ColumnString(1);
++            if (col == "url") has_url = true;
++            if (col == "title") has_title = true;
++          }
++          if (has_url) {
++            std::string q = has_title
++                                ? ("SELECT url, title FROM " + tname + " LIMIT 32")
++                                : ("SELECT url, '' FROM " + tname + " LIMIT 32");
++            sql::Statement rows(db.GetUniqueStatement(q));
++            while (rows.is_valid() && rows.Step()) {
++              push_site(rows.ColumnString(0), rows.ColumnString(1));
++              parsed_sqlite = true;
+             }
+           }
+         }
+@@ -582,22 +557,15 @@
+       }
+     }
+   }
+-}
+-
+-void ReadChromiumSearchEngines(const base::FilePath& profile_dir,
++  return true;
++}
++
++bool ReadChromiumSearchEngines(const base::FilePath& profile_dir,
+                                  std::vector<ImportedSearchEngine>* out) {
+-  base::FilePath src = profile_dir.Append(FILE_PATH_LITERAL("Web Data"));
+-  base::ScopedTempDir tmp;
+-  if (!base::PathExists(src) || !tmp.CreateUniqueTempDir()) {
+-    return;
+-  }
+-  base::FilePath copy = tmp.GetPath().Append(FILE_PATH_LITERAL("WebData.db"));
+-  if (!CopySqliteWithSidecars(src, copy)) {
+-    return;
+-  }
+-  sql::Database db(sql::Database::Tag("FirefoxImporter"));
+-  if (!db.Open(copy)) {
+-    return;
++  const base::FilePath src = profile_dir.Append(FILE_PATH_LITERAL("Web Data"));
++  sql::Database db(ImportDatabaseOptions(), sql::Database::Tag("FirefoxImporter"));
++  if (!db.Open(src)) {
++    return false;
+   }
+   sql::Statement st(db.GetUniqueStatement(
+       "SELECT short_name, keyword, url FROM keywords LIMIT 40"));
+@@ -610,6 +578,7 @@
+     }
+     out->push_back({short_name, keyword, url});
+   }
++  return st.is_valid() && st.Succeeded();
+ }
+ 
+ LoadedImportData LoadChromiumImportData(const base::FilePath& profile_dir,
+@@ -620,17 +589,16 @@
+                                         bool read_search_engines = false) {
+   LoadedImportData out;
+   out.ok = true;
+-  if (read_bookmarks && HasChromiumBookmarkFile(profile_dir)) {
+-    ReadChromiumBookmarks(profile_dir, &out.entries);
+-  }
+-  if (read_history) {
+-    ReadChromiumHistoryDb(profile_dir, &out.history);
+-  }
+-  if (read_top_sites) {
+-    ReadChromiumTopSitesAndTableau(profile_dir, &out.top_sites);
+-  }
+-  if (read_search_engines) {
+-    ReadChromiumSearchEngines(profile_dir, &out.search_engines);
++  if ((read_bookmarks && HasChromiumBookmarkFile(profile_dir) &&
++       !ReadChromiumBookmarks(profile_dir, &out.entries)) ||
++      (read_history && base::PathExists(profile_dir.Append(FILE_PATH_LITERAL("History"))) &&
++       !ReadChromiumHistoryDb(profile_dir, &out.history)) ||
++      (read_top_sites && !ReadChromiumTopSitesAndTableau(profile_dir, &out.top_sites)) ||
++      (read_search_engines && base::PathExists(profile_dir.Append(FILE_PATH_LITERAL("Web Data"))) &&
++       !ReadChromiumSearchEngines(profile_dir, &out.search_engines))) {
++    out.ok = false;
++    out.error = "Не удалось прочитать данные профиля. Закройте исходный браузер и повторите импорт.";
++    return out;
+   }
+   if (read_settings) {
+     base::FilePath prefs_path =
+@@ -650,7 +618,7 @@
+   return out;
+ }
+ 
+-void ReadFirefoxFolderRecursive(sql::Database* db,
++bool ReadFirefoxFolderRecursive(sql::Database* db,
+                                 int64_t folder_id,
+                                 std::vector<BookmarkEntry>* out) {
+   sql::Statement s(db->GetUniqueStatement(
+@@ -660,7 +628,7 @@
+       "WHERE b.type IN (1, 2) AND b.parent = ? "
+       "ORDER BY b.position"));
+   if (!s.is_valid()) {
+-    return;
++    return false;
+   }
+   s.BindInt64(0, folder_id);
+   while (s.Step()) {
+@@ -672,7 +640,9 @@
+       BookmarkEntry folder;
+       folder.is_folder = true;
+       folder.title = title;
+-      ReadFirefoxFolderRecursive(db, id, &folder.children);
++      if (!ReadFirefoxFolderRecursive(db, id, &folder.children)) {
++        return false;
++      }
+       if (!folder.children.empty()) {
+         out->push_back(std::move(folder));
+       }
+@@ -684,6 +654,7 @@
+       out->push_back(std::move(entry));
+     }
+   }
++  return s.Succeeded();
+ }
+ 
+ LoadedImportData LoadFirefoxImportData(const base::FilePath& profile_dir,
+@@ -693,32 +664,25 @@
+   if (!read_bookmarks) {
+     return out;
+   }
+-  base::ScopedTempDir tmp;
+-  if (!tmp.CreateUniqueTempDir()) {
++  const base::FilePath src = profile_dir.Append(FILE_PATH_LITERAL("places.sqlite"));
++  sql::Database db(ImportDatabaseOptions(), sql::Database::Tag("FirefoxImporter"));
++  if (!db.Open(src)) {
+     out.ok = false;
+-    out.error = "Не удалось создать временную папку.";
+-    return out;
+-  }
+-  base::FilePath src = profile_dir.Append(FILE_PATH_LITERAL("places.sqlite"));
+-  base::FilePath dst = tmp.GetPath().Append(FILE_PATH_LITERAL("places.sqlite"));
+-  if (!base::CopyFile(src, dst)) {
+-    out.ok = false;
+-    out.error = "Не удалось прочитать places.sqlite (проверьте права доступа).";
+-    return out;
+-  }
+-  sql::Database db(sql::Database::Tag("FirefoxImporter"));
+-  if (!db.Open(dst)) {
+-    out.ok = false;
+-    out.error = "База закладок Firefox не открывается.";
++    out.error = "Не удалось открыть базу Firefox. Закройте исходный браузер и повторите импорт.";
+     return out;
+   }
+   sql::Statement roots(db.GetUniqueStatement(
+       "SELECT id FROM moz_bookmarks WHERE type = 2 AND "
+       "guid IN ('toolbar_____', 'menu________', 'unfiled_____') ORDER BY id"));
+-  if (roots.is_valid()) {
+-    while (roots.Step()) {
+-      ReadFirefoxFolderRecursive(&db, roots.ColumnInt64(0), &out.entries);
+-    }
++  while (roots.is_valid() && roots.Step()) {
++    if (!ReadFirefoxFolderRecursive(&db, roots.ColumnInt64(0), &out.entries)) {
++      out.ok = false;
++      break;
++    }
++  }
++  if (!roots.is_valid() || !roots.Succeeded() || !out.ok) {
++    out.ok = false;
++    out.error = "Не удалось прочитать записи Firefox. Закройте исходный браузер и повторите импорт.";
+   }
+   return out;
+ }
+@@ -740,8 +704,25 @@
+ WriteBackupWorkerResult EncryptAndWriteBackupOnWorker(
+     const base::FilePath& path,
+     const std::string& password,
+-    const std::string& payload_json) {
++    const base::FilePath& wallpaper_path,
++    base::DictValue payload) {
+   WriteBackupWorkerResult res;
++  const auto* settings = payload.FindDict("settings");
++  if (base::PathExists(wallpaper_path) ||
++      (settings && settings->FindBool("wallpaper_enabled").value_or(false))) {
++    std::string bytes;
++    if (!base::ReadFileToStringWithMaxSize(wallpaper_path, &bytes, 16 * 1024 * 1024) ||
++        bytes.empty()) {
++      res.message = "Не удалось прочитать пользовательские обои.";
++      return res;
++    }
++    payload.Set("wallpaper_data", base::Base64Encode(base::as_byte_span(bytes)));
++  }
++  std::optional<std::string> payload_json = base::WriteJson(payload);
++  if (!payload_json || payload_json->size() > kMaxBackupFileBytes) {
++    res.message = "Не удалось подготовить копию в пределах 64 МиБ.";
++    return res;
++  }
+   std::vector<uint8_t> salt = crypto::RandBytesAsVector(kSaltBytes);
+   std::vector<uint8_t> nonce = crypto::RandBytesAsVector(kNonceBytes);
+   std::vector<uint8_t> key;
+@@ -751,7 +732,7 @@
+   }
+   crypto::Aead aead(crypto::Aead::AES_256_GCM, key);
+   std::vector<uint8_t> ciphertext = aead.Seal(
+-      base::as_byte_span(payload_json), nonce, base::as_byte_span(kBackupMagic));
++      base::as_byte_span(*payload_json), nonce, base::as_byte_span(kBackupMagic));
+   base::DictValue envelope;
+   envelope.Set("format", kBackupMagic);
+   envelope.Set("kdf", "pbkdf2-sha256");
+@@ -760,7 +741,11 @@
+   envelope.Set("nonce_b64", base::Base64Encode(nonce));
+   envelope.Set("ciphertext_b64", base::Base64Encode(ciphertext));
+   std::optional<std::string> json = base::WriteJson(envelope);
+-  if (!json || !base::WriteFile(path, *json)) {
++  if (json && json->size() > kMaxBackupFileBytes) {
++    res.message = "Размер резервной копии превышает 64 МиБ.";
++    return res;
++  }
++  if (!json || !base::ImportantFileWriter::WriteFileAtomically(path, *json)) {
+     res.message = "Не удалось записать файл резервной копии.";
+     return res;
+   }
+@@ -775,10 +760,11 @@
+ };
+ 
+ ReadBackupWorkerResult ReadAndDecryptBackupOnWorker(const base::FilePath& path,
+-                                                    const std::string& password) {
++                                                    const std::string& password,
++                                                    const base::FilePath& wallpaper_path) {
+   ReadBackupWorkerResult res;
+   std::string raw;
+-  if (!base::ReadFileToStringWithMaxSize(path, &raw, 64 * 1024 * 1024)) {
++  if (!base::ReadFileToStringWithMaxSize(path, &raw, kMaxBackupFileBytes)) {
+     res.message = "Не удалось прочитать файл резервной копии.";
+     return res;
+   }
+@@ -825,6 +811,16 @@
+     return res;
+   }
+   res.ok = true;
++  if (const std::string* data = parsed->FindString("wallpaper_data")) {
++    std::string bytes;
++    if (!base::Base64Decode(*data, &bytes) || bytes.empty() ||
++        bytes.size() > 16 * 1024 * 1024 ||
++        !base::ImportantFileWriter::WriteFileAtomically(wallpaper_path, bytes)) {
++      res.ok = false;
++      res.message = "Не удалось восстановить пользовательские обои.";
++      return res;
++    }
++  }
+   res.payload = std::move(*parsed);
+   return res;
+ }
+@@ -934,6 +930,9 @@
+   if (!model || !parent) {
+     return;
+   }
++  // Match each existing sibling at most once, preserving duplicate titles
++  // and URLs across repeated restores of the same backup.
++  std::set<const bookmarks::BookmarkNode*> matched;
+   for (const base::Value& val : list) {
+     if (!val.is_dict()) {
+       continue;
+@@ -952,7 +951,7 @@
+       } else {
+         for (const auto& child : parent->children()) {
+           std::string existing_recovery_role;
+-          if (child->is_folder() && child->GetTitle() == title &&
++          if (!matched.contains(child.get()) && child->is_folder() && child->GetTitle() == title &&
+               !child->GetMetaInfo(kAccountBackupRoleKey,
+                                   &existing_recovery_role)) {
+             existing_folder = child.get();
+@@ -964,6 +963,7 @@
+               model->AddFolder(parent, parent->children().size(), title);
+         }
+       }
++      matched.insert(existing_folder);
+       if (existing_folder && item.FindBool("imported").value_or(false)) {
+         model->SetNodeMetaInfo(existing_folder, kImportedBookmarkFolderKey, "1");
+       }
+@@ -981,7 +981,8 @@
+       }
+       const bookmarks::BookmarkNode* existing_url = nullptr;
+       for (const auto& child : parent->children()) {
+-        if (child->is_url() && child->url() == url) {
++        if (!matched.contains(child.get()) && child->is_url() &&
++            child->url() == url && child->GetTitle() == title) {
+           existing_url = child.get();
+           break;
+         }
+@@ -994,6 +995,7 @@
+           ++(*restored_links);
+         }
+       }
++      matched.insert(target_url);
+       if (target_url && item.FindBool("imported").value_or(false)) {
+         model->SetNodeMetaInfo(target_url, kImportedBookmarkFolderKey, "1");
+       }
+@@ -1036,16 +1038,40 @@
+   }
+ }
+ 
++using CredentialList = std::vector<password_manager::StoredCredential>;
++
++base::ListValue SerializePasswords(const CredentialList& credentials) {
++  base::ListValue out;
++  for (const auto& cred : credentials) {
++    if (cred.blocked_by_user || cred.signon_realm.empty()) {
++      continue;
++    }
++    base::DictValue d;
++    d.Set("signon_realm", cred.signon_realm);
++    d.Set("url", cred.url.spec());
++    d.Set("action", cred.action.spec());
++    d.Set("username", base::UTF16ToUTF8(cred.username_value));
++    d.Set("password", base::UTF16ToUTF8(cred.password_value.value()));
++    d.Set("username_element", base::UTF16ToUTF8(cred.username_element));
++    d.Set("password_element", base::UTF16ToUTF8(cred.password_element));
++    d.Set("date_created_us",
++          base::NumberToString(cred.date_created.ToDeltaSinceWindowsEpoch()
++                                   .InMicroseconds()));
++    out.Append(std::move(d));
++  }
++  return out;
++}
++
+ class OneShotPasswordReader : public password_manager::PasswordStoreConsumer {
+  public:
+   using ResultCallback =
+-      base::OnceCallback<void(base::ListValue, int count)>;
++      base::OnceCallback<void(std::optional<CredentialList>)>;
+ 
+   OneShotPasswordReader(scoped_refptr<password_manager::PasswordStoreInterface> store,
+                         ResultCallback callback)
+       : callback_(std::move(callback)) {
+     if (!store) {
+-      std::move(callback_).Run(base::ListValue(), 0);
++      std::move(callback_).Run(std::nullopt);
+       delete this;
+       return;
+     }
+@@ -1057,31 +1083,13 @@
+       base::expected<std::vector<password_manager::StoredCredential>,
+                      password_manager::PasswordStoreBackendError>
+           results_or_error) override {
+-    base::ListValue out;
+-    int count = 0;
+-    if (results_or_error.has_value()) {
+-      for (const auto& cred : *results_or_error) {
+-        if (cred.blocked_by_user || cred.signon_realm.empty()) {
+-          continue;
+-        }
+-        base::DictValue d;
+-        d.Set("signon_realm", cred.signon_realm);
+-        d.Set("url", cred.url.spec());
+-        d.Set("action", cred.action.spec());
+-        d.Set("username", base::UTF16ToUTF8(cred.username_value));
+-        d.Set("password", base::UTF16ToUTF8(cred.password_value.value()));
+-        d.Set("username_element", base::UTF16ToUTF8(cred.username_element));
+-        d.Set("password_element", base::UTF16ToUTF8(cred.password_element));
+-        d.Set("date_created_us",
+-              base::NumberToString(cred.date_created.ToDeltaSinceWindowsEpoch()
+-                                       .InMicroseconds()));
+-        out.Append(std::move(d));
+-        ++count;
+-      }
+-    }
+     auto cb = std::move(callback_);
+     delete this;
+-    std::move(cb).Run(std::move(out), count);
++    if (results_or_error.has_value()) {
++      std::move(cb).Run(std::move(*results_or_error));
++    } else {
++      std::move(cb).Run(std::nullopt);
++    }
+   }
+ 
+  private:
+@@ -1172,7 +1180,9 @@
+ }
+ 
+ int MergeImportedTilesIntoHomeGrid(PrefService* prefs,
+-                                   const std::vector<ImportedTopSite>& candidates) {
++                                   const std::vector<ImportedTopSite>& candidates,
++                                   size_t top_site_count,
++                                   int* top_sites_added) {
+   if (!prefs || candidates.empty()) {
+     return 0;
+   }
+@@ -1196,7 +1206,8 @@
+     }
+   }
+   int added = 0;
+-  for (const auto& site : candidates) {
++  for (size_t i = 0; i < candidates.size(); ++i) {
++    const auto& site = candidates[i];
+     GURL gurl(site.url);
+     if (!gurl.is_valid() || !gurl.SchemeIsHTTPOrHTTPS()) {
+       continue;
+@@ -1222,6 +1233,9 @@
+     }
+     if (placed) {
+       ++added;
++      if (i < top_site_count) {
++        ++*top_sites_added;
++      }
+     }
+     if (added >= 12) {
+       break;
+@@ -1229,46 +1243,127 @@
+   }
+   if (added > 0) {
+     std::string serialized;
+-    if (base::JSONWriter::Write(grid, &serialized)) {
+-      prefs->SetString(prefs::kPersonalNtpGridJson, serialized);
+-      prefs->SetInteger(
+-          prefs::kPersonalNtpSyncVersion,
+-          prefs->GetInteger(prefs::kPersonalNtpSyncVersion) + 1);
+-    }
++    if (!base::JSONWriter::Write(grid, &serialized)) {
++      *top_sites_added = 0;
++      return 0;
++    }
++    prefs->SetString(prefs::kPersonalNtpGridJson, serialized);
++    prefs->SetInteger(prefs::kPersonalNtpSyncVersion,
++                      prefs->GetInteger(prefs::kPersonalNtpSyncVersion) + 1);
+   }
+   return added;
+ }
+ 
+-std::vector<std::string> ParseCsvRow(const std::string& line) {
+-  std::vector<std::string> cols;
+-  std::string cur;
+-  bool in_quotes = false;
+-  for (size_t i = 0; i < line.size(); ++i) {
+-    char c = line[i];
+-    if (in_quotes) {
+-      if (c == '"') {
+-        if (i + 1 < line.size() && line[i + 1] == '"') {
+-          cur.push_back('"');
+-          ++i;
+-        } else {
+-          in_quotes = false;
+-        }
+-      } else {
+-        cur.push_back(c);
+-      }
++using CsvKey = std::pair<std::string, std::u16string>;
++using CsvForms = std::map<CsvKey, password_manager::StoredCredential>;
++using CsvPasswords = std::map<CsvKey, password_manager::PasswordString>;
++using CsvStore = scoped_refptr<password_manager::PasswordStoreInterface>;
++using CsvCallback = PersonalDataExchange::ImportCallback;
++
++void FinishCsvImport(CsvCallback callback, int stored, int existing,
++                     int skipped, std::string error = {}) {
++  auto result = new_tab_page_third_party::mojom::ImportResult::New();
++  result->passwords_imported = stored;
++  result->ok = error.empty() && skipped == 0 && (stored || existing);
++  result->message = error.empty()
++      ? "Сохранено паролей: " + base::NumberToString(stored) +
++            ", уже в профиле: " + base::NumberToString(existing) +
++            ", пропущено: " + base::NumberToString(skipped) + "."
++      : std::move(error);
++  std::move(callback).Run(std::move(result));
++}
++
++void VerifyCsvWrite(CsvStore store, CsvCallback callback, CsvPasswords expected,
++                    int existing, int skipped) {
++  new OneShotPasswordReader(store, base::BindOnce(
++      [](CsvCallback cb, CsvPasswords pending, int existing, int skipped,
++         std::optional<CredentialList> entries) {
++        if (!entries) {
++          FinishCsvImport(std::move(cb), 0, existing, skipped,
++                          "Хранилище не подтвердило запись паролей.");
++          return;
++        }
++        int stored = 0;
++        for (const auto& entry : *entries) {
++          auto it = pending.find({entry.signon_realm, entry.username_value});
++          if (it != pending.end() && it->second == entry.password_value) {
++            ++stored;
++            pending.erase(it);
++          }
++        }
++        FinishCsvImport(std::move(cb), stored, existing, skipped + pending.size());
++      }, std::move(callback), std::move(expected), existing, skipped));
++}
++
++void WriteNewCsvPasswords(CsvStore store, CsvCallback callback, CsvForms forms,
++                          int skipped, std::optional<CredentialList> records) {
++  if (!records) {
++    FinishCsvImport(std::move(callback), 0, 0, skipped,
++                    "Не удалось прочитать хранилище паролей.");
++    return;
++  }
++  int existing = 0;
++  for (const auto& record : *records) {
++    const auto it = forms.find({record.signon_realm, record.username_value});
++    if (it == forms.end() || record.blocked_by_user) {
++      continue;
++    }
++    if (it->second.password_value == record.password_value) {
++      ++existing;
+     } else {
+-      if (c == '"') {
+-        in_quotes = true;
+-      } else if (c == ',') {
+-        cols.push_back(std::move(cur));
+-        cur.clear();
+-      } else if (c != '\r') {
+-        cur.push_back(c);
+-      }
+-    }
+-  }
+-  cols.push_back(std::move(cur));
+-  return cols;
++      ++skipped;
++    }
++    forms.erase(it);
++  }
++  if (forms.empty()) {
++    FinishCsvImport(std::move(callback), 0, existing, skipped);
++    return;
++  }
++  CredentialList additions;
++  CsvPasswords expected;
++  for (auto& [key, form] : forms) {
++    expected.emplace(key, form.password_value);
++    additions.push_back(std::move(form));
++  }
++  store->AddLogins(std::move(additions),
++                   base::BindOnce(&VerifyCsvWrite, store, std::move(callback),
++                                  std::move(expected), existing, skipped));
++}
++
++void OnPasswordCsvParsed(CsvStore store, CsvCallback callback,
++                         password_manager::mojom::CSVPasswordSequencePtr data) {
++  if (!data || data->csv_passwords.empty()) {
++    FinishCsvImport(std::move(callback), 0, 0, 0,
++                    "В CSV нет записей или не распознаны заголовки столбцов.");
++    return;
++  }
++  int skipped = 0;
++  CsvForms forms;
++  for (const auto& entry : data->csv_passwords) {
++    const auto& url = entry.GetURL();
++    if (entry.GetParseStatus() != password_manager::CSVPassword::Status::kOK ||
++        !url.has_value() || !url->SchemeIsHTTPOrHTTPS() || entry.GetPassword().empty()) {
++      ++skipped;
++      continue;
++    }
++    password_manager::StoredCredential form;
++    form.url = *url;
++    form.signon_realm = url->DeprecatedGetOriginAsURL().spec();
++    form.username_value = base::UTF8ToUTF16(entry.GetUsername());
++    form.password_value = password_manager::PasswordString(
++        base::UTF8ToUTF16(entry.GetPassword()));
++    form.scheme = password_manager::PasswordForm::Scheme::kHtml;
++    form.type = password_manager::PasswordForm::Type::kFormSubmission;
++    form.in_store = password_manager::PasswordForm::Store::kProfileStore;
++    form.date_created = base::Time::Now();
++    CsvKey key(form.signon_realm, form.username_value);
++    auto [it, inserted] = forms.try_emplace(std::move(key), std::move(form));
++    if (!inserted && !(it->second.password_value == form.password_value)) {
++      ++skipped;
++    }
++  }
++  new OneShotPasswordReader(store, base::BindOnce(
++      &WriteNewCsvPasswords, store, std::move(callback), std::move(forms), skipped));
+ }
+ }  // namespace
+ 
+@@ -1394,19 +1489,20 @@
+                 }
+               }
+             }
++            int top_sites_added = 0;
+             int tiles_added = 0;
+             if (do_tiles) {
+               std::vector<ImportedTopSite> candidates = data.top_sites;
+               FlattenBookmarkLinks(data.entries, &candidates, 24);
+               tiles_added = MergeImportedTilesIntoHomeGrid(
+-                  self->profile_->GetPrefs(), candidates);
++                  self->profile_->GetPrefs(), candidates,
++                  do_top_sites ? data.top_sites.size() : 0, &top_sites_added);
+             }
+             res->ok = true;
+             res->bookmarks_imported = links;
+             res->folders_imported = folders;
+             res->history_imported = history_added;
+-            res->top_sites_imported =
+-                do_top_sites ? static_cast<int32_t>(data.top_sites.size()) : 0;
++            res->top_sites_imported = top_sites_added;
+             res->search_engines_imported = search_added;
+             res->tiles_added = tiles_added;
+             res->message = "Перенесено закладок: " + base::NumberToString(links) +
+@@ -1562,89 +1658,46 @@
+ void PersonalDataExchange::StartImportPasswordsCsvFromPath(
+     const base::FilePath& path,
+     ImportCallback callback) {
++  auto store = ProfilePasswordStoreFactory::GetForProfile(
++      profile_, ServiceAccessType::EXPLICIT_ACCESS);
++  if (!store) {
++    FinishCsvImport(std::move(callback), 0, 0, 0, "Хранилище паролей недоступно.");
++    return;
++  }
+   base::ThreadPool::PostTaskAndReplyWithResult(
+       FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
+-      base::BindOnce(
+-          [](base::FilePath file_path) {
+-            std::vector<password_manager::StoredCredential> forms;
+-            std::string raw;
+-            if (!base::ReadFileToStringWithMaxSize(
+-                    file_path, &raw, 8 * 1024 * 1024)) {
+-              return forms;
+-            }
+-            if (raw.starts_with("\xEF\xBB\xBF")) {
+-              raw.erase(0, 3);
+-            }
+-            size_t pos = 0;
+-            int url_idx = 1, user_idx = 2, pass_idx = 3;
+-            bool header_checked = false;
+-            while (pos < raw.size()) {
+-              size_t nl = raw.find('\n', pos);
+-              std::string line = (nl == std::string::npos)
+-                                     ? raw.substr(pos)
+-                                     : raw.substr(pos, nl - pos);
+-              pos = (nl == std::string::npos) ? raw.size() : nl + 1;
+-              if (line.empty()) continue;
+-              std::vector<std::string> cols = ParseCsvRow(line);
+-              if (!header_checked) {
+-                header_checked = true;
+-                bool is_header = false;
+-                for (size_t i = 0; i < cols.size(); ++i) {
+-                  std::string low = base::ToLowerASCII(cols[i]);
+-                  if (low == "url" || low == "origin") { url_idx = i; is_header = true; }
+-                  if (low == "username" || low == "login") { user_idx = i; is_header = true; }
+-                  if (low == "password") { pass_idx = i; is_header = true; }
+-                }
+-                if (is_header) continue;
+-              }
+-              size_t need = static_cast<size_t>(
+-                  std::max({url_idx, user_idx, pass_idx}));
+-              if (cols.size() <= need) continue;
+-              GURL url(cols[url_idx]);
+-              if (!url.is_valid() || !url.SchemeIsHTTPOrHTTPS() ||
+-                  cols[pass_idx].empty()) {
+-                continue;
+-              }
+-              password_manager::StoredCredential form;
+-              form.url = url;
+-              form.signon_realm = url.DeprecatedGetOriginAsURL().spec();
+-              form.username_value = base::UTF8ToUTF16(cols[user_idx]);
+-              form.password_value = password_manager::PasswordString(
+-                  base::UTF8ToUTF16(cols[pass_idx]));
+-              form.scheme = password_manager::PasswordForm::Scheme::kHtml;
+-              form.type = password_manager::PasswordForm::Type::kFormSubmission;
+-              form.in_store = password_manager::PasswordForm::Store::kProfileStore;
+-              form.date_created = base::Time::Now();
+-              forms.push_back(std::move(form));
+-            }
+-            return forms;
+-          },
+-          path),
+-      base::BindOnce(
+-          [](base::WeakPtr<PersonalDataExchange> self, ImportCallback cb,
+-             std::vector<password_manager::StoredCredential> forms) {
+-            auto res = new_tab_page_third_party::mojom::ImportResult::New();
+-            if (!self || !self->profile_) {
+-              res->ok = false;
+-              res->message = "Профиль недоступен.";
+-              std::move(cb).Run(std::move(res));
+-              return;
+-            }
+-            int added = 0;
+-            if (auto store = ProfilePasswordStoreFactory::GetForProfile(
+-                    self->profile_, ServiceAccessType::EXPLICIT_ACCESS)) {
+-              for (auto& form : forms) {
+-                store->AddLogin(std::move(form));
+-                ++added;
+-              }
+-            }
+-            res->ok = true;
+-            res->passwords_imported = added;
+-            res->message = "Импортировано паролей из CSV: " +
+-                           base::NumberToString(added) + ".";
+-            std::move(cb).Run(std::move(res));
+-          },
+-          weak_factory_.GetWeakPtr(), std::move(callback)));
++      base::BindOnce([](const base::FilePath& file) -> std::optional<std::string> {
++        std::string text;
++        if (!base::ReadFileToStringWithMaxSize(file, &text, 8 * 1024 * 1024) ||
++            !base::IsStringUTF8(text)) {
++          return std::nullopt;
++        }
++        if (text.starts_with("\xEF\xBB\xBF")) {
++          text.erase(0, 3);
++        }
++        const size_t start = text.find_first_not_of("\r\n");
++        text.erase(0, start);
++        // Older HrenOvium versions also accepted headerless Chromium exports.
++        const std::string_view first = std::string_view(text).substr(0, text.find('\n'));
++        if (first.contains("http://") || first.contains("https://")) {
++          text.insert(0, "name,url,username,password\n");
++        }
++        return text;
++      }, path),
++      base::BindOnce([](base::WeakPtr<PersonalDataExchange> self, CsvStore store,
++                        CsvCallback cb, std::optional<std::string> text) {
++        if (!self || !text) {
++          FinishCsvImport(std::move(cb), 0, 0, 0,
++                          "Не удалось прочитать CSV. Требуется файл UTF-8 размером до 8 МиБ.");
++          return;
++        }
++        if (!self->csv_parser_) {
++          self->csv_parser_ = password_manager::LaunchCSVPasswordParser();
++          self->csv_parser_.reset_on_disconnect();
++        }
++        self->csv_parser_->ParseCSV(*text, mojo::WrapCallbackWithDefaultInvokeIfNotRun(
++            base::BindOnce(&OnPasswordCsvParsed, store, std::move(cb)), nullptr));
++      }, weak_factory_.GetWeakPtr(), store, std::move(callback)));
+ }
+ 
+ void PersonalDataExchange::StartBackupToPath(const base::FilePath& path,
+@@ -1657,15 +1710,16 @@
+   stats->file_path = path.AsUTF8Unsafe();
+ 
+   // 1. Bookmarks
+-  base::DictValue bm_dict;
+-  if (bookmarks::BookmarkModel* bm =
+-          BookmarkModelFactory::GetForBrowserContext(profile_);
+-      bm && bm->loaded()) {
+-    int bm_count = 0;
+-    bm_dict = SerializeBookmarkRoots(*bm, &bm_count);
+-    stats->bookmarks_count = bm_count;
+-  }
+-  payload->Set("bookmarks", std::move(bm_dict));
++  auto* bm = BookmarkModelFactory::GetForBrowserContext(profile_);
++  if (!bm || !bm->loaded()) {
++    stats->message = "Закладки ещё недоступны. Повторите сохранение копии.";
++    std::move(callback).Run(stats->Clone());
++    return;
++  }
++  int bm_count = 0;
++  payload->Set("version", 2);
++  payload->Set("bookmarks", SerializeBookmarkRoots(*bm, &bm_count));
++  stats->bookmarks_count = bm_count;
+ 
+   // 2. Saved Tab Groups
+   base::ListValue groups_list;
+@@ -1718,6 +1772,12 @@
+         tab_dict.Set("url", url.spec());
+         tab_dict.Set("title", base::UTF16ToUTF8(wc->GetTitle()));
+         tab_dict.Set("pinned", tsm->IsTabPinned(i));
++        if (auto id = tsm->GetSplitForTab(i)) {
++          const auto* visual = tsm->GetSplitData(*id)->visual_data();
++          tab_dict.Set("split", id->ToString());
++          tab_dict.Set("stacked", visual->split_layout() == split_tabs::SplitTabLayout::kStacked);
++          tab_dict.Set("ratio", visual->split_ratio());
++        }
+         if (auto gid = tsm->GetTabGroupForTab(i)) {
+           tab_dict.Set("group_key", gid->ToString());
+           if (tsm->group_model()) {
+@@ -1751,6 +1811,19 @@
+ 
+   base::DictValue settings_dict;
+   if (prefs) {
++    settings_dict.Set("saved_layouts", prefs->GetList(kHrenoviumSavedSplitLayouts).Clone());
++    settings_dict.Set("discard_exceptions", prefs->GetDict(
++        performance_manager::user_tuning::prefs::kTabDiscardingExceptionsWithTime).Clone());
++    settings_dict.Set("memory_saver_enabled",
++        performance_manager::user_tuning::prefs::GetCurrentMemorySaverModeState(
++            g_browser_process->local_state()) ==
++            performance_manager::user_tuning::prefs::MemorySaverModeState::kEnabled);
++    settings_dict.Set("wallpaper_enabled", prefs->GetBoolean(prefs::kPersonalWallpaperEnabled));
++    settings_dict.Set("wallpaper_dim", prefs->GetInteger(prefs::kPersonalWallpaperDim));
++    settings_dict.Set("wallpaper_blur", prefs->GetInteger(prefs::kPersonalWallpaperBlur));
++    settings_dict.Set("wallpaper_clock", prefs->GetBoolean(prefs::kPersonalWallpaperShowClock));
++    settings_dict.Set("wallpaper_primary", prefs->GetString(prefs::kPersonalWallpaperPrimaryColor));
++    settings_dict.Set("wallpaper_accent", prefs->GetString(prefs::kPersonalWallpaperAccentColor));
+     settings_dict.Set("top_bar_pinned",
+                       prefs->GetBoolean(prefs::kPersonalTopBarPinned));
+     settings_dict.Set("side_panel_overlay",
+@@ -1810,20 +1883,27 @@
+   base::DictValue privacy_dict;
+   if (HostContentSettingsMap* hcsm =
+           HostContentSettingsMapFactory::GetForProfile(profile_)) {
+-    privacy_dict.Set(
+-        "strict_cookies",
+-        hcsm->GetDefaultContentSetting(ContentSettingsType::COOKIES) ==
+-            CONTENT_SETTING_BLOCK);
+-    base::ListValue domains;
+-    for (const auto& entry :
+-         hcsm->GetSettingsForOneType(ContentSettingsType::COOKIES)) {
+-      if (entry.GetContentSetting() == CONTENT_SETTING_ALLOW &&
+-          entry.primary_pattern != ContentSettingsPattern::Wildcard() &&
+-          !entry.primary_pattern.GetHost().empty()) {
+-        domains.Append(entry.primary_pattern.GetHost());
+-      }
+-    }
+-    privacy_dict.Set("trusted_domains", std::move(domains));
++    const auto value = hcsm->GetDefaultContentSetting(ContentSettingsType::COOKIES);
++    privacy_dict.Set("cookie_default", static_cast<int>(value));
++    base::ListValue rules;
++    for (const auto& entry : hcsm->GetSettingsForOneType(ContentSettingsType::COOKIES)) {
++      if (entry.source != content_settings::ProviderType::kPrefProvider ||
++          entry.incognito || entry.IsExpired() ||
++          entry.metadata.session_model() != content_settings::mojom::SessionModel::DURABLE ||
++          (entry.primary_pattern == ContentSettingsPattern::Wildcard() &&
++           entry.secondary_pattern == ContentSettingsPattern::Wildcard())) {
++        continue;
++      }
++      base::DictValue rule;
++      rule.Set("primary", entry.primary_pattern.ToString());
++      rule.Set("secondary", entry.secondary_pattern.ToString());
++      rule.Set("value", static_cast<int>(entry.GetContentSetting()));
++      if (!entry.metadata.expiration().is_null())
++        rule.Set("expires", base::NumberToString(entry.metadata.expiration()
++                                .ToDeltaSinceWindowsEpoch().InMicroseconds()));
++      rules.Append(std::move(rule));
++    }
++    privacy_dict.Set("cookie_rules", std::move(rules));
+   }
+   payload->Set("privacy", std::move(privacy_dict));
+ 
+@@ -1832,17 +1912,21 @@
+          std::string pass, std::shared_ptr<base::DictValue> root_payload,
+          std::shared_ptr<new_tab_page_third_party::mojom::BackupResult> st,
+          BackupCallback cb) {
+-        std::optional<std::string> json_str = base::WriteJson(*root_payload);
+-        if (!json_str) {
+-          st->ok = false;
+-          st->message = "Ошибка сериализации копии.";
++        if (!st->message.empty()) {
+           std::move(cb).Run(st->Clone());
+           return;
+         }
++        if (!self || !self->profile_) {
++          st->message = "Профиль закрыт до завершения резервного копирования.";
++          std::move(cb).Run(st->Clone());
++          return;
++        }
++        const base::FilePath wallpaper_path =
++            self->profile_->GetPath().Append(FILE_PATH_LITERAL("PersonalWallpaper.dat"));
+         base::ThreadPool::PostTaskAndReplyWithResult(
+             FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
+             base::BindOnce(&EncryptAndWriteBackupOnWorker, target_path, pass,
+-                           *json_str),
++                           wallpaper_path, std::move(*root_payload)),
+             base::BindOnce(
+                 [](std::shared_ptr<new_tab_page_third_party::mojom::BackupResult> s,
+                    BackupCallback done_cb, WriteBackupWorkerResult wr) {
+@@ -1869,7 +1953,12 @@
+          std::shared_ptr<base::DictValue> root_payload,
+          std::shared_ptr<new_tab_page_third_party::mojom::BackupResult> st,
+          base::OnceClosure next_step) {
+-        if (!with_passwords || !self || !self->profile_) {
++        if (!self || !self->profile_) {
++          st->message = "Профиль закрыт до завершения резервного копирования.";
++          std::move(next_step).Run();
++          return;
++        }
++        if (!with_passwords) {
+           std::move(next_step).Run();
+           return;
+         }
+@@ -1879,10 +1968,14 @@
+             store, base::BindOnce(
+                        [](std::shared_ptr<base::DictValue> p,
+                           std::shared_ptr<new_tab_page_third_party::mojom::BackupResult> s,
+-                          base::OnceClosure done, base::ListValue list,
+-                          int pw_count) {
+-                         p->Set("passwords", std::move(list));
+-                         s->passwords_count = pw_count;
++                          base::OnceClosure done, std::optional<CredentialList> records) {
++                         if (records) {
++                           auto list = SerializePasswords(*records);
++                           s->passwords_count = list.size();
++                           p->Set("passwords", std::move(list));
++                         } else {
++                           s->message = "Не удалось прочитать хранилище паролей. Копия не сохранена.";
++                         }
+                          std::move(done).Run();
+                        },
+                        root_payload, st, std::move(next_step)));
+@@ -1929,7 +2022,8 @@
+                                                 BackupCallback callback) {
+   base::ThreadPool::PostTaskAndReplyWithResult(
+       FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
+-      base::BindOnce(&ReadAndDecryptBackupOnWorker, path, password),
++      base::BindOnce(&ReadAndDecryptBackupOnWorker, path, password,
++                     profile_->GetPath().Append(FILE_PATH_LITERAL("PersonalWallpaper.dat"))),
+       base::BindOnce(
+           [](base::WeakPtr<PersonalDataExchange> self, base::FilePath src_path,
+              bool with_passwords, BackupCallback cb,
+@@ -1949,6 +2043,19 @@
+               return;
+             }
+             const base::DictValue& payload = decoded.payload;
++            auto* bookmarks = BookmarkModelFactory::GetForBrowserContext(self->profile_);
++            if (payload.FindDict("bookmarks") && (!bookmarks || !bookmarks->loaded())) {
++              res->message = "Закладки ещё недоступны. Повторите восстановление.";
++              std::move(cb).Run(std::move(res));
++              return;
++            }
++            if (with_passwords && payload.FindList("passwords") &&
++                !ProfilePasswordStoreFactory::GetForProfile(
++                    self->profile_, ServiceAccessType::EXPLICIT_ACCESS)) {
++              res->message = "Хранилище паролей недоступно. Повторите восстановление.";
++              std::move(cb).Run(std::move(res));
++              return;
++            }
+ 
+             // 1. Settings & NTP
+             if (PrefService* prefs = self->profile_->GetPrefs()) {
+@@ -1968,6 +2075,26 @@
+                     prefs->SetString(pref, *v);
+                   }
+                 };
++                if (const auto* layouts = s->FindList("saved_layouts"))
++                  prefs->SetList(kHrenoviumSavedSplitLayouts, layouts->Clone());
++                if (const auto* exceptions = s->FindDict("discard_exceptions"))
++                  prefs->SetDict(performance_manager::user_tuning::prefs::kTabDiscardingExceptionsWithTime,
++                                 exceptions->Clone());
++                if (auto enabled = s->FindBool("memory_saver_enabled")) {
++                  using Mode = performance_manager::user_tuning::prefs::MemorySaverModeState;
++                  g_browser_process->local_state()->SetInteger(
++                      performance_manager::user_tuning::prefs::kMemorySaverModeState,
++                      static_cast<int>(*enabled ? Mode::kEnabled : Mode::kDisabled));
++                }
++                copy_bool("wallpaper_enabled", prefs::kPersonalWallpaperEnabled);
++                copy_int("wallpaper_dim", prefs::kPersonalWallpaperDim);
++                copy_int("wallpaper_blur", prefs::kPersonalWallpaperBlur);
++                copy_bool("wallpaper_clock", prefs::kPersonalWallpaperShowClock);
++                copy_str("wallpaper_primary", prefs::kPersonalWallpaperPrimaryColor);
++                copy_str("wallpaper_accent", prefs::kPersonalWallpaperAccentColor);
++                if (payload.FindString("wallpaper_data"))
++                  prefs->SetInteger(prefs::kPersonalWallpaperVersion,
++                                    prefs->GetInteger(prefs::kPersonalWallpaperVersion) + 1);
+                 copy_bool("top_bar_pinned", prefs::kPersonalTopBarPinned);
+                 copy_bool("side_panel_overlay", prefs::kPersonalSidePanelOverlay);
+                 copy_int("tab_normal_width", prefs::kPersonalTabNormalWidth);
+@@ -2018,12 +2145,44 @@
+               if (HostContentSettingsMap* hcsm =
+                       HostContentSettingsMapFactory::GetForProfile(
+                           self->profile_)) {
+-                if (auto strict = priv->FindBool("strict_cookies")) {
++                const auto valid_cookie = [](int v) {
++                  return v == CONTENT_SETTING_ALLOW || v == CONTENT_SETTING_BLOCK ||
++                         v == CONTENT_SETTING_SESSION_ONLY;
++                };
++                if (auto v = priv->FindInt("cookie_default"); v && valid_cookie(*v)) {
++                  hcsm->SetDefaultContentSetting(ContentSettingsType::COOKIES,
++                                                 static_cast<ContentSetting>(*v));
++                } else if (auto strict = priv->FindBool("strict_cookies")) {
+                   hcsm->SetDefaultContentSetting(
+                       ContentSettingsType::COOKIES,
+                       *strict ? CONTENT_SETTING_BLOCK : CONTENT_SETTING_ALLOW);
+                 }
+-                if (const base::ListValue* doms =
++                if (const auto* rules = priv->FindList("cookie_rules")) {
++                  for (const auto& item : *rules) {
++                    const auto* d = item.GetIfDict();
++                    if (!d) continue;
++                    const auto* primary = d->FindString("primary");
++                    const auto* secondary = d->FindString("secondary");
++                    const auto v = d->FindInt("value");
++                    if (!primary || !secondary || !v || !valid_cookie(*v)) continue;
++                    const auto p = ContentSettingsPattern::FromString(*primary);
++                    const auto q = ContentSettingsPattern::FromString(*secondary);
++                    if (!p.IsValid() || !q.IsValid() ||
++                        (p == ContentSettingsPattern::Wildcard() &&
++                         q == ContentSettingsPattern::Wildcard())) continue;
++                    const auto now = base::Time::Now();
++                    content_settings::ContentSettingConstraints constraints(now);
++                    if (auto* expires = d->FindString("expires")) {
++                      int64_t micros;
++                      if (!base::StringToInt64(*expires, &micros)) continue;
++                      auto until = base::Time::FromDeltaSinceWindowsEpoch(base::Microseconds(micros));
++                      if (until <= now) continue;
++                      constraints.set_lifetime(until - now);
++                    }
++                    hcsm->SetContentSettingCustomScope(
++                        p, q, ContentSettingsType::COOKIES, static_cast<ContentSetting>(*v), constraints);
++                  }
++                } else if (const base::ListValue* doms =
+                         priv->FindList("trusted_domains")) {
+                   for (const base::Value& d : *doms) {
+                     if (!d.is_string()) continue;
+@@ -2044,11 +2203,7 @@
+ 
+             // 3. Bookmarks
+             if (const base::DictValue* bm_dict = payload.FindDict("bookmarks")) {
+-              if (bookmarks::BookmarkModel* bm =
+-                      BookmarkModelFactory::GetForBrowserContext(self->profile_);
+-                  bm && bm->loaded()) {
+-                RestoreBookmarkRoots(bm, *bm_dict, &res->bookmarks_count);
+-              }
++              RestoreBookmarkRoots(bookmarks, *bm_dict, &res->bookmarks_count);
+             }
+ 
+             // 4. Saved Tab Groups
+@@ -2148,6 +2303,12 @@
+                 TabStripModel* tsm = new_win->GetTabStripModel();
+                 std::map<std::string, std::vector<tabs::TabInterface*>> group_tabs;
+                 std::map<std::string, std::pair<std::u16string, int>> group_meta;
++                struct SavedSplit {
++                  std::vector<tabs::TabInterface*> members;
++                  bool stacked = false;
++                  double ratio = 0.5;
++                };
++                std::map<std::string, SavedSplit> splits;
+                 int inserted = 0;
+                 for (const base::Value& tv : *tlist) {
+                   if (!tv.is_dict()) continue;
+@@ -2156,9 +2317,16 @@
+                   GURL url(*u);
+                   if (!url.is_valid()) continue;
+                   bool pinned = tv.GetDict().FindBool("pinned").value_or(false);
+-                  if (chrome::AddAndReturnTabAt(new_win, url, -1, false,
+-                                                std::nullopt, pinned)) {
+-                    tabs::TabInterface* tab = tsm->GetTabAtIndex(tsm->count() - 1);
++                  if (auto* contents = chrome::AddAndReturnTabAt(
++                          new_win, url, -1, false, std::nullopt, pinned)) {
++                    auto* tab = tsm->GetTabAtIndex(tsm->GetIndexOfWebContents(contents));
++                    if (const auto* id = tv.GetDict().FindString("split")) {
++                      auto& split = splits[*id];
++                      split.members.push_back(tab);
++                      split.stacked = tv.GetDict().FindBool("stacked").value_or(false);
++                      split.ratio = std::clamp(tv.GetDict().FindDouble("ratio").value_or(0.5),
++                                               0.1, 0.9);
++                    }
+                     if (const std::string* gk =
+                             tv.GetDict().FindString("group_key");
+                         tab && gk && !gk->empty() && !pinned) {
+@@ -2194,6 +2362,21 @@
+                             meta_it->second.first,
+                             static_cast<tab_groups::TabGroupColorId>(cid)));
+                   }
++                }
++                for (const auto& [id, split] : splits) {
++                  if (split.members.size() < 2 || split.members.size() > 4)
++                    continue;
++                  std::vector<int> indices;
++                  for (auto* tab : split.members) {
++                    int index = tsm->GetIndexOfTab(tab);
++                    if (index != TabStripModel::kNoTab) indices.push_back(index);
++                  }
++                  if (indices.size() != split.members.size()) continue;
++                  std::ranges::sort(indices);
++                  const auto layout = split.stacked ? split_tabs::SplitTabLayout::kStacked
++                                                    : split_tabs::SplitTabLayout::kSideBySide;
++                  tsm->RestoreSplit(split_tabs::SplitTabId::GenerateNew(), indices,
++                                    split_tabs::SplitTabVisualData(layout, split.ratio));
+                 }
+                 int active = wv.GetDict().FindInt("active_index").value_or(0);
+                 if (inserted > 0 && active >= 0 && active < tsm->count()) {
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.h b/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.h
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.h
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.h
+@@ -11,6 +11,8 @@
+ #include "base/memory/weak_ptr.h"
+ #include "base/task/cancelable_task_tracker.h"
+ #include "chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom.h"
++#include "components/password_manager/services/csv_password/public/mojom/csv_password_parser.mojom.h"
++#include "mojo/public/cpp/bindings/remote.h"
+ #include "ui/shell_dialogs/select_file_dialog.h"
+ 
+ class Profile;
+@@ -112,6 +114,7 @@
+   std::vector<DetectedSource> detected_sources_;
+   scoped_refptr<ui::SelectFileDialog> select_file_dialog_;
+   PendingDialogRequest pending_dialog_;
++  mojo::Remote<password_manager::mojom::CSVPasswordParser> csv_parser_;
+   base::CancelableTaskTracker task_tracker_;
+   base::WeakPtrFactory<PersonalDataExchange> weak_factory_{this};
+ };
+diff --git a/net/cert/cert_verify_proc_builtin.cc b/net/cert/cert_verify_proc_builtin.cc
+--- a/net/cert/cert_verify_proc_builtin.cc
++++ b/net/cert/cert_verify_proc_builtin.cc
+@@ -746,25 +746,14 @@
+     AppendPublicKeyHashes(*path, &public_key_hashes);
+ 
+     bool is_issued_by_known_root = false;
+-    bool is_russian_trusted_root = false;
+     const bssl::ParsedCertificate* trusted_cert = path->GetTrustedCert();
+     if (trusted_cert) {
+       is_issued_by_known_root = trust_store_->IsKnownRoot(trusted_cert);
+-      static constexpr uint8_t kRussianTrustedRootSha256[32] = {
+-          0xd2, 0x6d, 0x2d, 0x02, 0x31, 0xb7, 0xc3, 0x9f, 0x92, 0xcc, 0x73,
+-          0x85, 0x12, 0xba, 0x54, 0x10, 0x35, 0x19, 0xe4, 0x40, 0x5d, 0x68,
+-          0xb5, 0xbd, 0x70, 0x3e, 0x97, 0x88, 0xca, 0x8e, 0xcf, 0x31};
+-      const SHA256HashValue fp =
+-          crypto::hash::Sha256(trusted_cert->der_cert());
+-      is_russian_trusted_root =
+-          std::ranges::equal(fp, kRussianTrustedRootSha256);
+-    }
+-    const bool ct_known_root =
+-        is_issued_by_known_root && !is_russian_trusted_root;
++    }
+ 
+     delegate_data->ct_requirement_status =
+         RequireCTDelegate::CheckCTRequirements(
+-            require_ct_delegate_.get(), hostname_, ct_known_root,
++            require_ct_delegate_.get(), hostname_, is_issued_by_known_root,
+             public_key_hashes, cert_for_ct_verify,
+             delegate_data->ct_policy_compliance);
+ 
+@@ -781,7 +770,7 @@
+         if (flags_ & CertVerifyProc::VERIFY_SXG_CT_REQUIREMENTS) {
+           // CT is not required if the certificate does not chain to a publicly
+           // trusted root certificate.
+-          if (!ct_known_root) {
++          if (!is_issued_by_known_root) {
+             break;
+           }
+           // Require CT compliance, by overriding CT_NOT_REQUIRED and treat it
+diff --git a/net/data/ssl/chrome_root_store/additional.certs b/net/data/ssl/chrome_root_store/additional.certs
+--- a/net/data/ssl/chrome_root_store/additional.certs
++++ b/net/data/ssl/chrome_root_store/additional.certs
+@@ -7288,87 +7288,3 @@
+ L59Vnkvmh8H4vbw0vc9yL6GUYwNua9BSAjEAxeuwAAa2fCW0HcJ4gwtYVteZFXqo
+ +Fs14Pa578F269h0Rb5GSj6IzStEtHUWsqAw
+ -----END CERTIFICATE-----
+-
+-# Russian Trusted Sub CA (2022)
+------BEGIN CERTIFICATE-----
+-MIIHQjCCBSqgAwIBAgICEAIwDQYJKoZIhvcNAQELBQAwcDELMAkGA1UEBhMCUlUx
+-PzA9BgNVBAoMNlRoZSBNaW5pc3RyeSBvZiBEaWdpdGFsIERldmVsb3BtZW50IGFu
+-ZCBDb21tdW5pY2F0aW9uczEgMB4GA1UEAwwXUnVzc2lhbiBUcnVzdGVkIFJvb3Qg
+-Q0EwHhcNMjIwMzAyMTEyNTE5WhcNMjcwMzA2MTEyNTE5WjBvMQswCQYDVQQGEwJS
+-VTE/MD0GA1UECgw2VGhlIE1pbmlzdHJ5IG9mIERpZ2l0YWwgRGV2ZWxvcG1lbnQg
+-YW5kIENvbW11bmljYXRpb25zMR8wHQYDVQQDDBZSdXNzaWFuIFRydXN0ZWQgU3Vi
+-IENBMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEA9YPqBKOk19NFymrE
+-wehzrhBEgT2atLezpduB24mQ7CiOa/HVpFCDRZzdxqlh8drku408/tTmWzlNH/br
+-HuQhZ/miWKOf35lpKzjyBd6TPM23uAfJvEOQ2/dnKGGJbsUo1/udKSvxQwVHpVv3
+-S80OlluKfhWPDEXQpgyFqIzPoxIQTLZ0deirZwMVHarZ5u8HqHetRuAtmO2ZDGQn
+-vVOJYAjls+Hiueq7Lj7Oce7CQsTwVZeP+XQx28PAaEZ3y6sQEt6rL06ddpSdoTMp
+-BnCqTbxW+eWMyjkIn6t9GBtUV45yB1EkHNnj2Ex4GwCiN9T84QQjKSr+8f0psGrZ
+-vPbCbQAwNFJjisLixnjlGPLKa5vOmNwIh/LAyUW5DjpkCx004LPDuqPpFsKXNKpa
+-L2Dm6uc0x4Jo5m+gUTVORB6hOSzWnWDj2GWfomLzzyjG81DRGFBpco/O93zecsIN
+-3SL2Ysjpq1zdoS01CMYxie//9zWvYwzI25/OZigtnpCIrcd2j1Y6dMUFQAzAtHE+
+-qsXflSL8HIS+IJEFIQobLlYhHkoE3avgNx5jlu+OLYe0dF0Ykx1PGNjbwqvTX37R
+-Cn32NMjlotW2QcGEZhDKj+3urZizp5xdTPZitA+aEjZM/Ni71VOdiOP0igbw6asZ
+-2fxdozZ1TnSSYNYvNATwthNmZysCAwEAAaOCAeUwggHhMBIGA1UdEwEB/wQIMAYB
+-Af8CAQAwDgYDVR0PAQH/BAQDAgGGMB0GA1UdDgQWBBTR4XENCy2BTm6KSo9MI7NM
+-XqtpCzAfBgNVHSMEGDAWgBTh0YHlzlpfBKrS6badZrHF+qwshzCBxwYIKwYBBQUH
+-AQEEgbowgbcwOwYIKwYBBQUHMAKGL2h0dHA6Ly9yb3N0ZWxlY29tLnJ1L2NkcC9y
+-b290Y2Ffc3NsX3JzYTIwMjIuY3J0MDsGCCsGAQUFBzAChi9odHRwOi8vY29tcGFu
+-eS5ydC5ydS9jZHAvcm9vdGNhX3NzbF9yc2EyMDIyLmNydDA7BggrBgEFBQcwAoYv
+-aHR0cDovL3JlZXN0ci1wa2kucnUvY2RwL3Jvb3RjYV9zc2xfcnNhMjAyMi5jcnQw
+-gbAGA1UdHwSBqDCBpTA1oDOgMYYvaHR0cDovL3Jvc3RlbGVjb20ucnUvY2RwL3Jv
+-b3RjYV9zc2xfcnNhMjAyMi5jcmwwNaAzoDGGL2h0dHA6Ly9jb21wYW55LnJ0LnJ1
+-L2NkcC9yb290Y2Ffc3NsX3JzYTIwMjIuY3JsMDWgM6Axhi9odHRwOi8vcmVlc3Ry
+-LXBraS5ydS9jZHAvcm9vdGNhX3NzbF9yc2EyMDIyLmNybDANBgkqhkiG9w0BAQsF
+-AAOCAgEARBVzZls79AdiSCpar15dA5Hr/rrT4WbrOfzlpI+xrLeRPrUG6eUWIW4v
+-Sui1yx3iqGLCjPcKb+HOTwoRMbI6ytP/ndp3TlYua2advYBEhSvjs+4vDZNwXr/D
+-anbwIWdurZmViQRBDFebpkvnIvru/RpWud/5r624Wp8voZMRtj/cm6aI9LtvBfT9
+-cfzhOaexI/99c14dyiuk1+6QhdwKaCRTc1mdfNQmnfWNRbfWhWBlK3h4GGE9JK33
+-Gk8ZS8DMrkdAh0xby4xAQ/mSWAfWrBmfzlOqGyoB1U47WTOeqNbWkkoAP2ys94+s
+-Jg4NTkiDVtXRF6nr6fYi0bSOvOFg0IQrMXO2Y8gyg9ARdPJwKtvWX8VPADCYMiWH
+-h4n8bZokIrImVKLDQKHY4jCsND2HHdJfnrdL2YJw1qFskNO4cSNmZydw0Wkgjv9k
+-F+KxqrDKlB8MZu2Hclph6v/CZ0fQ9YuE8/lsHZ0Qc2HyiSMnvjgK5fDc3TD4fa8F
+-E8gMNurM+kV8PT8LNIM+4Zs+LKEV8nqRWBaxkIVJGekkVKO8xDBOG/aN62AZKHOe
+-GcyIdu7yNMMRihGVZCYr8rYiJoKiOzDqOkPkLOPdhtVlgnhowzHDxMHND/E2WA5p
+-ZHuNM/m0TXt2wTTPL7JH2YC0gPz/BvvSzjksgzU5rLbRyUKQkgU=
+------END CERTIFICATE-----
+-
+-# Russian Trusted Sub CA (2024)
+------BEGIN CERTIFICATE-----
+-MIIG6DCCBNCgAwIBAgICEAUwDQYJKoZIhvcNAQELBQAwcDELMAkGA1UEBhMCUlUx
+-PzA9BgNVBAoMNlRoZSBNaW5pc3RyeSBvZiBEaWdpdGFsIERldmVsb3BtZW50IGFu
+-ZCBDb21tdW5pY2F0aW9uczEgMB4GA1UEAwwXUnVzc2lhbiBUcnVzdGVkIFJvb3Qg
+-Q0EwHhcNMjQwNzE1MTI1MDQxWhcNMjkwNzE5MTI1MDQxWjBvMQswCQYDVQQGEwJS
+-VTE/MD0GA1UECgw2VGhlIE1pbmlzdHJ5IG9mIERpZ2l0YWwgRGV2ZWxvcG1lbnQg
+-YW5kIENvbW11bmljYXRpb25zMR8wHQYDVQQDDBZSdXNzaWFuIFRydXN0ZWQgU3Vi
+-IENBMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEA1j0rkZECOt1S8o7I
+-JY+4YKAxuEa5xaHKHXT2EpkuC/0krqMOjUy2oPIRNgR5g8X0Jl6jamxeGLc4Q1tf
+-ju6or9oSRYThIUhRsFDQNBiBBEXoBgWxTfiKB2eyT97+pz5TBtBiRCPaLGRHYLRb
+-9Jz2HkJlxbtNPjtDrF5DPHym+mZ1M1z3hIQYAqJwLpsEBnsw/VxWMlxqHoeewd0h
+-uJMd71KQ5vOKlz7KrIZ6EobNNa6wItuvsfj3kYCK7O78uLHGXXFxdr8Hae9lMUmC
+-8F7AFwa+bO1LRlTlqW7rE3rLf+jj70N01N8T3o22v14YBaFBWQWncAVYD2JuL3tH
+-252+kdNOERf1fLbLRigJAbd+hOhWYlNf963TFDgnNPliHNIW72SygVBnI2V3JwO1
+-dp1hVKpK/zt8ziGdHW4gmOLTsH50YKdR4jNqUgQv4wASlKn9OpN6zHYc5G8h86fY
+-BM+zxE5ikGI+I/vIqBuI0eaDU92AWN/YjFLpu8tMu9kLRSCf1vug6FIfDPWVo7iP
+-ac/SI2v8jnnpaW7ph/Pz3WkzaG7ZZJsfFs+8dploWc6LOoDtbFBhMdGMxu024msC
+-0PSjZb5ODXPIaO2NsA7fMiAtZcoK6anTUJh4zOP/stA9qsJGNxdrEmiPXSmBZY/N
+-Y0wkZgZ6JTDhw7038bPvctkblJkCAwEAAaOCAYswggGHMB0GA1UdDgQWBBR3Pdk5
+-r0K93FvKduru/c4+YSkwXzAfBgNVHSMEGDAWgBTh0YHlzlpfBKrS6badZrHF+qws
+-hzAOBgNVHQ8BAf8EBAMCAYYwEgYDVR0TAQH/BAgwBgEB/wIBADCBmAYIKwYBBQUH
+-AQEEgYswgYgwQAYIKwYBBQUHMAKGNGh0dHA6Ly9udWMtY2RwLnZvc2tob2QucnUv
+-Y2RwL3Jvb3RjYV9zc2xfcnNhMjAyMi5jcnQwRAYIKwYBBQUHMAKGOGh0dHA6Ly9u
+-dWMtY2RwLmRpZ2l0YWwuZ292LnJ1L2NkcC9yb290Y2Ffc3NsX3JzYTIwMjIuY3J0
+-MIGFBgNVHR8EfjB8MDqgOKA2hjRodHRwOi8vbnVjLWNkcC52b3NraG9kLnJ1L2Nk
+-cC9yb290Y2Ffc3NsX3JzYTIwMjIuY3JsMD6gPKA6hjhodHRwOi8vbnVjLWNkcC5k
+-aWdpdGFsLmdvdi5ydS9jZHAvcm9vdGNhX3NzbF9yc2EyMDIyLmNybDANBgkqhkiG
+-9w0BAQsFAAOCAgEAmsINXtQ7wwUWvIeOr80MdJS/5G4xhyZOVEmeUorThquT672y
+-cCg3XCxc4fwbiZqSSbBqntQ7RtiTAKMYMvBageKoVHbzz+R4jX01tKcTx8cDePrz
+-dJ73bLNUorE7RU9QsW4KyiUeRmjMDV23AUlEvuQFTwgkHXvbac1BBdPn9CrssQuF
+-5EGohZKcQPFiAAc4SHbRNhlr7uAwgpc/erzI9EAcvA6BVAXcVKoeGpV01uexUgZ6
+-St5RP9UmDWNA7T4yVXWJ233N0Q8bl+6AswINQ3PosPu6yQQHQjr65YS06epK+AeI
+-6j+oGR4xI7EhTQhQvaobnGmX/8QQ7XDRYCP2HXYxiffnn/CfZ/BVyKLYeY1ZipjE
+-nzqdQIC2+Q3WtY8jsVRQMP38WFRmtsIt5snehnPTs5bKGVIcYzj3o3Ex/K7agEz0
+-zAJ0JR5ivXZOvNkT0g9x1v+S1IkU3e/nX1a+tpRquMtnHX0L2lXArNHUbaOO9EJt
+-d57WaIpofV5cVhhwShOgAuBc9UMJF3/n4t4RKiPxtsK8P67gcmphMhslj7AMYrYM
+-ej2NvQZY4m3ub3CPC/PrTjDONvb+8g5xrKtxBjYqC74HSB4dg9G3WimSDUuP2Su6
+-G2y2TUeyJuCvCLz289VoO0vg7cNdMobE3KCqAiiNhN2VBFxHAUKmUoRcRdw=
+------END CERTIFICATE-----
+diff --git a/net/data/ssl/chrome_root_store/root_store.certs b/net/data/ssl/chrome_root_store/root_store.certs
+--- a/net/data/ssl/chrome_root_store/root_store.certs
++++ b/net/data/ssl/chrome_root_store/root_store.certs
+@@ -9407,38 +9407,3 @@
+ JjZ91eQ0hjkCMHw2U/Aw5WJjOpnitqM7mzT6HtoQknFekROn3aRukswy1vUhZscv
+ 6pZjamVFkpUBtA==
+ -----END CERTIFICATE-----
+-
+-# CN=Russian Trusted Root CA, O=The Ministry of Digital Development and Communications, C=RU
+------BEGIN CERTIFICATE-----
+-MIIFwjCCA6qgAwIBAgICEAAwDQYJKoZIhvcNAQELBQAwcDELMAkGA1UEBhMCUlUx
+-PzA9BgNVBAoMNlRoZSBNaW5pc3RyeSBvZiBEaWdpdGFsIERldmVsb3BtZW50IGFu
+-ZCBDb21tdW5pY2F0aW9uczEgMB4GA1UEAwwXUnVzc2lhbiBUcnVzdGVkIFJvb3Qg
+-Q0EwHhcNMjIwMzAxMjEwNDE1WhcNMzIwMjI3MjEwNDE1WjBwMQswCQYDVQQGEwJS
+-VTE/MD0GA1UECgw2VGhlIE1pbmlzdHJ5IG9mIERpZ2l0YWwgRGV2ZWxvcG1lbnQg
+-YW5kIENvbW11bmljYXRpb25zMSAwHgYDVQQDDBdSdXNzaWFuIFRydXN0ZWQgUm9v
+-dCBDQTCCAiIwDQYJKoZIhvcNAQEBBQADggIPADCCAgoCggIBAMfFOZ8pUAL3+r2n
+-qqE0Zp52selXsKGFYoG0GM5bwz1bSFtCt+AZQMhkWQheI3poZAToYJu69pHLKS6Q
+-XBiwBC1cvzYmUYKMYZC7jE5YhEU2bSL0mX7NaMxMDmH2/NwuOVRj8OImVa5s1F4U
+-zn4Kv3PFlDBjjSjXKVY9kmjUBsXQrIHeaqmUIsPIlNWUnimXS0I0abExqkbdrXbX
+-YwCOXhOO2pDUx3ckmJlCMUGacUTnylyQW2VsJIyIGA8V0xzdaeUXg0VZ6ZmNUr5Y
+-Ber/EAOLPb8NYpsAhJe2mXjMB/J9HNsoFMBFJ0lLOT/+dQvjbdRZoOT8eqJpWnVD
+-U+QL/qEZnz57N88OWM3rabJkRNdU/Z7x5SFIM9FrqtN8xewsiBWBI0K6XFuOBOTD
+-4V08o4TzJ8+Ccq5XlCUW2L48pZNCYuBDfBh7FxkB7qDgGDiaftEkZZfApRg2E+M9
+-G8wkNKTPLDc4wH0FDTijhgxR3Y4PiS1HL2Zhw7bD3CbslmEGgfnnZojNkJtcLeBH
+-BLa52/dSwNU4WWLubaYSiAmA9IUMX1/RpfpxOxd4Ykmhz97oFbUaDJFipIggx5sX
+-ePAlkTdWnv+RWBxlJwMQ25oEHmRguNYf4Zr/Rxr9cS93Y+mdXIZaBEE0KS2iLRqa
+-OiWBki9IMQU4phqPOBAaG7A+eP8PAgMBAAGjZjBkMB0GA1UdDgQWBBTh0YHlzlpf
+-BKrS6badZrHF+qwshzAfBgNVHSMEGDAWgBTh0YHlzlpfBKrS6badZrHF+qwshzAS
+-BgNVHRMBAf8ECDAGAQH/AgEEMA4GA1UdDwEB/wQEAwIBhjANBgkqhkiG9w0BAQsF
+-AAOCAgEAALIY1wkilt/urfEVM5vKzr6utOeDWCUczmWX/RX4ljpRdgF+5fAIS4vH
+-tmXkqpSCOVeWUrJV9QvZn6L227ZwuE15cWi8DCDal3Ue90WgAJJZMfTshN4OI8cq
+-W9E4EG9wglbEtMnObHlms8F3CHmrw3k6KmUkWGoa+/ENmcVl68u/cMRl1JbW2bM+
+-/3A+SAg2c6iPDlehczKx2oa95QW0SkPPWGuNA/CE8CpyANIhu9XFrj3RQ3EqeRcS
+-AQQod1RNuHpfETLU/A2gMmvn/w/sx7TB3W5BPs6rprOA37tutPq9u6FTZOcG1Oqj
+-C/B7yTqgI7rbyvox7DEXoX7rIiEqyNNUguTk/u3SZ4VXE2kmxdmSh3TQvybfbnXV
+-4JbCZVaqiZraqc7oZMnRoWrXRG3ztbnbes/9qhRGI7PqXqeKJBztxRTEVj8ONs1d
+-WN5szTwaPIvhkhO3CO5ErU2rVdUr89wKpNXbBODFKRtgxUT70YpmJ46VVaqdAhOZ
+-D9EUUn4YaeLaS8AjSF/h7UkjOibNc4qVDiPP+rkehFWM66PVnP1Msh93tc+taIfC
+-EYVMxjh8zNbFuoc7fzvvrFILLe7ifvEIUqSVIC/AzplM/Jxw7buXFeGP1qVCBEHq
+-391d/9RAfaZ12zkwFsl+IKwE/OZxW8AHa9i1p4GO0YSNuczzEm4=
+------END CERTIFICATE-----
+diff --git a/net/data/ssl/chrome_root_store/root_store.textproto b/net/data/ssl/chrome_root_store/root_store.textproto
+--- a/net/data/ssl/chrome_root_store/root_store.textproto
++++ b/net/data/ssl/chrome_root_store/root_store.textproto
+@@ -8,7 +8,7 @@
+ 
+ # Version # should always be incremented up whenever this (or any pem file that
+ # it references) is changed.
+-version_major: 44
++version_major: 45
+ 
+ # When allocating new crs_root_id values, always start from the value in
+ # NEXT_UNUSED_CRS_ROOT_ID.txt (which may not exist in the Chromium repository),
+@@ -2136,18 +2136,3 @@
+   eutl: true
+ }
+ 
+-# CN=Russian Trusted Root CA, O=The Ministry of Digital Development and Communications, C=RU
+-trust_anchors {
+-  sha256_hex: "d26d2d0231b7c39f92cc738512ba54103519e4405d68b5bd703e9788ca8ecf31"
+-  crs_root_id: 110
+-}
+-
+-# CN=Russian Trusted Sub CA (2022)
+-additional_certs {
+-  sha256_hex: "bbbde2103e790b999ec62bd03cf625a5a2e7c316e10afe6a490eedead8b3fd9b"
+-}
+-
+-# CN=Russian Trusted Sub CA (2024)
+-additional_certs {
+-  sha256_hex: "2155785036c900dbb5f1bb2a1569c80c55595bd6bf94867a29bbddbc7d88a3f2"
+-}

@@ -1,0 +1,26 @@
+diff --git a/chrome/browser/ui/webui/print_preview/print_preview_ui.cc b/chrome/browser/ui/webui/print_preview/print_preview_ui.cc
+index 9416a9e..fbd10c1 100644
+--- a/chrome/browser/ui/webui/print_preview/print_preview_ui.cc
++++ b/chrome/browser/ui/webui/print_preview/print_preview_ui.cc
+@@ -60,6 +60,7 @@
+ #include "content/public/browser/url_data_source.h"
+ #include "content/public/browser/web_contents.h"
+ #include "content/public/browser/web_ui_data_source.h"
++#include "content/public/common/bindings_policy.h"
+ #include "content/public/common/url_constants.h"
+ #include "mojo/public/cpp/bindings/callback_helpers.h"
+ #include "printing/buildflags/buildflags.h"
+@@ -474,6 +475,13 @@ PrintPreviewUI::PrintPreviewUI(content::WebUI* web_ui)
+       initial_preview_start_time_(base::TimeTicks::Now()),
+       first_print_usage_since_startup_(IsFirstInstanceSinceStartup()),
+       handler_(CreatePrintPreviewHandlers(web_ui)) {
++#if BUILDFLAG(IS_WIN)
++  // The palette listener uses Mojo while print preview still uses chrome.send.
++  auto bindings = web_ui->GetBindings();
++  bindings.Put(content::BindingsPolicyValue::kMojoWebUi);
++  web_ui->SetBindings(bindings);
++#endif
++
+   // Allow requests to URLs like chrome-untrusted://print/.
+   web_ui->AddRequestableScheme(content::kChromeUIUntrustedScheme);
+ 

@@ -2,23 +2,38 @@ import {connect, evaluate, waitFor} from './chromium-test-cdp.mjs';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
-import {mkdtemp, readFile, rm} from 'node:fs/promises';
+import {mkdir, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
+import {pathToFileURL} from 'node:url';
 
 const chrome = process.argv[2];
 const windowed = process.argv.includes('--windowed');
 const verifyRelease = process.argv.includes('--hrenovium');
-assert(chrome, 'Usage: node verify-personal-new-tab.mjs PATH_TO_CHROME_EXE [--windowed]');
+const useSearchFixture = process.argv.includes('--search-fixture');
+const downloadFixturePath = process.argv.find(arg => arg.startsWith('--download-fixture='))
+    ?.slice('--download-fixture='.length);
+assert(chrome, 'Usage: node verify-personal-new-tab.mjs PATH_TO_CHROME_EXE [--windowed] [--download-fixture=PATH_TO_PDF]');
+const downloadFixture = downloadFixturePath ? await readFile(downloadFixturePath) : null;
+const downloadName = 'ntp-download-fixture.pdf';
 const profile = await mkdtemp(join(tmpdir(), 'personal-ntp-'));
 const ntp = 'chrome://newtab/';
 const searchTerm = 'проверка поля + &';
 const engineName = 'Personal NTP Local Test';
+const downloadDir = join(profile, 'download-fixture');
 const requests = [];
 const server = createServer((request, response) => {
   requests.push(request.url);
+  if (downloadFixture && request.url === '/' + downloadName) {
+    response.writeHead(200, {
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': 'attachment; filename="' + downloadName + '"',
+    });
+    response.end(downloadFixture);
+    return;
+  }
   response.writeHead(200, {'Content-Type': 'text/plain; charset=utf-8'});
   response.end('Local search test');
 });
@@ -158,7 +173,82 @@ async function engines(page) {
   ])`)).filter(engine => engine && engine.id);
 }
 
+async function verifyDownloadOpening(session) {
+  const {page} = session;
+  const downloadedFile = join(downloadDir, downloadName);
+  const sourceUrl = searchBase + '/' + downloadName;
+  const localUrl = pathToFileURL(downloadedFile).href;
+  let downloadGuid;
+  let completed = false;
+  session.browser.on('Browser.downloadWillBegin', ({guid, url}) => {
+    if (url === sourceUrl) downloadGuid = guid;
+  });
+  session.browser.on('Browser.downloadProgress', ({guid, state}) => {
+    if (guid === downloadGuid && state === 'completed') completed = true;
+  });
+  await session.browser.send('Browser.setDownloadBehavior', {
+    behavior: 'allow', downloadPath: downloadDir, eventsEnabled: true,
+  });
+  await page.send('Page.navigate', {url: sourceUrl});
+  await waitFor(async () => completed && (await readFile(downloadedFile)).equals(downloadFixture),
+                'completed PDF in the isolated download directory');
+
+  // Restart to restore Chrome's download delegate before testing OpenDownload.
+  await shutdown(session);
+  const reopened = await launch(ntp);
+  const {browser, page: collection} = reopened;
+  try {
+    await collection.send('Page.navigate', {url: ntp});
+    await waitFor(() => evaluate(collection,
+        'document.querySelectorAll("#grid > li").length === 12'), 'new-tab grid');
+    await evaluate(collection, 'document.querySelector("#welcome[open]")?.close()');
+    await waitFor(() => evaluate(collection, `(async () => {
+      const {browserProxyFactory, PersonalSiteSource} =
+          await import('./new_tab_page_third_party.mojom-webui.js');
+      const handler = browserProxyFactory.getInstance().handler;
+      const {sites} = await handler.getPersonalSites(PersonalSiteSource.kDownloads);
+      return sites.some(site => site.downloadGuid === ${JSON.stringify(downloadGuid)});
+    })()`), 'completed PDF restored from download history');
+    await evaluate(collection, 'document.querySelector("[data-collection=downloads]").click()');
+    const openButton = '#collection-list button.site-card-link';
+    await waitFor(() => evaluate(collection, `!!document.querySelector('${openButton}')`),
+                  'completed download has an Open file button');
+    assert.equal(await evaluate(collection, 'document.querySelector(".download-source-link").href'),
+                 sourceUrl);
+    const attemptOpen = guid => evaluate(collection, `(async () => {
+      const {browserProxyFactory} = await import('./new_tab_page_third_party.mojom-webui.js');
+      const handler = browserProxyFactory.getInstance().handler;
+      const {accepted} = await handler.openPersonalDownloadRequiringGesture(${JSON.stringify(guid)});
+      return accepted;
+    })()`);
+    assert.equal(await attemptOpen(downloadGuid), false, 'opening without browser input is rejected');
+    await collection.send('Page.bringToFront');
+    await click(collection, '[data-collection=downloads]');
+    assert.equal(await attemptOpen('00000000-0000-4000-8000-000000000000'), false,
+                 'an unknown download GUID is rejected even after input');
+    await waitFor(() => evaluate(collection, `!!document.querySelector('${openButton}')`),
+                  'download collection finishes refreshing');
+    await click(collection, openButton);
+    await waitFor(async () => {
+      const {targetInfos} = await browser.send('Target.getTargets');
+      return targetInfos.some(target => target.url === localUrl);
+    }, 'PDF opened from the isolated download directory');
+    assert.equal(requests.filter(path => path === '/' + downloadName).length, 1,
+                 'opening a completed download only accesses the downloaded copy');
+    console.log('PASS: new-tab download opens the local PDF after a real click');
+  } finally {
+    await shutdown(reopened);
+  }
+}
+
 try {
+  if (downloadFixture) {
+    const defaultProfile = join(profile, 'Default');
+    await mkdir(defaultProfile);
+    await writeFile(join(defaultProfile, 'Preferences'), JSON.stringify({
+      download: {open_pdf_in_system_reader: false},
+    }));
+  }
   const first = await launch(windowed ? undefined : ntp);
   const page = first.page;
   await waitForGrid(page);
@@ -216,6 +306,19 @@ try {
     await waitFor(() => evaluate(page,
         `document.querySelector('#query').placeholder.includes(${JSON.stringify(provider.name)})`),
     'the new tab identifies the default provider');
+    if (useSearchFixture) {
+      page.on('Fetch.requestPaused', event => {
+        void page.send('Fetch.fulfillRequest', {
+          requestId: event.requestId,
+          responseCode: 200,
+          responseHeaders: [{name: 'Content-Type', value: 'text/html; charset=utf-8'}],
+          body: Buffer.from('<p>Local search-results fixture</p>').toString('base64'),
+        }).catch(() => {});
+      });
+      await page.send('Fetch.enable', {patterns: [
+        {urlPattern: 'https://search.brave.com/*', resourceType: 'Document'},
+      ]});
+    }
     const term = 'погода Казань & прогноз';
     await click(page, '#query');
     await page.send('Input.insertText', {text: term});
@@ -224,8 +327,10 @@ try {
       const url = new URL(location.href);
       return url.hostname === 'search.brave.com' && url.searchParams.get('q') === ${JSON.stringify(term)} &&
           document.body && document.body.innerText.length > 0 && {url: url.href};
-    })()`), 'public results for the exact query');
-    console.log('PASS: live default provider', provider.name, result);
+    })()`), 'default provider results for the exact query');
+    console.log('PASS: default provider ' + (useSearchFixture ? 'request' : 'live results'),
+                provider.name, result);
+    if (useSearchFixture) await page.send('Fetch.disable');
     await page.send('Page.navigate', {url: ntp});
     await waitForGrid(page);
   }
@@ -311,6 +416,9 @@ try {
   await waitFor(() => evaluate(reopened, 'location.origin === ' + JSON.stringify(searchBase)),
                 'search results opened in the same tab');
   console.log('PASS: search via Enter uses the selected engine and preserves special characters');
+  if (downloadFixture) {
+    await verifyDownloadOpening(second);
+  }
 } finally {
   try {
     for (const session of sessions) {

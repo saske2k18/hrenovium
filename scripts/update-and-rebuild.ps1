@@ -1,7 +1,8 @@
-﻿#Requires -Version 7.0
+#Requires -Version 7.0
 [CmdletBinding()]
 param(
     [string]$ProjectRoot = $(if ($env:HRENOVIUM_PROJECT_ROOT) { $env:HRENOVIUM_PROJECT_ROOT } else { Split-Path -Parent $PSScriptRoot }),
+    [string]$BuildRoot = $env:HRENOVIUM_BUILD_ROOT,
     [string]$TargetTag = "",
     [switch]$CheckOnly,
     [switch]$Force,
@@ -15,26 +16,40 @@ if (-not (Test-Path $lockFilePath)) {
     throw "Не найден lock-файл: $lockFilePath"
 }
 $lock = Get-Content $lockFilePath -Raw -Encoding UTF8 | ConvertFrom-Json
-$buildRoot = $lock.build_workspace_ascii
-$repoDir = Join-Path $buildRoot "ungoogled-chromium-windows"
-$updatesDir = $lock.updates_dir
+$projectPath = (Resolve-Path -LiteralPath $ProjectRoot).Path
+$ProjectRoot = $projectPath
+if (-not $BuildRoot) {
+    $workspacePath = Split-Path -Parent $ProjectRoot
+    $BuildRoot = [IO.Path]::GetFullPath(
+        $lock.build_workspace_ascii.Replace('<workspace>', $workspacePath),
+        $ProjectRoot)
+} else {
+    $BuildRoot = [IO.Path]::GetFullPath($BuildRoot, $ProjectRoot)
+}
+$repoDir = Join-Path $BuildRoot "ungoogled-chromium-windows"
+$updatesDir = [IO.Path]::GetFullPath($lock.updates_dir, $ProjectRoot)
 $logsDir = Join-Path $updatesDir "logs"
-$customPatchesDir = $lock.custom_patches_dir
-$venvScripts = Join-Path $buildRoot ".venv\Scripts"
-$venvPy3 = Join-Path $venvScripts "python3.exe"
-$portable7z = $lock.portable_tools.seven_zip.binary_path
+$customPatchesDir = [IO.Path]::GetFullPath($lock.custom_patches_dir, $ProjectRoot)
+$venvPy3 = [IO.Path]::GetFullPath(
+    $lock.portable_tools.python_venv.venv_python3.Replace('<build-root>', $BuildRoot),
+    $BuildRoot)
+$portable7z = [IO.Path]::GetFullPath(
+    $lock.portable_tools.seven_zip.binary_path.Replace('<build-root>', $BuildRoot),
+    $BuildRoot)
 
 New-Item -ItemType Directory -Path $updatesDir, $logsDir -Force | Out-Null
 
-$runLock = Join-Path $buildRoot "rebuild.lock"
-if (Test-Path $runLock) {
-    $existingPid = (Get-Content $runLock -ErrorAction SilentlyContinue | Select-Object -First 1)
-    if ($existingPid -and (Get-Process -Id ([int]$existingPid) -ErrorAction SilentlyContinue)) {
-        throw "Уже запущен другой процесс пересборки (PID $existingPid, lock: $runLock)."
+$runLock = $null
+$lockHandle = $null
+if (-not $CheckOnly) {
+    New-Item -ItemType Directory -Path $BuildRoot -Force | Out-Null
+    $runLock = Join-Path $BuildRoot "rebuild.lock"
+    try {
+        $lockHandle = [IO.File]::Open($runLock, 'OpenOrCreate', 'ReadWrite', 'None')
+    } catch [IO.IOException] {
+        throw "Уже запущен другой процесс пересборки ($runLock)."
     }
-    Remove-Item $runLock -Force -ErrorAction SilentlyContinue
 }
-Set-Content -Path $runLock -Value "$PID" -Encoding UTF8
 
 $timestamp = (Get-Date).ToString("yyyyMMdd-HHmmss")
 $reportPath = Join-Path $logsDir "run-$timestamp.json"
@@ -77,155 +92,23 @@ function Get-SeriesPatchList {
     return $items
 }
 
-function Find-PatchExe {
-    param([string]$RepoDir, [string]$SevenZipPath, [string]$BuildRoot)
-    $inTree = Join-Path $RepoDir "build\src\third_party\git\usr\bin\patch.exe"
-    if (Test-Path $inTree) { return $inTree }
-    $gitPatch = "C:\Program Files\Git\usr\bin\patch.exe"
-    if (Test-Path $gitPatch) { return $gitPatch }
-    $cmdPatch = Get-Command patch -ErrorAction SilentlyContinue
-    if ($cmdPatch) { return $cmdPatch.Source }
-    $extractedPatch = Join-Path $BuildRoot "tools\patch\usr\bin\patch.exe"
-    if (Test-Path $extractedPatch) { return $extractedPatch }
-    $pgCache = Get-ChildItem (Join-Path $RepoDir "build\download_cache") -Filter "PortableGit-*.7z.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
-    if ($pgCache -and (Test-Path $SevenZipPath)) {
-        $patchOut = Join-Path $BuildRoot "tools\patch"
-        New-Item -ItemType Directory -Path $patchOut -Force | Out-Null
-        & $SevenZipPath x $pgCache.FullName "-o$patchOut" "usr\bin\patch.exe" "usr\bin\msys-2.0.dll" -y | Out-Null
-        if (Test-Path $extractedPatch) { return $extractedPatch }
-    }
-    return $null
-}
-
 function Test-PatchCompatibility {
-    param(
-        [string]$RepoDir,
-        [string]$CustomPatchesDir,
-        [string]$PatchExe,
-        [string]$BuildRoot
-    )
-    $srcDir = Join-Path $RepoDir "build\src"
-    if (-not (Test-Path (Join-Path $srcDir "BUILD.gn"))) {
-        return [pscustomobject]@{ Checked = $false; Compatible = $false; Reason = "Исходники Chromium в $srcDir еще не готовы." }
-    }
-    if (-not $PatchExe -or -not (Test-Path $PatchExe)) {
-        return [pscustomobject]@{ Checked = $false; Compatible = $false; Reason = "Бинарник GNU patch.exe не найден." }
-    }
-
-    $seriesDirs = @(
-        (Join-Path $RepoDir "ungoogled-chromium\patches"),
-        (Join-Path $RepoDir "patches")
-    )
-    if (Test-Path (Join-Path $CustomPatchesDir "series")) {
-        $seriesDirs += $CustomPatchesDir
-    }
-
-    $allPatches = @()
-    foreach ($dir in $seriesDirs) {
-        $allPatches += Get-SeriesPatchList -PatchesDir $dir
-    }
-
-    if ($allPatches.Count -eq 0) {
-        return [pscustomobject]@{ Checked = $true; Compatible = $true; TotalPatches = 0; AppliedInDryStage = 0; SkippedMissingUnpack = @(); Failed = @() }
-    }
-
-    # Собираем уникальные относительные пути, затрагиваемые патчами, во временную изолированную копию
-    $touchedFiles = New-Object System.Collections.Generic.HashSet[string]
-    $newFiles = New-Object System.Collections.Generic.HashSet[string]
-    foreach ($p in $allPatches) {
-        $prevLine = ""
-        foreach ($line in (Get-Content $p -Encoding UTF8)) {
-            if ($line -match '^diff --git a/(\S+) b/\1$') {
-                [void]$touchedFiles.Add($Matches[1])
-            } elseif ($line.StartsWith("+++ b/")) {
-                $relPath = ($line.Substring(6) -split "`t")[0].Trim()
-                if ($prevLine.StartsWith("--- /dev/null")) {
-                    [void]$newFiles.Add($relPath)
-                } else {
-                    [void]$touchedFiles.Add($relPath)
-                }
-            } elseif ($line.StartsWith("--- a/")) {
-                $relPath = ($line.Substring(6) -split "`t")[0].Trim()
-                [void]$touchedFiles.Add($relPath)
-            }
-            $prevLine = $line
+    param([string]$CandidateTag, [string]$CurrentTag)
+    $source = Join-Path $repoDir 'build\src'
+    if ($CandidateTag -ne $CurrentTag -or
+        -not (Test-Path -LiteralPath (Join-Path $source '.uc_prepared')) -or
+        -not (Test-Path -LiteralPath $venvPy3)) {
+        return [pscustomobject]@{
+            Checked = $false
+            Compatible = $false
+            Reason = "Для $CandidateTag нужно отдельное подготовленное дерево."
         }
     }
-
-    $stageDir = Join-Path $BuildRoot "patch-check-stage"
-    if (Test-Path $stageDir) { Remove-Item $stageDir -Recurse -Force }
-    New-Item -ItemType Directory -Path $stageDir -Force | Out-Null
-
-    foreach ($newRel in $newFiles) {
-        $newDst = Join-Path $stageDir ($newRel.Replace('/', '\'))
-        New-Item -ItemType Directory -Path (Split-Path $newDst -Parent) -Force | Out-Null
-    }
-
-    $missingBeforeStage = @()
-    foreach ($rel in $touchedFiles) {
-        if ($newFiles.Contains($rel)) { continue }
-        $winRel = $rel.Replace('/', '\')
-        $srcFile = Join-Path $srcDir $winRel
-        if (Test-Path $srcFile) {
-            $dstFile = Join-Path $stageDir $winRel
-            New-Item -ItemType Directory -Path (Split-Path $dstFile -Parent) -Force | Out-Null
-            Copy-Item $srcFile $dstFile -Force
-        } else {
-            $missingBeforeStage += $rel
-        }
-    }
-
-    $failed = @()
-    $skippedUnpacked = @()
-    $appliedCount = 0
-
-    try {
-        foreach ($p in $allPatches) {
-            $patchTargets = @()
-            $prev = ""
-            foreach ($line in (Get-Content $p -Encoding UTF8)) {
-                if ($line.StartsWith("+++ b/")) {
-                    $relPath = ($line.Substring(6) -split "`t")[0].Trim()
-                    $patchTargets += $relPath
-                }
-                $prev = $line
-            }
-
-            $missingForPatch = @($patchTargets | Where-Object { (-not $newFiles.Contains($_)) -and ($missingBeforeStage -contains $_) })
-            if ($missingForPatch.Count -gt 0) {
-                $skippedUnpacked += [pscustomobject]@{
-                    Patch   = (Split-Path $p -Leaf)
-                    Missing = $missingForPatch
-                }
-                continue
-            }
-
-            if (Select-String -LiteralPath $p -Pattern '^GIT binary patch$' -Quiet) {
-                $out = & git -C $stageDir apply $p 2>&1
-            } else {
-                $out = & $PatchExe -p1 --ignore-whitespace --batch --forward -i $p -d $stageDir --no-backup-if-mismatch 2>&1
-            }
-            if ($LASTEXITCODE -ne 0) {
-                $failed += [pscustomobject]@{
-                    Patch  = (Split-Path $p -Leaf)
-                    Output = ($out | Out-String).Trim()
-                }
-            } else {
-                $appliedCount++
-            }
-        }
-    }
-    finally {
-        Remove-Item $stageDir -Recurse -Force -ErrorAction SilentlyContinue
-    }
-
+    $output = & $venvPy3 (Join-Path $PSScriptRoot 'apply-personal-patches.py') --check-only $source (Join-Path $customPatchesDir 'series') 2>&1
     return [pscustomobject]@{
-        Checked               = $true
-        Compatible            = ($failed.Count -eq 0)
-        TotalPatches          = $allPatches.Count
-        AppliedInDryStage     = $appliedCount
-        SkippedMissingUnpack  = $skippedUnpacked
-        Failed                = $failed
+        Checked = $true
+        Compatible = $LASTEXITCODE -eq 0
+        Output = ($output | Out-String).Trim()
     }
 }
 
@@ -264,34 +147,22 @@ try {
         if ($m.verified -eq $true) { $alreadyVerified = $true }
     }
 
-    if ((-not $Force) -and ($candidate.Tag -eq $lock.upstream.tag) -and $alreadyVerified) {
+    if ((-not $CheckOnly) -and (-not $Force) -and
+        ($candidate.Tag -eq $lock.upstream.tag) -and $alreadyVerified) {
         $result.status = "UP_TO_DATE"
         $result | ConvertTo-Json -Depth 6 | Set-Content -Path $reportPath -Encoding UTF8
         Write-Host "Текущий тег $($candidate.Tag) уже собран и проверен ($manifestPath)."
         return
     }
 
-    # Если кандидат отличается от текущего локального checkout, обновляем или клонируем безопасно
-    if (-not (Test-Path (Join-Path $repoDir ".git"))) {
-        git clone --recurse-submodules --branch $candidate.Tag --depth 1 $lock.upstream.repository $repoDir
-        if ($LASTEXITCODE -ne 0) { throw "Не удалось клонировать $candidate.Tag" }
-    } else {
-        $currentHead = (git -C $repoDir rev-parse HEAD).Trim()
-        $currentTag = (git -C $repoDir describe --tags --exact-match 2>$null)
-        if ($currentTag -ne $candidate.Tag) {
-            Write-Host "Переключаю checkout в $repoDir с $currentTag ($currentHead) на $($candidate.Tag)..."
-            git -C $repoDir fetch --depth 1 origin "refs/tags/$($candidate.Tag):refs/tags/$($candidate.Tag)"
-            if ($LASTEXITCODE -ne 0) { throw "Не удалось получить тег $($candidate.Tag)." }
-            git -C $repoDir checkout --detach "refs/tags/$($candidate.Tag)"
-            if ($LASTEXITCODE -ne 0) { throw "Не удалось переключиться на $($candidate.Tag)." }
-            git -C $repoDir submodule update --init --recursive --depth 1
-            if ($LASTEXITCODE -ne 0) { throw "Не удалось обновить подмодуль ungoogled-chromium." }
-        }
+    $currentTag = if (Test-Path -LiteralPath (Join-Path $repoDir '.git')) {
+        git -C $repoDir describe --tags --exact-match 2>$null
     }
-
+    if ($currentTag -and $currentTag -ne $candidate.Tag -and -not $CheckOnly) {
+        throw "Дерево $BuildRoot закреплено за $currentTag. Укажите другой -BuildRoot для $($candidate.Tag)."
+    }
     $customPatches = Get-SeriesPatchList -PatchesDir $customPatchesDir
-    $patchExe = Find-PatchExe -RepoDir $repoDir -SevenZipPath $portable7z -BuildRoot $buildRoot
-    $patchCheck = Test-PatchCompatibility -RepoDir $repoDir -CustomPatchesDir $customPatchesDir -PatchExe $patchExe -BuildRoot $buildRoot
+    $patchCheck = Test-PatchCompatibility -CandidateTag $candidate.Tag -CurrentTag $currentTag
     $result.patch_check = $patchCheck
 
     if ($patchCheck.Checked -and (-not $patchCheck.Compatible)) {
@@ -329,9 +200,15 @@ try {
     $result.blockers = $blockers
 
     if ($CheckOnly) {
-        $result.status = if ($blockers.Count -gt 0) { "CHECK_OK_BUILD_BLOCKED" } else { "CHECK_OK_READY_TO_BUILD" }
+        $result.status = if ($blockers.Count -gt 0) {
+            "CHECK_BUILD_BLOCKED"
+        } elseif (-not $patchCheck.Checked) {
+            "CHECK_SOURCE_NOT_PREPARED"
+        } else {
+            "CHECK_OK_READY_TO_BUILD"
+        }
         $result | ConvertTo-Json -Depth 6 | Set-Content -Path $reportPath -Encoding UTF8
-        Write-Host "CheckOnly завершен: статус=$($result.status), патчей проверено=$($patchCheck.AppliedInDryStage)/$($patchCheck.TotalPatches), блокеров=$($blockers.Count)."
+        Write-Host "CheckOnly завершён: $($result.status). $($patchCheck.Output)$($patchCheck.Reason)"
         return
     }
 
@@ -370,13 +247,33 @@ try {
     $newChromiumVer = (Get-Content (Join-Path $repoDir "ungoogled-chromium\chromium_version.txt") -Raw).Trim()
     $newRepoCommit = (git -C $repoDir rev-parse HEAD).Trim()
     $newSubCommit = (git -C (Join-Path $repoDir "ungoogled-chromium") rev-parse HEAD).Trim()
+    $buildSource = Join-Path $repoDir "build\src"
+    $chromiumCommit = (git -C $buildSource rev-parse HEAD).Trim()
+    $gnArgs = Join-Path $buildSource "out\Default\args.gn"
+    $seriesFiles = @((Join-Path $customPatchesDir "series")) + $customPatches
+    $seriesDigests = @(foreach ($path in $seriesFiles) {
+        [ordered]@{
+            file = Split-Path -Leaf $path
+            sha256 = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
+        }
+    })
+    $updaterSource = Join-Path $buildSource "chrome\browser\ui\webui\new_tab_page_third_party\personal_local_updater.cc"
+    $buildRevision = if ($customPatches.Count -gt 0) {
+        $revisionMatch = Select-String -LiteralPath $updaterSource -Pattern 'kCurrentHrenoviumBuildRevision = (\d+);'
+        if (-not $revisionMatch) { throw "Не найдена ревизия HrenOvium." }
+        [int]$revisionMatch.Matches[0].Groups[1].Value
+    } else { 0 }
 
     $manifest = [ordered]@{
         tag                        = $candidate.Tag
+        build_revision             = $buildRevision
         product                    = if ($customPatches.Count -gt 0) { "hrenovium" } else { "ungoogled-chromium" }
         chromium_version           = $newChromiumVer
+        chromium_commit            = $chromiumCommit
         repo_commit                = $newRepoCommit
         submodule_commit           = $newSubCommit
+        gn_args_sha256             = (Get-FileHash -LiteralPath $gnArgs -Algorithm SHA256).Hash.ToLowerInvariant()
+        personal_patch_series      = $seriesDigests
         built_at_utc               = (Get-Date).ToUniversalTime().ToString("o")
         verified                   = $true
         launch_test_passed         = $true
@@ -411,8 +308,9 @@ try {
         "- SHA256 ZIP: $zipHash"
         "- SHA256 Installer: $exeHash"
         ""
-        "Автоустановка отключена по требованиям безопасности. Для установки после проверки выполни вручную:"
+        "Перед ручной установкой подпишите манифест ключом выпуска, затем подтвердите установку."
         "``````powershell"
+        "python .\scripts\sign-release-manifest.py `"$manifestPath`""
         "pwsh -NoProfile -File `".\scripts\install-verified-update.ps1`" -Tag `"$($candidate.Tag)`" -ConfirmInstallation"
         "``````"
     ) | Set-Content -Path (Join-Path $updatesDir "PENDING_USER_CONFIRMATION.md") -Encoding UTF8
@@ -420,8 +318,10 @@ try {
     $result.status = "VERIFIED_AND_STAGED"
     $result.staged_dir = $stageOutDir
     $result | ConvertTo-Json -Depth 6 | Set-Content -Path $reportPath -Encoding UTF8
-    Write-Host "Сборка $($candidate.Tag) проверена и сохранена в $stageOutDir. Ожидает подтверждения пользователя на установку."
+    Write-Host "Сборка $($candidate.Tag) проверена и сохранена в $stageOutDir. Готова к подписи перед установкой."
 }
 finally {
-    Remove-Item $runLock -Force -ErrorAction SilentlyContinue
+    if ($lockHandle) {
+        $lockHandle.Dispose()
+    }
 }

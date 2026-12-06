@@ -14,13 +14,23 @@ const executable = process.argv[2];
 assert(executable, 'Usage: node verify-native-navigation.mjs PATH_TO_CHROME_EXE');
 assert.equal(process.platform, 'win32', 'This test needs the Windows desktop');
 const splitOnly = process.argv.includes('--split-only');
-const savedLayout = process.argv.includes('--saved-layout');
+const carouselOnly = process.argv.includes('--carousel-only');
+const savedLayoutCapacity = process.argv.includes('--saved-layout-capacity');
+const savedLayout = savedLayoutCapacity || process.argv.includes('--saved-layout');
+const savedLayoutTitle = 'Проверка четырёх областей';
+const oldestLayoutTitle = 'Самая ранняя раскладка';
 const toolbarChecks = process.argv.includes('--toolbar-checks');
 const profile = await mkdtemp(join(tmpdir(), 'hrenovium-native-nav-'));
 await mkdir(join(profile, 'Default'));
 await writeFile(join(profile, 'Default', 'Preferences'), JSON.stringify({
   personal_browser: {
     top_bar_pinned: splitOnly,
+    ...(savedLayoutCapacity ? {saved_split_layouts: Array.from({length: 24}, (_, index) => ({
+      title: index === 0 ? oldestLayoutTitle
+        : index === 23 ? savedLayoutTitle : 'Старая раскладка ' + index,
+      urls: ['https://example.test/one', 'https://example.test/two'],
+      active: 0,
+    }))} : {}),
     side_panel: {overlay: true},
     toolbar: {show_side_panel: true, show_pin_top_bar: true, show_split_tabs: true},
     shortcuts: {side_panel: 'Ctrl+Shift+U', split_view: 'Alt+Shift+N'},
@@ -71,6 +81,7 @@ const proc = spawn(resolve(executable), [
   '--no-first-run',
   '--no-default-browser-check',
   '--disable-search-engine-choice-screen',
+  '--lang=ru',
   '--disable-background-networking',
   '--force-renderer-accessibility',
   ...updateArgs,
@@ -169,6 +180,7 @@ function assertViewportMotion(recording, width, fromHeight, toHeight, label) {
 
 async function check(label, fn) {
   if (splitOnly && !label.startsWith('split:')) return;
+  if (carouselOnly && !label.startsWith('carousel:')) return;
   if (toolbarChecks !== label.startsWith('toolbar:')) return;
   try {
     await fn();
@@ -418,6 +430,72 @@ try {
     const [sidePanel] = await nativeButton('Боковая панель');
     if (sidePanel) await click(sidePanel.rect);
   }
+  await check('carousel: accessible options, search, Escape, and activation', async () => {
+    await navigate(left, '/carousel-source');
+    const {targetId} = await browser.send('Target.createTarget', {
+      url: origin + '/carousel-target',
+      background: true,
+    });
+    try {
+      const fixture = await poll(async () =>
+        (await listTargets()).find(target =>
+          target.id === targetId && target.title === 'Navigation fixture /carousel-target'),
+        'The carousel fixture tab did not load');
+      const target = await connectTarget(fixture);
+      await browser.send('Target.activateTarget', {targetId: leftTarget.id});
+      await focusAddress();
+      const options = path => nativeElements({
+        name: 'Navigation fixture /carousel-' + path,
+        controlType: 'ControlType.ListItem',
+      });
+      const search = () => nativeElements({name: 'Поиск по вкладкам'});
+      await keys('CTRL', 'SHIFT', 'Y');
+      await poll(async () => (await search()).length &&
+          (await options('source')).length && (await options('target')).length,
+        'Both tabs must be exposed as carousel list items');
+      await rpc('typeText', {text: 'not-present-in-the-carousel'});
+      await poll(async () => (await nativeElements({name: 'Вкладки не найдены'})).length &&
+          !(await options('target')).length,
+        'Empty search must expose its status and remove stale options');
+      await keys('ESC');
+      await poll(async () => !(await search()).length &&
+          (await rpc('focusedInfo')).item?.className === omnibox.className,
+        'Escape must close the carousel and restore focus to the address field');
+
+      await keys('CTRL', 'SHIFT', 'Y');
+      await poll(async () => (await search()).length, 'Carousel did not reopen');
+      await rpc('typeText', {text: 'carousel-target'});
+      await poll(async () => (await options('target')).length &&
+          !(await options('source')).length, 'Search did not update accessible options');
+      await capture('carousel-filtered');
+      await keys('ENTER');
+      await poll(async () => !(await search()).length &&
+          await evaluate(target, "document.visibilityState === 'visible'"),
+        'Enter did not open the selected tab');
+
+      await browser.send('Target.activateTarget', {targetId: leftTarget.id});
+      await focusContent(await client());
+      await keys('CTRL', 'SHIFT', 'Y');
+      await poll(async () => (await options('target')).length, 'Carousel list item missing on reopen');
+      const selection = path => ({
+        name: 'Navigation fixture /carousel-' + path,
+      });
+      const selected = await rpc('selectionItem', selection('source'));
+      assert(selected.found && selected.selected, 'The active tab was not marked selected in UIA');
+      const other = await rpc('selectionItem', {...selection('target'), select: true});
+      assert(other.found && !other.selected, 'The inactive tab did not expose a UIA selection action');
+      await poll(async () => !(await search()).length &&
+          await evaluate(target, "document.visibilityState === 'visible'"),
+        'The accessible selection action did not open its tab');
+    } finally {
+      if ((await nativeElements({name: 'Поиск по вкладкам'})).length) {
+        await keys('ESC');
+      }
+      await browser.send('Target.closeTarget', {targetId});
+      await browser.send('Target.activateTarget', {targetId: leftTarget.id});
+    }
+  });
+
   await navigate(left, '/before-split');
   await poll(async () => await urlOf(left) === origin + '/before-split', 'Left test page did not load');
   let rightTarget;
@@ -459,8 +537,8 @@ try {
     await check('split: add, navigate and close the third and fourth panes', async () => {
       const right = await connectTarget(rightTarget);
       const extraTargets = [];
-      const savedTitle = 'Проверка четырёх областей';
-      const runPalette = async (command, rowName) => {
+      const savedTitle = savedLayoutTitle;
+      const runPalette = async (command, rowName, activate = true) => {
         await keys('CTRL', 'SHIFT', 'K');
         const search = () => nativeElements({name: 'Поиск в палитре команд'});
         await delay(350);
@@ -477,7 +555,8 @@ try {
         await rpc('typeText', {text: command});
         const row = await poll(async () =>
           (await nativeElements({name: rowName}))[0], 'Palette item is missing: ' + rowName);
-        await click(row.rect);
+        if (activate) await click(row.rect);
+        return row;
       };
       const pair = await size(left);
       async function openSplitMenu() {
@@ -529,9 +608,24 @@ try {
           assert.equal(await urlOf(right), origin + '/right-entered');
           await capture('split-' + paneCount);
         }
+        if (savedLayoutCapacity) {
+          const deniedTitle = 'Двадцать пятая раскладка';
+          const denied = await runPalette('сохранить раскладку ' + deniedTitle,
+                           'Раскладка Сохранить «' + deniedTitle + '»', false);
+          assert.equal(denied.isEnabled, false, 'An unrecognized name is writable at capacity');
+          await keys('ENTER');
+          assert((await nativeElements({name: 'Поиск в палитре команд'})).length,
+                 'The palette closed as if it saved a new name at capacity');
+          await keys('ESC');
+        }
         if (savedLayout) {
-          await runPalette('сохранить раскладку ' + savedTitle,
+          const saved = await runPalette('сохранить раскладку ' + savedTitle,
                            'Раскладка Сохранить «' + savedTitle + '»');
+          assert(saved.isEnabled, 'The same-name layout must remain replaceable at capacity');
+        }
+        if (savedLayoutCapacity) {
+          await runPalette(oldestLayoutTitle, 'Раскладка ' + oldestLayoutTitle, false);
+          await keys('ESC');
         }
       } finally {
         for (const target of extraTargets.reverse()) {

@@ -1,0 +1,101 @@
+diff --git a/chrome/browser/resources/certificate_manager/certificate_manager.css b/chrome/browser/resources/certificate_manager/certificate_manager.css
+--- a/chrome/browser/resources/certificate_manager/certificate_manager.css
++++ b/chrome/browser/resources/certificate_manager/certificate_manager.css
+@@ -63,6 +63,66 @@
+ 
+ <if expr="is_win">
+ @media (forced-colors: none) {
++  #menu > .cr-nav-menu-item[selected] {
++    --iron-icon-fill-color: var(--hrenovium-on-accent);
++    background: var(--hrenovium-nav-fill);
++    color: var(--hrenovium-on-accent);
++  }
++
++  @media (width < 980px) {
++    :host {
++      --cr-centered-card-max-width: 100%;
++      --cr-centered-card-min-width: 0px;
++      --cr-centered-card-width-percentage: 1;
++    }
++
++    #container {
++      box-sizing: border-box;
++      column-gap: var(--hrenovium-gap);
++      padding-inline: var(--hrenovium-gutter);
++    }
++
++    #sidebar {
++      flex: 0 0 min(28%, var(--hrenovium-rail));
++    }
++
++    #menu {
++      width: 100%;
++    }
++
++    #menu > .cr-nav-menu-item {
++      border-radius: 8px;
++      padding-inline: 8px;
++    }
++
++    #main {
++      min-width: 0;
++      overflow-wrap: anywhere;
++    }
++  }
++
++  @media (width < 580px) {
++    #container {
++      flex-direction: column;
++    }
++
++    #sidebar {
++      flex: 0 0 auto;
++      position: static;
++    }
++
++    #menu {
++      display: flex;
++      flex-wrap: wrap;
++      gap: 4px;
++    }
++
++    #menu > .cr-nav-menu-item {
++      height: auto;
++      min-height: 34px;
++    }
++  }
++
+   @media (width >= 980px) {
+     :host {
+       position: relative;
+@@ -131,11 +191,6 @@
+       line-height: 18px;
+     }
+ 
+-    #menu > .cr-nav-menu-item[selected] {
+-      background: var(--hrenovium-nav-fill);
+-      color: var(--hrenovium-on-accent);
+-    }
+-
+     #main {
+       min-width: 0;
+     }
+diff --git a/chrome/browser/resources/history/app.css b/chrome/browser/resources/history/app.css
+--- a/chrome/browser/resources/history/app.css
++++ b/chrome/browser/resources/history/app.css
+@@ -100,6 +100,15 @@
+   max-width: var(--cluster-max-width);
+   width: 100%;
+ }
++
++<if expr="is_win">
++@media (forced-colors: none) {
++  #tabs cr-tabs {
++    --color-tab-nav-item-selected: var(--hrenovium-accent);
++    --cr-tabs-selected-color: var(--hrenovium-accent);
++  }
++}
++</if>
+ 
+ #tabsScrollContainer {
+   overflow: auto;

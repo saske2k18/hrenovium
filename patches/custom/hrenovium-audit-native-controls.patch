@@ -1,0 +1,1623 @@
+diff --git a/chrome/app/generated_resources.grd b/chrome/app/generated_resources.grd
+index 78f54c8..4aefa89 100644
+--- a/chrome/app/generated_resources.grd
++++ b/chrome/app/generated_resources.grd
+@@ -20832,6 +20832,176 @@ Please help our engineers fix this problem. Tell us what happened right before y
+     <message name="IDS_OSCRYPTASYNC_AVAILABILITY_INFOBAR_BUTTON" desc="The text of the button to proceed with relaunching the entire browser to resolve keychain permission issues.">
+       Relaunch
+     </message>
++
++    <!-- HrenOvium native browser controls. -->
++    <message name="IDS_HRENOVIUM_NATIVE_CAROUSEL" meaning="HrenOvium native CAROUSEL" desc="Title and menu command for the tab carousel.">
++      Tab carousel
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_CAROUSEL_SEARCH" meaning="HrenOvium native CAROUSEL_SEARCH" desc="Accessible name for the tab carousel search field.">
++      Search tabs
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_CAROUSEL_PLACEHOLDER" meaning="HrenOvium native CAROUSEL_PLACEHOLDER" desc="Placeholder for the tab carousel search field.">
++      Find a tab by title or address
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_CAROUSEL_RESULTS" meaning="HrenOvium native CAROUSEL_RESULTS" desc="Accessible name of the tab carousel results list.">
++      Matching tabs
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_CAROUSEL_EMPTY" meaning="HrenOvium native CAROUSEL_EMPTY" desc="Empty state shown when no tabs match the search.">
++      No tabs found
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_CAROUSEL_DISCARDED" meaning="HrenOvium native CAROUSEL_DISCARDED" desc="Accessible description of a discarded tab.">
++      Unloaded from memory
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_CAROUSEL_DISCARDED_ACTION" meaning="HrenOvium native CAROUSEL_DISCARDED_ACTION" desc="Message on a discarded tab in the carousel.">
++      Unloaded from memory. Open to reload.
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_CAROUSEL_DEFERRED" meaning="HrenOvium native CAROUSEL_DEFERRED" desc="Message on a tab deferred until the user opens it.">
++      Loads when opened
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_CAROUSEL_PREVIEW_UNAVAILABLE" meaning="HrenOvium native CAROUSEL_PREVIEW_UNAVAILABLE" desc="Message on a tab whose snapshot is unavailable.">
++      Preview unavailable
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_CAROUSEL_HINT" meaning="HrenOvium native CAROUSEL_HINT" desc="Tab carousel footer with selected position, count, and keyboard and mouse controls.">
++      <ph name="POSITION">$1<ex>1</ex></ph> / <ph name="TOTAL">$2<ex>12</ex></ph> · Wheel or ↑↓ to select · Enter or click to open · Esc to close
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_PALETTE" meaning="HrenOvium native PALETTE" desc="Title and menu command for the command palette.">
++      Command palette
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_PALETTE_SEARCH" meaning="HrenOvium native PALETTE_SEARCH" desc="Accessible name for the command palette search field.">
++      Search the command palette
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_PALETTE_PLACEHOLDER" meaning="HrenOvium native PALETTE_PLACEHOLDER" desc="Placeholder for the command palette search field.">
++      Search tabs, saved groups, bookmarks, and commands…
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_PALETTE_RESULTS" meaning="HrenOvium native PALETTE_RESULTS" desc="Accessible name of the command palette results list.">
++      Command palette results
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_PALETTE_HINT" meaning="HrenOvium native PALETTE_HINT" desc="Keyboard controls shown at the bottom of the command palette.">
++      ↑↓ to select · Enter to run · Esc to close
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_PALETTE_EMPTY" meaning="HrenOvium native PALETTE_EMPTY" desc="Empty state when no command palette items match the query.">
++      No results found
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_PALETTE_ACTION" meaning="HrenOvium native PALETTE_ACTION" desc="Command palette category for browser actions.">
++      Command
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_PALETTE_BOOKMARK" meaning="HrenOvium native PALETTE_BOOKMARK" desc="Command palette category for bookmarks.">
++      Bookmark
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_PALETTE_TAB" meaning="HrenOvium native PALETTE_TAB" desc="Command palette category for open tabs.">
++      Tab
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_PALETTE_DISCARDED" meaning="HrenOvium native PALETTE_DISCARDED" desc="Command palette category for tabs unloaded from memory.">
++      Sleeping
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_PALETTE_GROUP" meaning="HrenOvium native PALETTE_GROUP" desc="Command palette category for saved tab groups.">
++      Group
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_PALETTE_UNNAMED_GROUP" meaning="HrenOvium native PALETTE_UNNAMED_GROUP" desc="Default title for untitled saved tab groups.">
++      Tab group
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_PALETTE_GROUP_COUNT" meaning="HrenOvium native PALETTE_GROUP_COUNT" desc="Number of tabs in a saved tab group.">
++      Tabs: <ph name="COUNT">$1<ex>4</ex></ph>
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_PALETTE_LAYOUT" meaning="HrenOvium native PALETTE_LAYOUT" desc="Command palette category for saved split views.">
++      Layout
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_PALETTE_DEFAULT_LAYOUT" meaning="HrenOvium native PALETTE_DEFAULT_LAYOUT" desc="Default name for a saved split view layout.">
++      My layout
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_PALETTE_SAVE_LAYOUT" meaning="HrenOvium native PALETTE_SAVE_LAYOUT" desc="Command to save a split view. A user can follow this command with a layout name.">
++      Save layout
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_PALETTE_DELETE_LAYOUT" meaning="HrenOvium native PALETTE_DELETE_LAYOUT" desc="Command prefix to delete a saved split view layout.">
++      Delete layout
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_PALETTE_SAVE_TITLE" meaning="HrenOvium native PALETTE_SAVE_TITLE" desc="Result label for saving a named split view layout.">
++      Save “<ph name="TITLE">$1<ex>My layout</ex></ph>”
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_PALETTE_DELETE_TITLE" meaning="HrenOvium native PALETTE_DELETE_TITLE" desc="Result label for deleting a named split view layout.">
++      Delete “<ph name="TITLE">$1<ex>My layout</ex></ph>”
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_PALETTE_SAVE_HINT" meaning="HrenOvium native PALETTE_SAVE_HINT" desc="Hint for naming a layout when saving it through the command palette.">
++      Enter a name after the command
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_PALETTE_OPEN_LAYOUT" meaning="HrenOvium native PALETTE_OPEN_LAYOUT" desc="Hint for opening a saved split view.">
++      Open in split view
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_PALETTE_COPY_URL" meaning="HrenOvium native PALETTE_COPY_URL" desc="Command to copy the active page URL with tracking parameters removed.">
++      Copy clean URL
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_PALETTE_STRIP_HINT" meaning="HrenOvium native PALETTE_STRIP_HINT" desc="Details for the copy clean URL command.">
++      Removes tracking parameters
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_PALETTE_DISCARD" meaning="HrenOvium native PALETTE_DISCARD" desc="Command to discard memory used by background tabs.">
++      Unload background tabs
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_PALETTE_DISCARD_HINT" meaning="HrenOvium native PALETTE_DISCARD_HINT" desc="Details for the command that unloads background tabs.">
++      Frees memory
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_PALETTE_ISOLATED" meaning="HrenOvium native PALETTE_ISOLATED" desc="Command to open the current URL in an isolated profile window.">
++      Open in an isolated window
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_PALETTE_ISOLATED_HINT" meaning="HrenOvium native PALETTE_ISOLATED_HINT" desc="Details for the open in an isolated window command.">
++      Separate cookies
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_PALETTE_SPLIT" meaning="HrenOvium native PALETTE_SPLIT" desc="Command to open or leave split view.">
++      Split view
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_PALETTE_PIN" meaning="HrenOvium native PALETTE_PIN" desc="Command to toggle whether the top bar stays visible.">
++      Pin or hide the top bar
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_PALETTE_SIDE_PANEL" meaning="HrenOvium native PALETTE_SIDE_PANEL" desc="Command to open or close the side panel.">
++      Toggle the side panel
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_PALETTE_RESTORE_TAB" meaning="HrenOvium native PALETTE_RESTORE_TAB" desc="Command palette action that restores the most recently closed tab or window.">
++      Reopen closed tab or window
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_PALETTE_SETTINGS" meaning="HrenOvium native PALETTE_SETTINGS" desc="Command palette action that opens browser settings.">
++      HrenOvium settings
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_SPLIT_ADD" meaning="HrenOvium native SPLIT_ADD" desc="Menu command to add another tab to the current split.">
++      Add a view
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_SPLIT_CLOSE_NUMBER" meaning="HrenOvium native SPLIT_CLOSE_NUMBER" desc="Menu command to close a numbered view in a split with three or four tabs.">
++      Close view <ph name="POSITION">$1<ex>1</ex></ph>
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_SHIELD" meaning="HrenOvium native SHIELD" desc="Toolbar tooltip and accessible label for the site privacy shield.">
++      Site privacy shield
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_DOWNLOADS" meaning="HrenOvium native DOWNLOADS" desc="Toolbar tooltip and accessible label for downloads.">
++      Downloads
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_SIDE_PANEL" meaning="HrenOvium native SIDE_PANEL" desc="Toolbar tooltip and accessible label for the side panel.">
++      Side panel
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_UNPIN" meaning="HrenOvium native UNPIN" desc="Toolbar tooltip and accessible label when the top bar is pinned.">
++      Unpin the top bar
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_PIN" meaning="HrenOvium native PIN" desc="Toolbar tooltip and accessible label when the top bar can be pinned.">
++      Pin the top bar
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_UPDATE" meaning="HrenOvium native UPDATE" desc="Title on the HrenOvium toolbar update button.">
++      Update
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_UPDATE_VERSION" meaning="HrenOvium native UPDATE_VERSION" desc="Tooltip with the HrenOvium update version.">
++      Update <ph name="VERSION">$1<ex>158.0.8127.88-1.1</ex></ph>
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_UPDATE_TITLE" meaning="HrenOvium native UPDATE_TITLE" desc="Title on the update confirmation dialog.">
++      HrenOvium update
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_UPDATE_PROGRESS" meaning="HrenOvium native UPDATE_PROGRESS" desc="Accessible name for the update progress indicator.">
++      Update progress
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_UPDATE_LATER" meaning="HrenOvium native UPDATE_LATER" desc="Button to postpone installing an update.">
++      Later
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_UPDATE_INSTALL" meaning="HrenOvium native UPDATE_INSTALL" desc="Button to install a verified HrenOvium update and restart.">
++      Install and restart
++    </message>
++    <message name="IDS_HRENOVIUM_NATIVE_UPDATE_BODY" meaning="HrenOvium native UPDATE_BODY" desc="Description of the update and its short package checksum in the update confirmation dialog.">
++      Signed build <ph name="VERSION">$1<ex>158.0.8127.88-1.1</ex></ph> is available (SHA-256 <ph name="HASH">$2<ex>ff5f961c</ex></ph>…). Confirm to install and restart.
++    </message>
+   </messages>
+ </release>
+ </grit>
+diff --git a/chrome/app/resources/generated_resources_ru.xtb b/chrome/app/resources/generated_resources_ru.xtb
+index 89d2050..3d4767e 100644
+--- a/chrome/app/resources/generated_resources_ru.xtb
++++ b/chrome/app/resources/generated_resources_ru.xtb
+@@ -10888,4 +10888,60 @@
+ <translation id="1509777160460637409">Сетевые сервисы</translation>
+ <translation id="3645063797873692321">При запуске</translation>
+ <translation id="3216053522641370545">Профиль HrenOvium</translation>
++<translation id="1094278456820972419">Карусель вкладок</translation>
++<translation id="2467021685944935536">Поиск по вкладкам</translation>
++<translation id="7471626593867213726">Найти вкладку по названию или адресу</translation>
++<translation id="2906306539107928110">Найденные вкладки</translation>
++<translation id="7017786974304445114">Вкладки не найдены</translation>
++<translation id="6528333207760204055">Выгружена из памяти</translation>
++<translation id="2655304464550113682">Выгружена из памяти (нажмите для открытия)</translation>
++<translation id="8962845028709763295">Отложена до открытия</translation>
++<translation id="508063673341275570">Предпросмотр недоступен</translation>
++<translation id="5502458878536197352"><ph name="POSITION"/> / <ph name="TOTAL"/> · Колёсико или ↑↓ — выбор · Enter/клик — открыть · Esc — закрыть</translation>
++<translation id="8912762366773063716">Палитра команд</translation>
++<translation id="8159474777203877625">Поиск в палитре команд</translation>
++<translation id="4692132952691718008">Поиск вкладок, сохранённых групп, закладок и действий…</translation>
++<translation id="4567273280888430596">Результаты</translation>
++<translation id="2557134966568537673">↑↓ — выбор · Enter — выполнить · Esc — закрыть</translation>
++<translation id="6488131801525056353">Ничего не найдено</translation>
++<translation id="6907493106648139442">Действие</translation>
++<translation id="9178216182260230764">Закладка</translation>
++<translation id="6126333795436901965">Вкладка</translation>
++<translation id="4387545236724773176">Спит</translation>
++<translation id="4481313737836533703">Группа</translation>
++<translation id="588561393666132952">Группа вкладок</translation>
++<translation id="2020157055713418007">Вкладок: <ph name="COUNT"/></translation>
++<translation id="4135454146524740079">Раскладка</translation>
++<translation id="70567757435055667">Моя раскладка</translation>
++<translation id="3234793538041179520">Сохранить раскладку</translation>
++<translation id="624568474656082082">Удалить раскладку</translation>
++<translation id="1051814051633460513">Сохранить «<ph name="TITLE"/>»</translation>
++<translation id="845532632621866028">Удалить «<ph name="TITLE"/>»</translation>
++<translation id="4734551971342641403">Можно указать имя после команды</translation>
++<translation id="9045292848299022299">Открыть в параллельном просмотре</translation>
++<translation id="2470685000324492750">Копировать чистый URL</translation>
++<translation id="29468375431734167">Без параметров отслеживания</translation>
++<translation id="799140124895464287">Усыпить фоновые вкладки</translation>
++<translation id="2916739762215836130">Освобождает память</translation>
++<translation id="7011458869680756178">Открыть в изолированном окне</translation>
++<translation id="8095490783611104720">Отдельные cookies</translation>
++<translation id="7897920263153692672">Параллельный просмотр</translation>
++<translation id="8346424212381658076">Закрепить / скрыть верхнюю панель</translation>
++<translation id="1667916887134571013">Показать / скрыть боковую панель</translation>
++<translation id="8223389444289238511">Восстановить закрытую вкладку или окно</translation>
++<translation id="6114391561982639771">Настройки HrenOvium</translation>
++<translation id="3554899202399185702">Добавить область просмотра</translation>
++<translation id="1705627311007766893">Закрыть область <ph name="POSITION"/></translation>
++<translation id="2481375277096299073">Щит приватности сайта</translation>
++<translation id="7601202144984220373">Загрузки</translation>
++<translation id="5562412855671355814">Боковая панель</translation>
++<translation id="8677177612115216544">Открепить верхнюю панель</translation>
++<translation id="1105318471799969469">Закрепить верхнюю панель</translation>
++<translation id="7849466787886922356">Обновление</translation>
++<translation id="3310117701280238075">Обновление <ph name="VERSION"/></translation>
++<translation id="5218787225790166827">Обновление HrenOvium</translation>
++<translation id="887064281858259774">Прогресс обновления</translation>
++<translation id="5574953646548088906">Позже</translation>
++<translation id="5036813856423826847">Установить и перезапустить</translation>
++<translation id="5310993691937104209">Доступна подписанная сборка <ph name="VERSION"/> (SHA-256 <ph name="HASH"/>…). Установка выполнится только после подтверждения и перезапуска.</translation>
+ </translationbundle>
+\ No newline at end of file
+diff --git a/chrome/browser/ui/views/frame/personal_tab_carousel.cc b/chrome/browser/ui/views/frame/personal_tab_carousel.cc
+index 5a0f2d6..5f11230 100644
+--- a/chrome/browser/ui/views/frame/personal_tab_carousel.cc
++++ b/chrome/browser/ui/views/frame/personal_tab_carousel.cc
+@@ -17,6 +17,7 @@
+ #include "base/strings/string_number_conversions.h"
+ #include "base/strings/utf_string_conversions.h"
+ #include "base/time/time.h"
++#include "base/task/single_thread_task_runner.h"
+ #include "base/task/thread_pool.h"
+ #include "base/timer/timer.h"
+ #include "chrome/browser/profiles/profile.h"
+@@ -27,9 +28,11 @@
+ #include "chrome/browser/ui/thumbnails/thumbnail_tab_helper.h"
+ #include "chrome/browser/ui/views/frame/browser_view.h"
+ #include "chrome/common/pref_names.h"
++#include "chrome/grit/generated_resources.h"
+ #include "chrome/grit/new_tab_page_third_party_resources.h"
+ #include "components/favicon/content/content_favicon_driver.h"
+ #include "components/prefs/pref_service.h"
++#include "components/strings/grit/components_strings.h"
+ #include "components/viz/common/frame_sinks/copy_output_result.h"
+ #include "content/public/browser/browser_context.h"
+ #include "content/public/browser/navigation_controller.h"
+@@ -42,6 +45,8 @@
+ #include "third_party/skia/include/core/SkData.h"
+ #include "third_party/skia/include/core/SkMatrix.h"
+ #include "third_party/skia/include/core/SkRRect.h"
++#include "ui/accessibility/ax_action_data.h"
++#include "ui/base/l10n/l10n_util.h"
+ #include "ui/base/metadata/metadata_header_macros.h"
+ #include "ui/base/metadata/metadata_impl_macros.h"
+ #include "ui/base/resource/resource_bundle.h"
+@@ -54,15 +59,22 @@
+ #include "ui/gfx/color_utils.h"
+ #include "ui/gfx/font_list.h"
+ #include "ui/gfx/skia_paint_util.h"
++#include "ui/gfx/text_utils.h"
++#include "ui/native_theme/native_theme.h"
++#include "ui/views/accessibility/ax_virtual_view.h"
+ #include "ui/views/accessibility/view_accessibility.h"
+ #include "ui/views/controls/textfield/textfield.h"
+ #include "ui/views/controls/textfield/textfield_controller.h"
+ #include "ui/views/focus/focus_manager.h"
+ #include "ui/views/view_class_properties.h"
++#include "ui/views/view_tracker.h"
+ #include "ui/views/view_utils.h"
+ 
+ namespace {
+ 
++constexpr int kCardRadius = 18;
++constexpr double kVisibleCardDistance = 3.2;
++
+ // Session-only preview bitmap attached to WebContents in RAM; never written to disk.
+ class PersonalCarouselSessionSnapshot
+     : public content::WebContentsUserData<PersonalCarouselSessionSnapshot> {
+@@ -202,6 +214,26 @@ struct CarouselCardEntry {
+   bool is_discarded = false;
+ };
+ 
++// Accessibility actions are dispatched after the platform action returns.
++// Opening a tab hides the carousel and destroys its virtual children.
++class CarouselOption final : public views::AXVirtualView {
++ public:
++  explicit CarouselOption(base::RepeatingClosure activate)
++      : activate_(std::move(activate)) {}
++
++  bool HandleAccessibleAction(const ui::AXActionData& action) override {
++    if (action.action != ax::mojom::Action::kDoDefault) {
++      return AXVirtualView::HandleAccessibleAction(action);
++    }
++    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(FROM_HERE,
++                                                               activate_);
++    return true;
++  }
++
++ private:
++  base::RepeatingClosure activate_;
++};
++
+ class PersonalTabCarousel : public views::View,
+                             public views::TextfieldController,
+                             public views::FocusChangeListener {
+@@ -211,16 +243,25 @@ class PersonalTabCarousel : public views::View,
+   explicit PersonalTabCarousel(BrowserView* owner) : owner_(owner) {
+     SetPaintToLayer();
+     query_input_ = AddChildView(std::make_unique<views::Textfield>());
+-    query_input_->SetPlaceholderText(u"Найти вкладку по названию или адресу");
++    query_input_->SetPlaceholderText(l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_CAROUSEL_PLACEHOLDER));
+     query_input_->SetCornerRadius(12);
+     query_input_->SetBackgroundColor(ui::kColorBubbleBackground);
+     query_input_->SetSelectionBackgroundColorId(ui::kColorSysPrimary);
+     query_input_->SetSelectionTextColorId(ui::kColorSysOnPrimary);
+-    query_input_->GetViewAccessibility().SetName(u"Поиск по вкладкам");
++    query_input_->GetViewAccessibility().SetName(l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_CAROUSEL_SEARCH));
+     query_input_->SetController(this);
++    results_ = AddChildView(std::make_unique<views::View>());
++    results_->SetCanProcessEventsWithinSubtree(false);
++    auto& results_ax = results_->GetViewAccessibility();
++    results_ax.SetRole(ax::mojom::Role::kListBox);
++    results_ax.SetName(l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_CAROUSEL_RESULTS));
++    auto& query_ax = query_input_->GetViewAccessibility();
++    query_ax.SetHasPopup(ax::mojom::HasPopup::kListbox);
++    query_ax.SetControlIds({results_ax.GetUniqueId()});
++    results_ax.SetPopupForId(query_ax.GetUniqueId());
+     SetProperty(views::kViewIgnoredByLayoutKey, true);
+-    GetViewAccessibility().SetRole(ax::mojom::Role::kListBox);
+-    GetViewAccessibility().SetName(u"Карусель вкладок");
++    GetViewAccessibility().SetRole(ax::mojom::Role::kGroup);
++    GetViewAccessibility().SetName(l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_CAROUSEL));
+   }
+ 
+   ~PersonalTabCarousel() override {
+@@ -232,6 +273,8 @@ class PersonalTabCarousel : public views::View,
+   void Layout(PassKey) override {
+     const int input_width = std::clamp(width() - 32, 0, 420);
+     query_input_->SetBounds((width() - input_width) / 2, 14, input_width, 34);
++    results_->SetBoundsRect(GetLocalBounds());
++    UpdateAccessibleGeometry();
+   }
+ 
+   void Open() {
+@@ -252,7 +295,7 @@ class PersonalTabCarousel : public views::View,
+       std::u16string title = contents->GetTitle();
+       std::u16string domain = ExtractDomainLabel(contents);
+       if (title.empty()) {
+-        title = domain.empty() ? u"Новая вкладка" : domain;
++        title = domain.empty() ? l10n_util::GetStringUTF16(IDS_NEW_TAB_TITLE) : domain;
+       }
+       cards_.push_back(
+           {contents->GetWeakPtr(), std::move(title), std::move(domain), unloaded,
+@@ -266,8 +309,11 @@ class PersonalTabCarousel : public views::View,
+     opened_ = last_tick_;
+     SetVisible(true);
+     InvalidateLayout();
+-    query_input_->RequestFocus();
++    RebuildAccessibleResults();
+     focus_manager_ = GetFocusManager();
++    previous_focus_.SetView(focus_manager_ ? focus_manager_->GetFocusedView()
++                                           : nullptr);
++    query_input_->RequestFocus();
+     if (focus_manager_) {
+       focus_manager_->AddFocusChangeListener(this);
+     }
+@@ -292,6 +338,9 @@ class PersonalTabCarousel : public views::View,
+       focus_manager_ = nullptr;
+     }
+     timer_.Stop();
++    weak_factory_.InvalidateWeakPtrs();
++    query_input_->GetViewAccessibility().ClearActiveDescendant();
++    results_->GetViewAccessibility().RemoveAllVirtualChildViews();
+     cards_.clear();
+     all_cards_.clear();
+     previews_.clear();
+@@ -304,10 +353,16 @@ class PersonalTabCarousel : public views::View,
+     if (select && index >= 0) {
+       model->ActivateTabAt(index);
+     }
+-    if (model && restore_content_focus) {
+-      if (auto* active = model->GetActiveWebContents()) {
+-        active->Focus();
+-      }
++    views::View* previous_focus = previous_focus_.view();
++    previous_focus_.SetView(nullptr);
++    if (!restore_content_focus) {
++      return;
++    }
++    if (!select && previous_focus && previous_focus->IsDrawn() &&
++        previous_focus->IsFocusable()) {
++      previous_focus->RequestFocus();
++    } else if (model && model->GetActiveWebContents()) {
++      model->GetActiveWebContents()->Focus();
+     }
+   }
+ 
+@@ -339,6 +394,10 @@ class PersonalTabCarousel : public views::View,
+     selected_ = selected == cards_.end() ? 0 : selected - cards_.begin();
+     opened_ = base::TimeTicks();
+     slide_offset_ = 0.0;
++    RebuildAccessibleResults();
++    if (cards_.empty() && GetVisible()) {
++      query_input_->GetViewAccessibility().AnnounceText(l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_CAROUSEL_EMPTY));
++    }
+     SchedulePaint();
+   }
+ 
+@@ -412,16 +471,12 @@ class PersonalTabCarousel : public views::View,
+     const std::vector<int> paint_order = PaintOrderIndices();
+     for (auto it = paint_order.rbegin(); it != paint_order.rend(); ++it) {
+       const int index = *it;
+-      gfx::Rect hit = CardBoundsForIndex(index);
+-      const float factor =
+-          static_cast<float>(std::min(1.0, std::abs(VisualDelta(index))));
+-      if (factor > 0.02f && hit.width() > 20) {
+-        const int inset_x = static_cast<int>(hit.width() * 0.055f * factor);
+-        hit.Inset(VisualDelta(index) < 0
+-                      ? gfx::Insets::TLBR(0, inset_x, 0, 0)
+-                      : gfx::Insets::TLBR(0, 0, 0, inset_x));
+-      }
+-      if (hit.Contains(event.location())) {
++      const gfx::Rect bounds = CardBoundsForIndex(index);
++      const SkRRect shape = SkRRect::MakeRectXY(
++          gfx::RectToSkRect(bounds), kCardRadius, kCardRadius);
++      SkMatrix inverse;
++      if (CardTransform(index, bounds).invert(&inverse) &&
++          shape.contains(inverse.mapPoint(gfx::PointToSkPoint(event.location())))) {
+         selected_ = index;
+         Close(true);
+         return true;
+@@ -434,9 +489,7 @@ class PersonalTabCarousel : public views::View,
+   void OnPaint(gfx::Canvas* canvas) override {
+     PaintBackdrop(canvas);
+     if (cards_.empty()) {
+-      canvas->DrawStringRectWithFlags(
+-          u"Вкладки не найдены", gfx::FontList(), SK_ColorWHITE,
+-          GetLocalBounds(), gfx::Canvas::TEXT_ALIGN_CENTER);
++      PaintStatus(canvas, l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_CAROUSEL_EMPTY), GetLocalBounds().CenterPoint().y());
+       return;
+     }
+     for (int index : PaintOrderIndices()) {
+@@ -446,6 +499,80 @@ class PersonalTabCarousel : public views::View,
+   }
+ 
+  private:
++  void ActivateAccessibleOption(
++      const base::WeakPtr<content::WebContents>& contents) {
++    if (!contents || !GetVisible()) {
++      return;
++    }
++    const auto card = std::ranges::find_if(cards_, [&contents](const auto& entry) {
++      return entry.contents.get() == contents.get();
++    });
++    if (card != cards_.end()) {
++      selected_ = card - cards_.begin();
++      Close(true);
++    }
++  }
++
++  void RebuildAccessibleResults() {
++    auto& results_ax = results_->GetViewAccessibility();
++    query_input_->GetViewAccessibility().ClearActiveDescendant();
++    results_ax.RemoveAllVirtualChildViews();
++    const int count = static_cast<int>(cards_.size());
++    if (!count) {
++      auto status = std::make_unique<views::AXVirtualView>();
++      status->SetRole(ax::mojom::Role::kStaticText);
++      status->SetName(l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_CAROUSEL_EMPTY));
++      status->SetBounds(gfx::RectF(GetLocalBounds()));
++      results_ax.AddVirtualChildView(std::move(status));
++      return;
++    }
++    for (int index = 0; index < count; ++index) {
++      const auto& card = cards_[index];
++      auto option = std::make_unique<CarouselOption>(base::BindRepeating(
++          &PersonalTabCarousel::ActivateAccessibleOption,
++          weak_factory_.GetWeakPtr(), card.contents));
++      option->SetRole(ax::mojom::Role::kListBoxOption);
++      option->SetName(card.title);
++      std::u16string description = card.domain;
++      if (card.is_unloaded) {
++        if (!description.empty()) {
++          description += u" · ";
++        }
++        description += card.is_discarded ? l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_CAROUSEL_DISCARDED)
++                                         : l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_CAROUSEL_DEFERRED);
++      }
++      if (!description.empty()) {
++        option->SetDescription(description);
++      }
++      option->SetPosInSet(index + 1);
++      option->SetSetSize(count);
++      option->SetIsSelected(index == selected_);
++      option->SetDefaultActionVerb(ax::mojom::DefaultActionVerb::kOpen);
++      option->AddAction(ax::mojom::Action::kDoDefault);
++      results_ax.AddVirtualChildView(std::move(option));
++    }
++    UpdateAccessibleGeometry();
++    query_input_->GetViewAccessibility().SetActiveDescendant(
++        *results_ax.virtual_children()[selected_]);
++  }
++
++  void UpdateAccessibleGeometry() {
++    const auto& options = results_->GetViewAccessibility().virtual_children();
++    if (options.size() != cards_.size()) {
++      return;
++    }
++    for (size_t index = 0; index < cards_.size(); ++index) {
++      gfx::RectF visible_bounds;
++      if (std::abs(VisualDelta(index)) <= kVisibleCardDistance) {
++        const gfx::Rect bounds = CardBoundsForIndex(index);
++        visible_bounds = gfx::SkRectToRectF(
++            CardTransform(index, bounds).mapRect(gfx::RectToSkRect(bounds)));
++        visible_bounds.Intersect(gfx::RectF(GetLocalBounds()));
++      }
++      options[index]->SetBounds(visible_bounds);
++    }
++  }
++
+   void CaptureActiveTabSnapshot(content::WebContents* active) {
+     if (!active || active->WasDiscarded() ||
+         active->GetController().NeedsReload()) {
+@@ -501,6 +628,7 @@ class PersonalTabCarousel : public views::View,
+       return;
+     }
+     const int n = int(cards_.size());
++    const int previous = selected_;
+     selected_ = (selected_ + direction + n) % n;
+     if (gfx::Animation::ShouldRenderRichAnimation() && n > 1) {
+       slide_offset_ += static_cast<double>(direction);
+@@ -508,7 +636,14 @@ class PersonalTabCarousel : public views::View,
+     } else {
+       slide_offset_ = 0.0;
+     }
+-    GetViewAccessibility().AnnounceText(cards_[selected_].title);
++    auto& options = results_->GetViewAccessibility().virtual_children();
++    if (selected_ != previous) {
++      options[previous]->SetIsSelected(false);
++      options[selected_]->SetIsSelected(true);
++      query_input_->GetViewAccessibility().SetActiveDescendant(
++          *options[selected_]);
++    }
++    UpdateAccessibleGeometry();
+     SchedulePaint();
+   }
+ 
+@@ -536,6 +671,7 @@ class PersonalTabCarousel : public views::View,
+     }
+     if (Expansion() == 0.0 && slide_offset_ == 0.0) {
+       timer_.Stop();
++      UpdateAccessibleGeometry();
+     }
+     SchedulePaint();
+   }
+@@ -548,7 +684,7 @@ class PersonalTabCarousel : public views::View,
+     std::vector<int> indices;
+     const int n = int(cards_.size());
+     for (int i = 0; i < n; ++i) {
+-      if (std::abs(VisualDelta(i)) <= 3.2) {
++      if (std::abs(VisualDelta(i)) <= kVisibleCardDistance) {
+         indices.push_back(i);
+       }
+     }
+@@ -573,6 +709,33 @@ class PersonalTabCarousel : public views::View,
+             (height() - expanded_h) / 2 - 12, expanded_w, expanded_h};
+   }
+ 
++  SkMatrix CardTransform(int index, const gfx::Rect& bounds) const {
++    const double visual_delta = VisualDelta(index);
++    const float factor =
++        static_cast<float>(std::min(1.0, std::abs(visual_delta)));
++    if (factor <= 0.02f || bounds.width() <= 20 || bounds.height() <= 20) {
++      return SkMatrix::I();
++    }
++    const float left = bounds.x();
++    const float top = bounds.y();
++    const float right = bounds.right();
++    const float bottom = bounds.bottom();
++    const float inset_x = bounds.width() * 0.055f * factor;
++    const float inset_y = bounds.height() * 0.095f * factor;
++    const SkPoint src[] = {
++        {left, top}, {right, top}, {right, bottom}, {left, bottom}};
++    const bool on_left = visual_delta < 0;
++    const float left_x = on_left ? inset_x : 0;
++    const float right_x = on_left ? 0 : inset_x;
++    const float left_y = on_left ? inset_y : 0;
++    const float right_y = on_left ? 0 : inset_y;
++    const SkPoint dst[] = {{left + left_x, top + left_y},
++                          {right - right_x, top + right_y},
++                          {right - right_x, bottom - right_y},
++                          {left + left_x, bottom - left_y}};
++    return SkMatrix::PolyToPoly(src, dst).value_or(SkMatrix::I());
++  }
++
+   const gfx::ImageSkia* ResolveCustomWallpaper(Profile* profile,
+                                                int version) {
+     PersonalWallpaperCache& cache = GetPersonalWallpaperCache();
+@@ -611,6 +774,16 @@ class PersonalTabCarousel : public views::View,
+   }
+ 
+   void PaintBackdrop(gfx::Canvas* canvas) {
++    const auto* colors = GetColorProvider();
++    const SkColor surface = colors->GetColor(ui::kColorBubbleBackground);
++    const auto* native_theme = GetNativeTheme();
++    if (native_theme->forced_colors() != ui::ColorProviderKey::ForcedColors::kNone ||
++        native_theme->preferred_contrast() !=
++            ui::NativeTheme::PreferredContrast::kNoPreference ||
++        native_theme->prefers_reduced_transparency()) {
++      canvas->FillRect(GetLocalBounds(), surface);
++      return;
++    }
+     bool use_wallpaper = true;
+     const gfx::ImageSkia* custom_wallpaper = nullptr;
+     uint8_t custom_dim_alpha = 112;
+@@ -648,19 +821,18 @@ class PersonalTabCarousel : public views::View,
+                              wallpaper.height(), draw_x, draw_y, draw_w, draw_h,
+                              true);
+         const uint8_t alpha = custom_wallpaper ? custom_dim_alpha : 112;
+-        canvas->FillRect(GetLocalBounds(), SkColorSetARGB(alpha, 13, 20, 35));
++        canvas->FillRect(GetLocalBounds(), SkColorSetA(surface, alpha));
+         return;
+       }
+     }
+ 
+-    const SkColor frame =
+-        GetColorProvider()->GetColor(ui::kColorFrameActive);
+-    const SkColor toolbar = GetColorProvider()->GetColor(kColorTabBackgroundActiveFrameActive);
++    const SkColor frame = colors->GetColor(ui::kColorFrameActive);
++    const SkColor toolbar = colors->GetColor(kColorToolbar);
+     cc::PaintFlags fill;
+     fill.setShader(gfx::CreateGradientShader(
+         gfx::Point(), gfx::Point(width(), height()),
+-        color_utils::AlphaBlend(SK_ColorBLACK, frame, 0.24f),
+-        color_utils::AlphaBlend(SK_ColorBLACK, toolbar, 0.36f)));
++        color_utils::AlphaBlend(frame, surface, 0.24f),
++        color_utils::AlphaBlend(toolbar, surface, 0.36f)));
+     canvas->DrawRect(GetLocalBounds(), fill);
+   }
+ 
+@@ -705,62 +877,27 @@ class PersonalTabCarousel : public views::View,
+     content::WebContents* contents = entry.contents.get();
+     const gfx::Rect bounds = CardBoundsForIndex(index);
+     const bool is_selected = (index == selected_);
+-    const double visual_delta = VisualDelta(index);
+-    const float factor =
+-        static_cast<float>(std::min(1.0, std::abs(visual_delta)));
+     canvas->Save();
+-    if (factor > 0.02f && bounds.width() > 20 && bounds.height() > 20) {
+-      const float left = static_cast<float>(bounds.x());
+-      const float top = static_cast<float>(bounds.y());
+-      const float right = static_cast<float>(bounds.right());
+-      const float bottom = static_cast<float>(bounds.bottom());
+-      const float inset_x = bounds.width() * 0.055f * factor;
+-      const float inset_y = bounds.height() * 0.095f * factor;
+-      const SkPoint src[4] = {
+-          {left, top}, {right, top}, {right, bottom}, {left, bottom}};
+-      const bool on_left = visual_delta < 0;
+-      const float left_x = on_left ? inset_x : 0;
+-      const float right_x = on_left ? 0 : inset_x;
+-      const float left_y = on_left ? inset_y : 0;
+-      const float right_y = on_left ? 0 : inset_y;
+-      const SkPoint dst[4] = {{left + left_x, top + left_y},
+-                              {right - right_x, top + right_y},
+-                              {right - right_x, bottom - right_y},
+-                              {left + left_x, bottom - left_y}};
+-      if (auto persp = SkMatrix::PolyToPoly(src, dst)) {
+-        canvas->sk_canvas()->concat(SkM44(*persp));
+-      }
+-    }
++    canvas->sk_canvas()->concat(SkM44(CardTransform(index, bounds)));
+ 
+     const auto* cp = GetColorProvider();
+-    const SkColor card_bg =
+-        cp ? (is_selected ? cp->GetColor(ui::kColorBubbleBackground)
+-                          : cp->GetColor(kColorToolbar))
+-           : (is_selected ? SkColorSetRGB(0x28, 0x25, 0x38)
+-                          : SkColorSetRGB(0x20, 0x1e, 0x2d));
+-    const SkColor accent_color =
+-        cp ? cp->GetColor(ui::kColorSysPrimary)
+-           : SkColorSetARGB(220, 201, 187, 255);
+-    const SkColor outline_color =
+-        cp ? SkColorSetA(cp->GetColor(ui::kColorSysOutline), 155)
+-           : SkColorSetARGB(90, 255, 255, 255);
+-    const SkColor fg_primary =
+-        cp ? cp->GetColor(ui::kColorPrimaryForeground) : SK_ColorWHITE;
+-    const SkColor fg_secondary =
+-        cp ? cp->GetColor(ui::kColorSecondaryForeground)
+-           : SkColorSetARGB(195, 198, 194, 222);
++    const SkColor card_bg = cp->GetColor(ui::kColorBubbleBackground);
++    const SkColor accent_color = cp->GetColor(ui::kColorSysPrimary);
++    const SkColor outline_color = cp->GetColor(ui::kColorSysOutline);
++    const SkColor fg_primary = cp->GetColor(ui::kColorPrimaryForeground);
++    const SkColor fg_secondary = cp->GetColor(ui::kColorSecondaryForeground);
+ 
+     cc::PaintFlags fill;
+     fill.setAntiAlias(true);
+     fill.setColor(card_bg);
+-    canvas->DrawRoundRect(bounds, 18, fill);
++    canvas->DrawRoundRect(bounds, kCardRadius, fill);
+ 
+     cc::PaintFlags border;
+     border.setAntiAlias(true);
+     border.setStyle(cc::PaintFlags::kStroke_Style);
+     border.setStrokeWidth(is_selected ? 2.5f : 1.0f);
+     border.setColor(is_selected ? accent_color : outline_color);
+-    canvas->DrawRoundRect(gfx::RectF(bounds), 18, border);
++    canvas->DrawRoundRect(gfx::RectF(bounds), kCardRadius, border);
+ 
+     const gfx::ImageSkia image = ResolveCardImage(index, entry);
+     const gfx::Rect preview_area(bounds.x() + 14, bounds.y() + 14,
+@@ -786,10 +923,10 @@ class PersonalTabCarousel : public views::View,
+       canvas->DrawRoundRect(preview_area, 14, stub);
+       const std::u16string badge =
+           entry.is_discarded
+-              ? u"Выгружена из памяти (нажмите для открытия)"
++              ? l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_CAROUSEL_DISCARDED_ACTION)
+               : (entry.is_unloaded
+-                     ? u"Отложена до открытия"
+-                     : u"Предпросмотр недоступен");
++                     ? l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_CAROUSEL_DEFERRED)
++                     : l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_CAROUSEL_PREVIEW_UNAVAILABLE));
+       canvas->DrawStringRectWithFlags(
+           badge, gfx::FontList(), fg_secondary,
+           gfx::Rect(preview_area.x() + 16, preview_area.CenterPoint().y() + 14,
+@@ -835,19 +972,38 @@ class PersonalTabCarousel : public views::View,
+   }
+ 
+   void PaintFooterHint(gfx::Canvas* canvas) {
+-    const std::u16string counter =
+-        base::NumberToString16(selected_ + 1) + u" / " +
+-        base::NumberToString16(cards_.size()) +
+-        u"  ·  Колёсико или ↑↓ — выбор · Enter/клик — открыть · Esc — закрыть";
++    const std::u16string counter = l10n_util::GetStringFUTF16(
++        IDS_HRENOVIUM_NATIVE_CAROUSEL_HINT,
++        base::NumberToString16(selected_ + 1),
++        base::NumberToString16(cards_.size()));
++    PaintStatus(canvas, counter, height() - 25);
++  }
++
++  void PaintStatus(gfx::Canvas* canvas,
++                   const std::u16string& text,
++                   int center_y) {
++    constexpr int kHorizontalPadding = 12;
++    const gfx::FontList font;
++    const int available_width = std::max(0, width() - 2 * kHorizontalPadding);
++    const int pill_width = std::min(
++        available_width, gfx::GetStringWidth(text, font) + 2 * kHorizontalPadding);
++    const gfx::Rect bounds((width() - pill_width) / 2, center_y - 13,
++                           pill_width, 26);
++    const auto* colors = GetColorProvider();
++    cc::PaintFlags fill;
++    fill.setAntiAlias(true);
++    fill.setColor(colors->GetColor(ui::kColorBubbleBackground));
++    canvas->DrawRoundRect(bounds, 13, fill);
+     canvas->DrawStringRectWithFlags(
+-        counter, gfx::FontList(), SkColorSetARGB(215, 232, 228, 248),
+-        gfx::Rect(24, height() - 38, std::max(1, width() - 48), 26),
++        text, font, colors->GetColor(ui::kColorPrimaryForeground), bounds,
+         gfx::Canvas::TEXT_ALIGN_CENTER);
+   }
+ 
+   raw_ptr<BrowserView> owner_;
+   raw_ptr<views::Textfield> query_input_ = nullptr;
++  raw_ptr<views::View> results_ = nullptr;
+   raw_ptr<views::FocusManager> focus_manager_ = nullptr;
++  views::ViewTracker previous_focus_;
+   std::vector<CarouselCardEntry> all_cards_;
+   std::vector<CarouselCardEntry> cards_;
+   std::map<int, gfx::ImageSkia> previews_;
+diff --git a/chrome/browser/ui/views/frame/personal_command_palette.cc b/chrome/browser/ui/views/frame/personal_command_palette.cc
+index c7b65d5..39b4c1b 100644
+--- a/chrome/browser/ui/views/frame/personal_command_palette.cc
++++ b/chrome/browser/ui/views/frame/personal_command_palette.cc
+@@ -11,6 +11,7 @@
+ #include "base/functional/bind.h"
+ #include "base/i18n/case_conversion.h"
+ #include "base/memory/raw_ptr.h"
++#include "base/memory/weak_ptr.h"
+ #include "base/strings/string_number_conversions.h"
+ #include "base/strings/string_util.h"
+ #include "base/strings/utf_string_conversions.h"
+@@ -28,16 +29,21 @@
+ #include "chrome/browser/ui/tabs/split_tab_metrics.h"
+ #include "chrome/browser/ui/tabs/tab_strip_model.h"
+ #include "chrome/browser/ui/views/frame/browser_view.h"
++#include "chrome/grit/generated_resources.h"
+ #include "components/bookmarks/browser/bookmark_model.h"
+-#include "components/bookmarks/browser/bookmark_node.h"
++#include "components/bookmarks/browser/titled_url_match.h"
++#include "components/bookmarks/browser/titled_url_node.h"
+ #include "components/prefs/pref_service.h"
+ #include "components/prefs/scoped_user_pref_update.h"
++#include "components/query_parser/query_parser.h"
+ #include "components/saved_tab_groups/public/saved_tab_group.h"
+ #include "components/saved_tab_groups/public/tab_group_sync_service.h"
+ #include "components/saved_tab_groups/public/types.h"
+ #include "components/tabs/public/split_tab_data.h"
+ #include "content/public/browser/navigation_controller.h"
+ #include "content/public/browser/web_contents.h"
++#include "ui/base/accelerators/accelerator.h"
++#include "ui/base/l10n/l10n_util.h"
+ #include "ui/base/metadata/metadata_header_macros.h"
+ #include "ui/base/metadata/metadata_impl_macros.h"
+ #include "ui/compositor/layer.h"
+@@ -49,6 +55,7 @@
+ #include "ui/views/border.h"
+ #include "ui/views/controls/button/button.h"
+ #include "ui/views/controls/label.h"
++#include "ui/views/controls/scroll_view.h"
+ #include "ui/views/controls/textfield/textfield.h"
+ #include "ui/views/controls/textfield/textfield_controller.h"
+ #include "ui/views/layout/box_layout.h"
+@@ -66,11 +73,11 @@ struct PaletteItem {
+   std::u16string title;
+   std::u16string detail;
+   base::OnceClosure action;
++  base::OnceCallback<bool()> save_layout;
+ };
+ 
+-constexpr std::u16string_view kSaveLayoutCommand = u"сохранить раскладку ";
+-constexpr std::u16string_view kDeleteLayoutCommand = u"удалить раскладку ";
+ constexpr size_t kMaxSavedLayouts = 24;
++constexpr size_t kMaxResultsPerCategory = 8;
+ 
+ std::optional<base::DictValue> BuildSavedLayout(TabStripModel* model) {
+   const auto split = model->GetSplitForTab(model->active_index());
+@@ -101,9 +108,11 @@ std::optional<base::DictValue> BuildSavedLayout(TabStripModel* model) {
+   base::DictValue layout;
+   layout.Set("urls", std::move(urls));
+   layout.Set("active", active);
+-  layout.Set("stacked", data->visual_data()->split_layout() ==
+-                            split_tabs::SplitTabLayout::kStacked);
+-  layout.Set("ratio", data->visual_data()->split_ratio());
++  if (tabs.size() == 2) {
++    layout.Set("stacked", data->visual_data()->split_layout() ==
++                              split_tabs::SplitTabLayout::kStacked);
++    layout.Set("ratio", data->visual_data()->split_ratio());
++  }
+   return layout;
+ }
+ 
+@@ -114,17 +123,30 @@ bool HasLayoutTitle(const base::Value& entry, std::u16string_view title) {
+                      base::i18n::ToLower(title);
+ }
+ 
+-void SaveLayout(Profile* profile, std::u16string title, base::DictValue layout) {
+-  ScopedListPrefUpdate update(profile->GetPrefs(), kHrenoviumSavedSplitLayouts);
+-  auto& layouts = update.Get();
+-  layouts.EraseIf([&](const base::Value& entry) {
++bool SaveLayout(Profile* profile,
++                std::u16string title,
++                base::DictValue layout,
++                bool replace_existing) {
++  PrefService* prefs = profile->GetPrefs();
++  const auto find_existing = [&title](const base::Value& entry) {
+     return HasLayoutTitle(entry, title);
+-  });
+-  while (layouts.size() >= kMaxSavedLayouts) {
+-    layouts.erase(layouts.begin());
++  };
++  const auto& current = prefs->GetList(kHrenoviumSavedSplitLayouts);
++  const auto existing = std::ranges::find_if(current, find_existing);
++  if ((existing != current.end()) != replace_existing ||
++      (!replace_existing && current.size() >= kMaxSavedLayouts)) {
++    return false;
+   }
++
+   layout.Set("title", base::UTF16ToUTF8(title));
+-  layouts.Append(std::move(layout));
++  ScopedListPrefUpdate update(prefs, kHrenoviumSavedSplitLayouts);
++  auto& layouts = update.Get();
++  if (replace_existing) {
++    *std::ranges::find_if(layouts, find_existing) = base::Value(std::move(layout));
++  } else {
++    layouts.Append(std::move(layout));
++  }
++  return true;
+ }
+ 
+ void RestoreLayout(BrowserWindowInterface* browser, base::DictValue layout) {
+@@ -157,13 +179,16 @@ void RestoreLayout(BrowserWindowInterface* browser, base::DictValue layout) {
+   const int selected = std::clamp(layout.FindInt("active").value_or(0), 0,
+                                   static_cast<int>(indices.size()) - 1);
+   auto* selected_contents = model->GetWebContentsAt(indices[selected]);
+-  const double saved_ratio = layout.FindDouble("ratio").value_or(0.5);
++  const bool adjustable = saved_urls->size() == 2;
++  const double saved_ratio =
++      adjustable ? layout.FindDouble("ratio").value_or(0.5) : 0.5;
+   const double ratio = std::isfinite(saved_ratio)
+                            ? std::clamp(saved_ratio, 0.1, 0.9)
+                            : 0.5;
+-  const auto orientation = layout.FindBool("stacked").value_or(false)
+-                               ? split_tabs::SplitTabLayout::kStacked
+-                               : split_tabs::SplitTabLayout::kSideBySide;
++  const auto orientation =
++      adjustable && layout.FindBool("stacked").value_or(false)
++          ? split_tabs::SplitTabLayout::kStacked
++          : split_tabs::SplitTabLayout::kSideBySide;
+   model->AddToNewSplit(std::move(indices),
+                        split_tabs::SplitTabVisualData(orientation, ratio),
+                        split_tabs::SplitTabCreatedSource::kKeyboardShortcut);
+@@ -180,39 +205,64 @@ class PaletteRowButton : public views::Button {
+   PaletteRowButton(PressedCallback callback,
+                    const std::u16string& category,
+                    const std::u16string& title,
+-                   const std::u16string& detail,
+-                   bool selected)
++                   const std::u16string& detail)
+       : views::Button(std::move(callback)) {
+     auto* layout = SetLayoutManager(std::make_unique<views::FlexLayout>());
+     layout->SetOrientation(views::LayoutOrientation::kHorizontal);
+     layout->SetCrossAxisAlignment(views::LayoutAlignment::kCenter);
+     SetBorder(views::CreateEmptyBorder(gfx::Insets::VH(7, 12)));
+-    SetBackground(views::CreateRoundedRectBackground(
+-        selected ? ui::kColorSysTonalContainer : ui::kColorMenuBackground, 10));
++    SetFocusBehavior(FocusBehavior::ACCESSIBLE_ONLY);
+ 
+-    auto* cat_label = AddChildView(std::make_unique<views::Label>(category));
+-    cat_label->SetHorizontalAlignment(gfx::ALIGN_LEFT);
+-    cat_label->SetEnabledColor(ui::kColorSysPrimary);
+-    cat_label->SetProperty(views::kMarginsKey, gfx::Insets::TLBR(0, 0, 0, 10));
++    category_label_ = AddChildView(std::make_unique<views::Label>(category));
++    category_label_->SetHorizontalAlignment(gfx::ALIGN_LEFT);
++    category_label_->SetProperty(views::kMarginsKey,
++                                 gfx::Insets::TLBR(0, 0, 0, 10));
+ 
+-    auto* title_label = AddChildView(std::make_unique<views::Label>(title));
+-    title_label->SetHorizontalAlignment(gfx::ALIGN_LEFT);
+-    title_label->SetEnabledColor(ui::kColorPrimaryForeground);
+-    title_label->SetProperty(
++    title_label_ = AddChildView(std::make_unique<views::Label>(title));
++    title_label_->SetHorizontalAlignment(gfx::ALIGN_LEFT);
++    title_label_->SetProperty(
+         views::kFlexBehaviorKey,
+         views::FlexSpecification(views::MinimumFlexSizeRule::kScaleToZero,
+                                  views::MaximumFlexSizeRule::kUnbounded));
+ 
+     if (!detail.empty()) {
+-      auto* detail_label = AddChildView(std::make_unique<views::Label>(detail));
+-      detail_label->SetHorizontalAlignment(gfx::ALIGN_RIGHT);
+-      detail_label->SetEnabledColor(ui::kColorSecondaryForeground);
+-      detail_label->SetProperty(views::kMarginsKey,
+-                                gfx::Insets::TLBR(0, 10, 0, 0));
++      detail_label_ = AddChildView(std::make_unique<views::Label>(detail));
++      detail_label_->SetHorizontalAlignment(gfx::ALIGN_RIGHT);
++      detail_label_->SetProperty(views::kMarginsKey,
++                                 gfx::Insets::TLBR(0, 10, 0, 0));
++      detail_label_->SetProperty(
++          views::kFlexBehaviorKey,
++          views::FlexSpecification(views::MinimumFlexSizeRule::kScaleToZero,
++                                   views::MaximumFlexSizeRule::kPreferred)
++              .WithOrder(2));
++      GetViewAccessibility().SetDescription(detail);
+     }
++    GetViewAccessibility().SetRole(ax::mojom::Role::kListBoxOption);
+     GetViewAccessibility().SetName(category + u" " + title);
+   }
+   ~PaletteRowButton() override = default;
++
++  void SetHighlighted(bool selected) {
++    SetBackground(views::CreateRoundedRectBackground(
++        selected ? ui::kColorMenuItemBackgroundSelected
++                 : ui::kColorMenuBackground,
++        10));
++    const ui::ColorId foreground = selected
++        ? ui::kColorMenuItemForegroundSelected
++        : ui::kColorPrimaryForeground;
++    title_label_->SetEnabledColor(foreground);
++    category_label_->SetEnabledColor(selected ? foreground : ui::kColorSysPrimary);
++    if (detail_label_) {
++      detail_label_->SetEnabledColor(
++          selected ? foreground : ui::kColorSecondaryForeground);
++    }
++    GetViewAccessibility().SetIsSelected(selected);
++  }
++
++ private:
++  raw_ptr<views::Label> category_label_ = nullptr;
++  raw_ptr<views::Label> title_label_ = nullptr;
++  raw_ptr<views::Label> detail_label_ = nullptr;
+ };
+ 
+ BEGIN_METADATA(PaletteRowButton)
+@@ -226,12 +276,11 @@ class PersonalCommandPalette : public views::View,
+   explicit PersonalCommandPalette(BrowserView* owner) : owner_(owner) {
+     SetPaintToLayer();
+     layer()->SetFillsBoundsOpaquely(false);
+-    SetBackground(
+-        views::CreateSolidBackground(SkColorSetARGB(110, 10, 12, 20)));
+-    GetViewAccessibility().SetName(u"Палитра команд HrenOvium");
++    SetBackground(views::CreateSolidBackground(ui::kColorSysStateScrim));
++    GetViewAccessibility().SetName(l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE));
+ 
+     panel_ = AddChildView(std::make_unique<views::View>());
+-    panel_->SetLayoutManager(std::make_unique<views::BoxLayout>(
++    auto* panel_layout = panel_->SetLayoutManager(std::make_unique<views::BoxLayout>(
+         views::BoxLayout::Orientation::kVertical, gfx::Insets(14), 8));
+     panel_->SetBackground(views::CreateRoundedRectBackground(
+         ui::kColorBubbleBackground, 18));
+@@ -240,20 +289,32 @@ class PersonalCommandPalette : public views::View,
+ 
+     query_input_ = panel_->AddChildView(std::make_unique<views::Textfield>());
+     query_input_->SetPlaceholderText(
+-        u"Поиск вкладок, сохранённых групп, закладок и действий...");
++        l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_PLACEHOLDER));
+     query_input_->SetController(this);
+     query_input_->SetCornerRadius(10);
+     query_input_->GetViewAccessibility().SetName(
+-        u"Поиск в палитре команд");
+-
+-    results_container_ = panel_->AddChildView(std::make_unique<views::View>());
++        l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_SEARCH));
++
++    auto* scroll = panel_->AddChildView(std::make_unique<views::ScrollView>());
++    scroll->SetHorizontalScrollBarMode(
++        views::ScrollView::ScrollBarMode::kDisabled);
++    scroll->SetBackgroundColor(ui::kColorBubbleBackground);
++    panel_layout->SetFlexForView(scroll, 1);
++    results_container_ = scroll->SetContents(std::make_unique<views::View>());
+     results_container_->SetLayoutManager(std::make_unique<views::BoxLayout>(
+         views::BoxLayout::Orientation::kVertical, gfx::Insets(), 4));
+-
+-    auto* hint = panel_->AddChildView(std::make_unique<views::Label>(
+-        u"↑↓ — выбор · Enter — выполнить · Esc — закрыть"));
+-    hint->SetHorizontalAlignment(gfx::ALIGN_LEFT);
+-    hint->SetEnabledColor(ui::kColorSecondaryForeground);
++    auto& results_ax = results_container_->GetViewAccessibility();
++    results_ax.SetRole(ax::mojom::Role::kListBox);
++    results_ax.SetName(l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_RESULTS));
++    auto& query_ax = query_input_->GetViewAccessibility();
++    query_ax.SetHasPopup(ax::mojom::HasPopup::kListbox);
++    query_ax.SetControlIds({results_ax.GetUniqueId()});
++    results_ax.SetPopupForId(query_ax.GetUniqueId());
++
++    hint_ = panel_->AddChildView(std::make_unique<views::Label>(
++        l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_HINT)));
++    hint_->SetHorizontalAlignment(gfx::ALIGN_LEFT);
++    hint_->SetEnabledColor(ui::kColorSecondaryForeground);
+   }
+ 
+   ~PersonalCommandPalette() override = default;
+@@ -273,9 +334,8 @@ class PersonalCommandPalette : public views::View,
+     }
+     SetVisible(false);
+     items_.clear();
+-    if (results_container_) {
+-      results_container_->RemoveAllChildViews();
+-    }
++    query_input_->GetViewAccessibility().ClearActiveDescendant();
++    results_container_->RemoveAllChildViews();
+     if (owner_ && owner_->GetActiveWebContents()) {
+       owner_->GetActiveWebContents()->Focus();
+     }
+@@ -285,9 +345,12 @@ class PersonalCommandPalette : public views::View,
+     if (!panel_) {
+       return;
+     }
+-    const int card_w = std::min(660, std::max(320, width() - 48));
+-    const int card_h = std::min(430, std::max(240, height() - 48));
+-    panel_->SetBounds((width() - card_w) / 2, 36, card_w, card_h);
++    const int margin_x = std::min(24, width() / 12);
++    const int margin_y = std::min(24, height() / 12);
++    const int card_w = std::min(660, width() - 2 * margin_x);
++    const int card_h = std::min(430, height() - 2 * margin_y);
++    hint_->SetVisible(card_h >= 130);
++    panel_->SetBounds((width() - card_w) / 2, margin_y, card_w, card_h);
+   }
+ 
+   // views::View:
+@@ -318,13 +381,11 @@ class PersonalCommandPalette : public views::View,
+       return true;
+     }
+     if (key_event.key_code() == ui::VKEY_DOWN && !items_.empty()) {
+-      selected_index_ = (selected_index_ + 1) % items_.size();
+-      RenderRows();
++      SelectRow((selected_index_ + 1) % items_.size());
+       return true;
+     }
+     if (key_event.key_code() == ui::VKEY_UP && !items_.empty()) {
+-      selected_index_ = (selected_index_ + items_.size() - 1) % items_.size();
+-      RenderRows();
++      SelectRow((selected_index_ + items_.size() - 1) % items_.size());
+       return true;
+     }
+     if (key_event.key_code() == ui::VKEY_RETURN && !items_.empty()) {
+@@ -345,54 +406,47 @@ class PersonalCommandPalette : public views::View,
+     return hay.find(q) != std::u16string::npos;
+   }
+ 
+-  void CollectBookmarks(const bookmarks::BookmarkNode* node,
++  void CollectBookmarks(const bookmarks::BookmarkModel& model,
+                         const std::u16string& query,
+-                        BrowserWindowInterface* browser,
+-                        size_t* budget) {
+-    if (!node || *budget == 0 || items_.size() >= 8) {
+-      return;
+-    }
+-    for (const auto& child : node->children()) {
+-      if (*budget == 0 || items_.size() >= 8) {
+-        return;
+-      }
+-      if (child->is_url()) {
+-        std::u16string u16 = base::UTF8ToUTF16(child->url().spec());
+-        if (MatchesQuery(query, child->GetTitle(), u16)) {
+-          GURL url = child->url();
+-          PaletteItem item;
+-          item.category = u"Закладка";
+-          item.title = child->GetTitle().empty() ? u16 : child->GetTitle();
+-          item.detail = base::UTF8ToUTF16(url.GetHost());
+-          item.action = base::BindOnce(
+-              [](BrowserWindowInterface* b, const GURL& target) {
+-                if (b) {
+-                  chrome::AddTabAt(b, target, -1, true);
+-                }
++                        BrowserWindowInterface* browser) {
++    for (const auto& match : model.GetBookmarksMatching(
++             query, kMaxResultsPerCategory,
++             query_parser::MatchingAlgorithm::ALWAYS_PREFIX_SEARCH)) {
++      const auto* node = match.node.get();
++      const GURL& url = node->GetTitledUrlNodeUrl();
++      const auto& title = node->GetTitledUrlNodeTitle();
++      items_.push_back({
++          l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_BOOKMARK),
++          title.empty() ? base::UTF8ToUTF16(url.spec()) : title,
++          base::UTF8ToUTF16(url.GetHost()),
++          base::BindOnce(
++              [](BrowserWindowInterface* owner, const GURL& target) {
++                chrome::AddTabAt(owner, target, -1, true);
+               },
+-              browser, url);
+-          items_.push_back(std::move(item));
+-        }
+-        --(*budget);
+-      } else {
+-        CollectBookmarks(child.get(), query, browser, budget);
+-      }
++              browser, url),
++      });
+     }
+   }
+ 
+-  void RebuildItems(const std::u16string& raw_query) {
++  void RebuildItems(std::u16string_view raw_query) {
+     items_.clear();
+     BrowserWindowInterface* const browser =
+         owner_ ? owner_->browser() : nullptr;
+     Profile* const profile = browser ? browser->GetProfile() : nullptr;
+-    const std::u16string query = base::i18n::ToLower(raw_query);
++    const std::u16string query =
++        base::i18n::ToLower(base::TrimWhitespace(raw_query, base::TRIM_ALL));
+ 
+     auto add_cmd = [&](std::u16string title, std::u16string detail, int cmd) {
+-      if (items_.size() >= 8 || !MatchesQuery(query, title, detail)) {
++      ui::Accelerator accelerator;
++      if (owner_ && detail.empty() &&
++          owner_->GetAcceleratorForCommandId(cmd, &accelerator)) {
++        detail = accelerator.GetShortcutText();
++      }
++      if (!MatchesQuery(query, title, detail)) {
+         return;
+       }
+       PaletteItem item;
+-      item.category = u"Действие";
++      item.category = l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_ACTION);
+       item.title = std::move(title);
+       item.detail = std::move(detail);
+       item.action = base::BindOnce(
+@@ -411,25 +465,59 @@ class PersonalCommandPalette : public views::View,
+       const std::u16string trimmed(
+           base::TrimWhitespace(raw_query, base::TRIM_ALL));
+       const auto lower = base::i18n::ToLower(trimmed);
+-      const bool custom_name = lower.starts_with(kSaveLayoutCommand);
+-      if (custom_name || MatchesQuery(query, u"Сохранить раскладку", u"split")) {
++      const std::u16string save_command =
++          l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_SAVE_LAYOUT);
++      const std::u16string save_prefix =
++          base::i18n::ToLower(save_command) + u" ";
++      const bool custom_name = lower.starts_with(save_prefix);
++      if (custom_name || MatchesQuery(query, save_command, u"split")) {
+         if (auto layout = BuildSavedLayout(browser->GetTabStripModel())) {
+           std::u16string name = custom_name
+               ? std::u16string(base::TrimWhitespace(
+-                    std::u16string_view(trimmed).substr(kSaveLayoutCommand.size()),
++                    std::u16string_view(trimmed).substr(save_prefix.size()),
+                     base::TRIM_ALL))
+-              : u"Моя раскладка";
++              : l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_DEFAULT_LAYOUT);
+           if (!name.empty() && name.size() <= 80) {
+-            items_.push_back({u"Раскладка", u"Сохранить «" + name + u"»",
+-                              u"Можно указать имя после команды",
+-                              base::BindOnce(&SaveLayout, profile, name,
+-                                             std::move(*layout))});
++            const auto existing =
++                std::ranges::find_if(layouts, [&name](const base::Value& entry) {
++                  return HasLayoutTitle(entry, name);
++                });
++            const bool replace = existing != layouts.end();
++            const bool full = layouts.size() >= kMaxSavedLayouts;
++            const std::u16string count =
++                base::NumberToString16(layouts.size()) + u" / " +
++                base::NumberToString16(kMaxSavedLayouts);
++            std::u16string detail;
++            if (replace) {
++              detail =
++                  l10n_util::GetStringUTF16(IDS_PASSWORD_MANAGER_UI_IMPORT_REPLACE) +
++                  u": " + base::UTF8ToUTF16(*existing->GetDict().FindString("title")) +
++                  u" · " + count;
++            } else {
++              detail = count + u" · " + l10n_util::GetStringUTF16(
++                  full ? IDS_HRENOVIUM_NATIVE_PALETTE_DELETE_LAYOUT
++                       : IDS_HRENOVIUM_NATIVE_PALETTE_SAVE_HINT);
++            }
++            PaletteItem item;
++            item.category =
++                l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_LAYOUT);
++            item.title = l10n_util::GetStringFUTF16(
++                IDS_HRENOVIUM_NATIVE_PALETTE_SAVE_TITLE, name);
++            item.detail = std::move(detail);
++            if (replace || !full) {
++              item.save_layout = base::BindOnce(&SaveLayout, profile, name,
++                                                std::move(*layout), replace);
++            }
++            items_.push_back(std::move(item));
+           }
+         }
+       }
+-      const bool deleting = lower.starts_with(kDeleteLayoutCommand);
++      const std::u16string delete_prefix =
++          base::i18n::ToLower(l10n_util::GetStringUTF16(
++              IDS_HRENOVIUM_NATIVE_PALETTE_DELETE_LAYOUT)) + u" ";
++      const bool deleting = lower.starts_with(delete_prefix);
+       for (const auto& entry : layouts) {
+-        if (items_.size() >= 8) {
++        if (items_.size() >= kMaxResultsPerCategory) {
+           break;
+         }
+         const auto* dict = entry.GetIfDict();
+@@ -440,9 +528,9 @@ class PersonalCommandPalette : public views::View,
+         const auto title = base::UTF8ToUTF16(*name);
+         if (deleting && HasLayoutTitle(
+                 entry, std::u16string_view(trimmed).substr(
+-                           kDeleteLayoutCommand.size()))) {
++                           delete_prefix.size()))) {
+           items_.push_back({
+-              u"Раскладка", u"Удалить «" + title + u"»", u"",
++              l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_LAYOUT), l10n_util::GetStringFUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_DELETE_TITLE, title), u"",
+               base::BindOnce([](Profile* owner, std::u16string title) {
+                 ScopedListPrefUpdate update(owner->GetPrefs(),
+                                             kHrenoviumSavedSplitLayouts);
+@@ -450,8 +538,8 @@ class PersonalCommandPalette : public views::View,
+                   return HasLayoutTitle(value, title);
+                 });
+               }, profile, title)});
+-        } else if (MatchesQuery(query, title, u"раскладки split")) {
+-          items_.push_back({u"Раскладка", title, u"Открыть в параллельном просмотре",
++        } else if (MatchesQuery(query, title, l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_LAYOUT) + u" split")) {
++          items_.push_back({l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_LAYOUT), title, l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_OPEN_LAYOUT),
+                             base::BindOnce(&RestoreLayout, browser,
+                                            dict->Clone())});
+         }
+@@ -461,7 +549,8 @@ class PersonalCommandPalette : public views::View,
+     // 1. Open tabs first when searching or browsing.
+     if (browser && browser->GetTabStripModel()) {
+       TabStripModel* const tsm = browser->GetTabStripModel();
+-      for (int i = 0; i < tsm->count() && items_.size() < 8; ++i) {
++      const size_t max_items = items_.size() + kMaxResultsPerCategory;
++      for (int i = 0; i < tsm->count() && items_.size() < max_items; ++i) {
+         content::WebContents* wc = tsm->GetWebContentsAt(i);
+         if (!wc) {
+           continue;
+@@ -470,57 +559,64 @@ class PersonalCommandPalette : public views::View,
+         std::u16string host = base::UTF8ToUTF16(wc->GetLastCommittedURL().GetHost());
+         if (MatchesQuery(query, title, base::UTF8ToUTF16(wc->GetVisibleURL().spec()))) {
+           PaletteItem item;
+-          item.category = wc->WasDiscarded() ? u"Спит" : u"Вкладка";
++          item.category = wc->WasDiscarded() ? l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_DISCARDED) : l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_TAB);
+           item.title = title.empty() ? host : title;
+           item.detail = host;
+           item.action = base::BindOnce(
+-              [](TabStripModel* m, int idx) {
+-                if (m && idx >= 0 && idx < m->count()) {
+-                  m->ActivateTabAt(idx);
++              [](TabStripModel* model,
++                 const base::WeakPtr<content::WebContents>& contents) {
++                if (contents) {
++                  const int index = model->GetIndexOfWebContents(contents.get());
++                  if (index >= 0) {
++                    model->ActivateTabAt(index);
++                  }
+                 }
+               },
+-              tsm, i);
++              tsm, wc->GetWeakPtr());
+           items_.push_back(std::move(item));
+         }
+       }
+     }
+ 
+     // 2. Quick browser actions.
+-    add_cmd(u"Копировать чистый URL", u"без utm/fbclid/yclid",
++    add_cmd(l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_COPY_URL), l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_STRIP_HINT),
+             IDC_PERSONAL_COPY_CLEAN_URL);
+-    add_cmd(u"Усыпить фоновые вкладки", u"освободить RAM",
++    add_cmd(l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_DISCARD), l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_DISCARD_HINT),
+             IDC_PERSONAL_DISCARD_BACKGROUND_TABS);
+-    add_cmd(u"Открыть в изолированном окне", u"без утечки cookies",
++    add_cmd(l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_ISOLATED), l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_ISOLATED_HINT),
+             IDC_PERSONAL_OPEN_IN_SANDBOX);
+-    add_cmd(u"Split View (две вкладки рядом)", u"Alt+Shift+N",
++    add_cmd(l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_SPLIT), u"",
+             IDC_PERSONAL_TOGGLE_SPLIT_VIEW);
+-    add_cmd(u"Закрепить / скрыть верхнюю панель", u"",
++    add_cmd(l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_PIN), u"",
+             IDC_PERSONAL_TOGGLE_TOP_BAR_PIN);
+-    add_cmd(u"Показать / скрыть боковую панель", u"Ctrl+Shift+S",
++    add_cmd(l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_SIDE_PANEL), u"",
+             IDC_PERSONAL_TOGGLE_SIDE_PANEL);
+-    add_cmd(u"Карусель вкладок", u"Ctrl+Shift+Y",
++    add_cmd(l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_CAROUSEL), u"",
+             IDC_PERSONAL_TOGGLE_TAB_CAROUSEL);
+-    add_cmd(u"Восстановить закрытую вкладку или окно", u"Ctrl+Shift+T",
++    add_cmd(l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_RESTORE_TAB), u"",
+             IDC_RESTORE_TAB);
+-    add_cmd(u"Настройки HrenOvium", u"chrome://settings",
++    add_cmd(l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_SETTINGS), u"chrome://settings",
+             IDC_PERSONAL_OPEN_SETTINGS);
+ 
+     // 3. Saved tab groups.
+-    if (profile && profile->IsRegularProfile() && items_.size() < 8) {
++    if (profile && profile->IsRegularProfile()) {
++      const size_t max_items = items_.size() + kMaxResultsPerCategory;
+       if (auto* service =
+               tab_groups::TabGroupSyncServiceFactory::GetForProfile(profile)) {
+         for (const auto& group : service->GetAllGroups()) {
+-          if (items_.size() >= 8) {
++          if (items_.size() >= max_items) {
+             break;
+           }
+           std::u16string title =
+-              group.title().empty() ? u"Группа вкладок" : group.title();
+-          if (MatchesQuery(query, title, u"группа")) {
++              group.title().empty() ? l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_UNNAMED_GROUP) : group.title();
++          if (MatchesQuery(query, title, l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_GROUP))) {
+             PaletteItem item;
+-            item.category = u"Группа";
++            item.category = l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_GROUP);
+             item.title = title;
+             item.detail =
+-                base::NumberToString16(group.saved_tabs().size()) + u" вкл.";
++                l10n_util::GetStringFUTF16(
++                    IDS_HRENOVIUM_NATIVE_PALETTE_GROUP_COUNT,
++                    base::NumberToString16(group.saved_tabs().size()));
+             item.action = base::BindOnce(
+                 [](BrowserWindowInterface* b, tab_groups::TabGroupSyncService* svc,
+                    base::Uuid gid) {
+@@ -538,13 +634,11 @@ class PersonalCommandPalette : public views::View,
+     }
+ 
+     // 4. Bookmarks when query matches or space remains.
+-    if (profile && !query.empty() && items_.size() < 8) {
++    if (profile && !query.empty()) {
+       if (bookmarks::BookmarkModel* bm =
+               BookmarkModelFactory::GetForBrowserContext(profile);
+           bm && bm->loaded()) {
+-        size_t budget = 150;
+-        CollectBookmarks(bm->bookmark_bar_node(), query, browser, &budget);
+-        CollectBookmarks(bm->other_node(), query, browser, &budget);
++        CollectBookmarks(*bm, query, browser);
+       }
+     }
+ 
+@@ -555,30 +649,68 @@ class PersonalCommandPalette : public views::View,
+   }
+ 
+   void RenderRows() {
++    auto& query_ax = query_input_->GetViewAccessibility();
++    query_ax.ClearActiveDescendant();
+     results_container_->RemoveAllChildViews();
+     if (items_.empty()) {
+       auto* empty = results_container_->AddChildView(
+-          std::make_unique<views::Label>(u"Ничего не найдено"));
+-      empty->SetEnabledColor(SkColorSetRGB(168, 162, 194));
++          std::make_unique<views::Label>(l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_EMPTY)));
++      empty->SetEnabledColor(ui::kColorSecondaryForeground);
++      if (query_input_->HasFocus()) {
++        query_ax.AnnounceText(l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_EMPTY));
++      }
+       return;
+     }
+     for (size_t i = 0; i < items_.size(); ++i) {
+-      results_container_->AddChildView(std::make_unique<PaletteRowButton>(
+-          base::BindRepeating(&PersonalCommandPalette::ActivateIndex,
+-                              base::Unretained(this), i),
+-          items_[i].category, items_[i].title, items_[i].detail,
+-          i == selected_index_));
++      auto* row = results_container_->AddChildView(
++          std::make_unique<PaletteRowButton>(
++              base::BindRepeating(&PersonalCommandPalette::ActivateIndex,
++                                  base::Unretained(this), i),
++              items_[i].category, items_[i].title, items_[i].detail));
++      row->SetHighlighted(i == selected_index_);
++      row->SetEnabled(items_[i].action || items_[i].save_layout);
++      row->GetViewAccessibility().SetPosInSet(i + 1);
++      row->GetViewAccessibility().SetSetSize(items_.size());
++    }
++    query_ax.SetActiveDescendant(*results_container_->children()[selected_index_]);
++    panel_->DeprecatedLayoutImmediately();
++    results_container_->children()[selected_index_]->ScrollViewToVisible();
++  }
++
++  void SelectRow(size_t index) {
++    if (index == selected_index_) {
++      return;
+     }
++    auto row_at = [this](size_t i) {
++      return views::AsViewClass<PaletteRowButton>(results_container_->children()[i]);
++    };
++    row_at(selected_index_)->SetHighlighted(false);
++    selected_index_ = index;
++    auto* current = row_at(selected_index_);
++    current->SetHighlighted(true);
++    query_input_->GetViewAccessibility().SetActiveDescendant(*current);
++    current->ScrollViewToVisible();
+   }
+ 
+   void ActivateIndex(size_t index) {
+     if (index >= items_.size()) {
+       return;
+     }
+-    base::OnceClosure cb = std::move(items_[index].action);
+-    Close();
+-    if (cb) {
+-      std::move(cb).Run();
++    PaletteItem& item = items_[index];
++    if (item.save_layout) {
++      if (std::move(item.save_layout).Run()) {
++        Close();
++      } else {
++        RebuildItems(query_input_->GetText());
++      }
++      return;
++    }
++    if (item.action) {
++      base::OnceClosure action = std::move(item.action);
++      Close();
++      std::move(action).Run();
++    } else {
++      query_input_->GetViewAccessibility().AnnounceText(item.detail);
+     }
+   }
+ 
+@@ -586,6 +718,7 @@ class PersonalCommandPalette : public views::View,
+   raw_ptr<views::View> panel_ = nullptr;
+   raw_ptr<views::Textfield> query_input_ = nullptr;
+   raw_ptr<views::View> results_container_ = nullptr;
++  raw_ptr<views::Label> hint_ = nullptr;
+   std::vector<PaletteItem> items_;
+   size_t selected_index_ = 0;
+ };
+diff --git a/chrome/browser/ui/tabs/split_tab_menu_model.cc b/chrome/browser/ui/tabs/split_tab_menu_model.cc
+index cd5b24a..829bfea 100644
+--- a/chrome/browser/ui/tabs/split_tab_menu_model.cc
++++ b/chrome/browser/ui/tabs/split_tab_menu_model.cc
+@@ -14,6 +14,7 @@
+ #include "base/metrics/user_metrics_action.h"
+ #include "base/notreached.h"
+ #include "base/strings/strcat.h"
++#include "base/strings/string_number_conversions.h"
+ #include "chrome/app/chrome_command_ids.h"
+ #include "chrome/app/vector_icons/vector_icons.h"
+ #include "chrome/browser/feedback/show_feedback_page.h"
+@@ -44,6 +45,18 @@
+ #include "ui/menus/simple_menu_model.h"
+ 
+ namespace {
++
++size_t GetCloseViewPosition(size_t count,
++                            bool close_first,
++                            split_tabs::SplitTabLayout layout) {
++  // Two horizontal views follow physical left/right. Larger layouts are
++  // identified by reading order, independent of the saved two-view layout.
++  const bool flip = count == 2 &&
++                    layout == split_tabs::SplitTabLayout::kSideBySide &&
++                    base::i18n::IsRTL();
++  return close_first != flip ? 0 : count - 1;
++}
++
+ std::string_view GetMetricsSuffixForSource(
+     SplitTabMenuModel::MenuSource menu_source) {
+   // These strings are persisted to logs. Entries should not be changed.
+@@ -121,8 +134,8 @@ SplitTabMenuModel::SplitTabMenuModel(TabStripModel* tab_strip_model,
+       tab_strip_model_(tab_strip_model),
+       menu_source_(menu_source),
+       split_tab_index_(split_tab_index) {
+-  AddItemWithIcon(
+-      IDC_NEW_SPLIT_TAB, u"Добавить область просмотра",
++  AddItemWithStringIdAndIcon(
++      IDC_NEW_SPLIT_TAB, IDS_HRENOVIUM_NATIVE_SPLIT_ADD,
+       ui::ImageModel::FromVectorIcon(kAddIcon, ui::kColorMenuIcon,
+                                     ui::SimpleMenuModel::kDefaultIconSize));
+   AddItemWithStringIdAndIcon(
+@@ -218,7 +231,16 @@ bool SplitTabMenuModel::IsItemForCommandIdDynamic(int command_id) const {
+ 
+ std::u16string SplitTabMenuModel::GetLabelForCommandId(int command_id) const {
+   const CommandId id = GetCommandIdEnum(command_id);
+-
++  const size_t count =
++      tab_strip_model_->GetSplitData(GetSplitTabId())->ListTabs().size();
++  if (count > 2 &&
++      (id == CommandId::kCloseStartTab || id == CommandId::kCloseEndTab)) {
++    const size_t position = GetCloseViewPosition(
++        count, id == CommandId::kCloseStartTab, GetSplitLayout());
++    return l10n_util::GetStringFUTF16(
++        IDS_HRENOVIUM_NATIVE_SPLIT_CLOSE_NUMBER,
++        base::NumberToString16(position + 1));
++  }
+   if (id == CommandId::kReversePosition) {
+     return l10n_util::GetStringUTF16(IDS_SPLIT_TAB_REVERSE_VIEWS);
+   } else if (id == CommandId::kCloseStartTab) {
+@@ -243,13 +265,21 @@ std::u16string SplitTabMenuModel::GetLabelForCommandId(int command_id) const {
+ }
+ 
+ ui::ImageModel SplitTabMenuModel::GetIconForCommandId(int command_id) const {
+-  const split_tabs::SplitTabActiveLocation active_split_tab_location =
+-      split_tabs::GetLastActiveTabLocation(tab_strip_model_, GetSplitTabId());
+-
++  const auto split = GetSplitTabId();
++  const bool multiple_views =
++      tab_strip_model_->GetSplitData(split)->ListTabs().size() > 2;
+   const CommandId id = GetCommandIdEnum(command_id);
+   const gfx::VectorIcon* icon = nullptr;
+-  if (id == CommandId::kReversePosition) {
+-    icon = &GetReversePositionIcon(active_split_tab_location);
++  if (multiple_views && (id == CommandId::kCloseStartTab ||
++                         id == CommandId::kCloseEndTab)) {
++    icon = &(features::IsRoundedIconsEnabled()
++                 ? vector_icons::kCloseIcon
++                 : vector_icons::kCloseChromeRefreshOldIcon);
++  } else if (id == CommandId::kReversePosition) {
++    icon = multiple_views
++               ? &kHrenoviumSplitIcon
++               : &GetReversePositionIcon(split_tabs::GetLastActiveTabLocation(
++                     tab_strip_model_, split));
+   } else if (id == CommandId::kCloseStartTab) {
+     icon =
+         GetSplitLayout() == split_tabs::SplitTabLayout::kSideBySide
+@@ -305,16 +335,12 @@ void SplitTabMenuModel::ExecuteCommand(int command_id, int event_flags) {
+       CloseWebContents(
+           tab_strip_model_->GetWebContentsAt(split_tab_index_.value()));
+       break;
+-    case CommandId::kCloseStartTab: {
+-      const size_t startIndex =
+-          base::i18n::IsRTL() ? tabs_in_split.size() - 1 : 0;
+-      CloseWebContents(tabs_in_split[startIndex]->GetContents());
+-      break;
+-    }
++    case CommandId::kCloseStartTab:
+     case CommandId::kCloseEndTab: {
+-      const size_t endIndex =
+-          base::i18n::IsRTL() ? 0 : tabs_in_split.size() - 1;
+-      CloseWebContents(tabs_in_split[endIndex]->GetContents());
++      const size_t position = GetCloseViewPosition(
++          tabs_in_split.size(), split_command_id == CommandId::kCloseStartTab,
++          GetSplitLayout());
++      CloseWebContents(tabs_in_split[position]->GetContents());
+       break;
+     }
+     case CommandId::kExitSplit:
+@@ -324,6 +350,9 @@ void SplitTabMenuModel::ExecuteCommand(int command_id, int event_flags) {
+       SendFeedback();
+       break;
+     case CommandId::kToggleOrientation: {
++      if (tabs_in_split.size() != 2) {
++        return;
++      }
+       split_tabs::SplitTabLayout new_layout =
+           GetSplitLayout() == split_tabs::SplitTabLayout::kSideBySide
+               ? split_tabs::SplitTabLayout::kStacked
+diff --git a/chrome/browser/ui/toolbar/app_menu_model.cc b/chrome/browser/ui/toolbar/app_menu_model.cc
+index f3b697c..2b37e1a 100644
+--- a/chrome/browser/ui/toolbar/app_menu_model.cc
++++ b/chrome/browser/ui/toolbar/app_menu_model.cc
+@@ -2051,8 +2051,12 @@ void AppMenuModel::Build() {
+   AddSeparator(ui::NORMAL_SEPARATOR);
+ 
+ #if BUILDFLAG(IS_WIN)
+-  AddItem(IDC_PERSONAL_TOGGLE_TAB_CAROUSEL, u"Карусель вкладок");
+-  AddItem(IDC_PERSONAL_COMMAND_PALETTE, u"Палитра команд");
++  AddItemWithStringIdAndVectorIcon(
++      this, IDC_PERSONAL_TOGGLE_TAB_CAROUSEL, IDS_HRENOVIUM_NATIVE_CAROUSEL,
++      kManageSearchIcon);
++  AddItemWithStringIdAndVectorIcon(
++      this, IDC_PERSONAL_COMMAND_PALETTE, IDS_HRENOVIUM_NATIVE_PALETTE,
++      kFindInPageIcon);
+   AddSeparator(ui::NORMAL_SEPARATOR);
+ #endif
+ 

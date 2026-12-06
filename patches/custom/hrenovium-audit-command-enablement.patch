@@ -1,0 +1,140 @@
+--- a/chrome/browser/ui/browser_command_controller.cc
++++ b/chrome/browser/ui/browser_command_controller.cc
+@@ -223,6 +223,99 @@
+ 
+ namespace {
+ 
++// Keep the HrenOvium commands that do not have declarative actions registered
++// with the legacy updater while Chromium commands use the Actions framework.
++class BrowserCommandUpdaterWithPersonalCommands final : public CommandUpdater {
++ public:
++  BrowserCommandUpdaterWithPersonalCommands(actions::ActionItem* root,
++                                            CommandUpdaterDelegate* delegate)
++      : action_updater_(root), legacy_updater_(delegate) {}
++
++  bool SupportsCommand(int id) const override {
++    return UpdaterForCommand(id).SupportsCommand(id);
++  }
++
++  bool IsCommandEnabled(int id) const override {
++    return UpdaterForCommand(id).IsCommandEnabled(id);
++  }
++
++  void AddCommandObserver(int id, CommandObserver* observer) override {
++    UpdaterForCommand(id).AddCommandObserver(id, observer);
++  }
++
++  void RemoveCommandObserver(int id, CommandObserver* observer) override {
++    CommandUpdater& updater = UpdaterForCommand(id);
++    if (updater.SupportsCommand(id)) {
++      updater.RemoveCommandObserver(id, observer);
++    }
++  }
++
++  void RemoveCommandObserver(CommandObserver* observer) override {
++    action_updater_.RemoveCommandObserver(observer);
++    legacy_updater_.RemoveCommandObserver(observer);
++  }
++
++  bool UpdateCommandEnabled(int id, bool state) override {
++    return UpdaterForCommand(id).UpdateCommandEnabled(id, state);
++  }
++
++  void DisableAllCommands() override {
++    action_updater_.DisableAllCommands();
++    legacy_updater_.DisableAllCommands();
++  }
++
++  std::vector<int> GetAllIds() const override {
++    auto ids = action_updater_.GetAllIds();
++    const auto legacy_ids = legacy_updater_.GetAllIds();
++    ids.insert(ids.end(), legacy_ids.begin(), legacy_ids.end());
++    return ids;
++  }
++
++ private:
++  bool ExecuteCommandWithDispositionAndContext(
++      int id,
++      WindowOpenDisposition disposition,
++      std::optional<actions::ActionInvocationContext> context,
++      base::TimeTicks time_stamp) override {
++    return UpdaterForCommand(id).ExecuteCommandWithDisposition(
++        id, disposition, std::move(context), time_stamp);
++  }
++
++  bool UsesLegacyUpdater(int id) const {
++    switch (id) {
++      case IDC_PERSONAL_TOGGLE_SPLIT_VIEW:
++      case IDC_PERSONAL_TOGGLE_SIDE_PANEL:
++      case IDC_PERSONAL_TOGGLE_TOP_BAR_PIN:
++      case IDC_PERSONAL_OPEN_SETTINGS:
++      case IDC_PERSONAL_TOGGLE_TAB_CAROUSEL:
++      case IDC_PERSONAL_COMMAND_PALETTE:
++      case IDC_PERSONAL_COPY_CLEAN_URL:
++      case IDC_PERSONAL_DISCARD_BACKGROUND_TABS:
++      case IDC_PERSONAL_OPEN_IN_SANDBOX:
++        return !action_updater_.SupportsCommand(id);
++      default:
++        return false;
++    }
++  }
++
++  CommandUpdater& UpdaterForCommand(int id) {
++    if (UsesLegacyUpdater(id)) {
++      return legacy_updater_;
++    }
++    return action_updater_;
++  }
++
++  const CommandUpdater& UpdaterForCommand(int id) const {
++    if (UsesLegacyUpdater(id)) {
++      return legacy_updater_;
++    }
++    return action_updater_;
++  }
++
++  CommandActionUpdater action_updater_;
++  CommandUpdaterImpl legacy_updater_;
++};
++
+ // Ensures that - if we have not popped up an infobar to prompt the user to e.g.
+ // reload the current page - that the content pane of the browser is refocused.
+ void AppInfoDialogClosedCallback(SessionID session_id,
+@@ -3080,8 +3173,8 @@
+ std::unique_ptr<CommandUpdater>
+ BrowserCommandController::CreateCommandUpdater() {
+   if (features::ShouldUseActionsForBrowserCommands()) {
+-    return std::make_unique<CommandActionUpdater>(
+-        BrowserActions::From(browser_)->root_action_item());
++    return std::make_unique<BrowserCommandUpdaterWithPersonalCommands>(
++        BrowserActions::From(browser_)->root_action_item(), this);
+   }
+   return std::make_unique<CommandUpdaterImpl>(this);
+ }
+--- a/chrome/browser/ui/views/frame/personal_command_palette.cc
++++ b/chrome/browser/ui/views/frame/personal_command_palette.cc
+@@ -76,6 +76,7 @@
+   base::OnceCallback<bool()> save_layout;
+ };
+ 
++constexpr int kMaxPaletteHeight = 430;
+ constexpr size_t kMaxSavedLayouts = 24;
+ constexpr size_t kMaxResultsPerCategory = 8;
+ 
+@@ -298,6 +299,7 @@
+     auto* scroll = panel_->AddChildView(std::make_unique<views::ScrollView>());
+     scroll->SetHorizontalScrollBarMode(
+         views::ScrollView::ScrollBarMode::kDisabled);
++    scroll->ClipHeightTo(0, kMaxPaletteHeight);
+     scroll->SetBackgroundColor(ui::kColorBubbleBackground);
+     panel_layout->SetFlexForView(scroll, 1);
+     results_container_ = scroll->SetContents(std::make_unique<views::View>());
+@@ -348,7 +350,7 @@
+     const int margin_x = std::min(24, width() / 12);
+     const int margin_y = std::min(24, height() / 12);
+     const int card_w = std::min(660, width() - 2 * margin_x);
+-    const int card_h = std::min(430, height() - 2 * margin_y);
++    const int card_h = std::min(kMaxPaletteHeight, height() - 2 * margin_y);
+     hint_->SetVisible(card_h >= 130);
+     panel_->SetBounds((width() - card_w) / 2, margin_y, card_w, card_h);
+   }
