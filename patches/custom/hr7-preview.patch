@@ -1,0 +1,443 @@
+diff --git a/chrome/app/generated_resources.grd b/chrome/app/generated_resources.grd
+--- a/chrome/app/generated_resources.grd
++++ b/chrome/app/generated_resources.grd
+@@ -21008,6 +21008,15 @@
+     <message name="IDS_HRENOVIUM_SECOND_ACCOUNT_PROFILE" meaning="HrenOvium SECOND_ACCOUNT_PROFILE" desc="Name of the separate profile paired with a user profile.">
+       Second account — <ph name="PROFILE">$1<ex>Alex</ex></ph>
+     </message>
++    <message name="IDS_HRENOVIUM_PREVIEW_LINK" meaning="HrenOvium link preview LINK" desc="Link context menu command to open a temporary split pane.">
++      Preview link beside this page
++    </message>
++    <message name="IDS_HRENOVIUM_PREVIEW_KEEP" meaning="HrenOvium link preview KEEP" desc="Button to keep a temporary preview as a regular split pane.">
++      Keep in split view
++    </message>
++    <message name="IDS_HRENOVIUM_PREVIEW_HINT" meaning="HrenOvium link preview HINT" desc="Tooltip for the button that keeps a preview pane.">
++      Keep this page open. Esc closes the preview.
++    </message>
+   </messages>
+ </release>
+ </grit>
+diff --git a/chrome/app/resources/generated_resources_ru.xtb b/chrome/app/resources/generated_resources_ru.xtb
+--- a/chrome/app/resources/generated_resources_ru.xtb
++++ b/chrome/app/resources/generated_resources_ru.xtb
+@@ -10946,4 +10946,7 @@
+ <translation id="5310993691937104209">Доступна подписанная сборка <ph name="VERSION"/> (SHA-256 <ph name="HASH"/>…). Установка выполнится только после подтверждения и перезапуска.</translation>
+ <translation id="6001223446778880465">Открыть второй аккаунт рядом</translation>
+ <translation id="5122914373611085816">Второй аккаунт — <ph name="PROFILE"/></translation>
++<translation id="1375842816729665967">Предпросмотр ссылки рядом</translation>
++<translation id="5749540760980027326">Оставить в разделённом виде</translation>
++<translation id="7403431986018918139">Сохранить эту страницу. Esc закрывает предпросмотр.</translation>
+ </translationbundle>
+\ No newline at end of file
+diff --git a/chrome/browser/renderer_context_menu/render_view_context_menu.cc b/chrome/browser/renderer_context_menu/render_view_context_menu.cc
+--- a/chrome/browser/renderer_context_menu/render_view_context_menu.cc
++++ b/chrome/browser/renderer_context_menu/render_view_context_menu.cc
+@@ -144,6 +144,7 @@
+ #include "chrome/browser/ui/tabs/page_context_eligibility_helper.h"
+ #include "chrome/browser/ui/tabs/public/tab_features.h"
+ #include "chrome/browser/ui/tabs/split_tab_metrics.h"
++#include "chrome/browser/ui/tabs/split_tab_util.h"
+ #include "chrome/browser/ui/tabs/split_view_layout_menu_model.h"
+ #include "chrome/browser/ui/tabs/tab_strip_model.h"
+ #include "chrome/browser/ui/translate/partial_translate_bubble_model.h"
+@@ -443,6 +444,8 @@
+     IDC_SPELLCHECK_LANGUAGES_FIRST + kMaxLanguages - 1;
+ 
+ constexpr int kTabMenuIconSize = 16;
++// Reserved in the link command ID range, between OPENLINK_ISOLATED and SAVEIMAGEAS.
++constexpr int kPreviewLinkCommand = 50114;
+ 
+ base::OnceCallback<void(RenderViewContextMenu*)>* GetMenuShownCallback() {
+   static base::NoDestructor<base::OnceCallback<void(RenderViewContextMenu*)>>
+@@ -685,13 +688,14 @@
+        {IDC_CONTENT_CONTEXT_CONTEXTUAL_TASKS_SUBMENU, 171},
+        {IDC_CONTENT_CONTEXT_GLIC_SMART_SUGGESTION, 172},
+        {IDC_CONTENT_CONTEXT_INDIGO, 173},
++       {kPreviewLinkCommand, 174},
+        // To add new items:
+        //   - Add one more line above this comment block, using the UMA value
+        //     from the line below this comment block.
+        //   - Increment the UMA value in that latter line.
+        //   - Add the new item to the RenderViewContextMenuItem enum in
+        //     tools/metrics/histograms/metadata/ui/enums.xml.
+-       {kUmaMaxValueKey, 174}});
++       {kUmaMaxValueKey, 175}});
+   // LINT.ThenChange(//tools/metrics/histograms/metadata/ui/enums.xml:RenderViewContextMenuItem)
+ 
+   // LINT.IfChange(ContextMenuOptionDesktop)
+@@ -2042,6 +2046,10 @@
+       if (IsNormalBrowser()) {
+         tabs::TabInterface* tab =
+             tabs::TabInterface::MaybeGetFromContents(GetWebContents());
++        if (tab && params_.link_url.SchemeIsHTTPOrHTTPS()) {
++          menu_model_.AddItemWithStringId(kPreviewLinkCommand,
++                                          IDS_HRENOVIUM_PREVIEW_LINK);
++        }
+         auto [string_id, icon] =
+             GetOpenLinkInSplitStringAndIcon(tab, GetBrowser());
+ 
+@@ -3617,6 +3625,20 @@
+       return navigation_allowed && params_.link_url.is_valid() &&
+              IsOpenLinkAllowedByDlp(params_.link_url);
+ 
++    case kPreviewLinkCommand: {
++      if (!navigation_allowed || !params_.link_url.SchemeIsHTTPOrHTTPS() ||
++          !IsNormalBrowser() || !IsOpenLinkAllowedByDlp(params_.link_url)) {
++        return false;
++      }
++      auto* model = GetBrowser()->GetTabStripModel();
++      const int source = model->GetIndexOfWebContents(source_web_contents_);
++      if (source == TabStripModel::kNoTab) {
++        return false;
++      }
++      auto split = model->GetSplitForTab(source);
++      return !split || model->GetSplitData(*split)->ListTabs().size() < 4 ||
++             split_tabs::FindLinkPreview(model, *split);
++    }
+     case IDC_CONTENT_CONTEXT_OPENLINKSPLITVIEW:
+       return navigation_allowed && params_.link_url.is_valid() &&
+              params_.link_url.IsStandard() &&
+@@ -4011,6 +4033,9 @@
+       ExecOpenWebApp();
+       break;
+ 
++    case kPreviewLinkCommand:
++      OpenLinkPreview();
++      break;
+     case IDC_CONTENT_CONTEXT_OPENLINKSPLITVIEW:
+ #if !BUILDFLAG(IS_ANDROID)
+       OpenLinkInSplitView(split_tabs::SplitTabLayout::kSideBySide);
+@@ -6164,6 +6189,69 @@
+ #endif  // BUILDFLAG(IS_CHROMEOS)
+ 
+ #if !BUILDFLAG(IS_ANDROID)
++void RenderViewContextMenu::OpenLinkPreview() {
++  if (!IsCommandIdEnabled(kPreviewLinkCommand)) {
++    return;
++  }
++  auto* model = GetBrowser()->GetTabStripModel();
++  const int source_index = model->GetIndexOfWebContents(source_web_contents_);
++  const auto split = model->GetSplitForTab(source_index);
++  const OpenURLParams request = GetOpenURLParamsWithExtraHeaders(
++      params_.link_url, params_.frame_url, params_.frame_origin,
++      WindowOpenDisposition::kNewBackgroundTab, ui::PAGE_TRANSITION_LINK,
++      std::string(), /*started_from_context_menu=*/true);
++  if (split) {
++    if (auto* preview = split_tabs::FindLinkPreview(model, *split)) {
++      if (preview != source_web_contents_) {
++        split_tabs::MarkLinkPreview(preview, source_web_contents_, *split);
++      }
++      preview->GetController().LoadURLWithParams(
++          content::NavigationController::LoadURLParams(request));
++      model->ActivateTabAt(model->GetIndexOfWebContents(preview));
++      preview->Focus();
++      return;
++    }
++  }
++
++  auto visual = split_tabs::SplitTabVisualData(split_tabs::SplitTabLayout::kSideBySide);
++  std::vector<tabs::TabInterface*> members{model->GetTabAtIndex(source_index)};
++  if (split) {
++    const auto* data = model->GetSplitData(*split);
++    visual = *data->visual_data();
++    members = data->ListTabs();
++  }
++  NavigateParams nav(GetBrowser(), request.url, request.transition);
++  nav.FillNavigateParamsFromOpenURLParams(request);
++  nav.source_contents = source_web_contents_;
++  nav.tabstrip_index = model->GetIndexOfTab(members.back()) + 1;
++  nav.tabstrip_add_types = ADD_FORCE_INDEX;
++  if (model->IsTabPinned(source_index)) {
++    nav.tabstrip_add_types |= ADD_PINNED;
++  }
++  nav.group = model->GetTabGroupForTab(source_index);
++  Navigate(&nav);
++  auto* preview = nav.navigated_or_inserted_contents.get();
++  if (!preview || model->GetIndexOfWebContents(preview) == TabStripModel::kNoTab ||
++      preview == source_web_contents_) {
++    return;
++  }
++
++  // Keep the existing panes, their order, and their saved orientation/ratio.
++  if (split) {
++    model->RemoveSplit(*split);
++  }
++  std::vector<int> indices;
++  for (auto* member : members) {
++    indices.push_back(model->GetIndexOfTab(member));
++  }
++  indices.push_back(model->GetIndexOfWebContents(preview));
++  const auto new_split = model->AddToNewSplit(
++      indices, visual, split_tabs::SplitTabCreatedSource::kLinkContextMenu);
++  split_tabs::MarkLinkPreview(preview, source_web_contents_, new_split);
++  model->ActivateTabAt(model->GetIndexOfWebContents(preview));
++  preview->Focus();
++}
++
+ void RenderViewContextMenu::OpenLinkInSplitView(
+     split_tabs::SplitTabLayout layout) {
+   BrowserWindowInterface* const browser = GetBrowser();
+diff --git a/chrome/browser/renderer_context_menu/render_view_context_menu.h b/chrome/browser/renderer_context_menu/render_view_context_menu.h
+--- a/chrome/browser/renderer_context_menu/render_view_context_menu.h
++++ b/chrome/browser/renderer_context_menu/render_view_context_menu.h
+@@ -546,6 +546,7 @@
+   // next to the active tab. If the active tab is already in the split view,
+   // then the tab that wasn't the source of the link will be navigated to the
+   // link instead.
++  void OpenLinkPreview();
+   void OpenLinkInSplitView(split_tabs::SplitTabLayout layout);
+ #endif  // !BUILDFLAG(IS_ANDROID)
+ 
+diff --git a/chrome/browser/ui/tabs/split_tab_util.cc b/chrome/browser/ui/tabs/split_tab_util.cc
+--- a/chrome/browser/ui/tabs/split_tab_util.cc
++++ b/chrome/browser/ui/tabs/split_tab_util.cc
+@@ -12,8 +12,73 @@
+ #include "chrome/browser/ui/tabs/tab_strip_model.h"
+ #include "components/split_tabs/split_tab_id.h"
+ #include "components/tabs/public/split_tab_data.h"
++#include "components/tabs/public/tab_interface.h"
++#include "content/public/browser/web_contents.h"
+ 
+ namespace split_tabs {
++namespace {
++constexpr char kLinkPreviewKey = 0;
++struct LinkPreview : base::SupportsUserData::Data {
++  LinkPreview(content::WebContents* opener, SplitTabId id)
++      : source(opener->GetWeakPtr()), split(id) {}
++  const base::WeakPtr<content::WebContents> source;
++  const SplitTabId split;
++};
++
++const LinkPreview* GetLinkPreview(content::WebContents* contents) {
++  if (!contents) {
++    return nullptr;
++  }
++  auto* preview = static_cast<LinkPreview*>(contents->GetUserData(&kLinkPreviewKey));
++  if (!preview || !preview->source) {
++    return nullptr;
++  }
++  auto* tab = tabs::TabInterface::MaybeGetFromContents(contents);
++  auto* source = tabs::TabInterface::MaybeGetFromContents(preview->source.get());
++  return tab && source && tab->GetSplit() == preview->split &&
++                 source->GetSplit() == preview->split ? preview : nullptr;
++}
++}  // namespace
++
++void MarkLinkPreview(content::WebContents* preview, content::WebContents* source,
++                     SplitTabId split) {
++  preview->SetUserData(&kLinkPreviewKey, std::make_unique<LinkPreview>(source, split));
++}
++
++bool IsLinkPreview(content::WebContents* contents) {
++  return GetLinkPreview(contents) != nullptr;
++}
++
++void KeepLinkPreview(content::WebContents* contents) {
++  contents->RemoveUserData(&kLinkPreviewKey);
++}
++
++content::WebContents* FindLinkPreview(TabStripModel* model, SplitTabId split) {
++  for (auto* tab : model->GetSplitData(split)->ListTabs()) {
++    if (IsLinkPreview(tab->GetContents())) {
++      return tab->GetContents();
++    }
++  }
++  return nullptr;
++}
++
++bool DismissLinkPreview(TabStripModel* model) {
++  auto* active = model->GetActiveTab();
++  if (!active || !active->IsSplit()) {
++    return false;
++  }
++  auto* contents = FindLinkPreview(model, *active->GetSplit());
++  if (!contents) {
++    return false;
++  }
++  const auto source = GetLinkPreview(contents)->source;
++  model->ActivateTabAt(model->GetIndexOfWebContents(source.get()));
++  model->CloseWebContents(contents, TabCloseTypes::CLOSE_USER_GESTURE);
++  if (source && model->GetActiveWebContents() == source.get()) {
++    source->Focus();
++  }
++  return true;
++}
+ 
+ int GetIndexOfLastActiveTab(TabStripModel* tab_strip_model,
+                             split_tabs::SplitTabId split_id) {
+diff --git a/chrome/browser/ui/tabs/split_tab_util.h b/chrome/browser/ui/tabs/split_tab_util.h
+--- a/chrome/browser/ui/tabs/split_tab_util.h
++++ b/chrome/browser/ui/tabs/split_tab_util.h
+@@ -6,6 +6,9 @@
+ #define CHROME_BROWSER_UI_TABS_SPLIT_TAB_UTIL_H_
+ 
+ class TabStripModel;
++namespace content {
++class WebContents;
++}  // namespace content
+ 
+ namespace split_tabs {
+ 
+@@ -22,6 +25,14 @@
+   kBottom,
+ };
+ 
++// Temporary previews belong to the exact source and split that opened them.
++void MarkLinkPreview(content::WebContents* preview, content::WebContents* source,
++                     SplitTabId split);
++bool IsLinkPreview(content::WebContents* contents);
++void KeepLinkPreview(content::WebContents* contents);
++content::WebContents* FindLinkPreview(TabStripModel* model, SplitTabId split);
++bool DismissLinkPreview(TabStripModel* model);
++
+ // Returns the index of the last active tab in a split.
+ int GetIndexOfLastActiveTab(TabStripModel* tab_strip_model, SplitTabId id);
+ 
+diff --git a/chrome/browser/ui/views/frame/browser_view.cc b/chrome/browser/ui/views/frame/browser_view.cc
+--- a/chrome/browser/ui/views/frame/browser_view.cc
++++ b/chrome/browser/ui/views/frame/browser_view.cc
+@@ -295,6 +295,7 @@
+ #include "components/tabs/public/split_tab_data.h"
+ #include "components/tabs/public/tab_alert.h"
+ #include "components/tabs/public/tab_group.h"
++#include "chrome/browser/ui/tabs/split_tab_util.h"
+ #include "components/tabs/public/tab_interface.h"
+ #include "components/translate/core/browser/language_state.h"
+ #include "components/translate/core/browser/translate_manager.h"
+@@ -3459,6 +3460,12 @@
+   ui::Accelerator accelerator =
+       ui::GetAcceleratorFromNativeWebKeyboardEvent(event);
+ 
++  if (accelerator.key_code() == ui::VKEY_ESCAPE && !accelerator.modifiers() &&
++      accelerator.key_state() == ui::Accelerator::KeyState::PRESSED &&
++      split_tabs::DismissLinkPreview(browser_->GetTabStripModel())) {
++    return content::KeyboardEventProcessingResult::HANDLED;
++  }
++
+   // What we have to do here is as follows:
+   // - If the |browser_| is for an app, do nothing.
+   // - On CrOS if |accelerator| is deprecated, we allow web contents to consume
+@@ -5546,6 +5553,11 @@
+     return false;
+   }
+ 
++  if (accelerator.key_code() == ui::VKEY_ESCAPE && !accelerator.modifiers() &&
++      accelerator.key_state() == ui::Accelerator::KeyState::PRESSED &&
++      split_tabs::DismissLinkPreview(browser_->GetTabStripModel())) {
++    return true;
++  }
+   UpdateAcceleratorMetrics(accelerator, command_id);
+ 
+   if (command_id == IDC_CLEAR_BROWSING_DATA) {
+diff --git a/chrome/browser/ui/views/frame/multi_contents_view_mini_toolbar.cc b/chrome/browser/ui/views/frame/multi_contents_view_mini_toolbar.cc
+--- a/chrome/browser/ui/views/frame/multi_contents_view_mini_toolbar.cc
++++ b/chrome/browser/ui/views/frame/multi_contents_view_mini_toolbar.cc
+@@ -17,6 +17,7 @@
+ #include "chrome/browser/ui/tabs/alert/tab_alert_controller.h"
+ #include "chrome/browser/ui/tabs/alert/tab_alert_icon.h"
+ #include "chrome/browser/ui/tabs/public/tab_features.h"
++#include "chrome/browser/ui/tabs/split_tab_util.h"
+ #include "chrome/browser/ui/tabs/tab_enums.h"
+ #include "chrome/browser/ui/tabs/tab_strip_model.h"
+ #include "chrome/browser/ui/views/frame/browser_view.h"
+@@ -41,6 +42,7 @@
+ #include "ui/views/background.h"
+ #include "ui/views/controls/button/image_button.h"
+ #include "ui/views/controls/button/image_button_factory.h"
++#include "ui/views/controls/button/md_text_button.h"
+ #include "ui/views/controls/highlight_path_generator.h"
+ #include "ui/views/controls/image_view.h"
+ #include "ui/views/controls/label.h"
+@@ -110,6 +112,13 @@
+   alert_state_indicator_->SetProperty(views::kFlexBehaviorKey,
+                                       icon_flex_spec.WithOrder(2));
+ 
++  keep_preview_ = AddChildView(std::make_unique<views::MdTextButton>(
++      base::BindRepeating(&MultiContentsViewMiniToolbar::KeepPreview,
++                          base::Unretained(this)),
++      l10n_util::GetStringUTF16(IDS_HRENOVIUM_PREVIEW_KEEP)));
++  keep_preview_->SetTooltipText(l10n_util::GetStringUTF16(IDS_HRENOVIUM_PREVIEW_HINT));
++  keep_preview_->SetVisible(false);
++
+   close_button_ = AddChildView(views::CreateVectorImageButtonWithNativeTheme(
+       base::BindRepeating(&MultiContentsViewMiniToolbar::CloseCurrentView,
+                           base::Unretained(this)),
+@@ -161,7 +170,8 @@
+       ->SetInteriorMargin(is_active ? kActiveInteriorMargins
+                                     : kInactiveInteriorMargins);
+ 
+-  SetVisible(!is_highlighted);
++  keep_preview_->SetVisible(split_tabs::IsLinkPreview(web_contents_));
++  SetVisible(!is_highlighted || keep_preview_->GetVisible());
+ 
+   favicon_->SetVisible(!is_active);
+   domain_label_->SetVisible(!is_active);
+@@ -176,6 +186,7 @@
+ 
+   TabUIHelper* const tab_ui_helper = TabUIHelper::From(interface);
+ 
++  keep_preview_->SetVisible(split_tabs::IsLinkPreview(web_contents_));
+   GURL domain_url = tab_ui_helper->GetVisibleURL();
+   if (tab_ui_helper->GetLastCommittedURL().is_valid()) {
+     domain_url = tab_ui_helper->GetLastCommittedURL();
+@@ -297,6 +308,13 @@
+   favicon_->SetImage(favicon);
+ }
+ 
++void MultiContentsViewMiniToolbar::KeepPreview() {
++  if (split_tabs::IsLinkPreview(web_contents_)) {
++    split_tabs::KeepLinkPreview(web_contents_);
++  }
++  keep_preview_->SetVisible(false);
++}
++
+ void MultiContentsViewMiniToolbar::CloseCurrentView() {
+   base::RecordAction(
+       base::UserMetricsAction("DesktopSplitView_MiniToolbarCloseView"));
+@@ -307,6 +325,10 @@
+     return;
+   }
+ 
++  if (split_tabs::IsLinkPreview(web_contents_)) {
++    split_tabs::DismissLinkPreview(model);
++    return;
++  }
+   model->CloseWebContents(web_contents_,
+                           TabCloseTypes::CLOSE_USER_GESTURE |
+                               TabCloseTypes::CLOSE_CREATE_HISTORICAL_TAB);
+diff --git a/chrome/browser/ui/views/frame/multi_contents_view_mini_toolbar.h b/chrome/browser/ui/views/frame/multi_contents_view_mini_toolbar.h
+--- a/chrome/browser/ui/views/frame/multi_contents_view_mini_toolbar.h
++++ b/chrome/browser/ui/views/frame/multi_contents_view_mini_toolbar.h
+@@ -27,6 +27,7 @@
+ namespace views {
+ class ImageButton;
+ class ImageView;
++class MdTextButton;
+ class Label;
+ class WebView;
+ }  // namespace views
+@@ -63,11 +64,13 @@
+   void UpdateFavicon(TabUIHelper* tab_ui_helper);
+ 
+   void CloseCurrentView();
++  void KeepPreview();
+ 
+   raw_ptr<views::ImageView> favicon_;
+   raw_ptr<views::Label> domain_label_;
+   raw_ptr<views::ImageView> alert_state_indicator_;
+   raw_ptr<views::ImageButton> close_button_;
++  raw_ptr<views::MdTextButton> keep_preview_;
+ 
+   raw_ptr<BrowserView> browser_view_;
+   raw_ptr<content::WebContents> web_contents_;
+diff --git a/tools/metrics/histograms/metadata/ui/enums.xml b/tools/metrics/histograms/metadata/ui/enums.xml
+--- a/tools/metrics/histograms/metadata/ui/enums.xml
++++ b/tools/metrics/histograms/metadata/ui/enums.xml
+@@ -452,6 +452,7 @@
+   <int value="171" label="IDC_CONTENT_CONTEXT_CONTEXTUAL_TASKS_SUBMENU"/>
+   <int value="172" label="IDC_CONTENT_CONTEXT_GLIC_SMART_SUGGESTION"/>
+   <int value="173" label="IDC_CONTENT_CONTEXT_INDIGO"/>
++  <int value="174" label="HrenOvium preview link"/>
+ </enum>
+ 
+ <!-- LINT.ThenChange(//chrome/browser/renderer_context_menu/render_view_context_menu.cc:RenderViewContextMenuItem) -->

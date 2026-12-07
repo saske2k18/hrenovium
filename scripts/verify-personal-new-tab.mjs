@@ -265,8 +265,20 @@ try {
     assert(welcome.open);
     assert(welcome.links.includes('chrome://settings/#import-title'));
     assert(welcome.hasDefaultBtn && welcome.hasImportOption);
+    if (verifyRelease) {
+      // Observe the same dispatch as Done. The document may navigate before
+      // the browser delivers the queued dialog close event.
+      await evaluate(page, `document.querySelector('#welcome-form').addEventListener('submit', () => {
+        document.querySelector('#welcome').dataset.savedOnSubmit =
+            localStorage.getItem('personal-new-tab.welcome.v1') || '';
+      }, {once: true})`);
+    }
     await click(page, '#welcome-skip-btn');
     assert.equal(await evaluate(page, 'document.querySelector("#welcome").open'), false);
+    if (verifyRelease) {
+      assert.equal(await evaluate(page, 'document.querySelector("#welcome").dataset.savedOnSubmit'),
+                   'true', 'Done persists first-run completion during submit');
+    }
     console.log('PASS: optional first-launch import and default browser controls');
   }
   const expected = Array(12).fill(null);
@@ -306,13 +318,16 @@ try {
     await waitFor(() => evaluate(page,
         `document.querySelector('#query').placeholder.includes(${JSON.stringify(provider.name)})`),
     'the new tab identifies the default provider');
+    let fixtureRequest;
+    const fixtureText = 'Local search-results fixture';
     if (useSearchFixture) {
       page.on('Fetch.requestPaused', event => {
+        fixtureRequest = event.request;
         void page.send('Fetch.fulfillRequest', {
           requestId: event.requestId,
           responseCode: 200,
           responseHeaders: [{name: 'Content-Type', value: 'text/html; charset=utf-8'}],
-          body: Buffer.from('<p>Local search-results fixture</p>').toString('base64'),
+          body: Buffer.from('<p>' + fixtureText + '</p>').toString('base64'),
         }).catch(() => {});
       });
       await page.send('Fetch.enable', {patterns: [
@@ -326,10 +341,24 @@ try {
     const result = await waitFor(() => evaluate(page, `(() => {
       const url = new URL(location.href);
       return url.hostname === 'search.brave.com' && url.searchParams.get('q') === ${JSON.stringify(term)} &&
-          document.body && document.body.innerText.length > 0 && {url: url.href};
+          document.body && document.body.innerText.length > 0 &&
+          {url: url.href, fixtureRendered: document.body.innerText.trim() === ${JSON.stringify(fixtureText)}};
     })()`), 'default provider results for the exact query');
-    console.log('PASS: default provider ' + (useSearchFixture ? 'request' : 'live results'),
-                provider.name, result);
+    if (useSearchFixture) {
+      assert.equal(fixtureRequest?.method, 'GET', 'browser issued a document request');
+      assert.equal(fixtureRequest.url, result.url, 'intercepted request matches the rendered document');
+      assert(result.fixtureRendered, 'the tab rendered the local search response');
+    } else {
+      const live = await waitFor(() => evaluate(page, `(() => {
+        const links = [...document.querySelectorAll('#results a[href], .snippet a[href]')]
+            .filter(a => a.protocol.startsWith('http') && a.hostname !== location.hostname);
+        const challenge = /captcha/i.test(document.title);
+        return (links.length || challenge) && {title: document.title, links: links.length};
+      })()`), 'Brave search result links or a provider challenge');
+      assert(live.links > 0, 'provider returned ' + live.title + ' without result links');
+    }
+    console.log('PASS: default provider ' + (useSearchFixture ? 'GET with fixture response' : 'live results'),
+                provider.name, result.url);
     if (useSearchFixture) await page.send('Fetch.disable');
     await page.send('Page.navigate', {url: ntp});
     await waitForGrid(page);

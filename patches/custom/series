@@ -151,3 +151,10 @@ hrenovium-r6-localized-data-status.patch
 hrenovium-personal-webui-locales.patch
 hrenovium-r6-open-ntp-downloads.patch
 hrenovium-r6-localized-ntp-results.patch
+hrenovium-site-colors-bookmarks-and-settings-navigation.patch
+hrenovium-settings-scroll-return.patch
+hr7-tab-research.patch
+hr7-accounts.patch
+hr7-preview.patch
+hr7-recent-files.patch
+hr7-welcome-dismiss.patch

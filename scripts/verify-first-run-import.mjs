@@ -8,6 +8,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {connect, evaluate, waitFor} from './chromium-test-cdp.mjs';
 
 const [exe] = process.argv.slice(2);
+const firstRunUrl = 'chrome://new-tab-page-third-party/?firstRun=1';
 const capturePath = process.argv.slice(3).find(argument => argument.endsWith('.png'));
 const checkPasswordImport = process.argv.includes('--password-import');
 const checkAutofill = process.argv.includes('--autofill');
@@ -53,7 +54,7 @@ await writeJson(join(profile, 'Default', 'Preferences'), {
 const child = spawn(resolve(exe), [
   '--headless=new', '--remote-debugging-port=0', '--no-first-run',
   '--disable-background-networking', '--user-data-dir=' + profile,
-  'chrome://new-tab-page-third-party/?firstRun=1',
+  firstRunUrl,
 ], {stdio: 'ignore', windowsHide: true});
 const exited = once(child, 'exit');
 let browser, page;
@@ -101,7 +102,8 @@ try {
   await waitFor(() => read('document.querySelector("#collection-status")?.textContent === "Здесь пока ничего нет"'),
                 'finishing unchecked creates no import');
 
-  await page.send('Page.reload');
+  // Startup can resolve the command-line NTP to its canonical URL without the query.
+  await page.send('Page.navigate', {url: firstRunUrl});
   await waitFor(ready, 'first-run wizard test route reopens');
   await read('document.querySelector("#welcome-enable-import").click()');
   assert(await read(`(() => {
@@ -145,10 +147,34 @@ try {
                await read(`document.querySelector('#query').getAttribute('aria-label')`));
   console.log('PASS skip, browser filter, Firefox options, selected-profile-only import');
 
-  if (checkPasswordImport) {
-    await page.send('Page.navigate', {
-      url: 'chrome://new-tab-page-third-party/?firstRun=1',
+  const resetDismissal = () => read("localStorage.removeItem('personal-new-tab.welcome.v1')");
+  await page.send('Page.navigate', {url: firstRunUrl});
+  await waitFor(ready, 'wizard available for Escape');
+  await resetDismissal();
+  await read(`document.querySelector('#welcome').addEventListener('cancel', event => {
+    event.currentTarget.dataset.savedOnCancel = localStorage.getItem('personal-new-tab.welcome.v1') || '';
+  }, {once: true})`);
+  for (const type of ['rawKeyDown', 'keyUp']) {
+    await page.send('Input.dispatchKeyEvent', {
+      type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27,
     });
+  }
+  await waitFor(closed, 'Escape dismisses the first-run wizard');
+  assert.equal(await read("document.querySelector('#welcome').dataset.savedOnCancel"), 'true');
+
+  await page.send('Page.navigate', {url: firstRunUrl});
+  await waitFor(ready, 'wizard available for advanced settings');
+  await resetDismissal();
+  assert.equal(await read(`(() => {
+    document.querySelector('#welcome a').click();
+    return localStorage.getItem('personal-new-tab.welcome.v1');
+  })()`), 'true', 'settings link saves dismissal in the click handler');
+  await waitFor(() => read("location.hostname === 'settings' && location.hash === '#import-title'"),
+                'advanced import settings opened');
+  console.log('PASS Escape and advanced settings save onboarding completion before leaving the page');
+
+  if (checkPasswordImport) {
+    await page.send('Page.navigate', {url: firstRunUrl});
     await waitFor(ready, 'wizard reopens for password-only transfer');
     await read(`(() => {
       document.querySelector('#welcome-enable-import').click();
@@ -158,7 +184,11 @@ try {
       }
       option.click();
     })()`);
-    await submit();
+    await resetDismissal();
+    assert.equal(await read(`(() => {
+      document.querySelector('#welcome-skip-btn').click();
+      return localStorage.getItem('personal-new-tab.welcome.v1');
+    })()`), 'true', 'CSV transfer saves dismissal before navigating');
     await waitFor(() => read(`location.hostname === 'password-manager' &&
         location.pathname === '/settings' &&
         !!document.querySelector('password-manager-app')`),

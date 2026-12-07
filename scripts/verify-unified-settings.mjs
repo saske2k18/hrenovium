@@ -200,6 +200,46 @@ try {
     }
   }
   assert.equal(new Set([original, ...changed]).size, 3);
+  const pageCount = async () => (await browser.send('Target.getTargets'))
+      .targetInfos.filter(t => t.type === 'page').length;
+  const before = await pageCount();
+  await settings.send('Page.bringToFront');
+  const follow = async (connection, expression) => {
+    const result = await connection.send('Runtime.evaluate', {expression, userGesture: true});
+    assert(!result.exceptionDetails, result.exceptionDetails?.text);
+  };
+  await follow(personal, 'document.querySelector(\'a[href="chrome://settings/downloads"]\').click()');
+  await waitFor(async () => await read('location.pathname === "/"') &&
+      await scroll() > fullHeight, 'personal quick link jumps into the shared downloads section');
+  await read(root + '.querySelector("#personalLinks a[href=\'#backup-title\']").click()');
+  const returnPosition = await scroll();
+  await follow(personal, 'document.querySelector(\'a[href="chrome://password-manager/settings"]\').click()');
+  await waitFor(() => read('location.href.startsWith("chrome://password-manager/settings")'),
+                'password import opens in the settings tab');
+  assert.equal(await pageCount(), before);
+  await read('history.back()');
+  await waitFor(async () => await read('location.hostname === "settings"') &&
+      Math.abs(await scroll() - returnPosition) < 40, 'Back restores the longread position');
+  await follow(settings, root + '.querySelector("#leftMenu").shadowRoot.querySelector("#extensionsLink").click()');
+  await waitFor(() => read('location.hostname === "extensions"'), 'extensions open in the settings tab');
+  assert.equal(await pageCount(), before);
+  await read('history.back()');
+  const standardPasswords = `(() => {
+    const visit = node => {
+      if (node.id === 'passwordManagerButton') return node;
+      for (const child of [...node.children, ...(node.shadowRoot?.children || [])]) {
+        const found = visit(child);
+        if (found) return found;
+      }
+    };
+    return visit(document.documentElement);
+  })()`;
+  await waitFor(() => read('!!' + standardPasswords), 'standard password manager control');
+  await follow(settings, standardPasswords + '.click()');
+  await waitFor(() => read('location.hostname === "password-manager"'),
+                'standard password manager opens in the settings tab');
+  assert.equal(await pageCount(), before);
+  console.log('PASS same-tab password import and extensions, return to scroll position');
   console.log('PASS unified scroll, quick links, width 390px and live theme on standard pages and print preview', changed);
 } finally {
   if (browser) void browser.send('Browser.close').catch(() => {});

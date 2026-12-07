@@ -1,0 +1,587 @@
+diff --git a/chrome/browser/file_select_helper.cc b/chrome/browser/file_select_helper.cc
+--- a/chrome/browser/file_select_helper.cc
++++ b/chrome/browser/file_select_helper.cc
+@@ -7,8 +7,10 @@
+ #include <stddef.h>
+ 
+ #include <algorithm>
++#include <functional>
+ #include <memory>
+ #include <string>
++#include <string_view>
+ #include <utility>
+ 
+ #include "base/feature_list.h"
+@@ -51,6 +53,11 @@
+ #include "ui/base/models/dialog_model.h"
+ #include "ui/shell_dialogs/selected_file_info.h"
+ 
++#if BUILDFLAG(IS_WIN)
++#include "components/download/public/common/download_item.h"
++#include "content/public/browser/download_manager.h"
++#endif
++
+ #if BUILDFLAG(IS_CHROMEOS)
+ #include "chrome/browser/ash/file_manager/fileapi_util.h"
+ #include "chrome/browser/ash/fusebox/fusebox_server.h"
+@@ -127,6 +134,70 @@
+   }
+ }
+ #endif  // !BUILDFLAG(IS_ANDROID)
++
++#if BUILDFLAG(IS_WIN)
++std::vector<base::FilePath> GetRecentUploadFiles(
++    Profile* profile,
++    const ui::SelectFileDialog::FileTypeInfo& file_types,
++    bool has_accept_types) {
++  if (profile->IsOffTheRecord() ||
++      (has_accept_types && file_types.extensions.empty())) {
++    return {};
++  }
++
++  content::DownloadManager::DownloadVector items;
++  profile->GetDownloadManager()->GetAllDownloads(&items);
++  std::erase_if(items, [&](const auto& item) {
++    if (item->GetState() != download::DownloadItem::COMPLETE ||
++        item->IsTransient() || item->IsTemporary() || item->IsInsecure() ||
++        item->GetFileExternallyRemoved() ||
++        (item->GetDangerType() !=
++             download::DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS &&
++         item->GetDangerType() !=
++             download::DOWNLOAD_DANGER_TYPE_DEEP_SCANNED_SAFE &&
++         item->GetDangerType() !=
++             download::DOWNLOAD_DANGER_TYPE_ALLOWLISTED_BY_POLICY)) {
++      return true;
++    }
++    const base::FilePath& path = item->GetTargetFilePath();
++    if (!path.IsAbsolute() || path.IsNetwork() || path.ReferencesParent() ||
++        path.value().find_first_of(
++            L"%\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069") !=
++            std::wstring::npos ||
++        path.MatchesExtension(L".lnk") || path.MatchesExtension(L".url")) {
++      return true;
++    }
++    if (!has_accept_types) {
++      return false;
++    }
++    const auto name = path.BaseName().value();
++    return std::ranges::none_of(file_types.extensions, [&](const auto& group) {
++      return std::ranges::any_of(group, [&](const auto& extension) {
++        const auto suffix = L"." + extension;
++        return name.size() >= suffix.size() &&
++               base::FilePath::CompareEqualIgnoreCase(
++                   std::wstring_view(name).substr(name.size() - suffix.size()),
++                   suffix);
++      });
++    });
++  });
++  std::ranges::sort(items, std::greater<>(),
++                    [](const auto& item) { return item->GetEndTime(); });
++
++  // Bound filesystem checks on the dialog thread even for a long history.
++  constexpr size_t kMaxCandidates = 32;
++  std::vector<base::FilePath> files;
++  for (const auto& item : items) {
++    if (!std::ranges::contains(files, item->GetTargetFilePath())) {
++      files.push_back(item->GetTargetFilePath());
++      if (files.size() == kMaxCandidates) {
++        break;
++      }
++    }
++  }
++  return files;
++}
++#endif  // BUILDFLAG(IS_WIN)
+ 
+ void DeleteFiles(std::vector<base::FilePath> paths) {
+   for (auto& file_path : paths)
+@@ -840,6 +911,14 @@
+   // used?
+   const GURL* caller =
+       &render_frame_host_->GetMainFrame()->GetLastCommittedURL();
++
++#if BUILDFLAG(IS_WIN)
++  if (params->mode == FileChooserParams::Mode::kOpen ||
++      params->mode == FileChooserParams::Mode::kOpenMultiple) {
++    select_file_types_->recent_upload_files = GetRecentUploadFiles(
++        profile_, *select_file_types_, !params->accept_types.empty());
++  }
++#endif
+ 
+   select_file_dialog_->SelectFile(
+       dialog_type_, params->title, default_file_path, select_file_types_.get(),
+diff --git a/chrome/browser/ui/webui/print_preview/pdf_printer_handler_win_browsertest.cc b/chrome/browser/ui/webui/print_preview/pdf_printer_handler_win_browsertest.cc
+--- a/chrome/browser/ui/webui/print_preview/pdf_printer_handler_win_browsertest.cc
++++ b/chrome/browser/ui/webui/print_preview/pdf_printer_handler_win_browsertest.cc
+@@ -36,6 +36,7 @@
+     const std::u16string& title,
+     const base::FilePath& default_path,
+     const std::vector<ui::FileFilterSpec>& filter,
++    const std::vector<base::FilePath>& recent_files,
+     int file_type_index,
+     const std::wstring& default_extension,
+     HWND owner,
+diff --git a/chrome/browser/win/chrome_select_file_dialog_factory.cc b/chrome/browser/win/chrome_select_file_dialog_factory.cc
+--- a/chrome/browser/win/chrome_select_file_dialog_factory.cc
++++ b/chrome/browser/win/chrome_select_file_dialog_factory.cc
+@@ -34,6 +34,7 @@
+       const std::u16string& title,
+       const base::FilePath& default_path,
+       const std::vector<ui::FileFilterSpec>& filter,
++      const std::vector<base::FilePath>& recent_files,
+       int file_type_index,
+       const std::wstring& default_extension,
+       HWND owner,
+@@ -45,6 +46,7 @@
+       const std::u16string& title,
+       const base::FilePath& default_path,
+       const std::vector<ui::FileFilterSpec>& filter,
++      const std::vector<base::FilePath>& recent_files,
+       int file_type_index,
+       const std::wstring& default_extension,
+       HWND owner,
+@@ -74,13 +76,14 @@
+     const std::u16string& title,
+     const base::FilePath& default_path,
+     const std::vector<ui::FileFilterSpec>& filter,
++    const std::vector<base::FilePath>& recent_files,
+     int file_type_index,
+     const std::wstring& default_extension,
+     HWND owner,
+     ui::OnSelectFileExecutedCallback on_select_file_executed_callback) {
+   // Self-deleting when the select file operation completes.
+-  new UtilWinHelper(type, title, default_path, filter, file_type_index,
+-                    default_extension, owner,
++  new UtilWinHelper(type, title, default_path, filter, recent_files,
++                    file_type_index, default_extension, owner,
+                     std::move(on_select_file_executed_callback));
+ }
+ 
+@@ -89,6 +92,7 @@
+     const std::u16string& title,
+     const base::FilePath& default_path,
+     const std::vector<ui::FileFilterSpec>& filter,
++    const std::vector<base::FilePath>& recent_files,
+     int file_type_index,
+     const std::wstring& default_extension,
+     HWND owner,
+@@ -104,7 +108,7 @@
+ 
+   remote_util_win_->CallExecuteSelectFile(
+       type, base::win::HandleToUint32(owner), title, default_path, filter,
+-      file_type_index, base::WideToUTF16(default_extension),
++      recent_files, file_type_index, base::WideToUTF16(default_extension),
+       base::BindOnce(&UtilWinHelper::OnSelectFileExecuted,
+                      base::Unretained(this)));
+ }
+@@ -130,13 +134,14 @@
+     const std::u16string& title,
+     const base::FilePath& default_path,
+     const std::vector<ui::FileFilterSpec>& filter,
++    const std::vector<base::FilePath>& recent_files,
+     int file_type_index,
+     const std::wstring& default_extension,
+     HWND owner,
+     ui::OnSelectFileExecutedCallback on_select_file_executed_callback) {
+-  UtilWinHelper::ExecuteSelectFile(type, title, default_path, filter,
+-                                   file_type_index, default_extension, owner,
+-                                   std::move(on_select_file_executed_callback));
++  UtilWinHelper::ExecuteSelectFile(
++      type, title, default_path, filter, recent_files, file_type_index,
++      default_extension, owner, std::move(on_select_file_executed_callback));
+ }
+ 
+ ChromeSelectFileDialogFactory::ChromeSelectFileDialogFactory() = default;
+diff --git a/chrome/browser/win/conflicts/module_inspector_unittest.cc b/chrome/browser/win/conflicts/module_inspector_unittest.cc
+--- a/chrome/browser/win/conflicts/module_inspector_unittest.cc
++++ b/chrome/browser/win/conflicts/module_inspector_unittest.cc
+@@ -45,6 +45,7 @@
+                              const std::u16string& title,
+                              const base::FilePath& default_path,
+                              const std::vector<ui::FileFilterSpec>& filter,
++                             const std::vector<base::FilePath>& recent_files,
+                              int32_t file_type_index,
+                              const std::u16string& default_extension,
+                              CallExecuteSelectFileCallback callback) override {}
+diff --git a/chrome/services/util_win/public/mojom/util_win.mojom b/chrome/services/util_win/public/mojom/util_win.mojom
+--- a/chrome/services/util_win/public/mojom/util_win.mojom
++++ b/chrome/services/util_win/public/mojom/util_win.mojom
+@@ -199,6 +199,7 @@
+                         mojo_base.mojom.String16 title,
+                         mojo_base.mojom.FilePath default_path,
+                         array<FileFilterSpec> filter,
++                        array<mojo_base.mojom.FilePath> recent_files,
+                         int32 file_type_index,
+                         mojo_base.mojom.String16 default_extension)
+       => (array<mojo_base.mojom.FilePath> paths, int32 file_type_index);
+diff --git a/chrome/services/util_win/util_win_impl.cc b/chrome/services/util_win/util_win_impl.cc
+--- a/chrome/services/util_win/util_win_impl.cc
++++ b/chrome/services/util_win/util_win_impl.cc
+@@ -277,6 +277,7 @@
+     const std::u16string& title,
+     const base::FilePath& default_path,
+     const std::vector<ui::FileFilterSpec>& filter,
++    const std::vector<base::FilePath>& recent_files,
+     int32_t file_type_index,
+     const std::u16string& default_extension,
+     CallExecuteSelectFileCallback callback) {
+@@ -287,7 +288,7 @@
+   base::ElapsedTimer elapsed_time;
+ 
+   ui::ExecuteSelectFile(
+-      type, title, default_path, filter, file_type_index,
++      type, title, default_path, filter, recent_files, file_type_index,
+       base::UTF16ToWide(default_extension),
+       reinterpret_cast<HWND>(base::win::Uint32ToHandle(owner)),
+       std::move(callback));
+diff --git a/chrome/services/util_win/util_win_impl.h b/chrome/services/util_win/util_win_impl.h
+--- a/chrome/services/util_win/util_win_impl.h
++++ b/chrome/services/util_win/util_win_impl.h
+@@ -38,6 +38,7 @@
+                              const std::u16string& title,
+                              const base::FilePath& default_path,
+                              const std::vector<ui::FileFilterSpec>& filter,
++                             const std::vector<base::FilePath>& recent_files,
+                              int32_t file_type_index,
+                              const std::u16string& default_extension,
+                              CallExecuteSelectFileCallback callback) override;
+diff --git a/ui/shell_dialogs/execute_select_file_win.cc b/ui/shell_dialogs/execute_select_file_win.cc
+--- a/ui/shell_dialogs/execute_select_file_win.cc
++++ b/ui/shell_dialogs/execute_select_file_win.cc
+@@ -7,6 +7,7 @@
+ #include <shlobj.h>
+ #include <wrl/client.h>
+ 
++#include <algorithm>
+ #include <memory>
+ #include <optional>
+ 
+@@ -15,13 +16,17 @@
+ #include "base/files/file.h"
+ #include "base/files/file_util.h"
+ #include "base/functional/callback.h"
++#include "base/i18n/time_formatting.h"
+ #include "base/strings/string_util.h"
++#include "base/strings/utf_string_conversions.h"
+ #include "base/threading/hang_watcher.h"
++#include "base/time/time.h"
+ #include "base/win/com_init_util.h"
+ #include "base/win/registry.h"
+ #include "base/win/scoped_co_mem.h"
+ #include "base/win/shortcut.h"
+ #include "ui/base/l10n/l10n_util.h"
++#include "ui/base/text/bytes_formatting.h"
+ #include "ui/shell_dialogs/auto_close_dialog_event_handler_win.h"
+ #include "ui/shell_dialogs/base_shell_dialog_win.h"
+ #include "ui/shell_dialogs/safe_accept_file_dialog_event_handler_win.h"
+@@ -54,12 +59,131 @@
+     }
+   }
+ 
++  bool registered() const { return cookie_ != 0; }
++
+   ScopedFileDialogEvents(const ScopedFileDialogEvents&) = delete;
+   ScopedFileDialogEvents& operator=(const ScopedFileDialogEvents&) = delete;
+ 
+  private:
+   Microsoft::WRL::ComPtr<IFileDialog> file_dialog_;
+   DWORD cookie_ = 0;
++};
++
++// This menu only fills the standard filename field. The OS processes Open,
++// Cancel, multiple selection, and the final filename in the usual way.
++class RecentDownloadMenu final
++    : public Microsoft::WRL::RuntimeClass<
++          Microsoft::WRL::RuntimeClassFlags<Microsoft::WRL::ClassicCom>,
++          IFileDialogEvents,
++          IFileDialogControlEvents> {
++ public:
++  static constexpr DWORD kMenuId = 0x4100;
++
++  void Populate(IFileOpenDialog* dialog,
++                const std::vector<base::FilePath>& candidates) {
++    Microsoft::WRL::ComPtr<IFileDialogCustomize> controls;
++    if (FAILED(dialog->QueryInterface(IID_PPV_ARGS(&controls)))) {
++      return;
++    }
++    for (const auto& file : candidates) {
++      // Only probe local drives. A mapped drive may be disconnected.
++      if (file.value().size() < 3 || file.value()[1] != L':' ||
++          GetDriveTypeW(file.value().substr(0, 3).c_str()) != DRIVE_FIXED) {
++        continue;
++      }
++      WIN32_FILE_ATTRIBUTE_DATA data{};
++      if (!GetFileAttributesExW(file.value().c_str(), GetFileExInfoStandard,
++                                &data) ||
++          (data.dwFileAttributes &
++           (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT |
++            FILE_ATTRIBUTE_OFFLINE))) {
++        continue;
++      }
++      if (files_.empty()) {
++        const auto label =
++            l10n_util::GetStringUTF16(IDS_SELECT_RECENT_DOWNLOADS);
++        if (FAILED(controls->AddMenu(kMenuId, base::as_wcstr(label)))) {
++          return;
++        }
++      }
++      std::wstring label = file.BaseName().value();
++      const bool ambiguous =
++          std::ranges::any_of(candidates, [&](const auto& other) {
++            return other != file && other.BaseName() == file.BaseName();
++          });
++      if (ambiguous) {
++        label = file.value();
++      }
++      const uint64_t bytes =
++          (static_cast<uint64_t>(data.nFileSizeHigh) << 32) | data.nFileSizeLow;
++      label += L"  ·  " +
++               base::UTF16ToWide(FormatBytes(base::ByteSize(bytes))) +
++               L"  ·  " +
++               base::UTF16ToWide(base::TimeFormatShortDateAndTime(
++                   base::Time::FromFileTime(data.ftLastWriteTime)));
++      base::ReplaceSubstringsAfterOffset(&label, 0, L"&", L"&&");
++      if (FAILED(controls->AddControlItem(
++              kMenuId, static_cast<DWORD>(files_.size() + 1), label.c_str()))) {
++        return;
++      }
++      files_.push_back(file);
++      constexpr size_t kMaxMenuItems = 6;
++      if (files_.size() == kMaxMenuItems) {
++        break;
++      }
++    }
++    if (!files_.empty()) {
++      controls->MakeProminent(kMenuId);
++    }
++  }
++
++ private:
++  IFACEMETHODIMP OnItemSelected(IFileDialogCustomize* controls,
++                                DWORD control,
++                                DWORD item) override {
++    if (control != kMenuId || !item || item > files_.size()) {
++      return S_OK;
++    }
++    Microsoft::WRL::ComPtr<IFileDialog> dialog;
++    const HRESULT hr = controls->QueryInterface(IID_PPV_ARGS(&dialog));
++    if (FAILED(hr)) {
++      return hr;
++    }
++    return dialog->SetFileName(files_[item - 1].value().c_str());
++  }
++  IFACEMETHODIMP OnFileOk(IFileDialog*) override { return S_OK; }
++  IFACEMETHODIMP OnFolderChanging(IFileDialog*, IShellItem*) override {
++    return E_NOTIMPL;
++  }
++  IFACEMETHODIMP OnFolderChange(IFileDialog*) override { return S_OK; }
++  IFACEMETHODIMP OnSelectionChange(IFileDialog*) override { return S_OK; }
++  IFACEMETHODIMP OnShareViolation(
++      IFileDialog*,
++      IShellItem*,
++      FDE_SHAREVIOLATION_RESPONSE* response) override {
++    *response = FDESVR_DEFAULT;
++    return S_OK;
++  }
++  IFACEMETHODIMP OnTypeChange(IFileDialog*) override { return S_OK; }
++  IFACEMETHODIMP OnOverwrite(IFileDialog*,
++                             IShellItem*,
++                             FDE_OVERWRITE_RESPONSE* response) override {
++    *response = FDEOR_DEFAULT;
++    return S_OK;
++  }
++  IFACEMETHODIMP OnButtonClicked(IFileDialogCustomize*, DWORD) override {
++    return S_OK;
++  }
++  IFACEMETHODIMP OnCheckButtonToggled(IFileDialogCustomize*,
++                                      DWORD,
++                                      BOOL) override {
++    return S_OK;
++  }
++  IFACEMETHODIMP OnControlActivating(IFileDialogCustomize*, DWORD) override {
++    return S_OK;
++  }
++
++  std::vector<base::FilePath> files_;
+ };
+ 
+ // Distinguish directories from regular files.
+@@ -246,6 +370,7 @@
+                        const std::u16string& ok_button_label,
+                        const base::FilePath& default_path,
+                        const std::vector<FileFilterSpec>& filter,
++                       const std::vector<base::FilePath>& recent_files,
+                        DWORD dialog_options,
+                        int* filter_index,
+                        std::vector<base::FilePath>* paths) {
+@@ -265,6 +390,17 @@
+   if (!ConfigureDialog(file_open_dialog.Get(), title, ok_button_label,
+                        default_path, filter, *filter_index, dialog_options)) {
+     return false;
++  }
++
++  std::optional<ScopedFileDialogEvents> recent_event;
++  if (!recent_files.empty()) {
++    auto menu = Microsoft::WRL::Make<RecentDownloadMenu>();
++    if (menu) {
++      recent_event.emplace(file_open_dialog.Get(), menu.Get());
++      if (recent_event->registered()) {
++        menu->Populate(file_open_dialog.Get(), recent_files);
++      }
++    }
+   }
+ 
+   // Set up event handlers for the dialog.
+@@ -363,28 +499,30 @@
+   int filter_index = 0;
+ 
+   return RunOpenFileDialog(owner, new_title, ok_button_label, default_path,
+-                           no_filter, dialog_options, &filter_index, paths);
++                           no_filter, {}, dialog_options, &filter_index, paths);
+ }
+ 
+ bool ExecuteSelectSingleFile(HWND owner,
+                              const std::u16string& title,
+                              const base::FilePath& default_path,
+                              const std::vector<FileFilterSpec>& filter,
++                             const std::vector<base::FilePath>& recent_files,
+                              int* filter_index,
+                              std::vector<base::FilePath>* paths) {
+   return RunOpenFileDialog(owner, title, std::u16string(), default_path, filter,
+-                           0, filter_index, paths);
++                           recent_files, 0, filter_index, paths);
+ }
+ 
+ bool ExecuteSelectMultipleFile(HWND owner,
+                                const std::u16string& title,
+                                const base::FilePath& default_path,
+                                const std::vector<FileFilterSpec>& filter,
++                               const std::vector<base::FilePath>& recent_files,
+                                int* filter_index,
+                                std::vector<base::FilePath>* paths) {
+   DWORD dialog_options = FOS_ALLOWMULTISELECT;
+   return RunOpenFileDialog(owner, title, std::u16string(), default_path, filter,
+-                           dialog_options, filter_index, paths);
++                           recent_files, dialog_options, filter_index, paths);
+ }
+ 
+ bool ExecuteSaveFile(HWND owner,
+@@ -412,6 +550,7 @@
+     const std::u16string& title,
+     const base::FilePath& default_path,
+     const std::vector<FileFilterSpec>& filter,
++    const std::vector<base::FilePath>& recent_files,
+     int file_type_index,
+     const std::wstring& default_extension,
+     HWND owner,
+@@ -433,12 +572,12 @@
+       break;
+     }
+     case SelectFileDialog::SELECT_OPEN_FILE:
+-      ExecuteSelectSingleFile(owner, title, default_path, filter,
++      ExecuteSelectSingleFile(owner, title, default_path, filter, recent_files,
+                               &file_type_index, &paths);
+       break;
+     case SelectFileDialog::SELECT_OPEN_MULTI_FILE:
+       ExecuteSelectMultipleFile(owner, title, default_path, filter,
+-                                &file_type_index, &paths);
++                                recent_files, &file_type_index, &paths);
+       break;
+     case SelectFileDialog::SELECT_NONE:
+       NOTREACHED();
+diff --git a/ui/shell_dialogs/execute_select_file_win.h b/ui/shell_dialogs/execute_select_file_win.h
+--- a/ui/shell_dialogs/execute_select_file_win.h
++++ b/ui/shell_dialogs/execute_select_file_win.h
+@@ -42,6 +42,7 @@
+     const std::u16string& title,
+     const base::FilePath& default_path,
+     const std::vector<FileFilterSpec>& filter,
++    const std::vector<base::FilePath>& recent_files,
+     int file_type_index,
+     const std::wstring& default_extension,
+     HWND owner,
+diff --git a/ui/shell_dialogs/select_file_dialog.h b/ui/shell_dialogs/select_file_dialog.h
+--- a/ui/shell_dialogs/select_file_dialog.h
++++ b/ui/shell_dialogs/select_file_dialog.h
+@@ -122,6 +122,12 @@
+     // Only pass more than one extension in the inner vector if the extensions
+     // are equivalent. Do NOT include leading periods.
+     std::vector<std::vector<base::FilePath::StringType>> extensions;
++
++#if BUILDFLAG(IS_WIN)
++    // Browser-supplied suggestions for an upload. Selecting one in the
++    // Windows picker still requires confirming with the Open button.
++    std::vector<base::FilePath> recent_upload_files;
++#endif
+ 
+     // Overrides the system descriptions of the specified extensions. Entries
+     // correspond to |extensions|. This must either be of length 0 or the same
+diff --git a/ui/shell_dialogs/select_file_dialog_win.cc b/ui/shell_dialogs/select_file_dialog_win.cc
+--- a/ui/shell_dialogs/select_file_dialog_win.cc
++++ b/ui/shell_dialogs/select_file_dialog_win.cc
+@@ -221,14 +221,15 @@
+     const std::u16string& title,
+     const base::FilePath& default_path,
+     const std::vector<ui::FileFilterSpec>& filter,
++    const std::vector<base::FilePath>& recent_files,
+     int file_type_index,
+     const std::wstring& default_extension,
+     HWND owner,
+     scoped_refptr<base::SequencedTaskRunner> ui_task_runner,
+     OnSelectFileExecutedCallback on_select_file_executed_callback) {
+   execute_select_file_callback.Run(
+-      type, title, default_path, filter, file_type_index, default_extension,
+-      owner,
++      type, title, default_path, filter, recent_files, file_type_index,
++      default_extension, owner,
+       base::BindOnce(&OnSelectFileExecutedOnDialogTaskRunner,
+                      std::move(ui_task_runner),
+                      std::move(on_select_file_executed_callback)));
+@@ -259,7 +260,10 @@
+       FROM_HERE,
+       base::BindOnce(&DoSelectFileOnDialogTaskRunner,
+                      execute_select_file_callback_, type, title, default_path,
+-                     filter, file_type_index, default_extension, owner,
++                     filter,
++                     file_types ? file_types->recent_upload_files
++                                : std::vector<base::FilePath>(),
++                     file_type_index, default_extension, owner,
+                      base::SingleThreadTaskRunner::GetCurrentDefault(),
+                      base::BindOnce(&SelectFileDialogImpl::OnSelectFileExecuted,
+                                     this, type, std::move(run_state))));
+diff --git a/ui/shell_dialogs/select_file_dialog_win.h b/ui/shell_dialogs/select_file_dialog_win.h
+--- a/ui/shell_dialogs/select_file_dialog_win.h
++++ b/ui/shell_dialogs/select_file_dialog_win.h
+@@ -30,6 +30,7 @@
+     const std::u16string& title,
+     const base::FilePath& default_path,
+     const std::vector<FileFilterSpec>& filter,
++    const std::vector<base::FilePath>& recent_files,
+     int file_type_index,
+     const std::wstring& default_extension,
+     HWND owner,
+diff --git a/ui/strings/translations/ui_strings_ru.xtb b/ui/strings/translations/ui_strings_ru.xtb
+--- a/ui/strings/translations/ui_strings_ru.xtb
++++ b/ui/strings/translations/ui_strings_ru.xtb
+@@ -242,4 +242,5 @@
+ <translation id="928628199082367701">Super</translation>
+ <translation id="944069440740578670">Непрочитанные уведомления</translation>
+ <translation id="966963601246348639">{SECONDS,plural, =1{1 секунду назад}one{# секунду назад}few{# секунды назад}many{# секунд назад}other{# секунды назад}}</translation>
++<translation id="1975500003782052650">Недавние загрузки</translation>
+ </translationbundle>
+\ No newline at end of file
+diff --git a/ui/strings/ui_strings.grd b/ui/strings/ui_strings.grd
+--- a/ui/strings/ui_strings.grd
++++ b/ui/strings/ui_strings.grd
+@@ -1134,6 +1134,11 @@
+               =1 {An extension with the ID <ph name="BEGIN_LIST">&lt;ul id="missing-extensions" &gt;</ph><ph name="END_LIST">&lt;/ul&gt;</ph> can’t be located. Contact your administrator.}
+               other {Extensions with the IDs <ph name="BEGIN_LIST">&lt;ul id="missing-extensions" &gt;</ph><ph name="END_LIST">&lt;/ul&gt;</ph> can’t be located. Contact your administrator.}}
+       </message>
++      <if expr="is_win">
++        <message name="IDS_SELECT_RECENT_DOWNLOADS" desc="Menu in the file upload picker listing recent downloads">
++          Recent downloads
++        </message>
++      </if>
+     </messages>
+   </release>
+ </grit>

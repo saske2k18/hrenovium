@@ -15,6 +15,8 @@ using System.Runtime.InteropServices;
 
 
 public static class Stage2Win32 {
+  [DllImport("user32.dll")]
+  public static extern bool PrintWindow(IntPtr hwnd, IntPtr hdc, uint flags);
 
   [StructLayout(LayoutKind.Sequential)]
 
@@ -125,6 +127,27 @@ public static class Stage2Win32 {
   [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
 
 
+
+  [DllImport("user32.dll")] public static extern bool SetWindowPos(
+      IntPtr hwnd, IntPtr after, int x, int y, int width, int height, uint flags);
+
+  // A real click is sometimes required by Windows foreground restrictions.
+  // Bring only the fresh fixture window above other windows and verify ownership
+  // of the point before issuing input. Always restore the normal stacking level.
+  public static void FocusFixture(IntPtr hwnd, uint pid) {
+    RECT bounds;
+    if (!MatchesProcess(hwnd, pid) || MatchesProcess(GetForegroundWindow(), pid) ||
+        !GetWindowRect(hwnd, out bounds)) return;
+    const uint flags = 0x0001 | 0x0002 | 0x0010; // NOSIZE | NOMOVE | NOACTIVATE
+    if (!SetWindowPos(hwnd, new IntPtr(-1), 0, 0, 0, 0, flags)) return;
+    try {
+      int x = (bounds.Left + bounds.Right) / 2;
+      int y = (bounds.Top + bounds.Bottom) / 2;
+      if (OwnsPoint(x, y, pid)) ClickAt(x, y, false);
+    } finally {
+      SetWindowPos(hwnd, new IntPtr(-2), 0, 0, 0, 0, flags);
+    }
+  }
 
   public static void ForceForeground(IntPtr hWnd) {
 
@@ -324,6 +347,11 @@ public static class Stage2Win32 {
 $inputPid = 0
 
 function Get-MainWindow([int]$targetPid) {
+  $handle = (Get-Process -Id $targetPid -ErrorAction SilentlyContinue).MainWindowHandle
+  if ($handle -and [Stage2Win32]::MatchesProcess($handle, [uint32]$targetPid)) {
+    return [System.Windows.Automation.AutomationElement]::FromHandle($handle)
+  }
+
 
   $cond = New-Object System.Windows.Automation.PropertyCondition(
 
@@ -432,6 +460,7 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
       if ($cmd -eq 'focusWindow') {
         [Stage2Win32]::ForceForeground($hwnd)
         $inputPid = [int]$req.pid
+        if ($req.focusFixture) { [Stage2Win32]::FocusFixture($hwnd, [uint32]$inputPid) }
       }
       $rect = New-Object Stage2Win32+RECT
       [void][Stage2Win32]::GetWindowRect($hwnd, [ref]$rect)
@@ -466,6 +495,27 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
       if ($cmd -eq 'drag' -and -not [Stage2Win32]::OwnsPoint([int]$req.x1, [int]$req.y1, [uint32]$inputPid)) {
         throw 'Drag start is outside the test browser'
       }
+    }
+    if ($cmd -eq 'windowPixel') {
+      $win = Get-MainWindow ([int]$req.pid)
+      if (-not $win) { throw 'No test window' }
+      $hwnd = [IntPtr][int64]$win.Current.NativeWindowHandle
+      $rect = New-Object Stage2Win32+RECT
+      [void][Stage2Win32]::GetWindowRect($hwnd, [ref]$rect)
+      $bitmap = [Drawing.Bitmap]::new($rect.Right - $rect.Left, $rect.Bottom - $rect.Top)
+      try {
+        $graphics = [Drawing.Graphics]::FromImage($bitmap)
+        try {
+          $dc = $graphics.GetHdc()
+          try {
+            if (-not [Stage2Win32]::PrintWindow($hwnd, $dc, 2)) { throw 'PrintWindow failed' }
+          } finally { $graphics.ReleaseHdc($dc) }
+        } finally { $graphics.Dispose() }
+        if ($req.path) { $bitmap.Save($req.path, [Drawing.Imaging.ImageFormat]::Png) }
+        $pixel = $bitmap.GetPixel([int]$req.x - $rect.Left, [int]$req.y - $rect.Top)
+        Write-Output (ConvertTo-Json @{ok = $true; color = [Drawing.ColorTranslator]::ToWin32($pixel)} -Compress)
+      } finally { $bitmap.Dispose() }
+      continue
     }
     if ($cmd -eq 'captureWindow') {
       $hwnd = [Stage2Win32]::GetForegroundWindow()
@@ -612,7 +662,17 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
       if (-not $win) { Write-Output (ConvertTo-Json @{ok = $false; error = 'no_window'} -Compress); continue }
       $name = New-Object System.Windows.Automation.PropertyCondition(
         [System.Windows.Automation.AutomationElement]::NameProperty, [string]$req.name)
-      $items = $win.FindAll([System.Windows.Automation.TreeScope]::Descendants, $name)
+      if ($req.includeOwnedWindows) {
+        $condition = [System.Windows.Automation.PropertyCondition]::new(
+          [System.Windows.Automation.AutomationElement]::ProcessIdProperty, [int]$req.pid)
+        $roots = [System.Windows.Automation.AutomationElement]::RootElement.FindAll(
+          [System.Windows.Automation.TreeScope]::Children, $condition)
+        $items = @($roots | ForEach-Object {
+          $_.FindAll([System.Windows.Automation.TreeScope]::Subtree, $name)
+        } | ForEach-Object { $_ })
+      } else {
+        $items = $win.FindAll([System.Windows.Automation.TreeScope]::Descendants, $name)
+      }
       $activated = $false
       for ($i = 0; $i -lt $items.Count; $i++) {
         $el = $items.Item($i)
@@ -706,4 +766,3 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
   }
 
 }
-

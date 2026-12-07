@@ -1,0 +1,109 @@
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+@@ -727,6 +727,22 @@
+   document.documentElement.setAttribute('embedded-settings', '');
+   const main = document.querySelector<HTMLElement>('main')!;
+   const saveBar = document.querySelector<HTMLElement>('.nav-save-wrap')!;
++  const overviewSections = new Map([
++    ['/search', 'search'], ['/downloads', 'downloads'], ['/languages', 'languages'],
++    ['/system', 'system'], ['/reset', 'reset'], ['/help', 'about'],
++  ]);
++  main.addEventListener('click', event => {
++    const link = (event.target as Element).closest<HTMLAnchorElement>('a[href]');
++    if (!link || link.origin !== 'chrome://settings' || event.button !== 0 ||
++        event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
++      return;
++    }
++    const section = overviewSections.get(link.pathname);
++    if (section) {
++      event.preventDefault();
++      window.parent.postMessage({type: 'settings-section', section}, 'chrome://settings');
++    }
++  });
+   main.prepend(saveBar);
+   saveBar.append(saveStatus);
+   const observer = new ResizeObserver(() => {
+diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.ts b/chrome/browser/resources/settings/settings_ui/settings_ui.ts
+--- a/chrome/browser/resources/settings/settings_ui/settings_ui.ts
++++ b/chrome/browser/resources/settings/settings_ui/settings_ui.ts
+@@ -102,10 +102,22 @@
+   ] as const;
+   private personalPositions_: Record<string, number> = {};
+   private pendingPersonalSection_ = '';
++  private restoreScroll_: number|null = null;
++  private readonly rememberScroll_ = () => {
++    if (this.showPersonalControls_) {
++      sessionStorage.setItem('overview-scroll:' + location.href,
++          String(this.$.container.scrollTop));
++    }
++  };
+   private readonly onPersonalMessage_ = (event: MessageEvent) => {
+     const frame = this.getPersonalFrame_();
+     if (event.origin !== 'chrome://personal-settings' ||
+         !frame || event.source !== frame.contentWindow) {
++      return;
++    }
++    if (event.data?.type === 'settings-section' &&
++        typeof event.data.section === 'string') {
++      this.selectOverviewSection_(event.data.section);
+       return;
+     }
+     if (event.data?.type === 'settings-search-result') {
+@@ -126,6 +138,12 @@
+     }
+     frame.style.height = Math.min(height, 100000) + 'px';
+     this.personalPositions_ = positions;
++    if (height > 0 && this.restoreScroll_ !== null) {
++      this.$.container.scrollTop = this.restoreScroll_;
++      this.restoreScroll_ = null;
++      this.pendingPersonalSection_ = '';
++      return;
++    }
+     const target = this.pendingPersonalSection_;
+     if (target) {
+       this.scrollToPersonalSection_(target);
+@@ -165,6 +183,15 @@
+     if (this.unifiedSettings_) {
+       document.documentElement.setAttribute('unified-hrenovium-settings', '');
+       this.pendingPersonalSection_ = location.hash.slice(1);
++      const key = 'overview-scroll:' + location.href;
++      const navigation = performance.getEntriesByType('navigation')[0] as
++          PerformanceNavigationTiming|undefined;
++      const saved = sessionStorage.getItem(key);
++      if (navigation?.type === 'back_forward' && saved !== null) {
++        this.restoreScroll_ = Number(saved);
++      }
++      sessionStorage.removeItem(key);
++      window.addEventListener('pagehide', this.rememberScroll_);
+       window.addEventListener('message', this.onPersonalMessage_);
+     }
+ 
+@@ -184,6 +211,7 @@
+   override disconnectedCallback() {
+     super.disconnectedCallback();
+ 
++    window.removeEventListener('pagehide', this.rememberScroll_);
+     window.removeEventListener('message', this.onPersonalMessage_);
+     document.documentElement.removeAttribute('unified-hrenovium-settings');
+     Router.getInstance().resetRouteForTesting();
+@@ -299,6 +327,10 @@
+   }
+ 
+   protected onOverviewSectionSelected_(event: CustomEvent<{section: string}>) {
++    this.selectOverviewSection_(event.detail.section);
++  }
++
++  private selectOverviewSection_(section: string) {
+     if (!this.showPersonalControls_ || this.lastSearchQuery_) {
+       Router.getInstance().navigateTo(routes.BASIC, undefined, true);
+     }
+@@ -310,7 +342,7 @@
+       link.removeAttribute('aria-current');
+     }
+     void this.$.main.updateComplete.then(() => {
+-      this.$.main.scrollToOverviewSection(event.detail.section);
++      this.$.main.scrollToOverviewSection(section);
+     });
+   }
+ 

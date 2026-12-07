@@ -1,0 +1,66 @@
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+@@ -1320,6 +1320,12 @@
+ const skipWelcome = urlParams.has('skipWelcome');
+ const forceFirstRun = urlParams.has('firstRun');
+ 
++function dismissWelcome() {
++  // A navigation can destroy this document before the queued close event.
++  localStorage.setItem(welcomeKey, 'true');
++  welcome.close();
++}
++
+ function initWelcomeWizard() {
+   const form = document.querySelector<HTMLFormElement>('#welcome-form')!;
+   const enableImport = document.querySelector<HTMLInputElement>(
+@@ -1411,7 +1417,7 @@
+       return;
+     }
+     if (!enableImport.checked) {
+-      welcome.close();
++      dismissWelcome();
+       return;
+     }
+     if (done.disabled) {
+@@ -1421,7 +1427,7 @@
+     const enabled = checkboxes.map(checkbox =>
+         checkbox.checked && !checkbox.disabled);
+     if (!enabled.some(Boolean) && passwords.checked) {
+-      welcome.close();
++      dismissWelcome();
+       location.href = 'chrome://password-manager/settings';
+       return;
+     }
+@@ -1441,7 +1447,7 @@
+       if (result.ok) {
+         void syncNtpStateFromBrowser();
+         void refreshSearchProvider();
+-        welcome.close();
++        dismissWelcome();
+         if (passwords.checked) {
+           location.href = 'chrome://password-manager/settings';
+         }
+@@ -1457,8 +1463,9 @@
+     }
+   });
+   welcome.addEventListener('cancel', event => {
+-    if (importing) {
+-      event.preventDefault();
++    event.preventDefault();
++    if (!importing) {
++      dismissWelcome();
+     }
+   });
+   defBtn.addEventListener('click', async () => {
+@@ -1473,9 +1480,8 @@
+   if (!forceFirstRun && localStorage.getItem(storageKey)) {
+     localStorage.setItem(welcomeKey, 'true');
+   } else {
+-    welcome.addEventListener('close', () => localStorage.setItem(welcomeKey, 'true'));
+     for (const link of welcome.querySelectorAll('a')) {
+-      link.addEventListener('click', () => welcome.close());
++      link.addEventListener('click', dismissWelcome);
+     }
+     initWelcomeWizard();
+     welcome.showModal();

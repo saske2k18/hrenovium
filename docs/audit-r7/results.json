@@ -1,0 +1,66 @@
+[
+  {
+    "test": "verify-tab-research",
+    "code": 0
+  },
+  {
+    "test": "verify-unified-settings",
+    "code": 0
+  },
+  {
+    "test": "verify-personal-localization",
+    "code": 0
+  },
+  {
+    "test": "verify-first-run-import",
+    "code": 0
+  },
+  {
+    "test": "verify-personal-new-tab",
+    "code": 0
+  },
+  {
+    "test": "verify-lazy-restore",
+    "code": 0
+  },
+  {
+    "test": "verify-stage1-saved-groups",
+    "code": 0
+  },
+  {
+    "test": "verify-stage2-navigation",
+    "code": 0
+  },
+  {
+    "test": "verify-workspace",
+    "code": 0
+  },
+  {
+    "test": "verify-remaining-features",
+    "code": 0
+  },
+  {
+    "test": "verify-personal-glass-controls",
+    "code": 0
+  },
+  {
+    "test": "verify-native-navigation",
+    "code": 0
+  },
+  {
+    "test": "verify-standard-window-layout",
+    "code": 0
+  },
+  {
+    "test": "verify-audit-webui",
+    "code": 0
+  },
+  {
+    "test": "verify-narrow-certificates",
+    "code": 0
+  },
+  {
+    "test": "verify-update-notice",
+    "code": 0
+  }
+]

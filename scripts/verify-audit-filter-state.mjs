@@ -1,0 +1,96 @@
+import assert from 'node:assert/strict';
+import {webcrypto} from 'node:crypto';
+import {readFile} from 'node:fs/promises';
+import {join} from 'node:path';
+import vm from 'node:vm';
+
+const root = process.argv[2];
+assert(root, 'Usage: node verify-audit-filter-state.mjs CHROMIUM_SRC');
+const source = await readFile(join(root, 'chrome/browser/resources/hrenovium_sites/worker.js'), 'utf8');
+const lists = ['https://lists.example.test/a', 'https://lists.example.test/b'];
+const state = {blockAds: true, stripTracking: false, filterSubscriptionUrls: lists};
+const replies = new Map([
+  [lists[0], '||ads.example.test^\n@@||allowed.example.test^\n||ignore.example.test^$script'],
+  [lists[1], '||cross.example.test^$third-party'],
+]);
+let installedRules = [], runningScript;
+let requestCount = 0;
+const chrome = {
+  contextMenus: {onClicked: {addListener() {}}},
+  tabs: {onRemoved: {addListener() {}}, onUpdated: {addListener() {}}},
+  storage: {
+    session: {getKeys: async () => []},
+    local: {
+      get: async defaults => ({...defaults, ...structuredClone(state)}),
+      set: async changed => Object.assign(state, structuredClone(changed)),
+    },
+    onChanged: {addListener() {}},
+  },
+  declarativeNetRequest: {
+    getDynamicRules: async () => installedRules,
+    updateDynamicRules: async ({addRules}) => { installedRules = structuredClone(addRules); },
+  },
+  scripting: {
+    getRegisteredContentScripts: async () => runningScript ? [runningScript] : [],
+    registerContentScripts: async ([script]) => { runningScript = script; },
+    unregisterContentScripts: async () => { runningScript = undefined; },
+  },
+  runtime: {
+    getURL: path => new URL(path, 'chrome-extension://test/').href,
+    onInstalled: {addListener() {}}, onStartup: {addListener() {}},
+    onMessage: {addListener() {}},
+  },
+};
+const fetch = async (url, options) => {
+  ++requestCount;
+  assert.equal(options.credentials, 'omit');
+  assert(replies.has(String(url)), 'unexpected network URL ' + url);
+  const body = replies.get(String(url));
+  return body === undefined ? {ok: false, status: 503} : {
+    ok: true, text: async () => body, json: async () => body,
+  };
+};
+const context = vm.createContext({chrome, fetch, console, URL, AbortSignal,
+                                  crypto: webcrypto, TextEncoder});
+vm.runInContext(source, context);
+const evaluate = code => vm.runInContext(code, context);
+const refresh = () => evaluate('refreshSubscriptions()');
+const rule = id => installedRules.find(item => item.id === id);
+const [first, concurrent] = await Promise.all([refresh(), refresh()]);
+assert(first.ok && concurrent.ok);
+assert.equal(requestCount, 2);
+assert.equal(first.skipped, 1);
+assert.deepEqual(rule(100).condition.requestDomains, ['ads.example.test']);
+assert.deepEqual(rule(101).condition.requestDomains, ['cross.example.test']);
+assert.equal(rule(101).condition.domainType, 'thirdParty');
+assert.deepEqual(rule(102).condition.requestDomains, ['allowed.example.test']);
+assert.equal(rule(102).action.type, 'allow');
+assert(rule(102).priority > rule(100).priority);
+replies.set(lists[0], 'fresh.example.test');
+replies.set(lists[1], undefined);
+assert.equal((await refresh()).ok, false);
+assert.deepEqual(rule(100).condition.requestDomains, ['fresh.example.test']);
+assert.deepEqual(rule(101).condition.requestDomains, ['cross.example.test']);
+delete state.subscriptionCache;
+state.cachedSubscriptionRules = 'legacy.example.test';
+assert.equal((await refresh()).ok, false);
+assert.equal(state.cachedSubscriptionRules, 'legacy.example.test');
+state.blockAds = false;
+state.stripTracking = true;
+await evaluate('updateFilter()');
+assert.deepEqual(installedRules.map(x => x.id), [3]);
+assert.equal(runningScript, undefined);
+state.skipSponsors = true;
+const videoId = 'Fixture0001';
+const digest = await webcrypto.subtle.digest('SHA-256', new TextEncoder().encode(videoId));
+const prefix = Buffer.from(digest).subarray(0, 2).toString('hex');
+const sponsorUrl = 'https://sponsor.ajay.app/api/skipSegments/' + prefix +
+    '?category=sponsor&actionType=skip';
+replies.set(sponsorUrl, [{videoID: videoId, segments: [
+  {category: 'sponsor', actionType: 'skip', segment: [1, 2], videoDuration: 100},
+]}]);
+const segments = () => evaluate("lookupSponsorSegments('Fixture0001', 'https://www.youtube.com/watch')");
+assert.deepEqual(structuredClone(await segments()), [{range: [1, 2], duration: 100}]);
+state.adExceptSites = ['youtube.com'];
+assert.equal((await segments()).length, 0);
+console.log('PASS subscription concurrency, offline caches, exceptions, rule scope, independent tracking and SponsorBlock');

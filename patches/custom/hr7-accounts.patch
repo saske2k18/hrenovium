@@ -1,0 +1,261 @@
+diff --git a/chrome/browser/ui/browser_ui_prefs.h b/chrome/browser/ui/browser_ui_prefs.h
+--- a/chrome/browser/ui/browser_ui_prefs.h
++++ b/chrome/browser/ui/browser_ui_prefs.h
+@@ -10,6 +10,9 @@
+ inline constexpr char kHrenoviumSavedSplitLayouts[] =
+     "personal_browser.saved_split_layouts";
+ 
++inline constexpr char kHrenoviumSecondAccountId[] =
++    "personal_browser.second_account_id";
++
+ namespace user_prefs {
+ class PrefRegistrySyncable;
+ }
+diff --git a/chrome/browser/ui/browser_ui_prefs.cc b/chrome/browser/ui/browser_ui_prefs.cc
+--- a/chrome/browser/ui/browser_ui_prefs.cc
++++ b/chrome/browser/ui/browser_ui_prefs.cc
+@@ -131,6 +131,7 @@
+ 
+   registry->RegisterBooleanPref(prefs::kShowForwardButton, true,
+                                 pref_registration_flags);
++  registry->RegisterStringPref(kHrenoviumSecondAccountId, std::string());
+   registry->RegisterBooleanPref(prefs::kPersonalTopBarPinned, false);
+   registry->RegisterBooleanPref(prefs::kPersonalShowBackButton, true);
+   registry->RegisterBooleanPref(prefs::kPersonalShowReloadButton, true);
+diff --git a/chrome/browser/ui/toolbar/BUILD.gn b/chrome/browser/ui/toolbar/BUILD.gn
+--- a/chrome/browser/ui/toolbar/BUILD.gn
++++ b/chrome/browser/ui/toolbar/BUILD.gn
+@@ -157,6 +157,7 @@
+       "//chrome/browser/ui:browser_actions",
+       "//chrome/browser/ui:browser_commands",
+       "//chrome/browser/ui:browser_window_header",
++      "//chrome/browser/ui:browser_ui_prefs",
+       "//chrome/browser/ui:layout_constants",
+       "//chrome/browser/ui:managed_ui",
+       "//chrome/browser/ui:singleton_tabs",
+diff --git a/chrome/browser/ui/toolbar/app_menu_model.h b/chrome/browser/ui/toolbar/app_menu_model.h
+--- a/chrome/browser/ui/toolbar/app_menu_model.h
++++ b/chrome/browser/ui/toolbar/app_menu_model.h
+@@ -6,6 +6,7 @@
+ #define CHROME_BROWSER_UI_TOOLBAR_APP_MENU_MODEL_H_
+ 
+ #include <memory>
++#include <optional>
+ #include <vector>
+ 
+ #include "base/memory/raw_ptr.h"
+@@ -426,6 +427,11 @@
+ 
+   raw_ptr<ui::AcceleratorProvider> provider_;  // weak
+ 
++#if BUILDFLAG(IS_WIN)
++  // Allocated from the profile submenu's dynamic command ID range.
++  std::optional<int> second_account_command_;
++#endif
++
+   const raw_ptr<BrowserWindowInterface> browser_;  // weak
+   const raw_ptr<AppMenuIconController> app_menu_icon_controller_;
+ 
+diff --git a/chrome/browser/ui/toolbar/app_menu_model.cc b/chrome/browser/ui/toolbar/app_menu_model.cc
+--- a/chrome/browser/ui/toolbar/app_menu_model.cc
++++ b/chrome/browser/ui/toolbar/app_menu_model.cc
+@@ -176,6 +176,15 @@
+ #include "ui/gfx/text_elider.h"
+ #include "ui/menus/simple_menu_model.h"
+ 
++#if BUILDFLAG(IS_WIN)
++#include "base/uuid.h"
++#include "chrome/browser/ui/browser_ui_prefs.h"
++#include "chrome/browser/ui/navigator/browser_navigator.h"
++#include "chrome/browser/ui/navigator/browser_navigator_params.h"
++#include "ui/display/screen.h"
++#include "url/origin.h"
++#endif
++
+ #if BUILDFLAG(GOOGLE_CHROME_BRANDING) || BUILDFLAG(IS_CHROMEOS)
+ #include "base/feature_list.h"
+ #endif
+@@ -246,6 +255,114 @@
+ DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(HelpMenuModel, kReportUnsafeSiteMenuItem);
+ 
+ namespace {
++
++#if BUILDFLAG(IS_WIN)
++constexpr char kSecondAccountDirectoryPrefix[] = "Hrenovium Account ";
++
++bool IsSecondAccountAvailable(BrowserWindowInterface* browser) {
++  Profile* profile = browser->GetProfile();
++  return browser->GetType() == BrowserWindowInterface::TYPE_NORMAL &&
++         profile->IsRegularProfile() && !profile->IsChild() &&
++         !profile->GetPrefs()->GetBoolean(prefs::kForceEphemeralProfiles) &&
++         profiles::IsProfileCreationAllowed() &&
++         !profile->GetPath().BaseName().MaybeAsASCII().starts_with(
++             kSecondAccountDirectoryPrefix);
++}
++
++GURL ActiveAccountSite(BrowserWindowInterface* browser) {
++  auto* contents = browser->GetTabStripModel()->GetActiveWebContents();
++  if (!contents || !contents->GetLastCommittedURL().SchemeIsHTTPOrHTTPS()) {
++    return {};
++  }
++  // Start at the site's origin. Query strings, fragments and even path
++  // components can hold login links or credentials belonging to account one.
++  return url::Origin::Create(contents->GetLastCommittedURL()).GetURL();
++}
++
++void ShowSecondAccountSite(base::WeakPtr<BrowserWindowInterface> source,
++                           const GURL& site,
++                           BrowserWindowInterface* other) {
++  if (!source || !other || !other->GetProfile()->IsRegularProfile() ||
++      source->GetProfile() == other->GetProfile()) {
++    return;
++  }
++  ui::BaseWindow* left = source->GetWindow();
++  ui::BaseWindow* right = other->GetWindow();
++  const gfx::Rect work_area =
++      display::Screen::Get()
++          ->GetDisplayNearestWindow(left->GetNativeWindow())
++          .work_area();
++  const int width = work_area.width() / 2;
++  if (left->IsMaximized() || left->IsMinimized()) {
++    left->Restore();
++  }
++  if (right->IsMaximized() || right->IsMinimized()) {
++    right->Restore();
++  }
++  left->SetBounds(
++      gfx::Rect(work_area.x(), work_area.y(), width, work_area.height()));
++  right->SetBounds(gfx::Rect(work_area.x() + width, work_area.y(),
++                             work_area.width() - width, work_area.height()));
++
++  auto* tabs = other->GetTabStripModel();
++  for (int i = 0; i < tabs->count(); ++i) {
++    if (url::IsSameOriginWith(site,
++                              tabs->GetWebContentsAt(i)->GetVisibleURL())) {
++      tabs->ActivateTabAt(i);
++      right->Activate();
++      return;
++    }
++  }
++
++  NavigateParams params(other, site, ui::PAGE_TRANSITION_TYPED);
++  params.disposition = WindowOpenDisposition::kNewForegroundTab;
++  params.window_action = NavigateParams::WindowAction::kShowWindow;
++  Navigate(&params);
++}
++
++void OpenSecondAccountWindow(BrowserWindowInterface* browser) {
++  if (!IsSecondAccountAvailable(browser)) {
++    return;
++  }
++  const GURL site = ActiveAccountSite(browser);
++  if (!site.is_valid()) {
++    return;
++  }
++
++  PrefService* prefs = browser->GetProfile()->GetPrefs();
++  base::Uuid id =
++      base::Uuid::ParseLowercase(prefs->GetString(kHrenoviumSecondAccountId));
++  if (!id.is_valid()) {
++    id = base::Uuid::GenerateRandomV4();
++    prefs->SetString(kHrenoviumSecondAccountId, id.AsLowercaseString());
++  }
++  auto* manager = g_browser_process->profile_manager();
++  const base::FilePath path = manager->user_data_dir().AppendASCII(
++      kSecondAccountDirectoryPrefix + id.AsLowercaseString());
++  auto& storage = manager->GetProfileAttributesStorage();
++  const bool new_profile = !storage.GetProfileAttributesWithPath(path);
++  manager->CreateProfileAsync(
++      path, base::BindOnce(
++                [](base::WeakPtr<BrowserWindowInterface> source, GURL site,
++                   bool new_profile, Profile* profile) {
++                  if (!source || !profile || !profile->IsRegularProfile()) {
++                    return;
++                  }
++                  if (new_profile) {
++                    profiles::UpdateProfileName(
++                        profile, l10n_util::GetStringFUTF16(
++                                     IDS_HRENOVIUM_SECOND_ACCOUNT_PROFILE,
++                                     profiles::GetAvatarNameForProfile(
++                                         source->GetProfile()->GetPath())));
++                  }
++                  profiles::OpenBrowserWindowForProfile(
++                      base::BindOnce(&ShowSecondAccountSite, source, site),
++                      /*always_create=*/false, /*is_new_profile=*/false,
++                      /*open_command_line_urls=*/false, profile);
++                },
++                browser->GetWeakPtr(), site, new_profile));
++}
++#endif  // BUILDFLAG(IS_WIN)
+ 
+ ////////////////////////////////////////////////////////////////////////////////
+ // AddItemWithStringIdAndVectorIcon
+@@ -1140,6 +1257,12 @@
+ }
+ 
+ void AppMenuModel::ExecuteCommand(int command_id, int event_flags) {
++#if BUILDFLAG(IS_WIN)
++  if (second_account_command_ == command_id) {
++    OpenSecondAccountWindow(browser_);
++    return;
++  }
++#endif
+   GlobalError* error =
+       GlobalErrorServiceFactory::GetForProfile(browser_->GetProfile())
+           ->GetGlobalErrorByMenuItemCommandID(command_id);
+@@ -1912,6 +2035,12 @@
+ }
+ 
+ bool AppMenuModel::IsCommandIdEnabled(int command_id) const {
++#if BUILDFLAG(IS_WIN)
++  if (second_account_command_ == command_id) {
++    return IsSecondAccountAvailable(browser_) &&
++           ActiveAccountSite(browser_).is_valid();
++  }
++#endif
+   GlobalError* error =
+       GlobalErrorServiceFactory::GetForProfile(browser_->GetProfile())
+           ->GetGlobalErrorByMenuItemCommandID(command_id);
+@@ -2066,6 +2195,15 @@
+       BrowserWindow::FromBrowser(browser())->GetColorProvider()));
+   auto* const profile_submenu_model =
+       static_cast<ProfileSubMenuModel*>(sub_menus_.back().get());
++#if BUILDFLAG(IS_WIN)
++  if (IsSecondAccountAvailable(browser_)) {
++    second_account_command_ =
++        profile_submenu_model->GetAndIncrementNextMenuID();
++    AddItemWithStringIdAndVectorIcon(this, *second_account_command_,
++                                     IDS_HRENOVIUM_SECOND_ACCOUNT,
++                                     kHrenoviumSplitIcon);
++  }
++#endif
+   AddSubMenu(kProfileMenuPlaceholder, profile_submenu_model->profile_name(),
+              profile_submenu_model);
+   SetIconForCommandId(kProfileMenuPlaceholder,
+diff --git a/chrome/app/generated_resources.grd b/chrome/app/generated_resources.grd
+--- a/chrome/app/generated_resources.grd
++++ b/chrome/app/generated_resources.grd
+@@ -21002,6 +21002,12 @@
+     <message name="IDS_HRENOVIUM_NATIVE_UPDATE_BODY" meaning="HrenOvium native UPDATE_BODY" desc="Description of the update and its short package checksum in the update confirmation dialog.">
+       Signed build <ph name="VERSION">$1<ex>158.0.8127.88-1.1</ex></ph> is available (SHA-256 <ph name="HASH">$2<ex>ff5f961c</ex></ph>…). Confirm to install and restart.
+     </message>
++    <message name="IDS_HRENOVIUM_SECOND_ACCOUNT" meaning="HrenOvium SECOND_ACCOUNT" desc="Opens the site in a persistent second profile beside the current window.">
++      Open second account side by side
++    </message>
++    <message name="IDS_HRENOVIUM_SECOND_ACCOUNT_PROFILE" meaning="HrenOvium SECOND_ACCOUNT_PROFILE" desc="Name of the separate profile paired with a user profile.">
++      Second account — <ph name="PROFILE">$1<ex>Alex</ex></ph>
++    </message>
+   </messages>
+ </release>
+ </grit>
+diff --git a/chrome/app/resources/generated_resources_ru.xtb b/chrome/app/resources/generated_resources_ru.xtb
+--- a/chrome/app/resources/generated_resources_ru.xtb
++++ b/chrome/app/resources/generated_resources_ru.xtb
+@@ -10944,4 +10944,6 @@
+ <translation id="5574953646548088906">Позже</translation>
+ <translation id="5036813856423826847">Установить и перезапустить</translation>
+ <translation id="5310993691937104209">Доступна подписанная сборка <ph name="VERSION"/> (SHA-256 <ph name="HASH"/>…). Установка выполнится только после подтверждения и перезапуска.</translation>
++<translation id="6001223446778880465">Открыть второй аккаунт рядом</translation>
++<translation id="5122914373611085816">Второй аккаунт — <ph name="PROFILE"/></translation>
+ </translationbundle>
+\ No newline at end of file

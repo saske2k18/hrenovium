@@ -13,6 +13,8 @@ import {startUiaHelper} from './native-browser-uia.mjs';
 const executable = process.argv[2];
 assert(executable, 'Usage: node verify-native-navigation.mjs PATH_TO_CHROME_EXE');
 assert.equal(process.platform, 'win32', 'This test needs the Windows desktop');
+const quoteOnly = process.argv.includes('--quote-menu');
+const previewOnly = process.argv.includes('--link-preview');
 const splitOnly = process.argv.includes('--split-only');
 const carouselOnly = process.argv.includes('--carousel-only');
 const savedLayoutCapacity = process.argv.includes('--saved-layout-capacity');
@@ -20,11 +22,14 @@ const savedLayout = savedLayoutCapacity || process.argv.includes('--saved-layout
 const savedLayoutTitle = 'Проверка четырёх областей';
 const oldestLayoutTitle = 'Самая ранняя раскладка';
 const toolbarChecks = process.argv.includes('--toolbar-checks');
+const siteNavigation = process.argv.includes('--site-navigation');
 const profile = await mkdtemp(join(tmpdir(), 'hrenovium-native-nav-'));
 await mkdir(join(profile, 'Default'));
 await writeFile(join(profile, 'Default', 'Preferences'), JSON.stringify({
+  ...(siteNavigation ? {bookmark_bar: {visibility_state: 1, show_on_all_tabs: false}} : {}),
   personal_browser: {
-    top_bar_pinned: splitOnly,
+    ...(siteNavigation ? {colors: {theme: 'emerald'}} : {}),
+    top_bar_pinned: splitOnly || siteNavigation,
     ...(savedLayoutCapacity ? {saved_split_layouts: Array.from({length: 24}, (_, index) => ({
       title: index === 0 ? oldestLayoutTitle
         : index === 23 ? savedLayoutTitle : 'Старая раскладка ' + index,
@@ -179,7 +184,10 @@ function assertViewportMotion(recording, width, fromHeight, toHeight, label) {
 }
 
 async function check(label, fn) {
+  if (previewOnly !== label.startsWith('preview:')) return;
+  if (quoteOnly !== label.startsWith('quote:')) return;
   if (splitOnly && !label.startsWith('split:')) return;
+  if (siteNavigation !== label.startsWith('site:')) return;
   if (carouselOnly && !label.startsWith('carousel:')) return;
   if (toolbarChecks !== label.startsWith('toolbar:')) return;
   try {
@@ -245,7 +253,11 @@ try {
     return (await rpc('screenColor', {x: center(rect).x, y: rect.top + 57})).color !== pageColor;
   };
   await browser.send('Target.activateTarget', {targetId: leftTarget.id});
-  if (!toolbarChecks) {
+  if (previewOnly || quoteOnly) {
+    await left.send('Page.bringToFront');
+    await waitFor(async () => (await rpc('focusWindow', {focusFixture: true})).foreground,
+      'foreground for isolated browser');
+  } else if (!toolbarChecks && !siteNavigation) {
     await waitFor(async () => (await rpc('focusWindow')).foreground, 'foreground for isolated browser');
     await focusContent(await client());
     if (process.argv.includes('--diagnose')) {
@@ -253,6 +265,126 @@ try {
           await nativeElements(omnibox), (await rpc('focusedInfo')).item, await covered());
     }
   }
+
+  async function webContextMenu(element, name) {
+    await rpc('clickPoint', {...center(element.rect), rightButton: true});
+    await poll(async () => (await rpc('activate', {name, controlType: 'ControlType.MenuItem',
+      includeOwnedWindows: true})).activated, 'Missing native command: ' + name);
+  }
+
+  await check('preview: open beside the source, dismiss, reuse, and keep the live page', async () => {
+    await evaluate(left, `document.body.style.padding = "18vh 5vw"; document.body.innerHTML =
+      '<a href="/preview-a">Preview fixture A</a><p><a href="/preview-b">Preview fixture B</a></p>';
+      document.documentElement.dataset.original = 'retained'`);
+    const fullWidth = (await size(left)).width;
+    const findVisible = async (controlType, name) =>
+      (await nativeElements({controlType: 'ControlType.' + controlType, name}))[0];
+    const openFromMenu = async suffix => {
+      const link = await poll(() => findVisible('Hyperlink', 'Preview fixture ' + suffix),
+        'Fixture link missing');
+      await webContextMenu(link, 'Предпросмотр ссылки рядом');
+      return poll(async () => (await listTargets()).find(target =>
+        target.type === 'page' && target.url === origin + '/preview-' + suffix.toLowerCase()),
+      'Target page did not open');
+    };
+    const keepButton = () => findVisible('Button', 'Оставить в разделённом виде');
+    const first = await openFromMenu('A');
+    await poll(async () => (await size(left)).width < fullWidth * 0.75,
+      'Source did not shrink for the preview');
+    await poll(keepButton, 'Keep action missing');
+    const updated = await openFromMenu('B');
+    assert.equal(updated.id, first.id, 'Opening a second link should reuse the preview');
+    const preview = await connectTarget(updated);
+    await poll(() => evaluate(preview, 'document.hasFocus()'), 'Preview did not receive focus');
+    await keys('ESC');
+    await poll(async () => !(await listTargets()).some(target => target.id === first.id),
+      'Esc did not close the temporary pane');
+    await poll(async () => (await size(left)).width === fullWidth &&
+        await evaluate(left, 'document.hasFocus()'), 'Source size and focus did not return');
+    assert.equal(await evaluate(left, 'document.documentElement.dataset.original'), 'retained');
+    const second = await openFromMenu('A');
+    const saved = await connectTarget(second);
+    await waitFor(() => evaluate(saved, 'document.readyState === "complete"'), 'loaded preview');
+    await evaluate(saved, "document.documentElement.dataset.keepState = 'retained'");
+    await poll(keepButton, 'Keep action missing on second preview');
+    assert((await rpc('activate', {name: 'Оставить в разделённом виде', controlType: 'ControlType.Button'})).activated);
+    await poll(async () => !await keepButton(), 'Temporary action still visible after keeping');
+    await focusContent(await client(), 0.75);
+    await keys('ESC');
+    await delay(250);
+    assert((await listTargets()).some(target => target.id === second.id));
+    assert((await size(left)).width < fullWidth * 0.75, 'Kept split closed after Escape');
+    assert.equal(await evaluate(saved, 'document.documentElement.dataset.keepState'), 'retained');
+    await capture('kept-link-preview');
+  });
+
+  await check('quote: save a selected passage through the native context menu', async () => {
+    const phrase = 'Native quotation fixture';
+    await evaluate(left, `document.body.style.padding = '18vh 5vw';
+      document.body.innerHTML = '<p id="quote-source">Native quotation fixture</p>';
+      const text = document.getElementById('quote-source').firstChild;
+      getSelection().setBaseAndExtent(text, 0, text, text.length)`);
+    const words = await poll(async () => (await nativeElements({
+      controlType: 'ControlType.Text', name: phrase,
+    }))[0], 'Selected passage missing');
+    await webContextMenu(words, 'Сохранить фрагмент в закладки');
+    const target = await poll(async () => (await listTargets()).find(candidate =>
+      new URL(candidate.url).pathname === '/research.html'), 'Editor tab did not open');
+    const editor = await connectTarget(target);
+    await poll(async () => await evaluate(editor, "document.getElementById('quote')?.textContent") === phrase,
+      'Selected text did not reach the editor');
+    await evaluate(editor, "document.getElementById('label').value = 'Native menu citation'");
+    const button = await poll(async () => (await nativeButton('Сохранить закладку'))[0],
+      'Save button missing');
+    assert((await rpc('activate', {name: button.name, controlType: button.controlType})).activated);
+    const result = await poll(() => evaluate(editor, `chrome.bookmarks.search({query:'Native menu citation'})
+        .then(nodes => nodes.find(item => item.url?.includes(':~:text=')))`), 'No bookmark created');
+    assert(result.title.includes(phrase));
+    assert.equal(new URL(result.url).pathname, '/left');
+    await capture('saved-native-quotation');
+  });
+  await check('site: native toolbar follows the active website and bookmark clicks reuse only the start page', async () => {
+    const sampleFrame = async () => {
+      const rect = await client();
+      return (await rpc('windowPixel', {
+        x: Math.round(rect.left + rect.width * 0.62), y: rect.top + 17,
+        path: captureDir && join(captureDir, 'native-site-color.png'),
+      })).color;
+    };
+    const matches = (actual, expected) => [0, 8, 16].every(shift =>
+        Math.abs(((actual >> shift) & 255) - ((expected >> shift) & 255)) <= 16);
+    await poll(async () => matches(await sampleFrame(), pageColor),
+               'The native frame did not use the website header color');
+    await evaluate(left, `const meta = document.createElement('meta');
+        meta.name = 'theme-color'; meta.content = '#862bad'; document.head.append(meta)`);
+    await poll(async () => matches(await sampleFrame(), 0xad2b86),
+               'The native frame did not update to the declared theme-color');
+    await left.send('Page.navigate', {url: 'chrome://bookmarks/'});
+    await waitFor(() => evaluate(left, "typeof chrome.bookmarks?.create === 'function'"),
+                  'bookmark manager APIs');
+    const destination = origin + '/bookmark';
+    await evaluate(left, `chrome.bookmarks.create({parentId: '1',
+      title: ${JSON.stringify(bookmarkTitle)}, url: ${JSON.stringify(destination)}})`);
+    const pages = async () => (await listTargets()).filter(t => t.type === 'page');
+    const count = (await pages()).length;
+    const clickBookmark = async () => {
+      const item = await poll(async () => (await nativeElements({name: bookmarkTitle}))[0],
+                              'Bookmark button is missing');
+      assert((await rpc('activate', {name: bookmarkTitle, controlType: item.controlType})).activated);
+    };
+    await left.send('Page.navigate', {url: 'chrome://newtab/'});
+    await poll(async () => /^chrome:\/\/(newtab|new-tab-page(-third-party)?)\//.test(await urlOf(left)), 'New tab page');
+    await clickBookmark();
+    await poll(async () => await urlOf(left) === destination, 'New tab was not reused');
+    assert.equal((await pages()).length, count);
+    await navigate(left, '/original');
+    await poll(async () => await urlOf(left) === origin + '/original', 'Original page');
+    await clickBookmark();
+    await poll(async () => (await pages()).some(t => t.url === destination && t.id !== leftTarget.id),
+               'Bookmark did not open in another tab');
+    assert.equal(await urlOf(left), origin + '/original');
+    assert.equal((await pages()).length, count + 1);
+  });
 
   await check('toolbar: bookmarks are visible on normal websites', async () => {
     await left.send('Page.navigate', {url: 'chrome://bookmarks/'});

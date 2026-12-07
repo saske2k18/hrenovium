@@ -1,0 +1,386 @@
+diff --git a/chrome/browser/themes/theme_service.cc b/chrome/browser/themes/theme_service.cc
+--- a/chrome/browser/themes/theme_service.cc
++++ b/chrome/browser/themes/theme_service.cc
+@@ -285,10 +285,6 @@
+         wallpaper_accent_(wallpaper_accent) {}
+ 
+   scoped_refptr<CustomThemeSupplier> WithAdaptiveTopBar(SkColor color) const {
+-    // Explicit colours, extension themes and named presets take precedence.
+-    if (top_bar_ || base_supplier_ || !preset_ || preset_->id != "dusk") {
+-      return nullptr;
+-    }
+     auto supplier = base::MakeRefCounted<PersonalColorSupplier>(
+         base_supplier_, top_bar_, tab_active_, tab_inactive_, preset_,
+         wallpaper_primary_, wallpaper_accent_);
+@@ -333,7 +329,9 @@
+     }
+     const auto top_bar = top_bar_ ? top_bar_ :
+         (synthesized ? std::optional(synthesized->frame) : std::nullopt);
+-    const auto tab_active = tab_active_ ? tab_active_ :
++    const auto tab_active = adaptive_top_bar_ ? std::optional(color_utils::AlphaBlend(
++        color_utils::IsDark(*adaptive_top_bar_) ? SK_ColorWHITE : SK_ColorBLACK,
++        *adaptive_top_bar_, 0.14f)) : tab_active_ ? tab_active_ :
+         (synthesized ? std::optional(synthesized->tab_active) : std::nullopt);
+     const auto tab_inactive = tab_inactive_ ? tab_inactive_ :
+         (synthesized ? std::optional(synthesized->tab_inactive) : std::nullopt);
+@@ -441,7 +439,7 @@
+       mixer[kColorTabForegroundActiveFrameActive] = {fg};
+       mixer[kColorTabForegroundActiveFrameInactive] = {fg};
+     }
+-    if (tab_inactive.has_value()) {
++    if (tab_inactive.has_value() && !adaptive_top_bar_) {
+       const bool dark = color_utils::IsDark(*tab_inactive);
+       const SkColor hover = color_utils::AlphaBlend(
+           dark ? SK_ColorWHITE : SK_ColorBLACK, *tab_inactive, 0.14f);
+diff --git a/chrome/browser/ui/views/frame/browser_widget.cc b/chrome/browser/ui/views/frame/browser_widget.cc
+--- a/chrome/browser/ui/views/frame/browser_widget.cc
++++ b/chrome/browser/ui/views/frame/browser_widget.cc
+@@ -506,11 +506,12 @@
+ 
+   key = theme_service->GetColorProviderKey(key, profile);
+   key.custom_theme = GetCustomTheme();
+-  if (adaptive_top_bar_color_ && key.custom_theme &&
+-      key.custom_theme.get() == theme_service->GetPersonalColorSupplier() &&
++  if (adaptive_top_bar_color_ && !IsIncognitoBrowser() &&
++      !IsEnterpriseIsolatedModeBrowser() && !user_color_override() &&
+       !web_app::AppBrowserController::From(browser_view_->browser())) {
+-    if (adaptive_theme_base_ != key.custom_theme) {
+-      adaptive_theme_base_ = key.custom_theme;
++    if (!adaptive_theme_ ||
++        adaptive_theme_base_.get() != theme_service->GetPersonalColorSupplier()) {
++      adaptive_theme_base_ = theme_service->GetPersonalColorSupplier();
+       adaptive_theme_ = theme_service->CreateAdaptiveTopBarSupplier(
+           *adaptive_top_bar_color_);
+     }
+diff --git a/chrome/browser/ui/views/frame/browser_view.cc b/chrome/browser/ui/views/frame/browser_view.cc
+--- a/chrome/browser/ui/views/frame/browser_view.cc
++++ b/chrome/browser/ui/views/frame/browser_view.cc
+@@ -1025,6 +1025,10 @@
+     browser_view_->UpdateAdaptiveTopBarForActiveTab();
+   }
+ 
++  void DidStopLoading() override {
++    browser_view_->UpdateAdaptiveTopBarForActiveTab();
++  }
++
+   void DidFirstVisuallyNonEmptyPaint() override {
+     browser_view_->UpdateAdaptiveTopBarForActiveTab();
+   }
+diff --git a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc
+--- a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc
++++ b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc
+@@ -1406,9 +1406,6 @@
+   CHECK(controller_);
+   WindowOpenDisposition disposition =
+       ui::DispositionFromEventFlags(event.flags());
+-  if (disposition == WindowOpenDisposition::kCurrentTab) {
+-    disposition = WindowOpenDisposition::kNewForegroundTab;
+-  }
+   controller_->OpenBookmark(node->id(), disposition);
+ }
+ 
+diff --git a/chrome/browser/ui/bookmarks/bookmark_utils_desktop.cc b/chrome/browser/ui/bookmarks/bookmark_utils_desktop.cc
+--- a/chrome/browser/ui/bookmarks/bookmark_utils_desktop.cc
++++ b/chrome/browser/ui/bookmarks/bookmark_utils_desktop.cc
+@@ -19,6 +19,8 @@
+ #include "chrome/browser/prefs/incognito_mode_prefs.h"
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/renderer_host/chrome_navigation_ui_data.h"
++#include "chrome/browser/search/search.h"
++#include "chrome/common/url_constants.h"
+ #include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
+ #include "chrome/browser/ui/bookmarks/bookmark_editor.h"
+ #include "chrome/browser/ui/bookmarks/bookmark_stats.h"
+@@ -383,6 +385,19 @@
+   std::vector<UrlAndId> url_and_ids = GetURLsToOpen(
+       nodes, initial_disposition == WindowOpenDisposition::kOffTheRecord);
+ 
++  if (browser && initial_disposition == WindowOpenDisposition::kCurrentTab &&
++      nodes.size() == 1 && nodes.front()->is_url() &&
++      !nodes.front()->url().SchemeIs(url::kJavaScriptScheme)) {
++    if (auto* active = browser->GetTabStripModel()->GetActiveWebContents()) {
++      const GURL& url = active->GetVisibleURL();
++      if (!url.IsAboutBlank() && url != chrome::ChromeUINewTabURLAsGURL() &&
++          !search::IsNTPURL(url) && !search::IsSplitViewNewTabPage(url) &&
++          !search::IsNTPOrRelatedURL(url, browser->GetProfile())) {
++        initial_disposition = WindowOpenDisposition::kNewForegroundTab;
++      }
++    }
++  }
++
+   std::optional<base::Uuid> bookmark_folder_node_id;
+   if (nodes.size() == 1 && nodes[0]->is_folder()) {
+     bookmark_folder_node_id = nodes[0]->uuid();
+diff --git a/components/bookmarks/browser/bookmark_utils.cc b/components/bookmarks/browser/bookmark_utils.cc
+--- a/components/bookmarks/browser/bookmark_utils.cc
++++ b/components/bookmarks/browser/bookmark_utils.cc
+@@ -450,6 +450,7 @@
+ }
+ 
+ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
++  registry->RegisterBooleanPref("hrenovium.bookmark_bar_migrated", false);
+   registry->RegisterBooleanPref(
+       prefs::kShowBookmarkBar, true,
+       user_prefs::PrefRegistrySyncable::SYNCABLE_PREF);
+diff --git a/chrome/browser/ui/bookmarks/bookmark_bar_controller.cc b/chrome/browser/ui/bookmarks/bookmark_bar_controller.cc
+--- a/chrome/browser/ui/bookmarks/bookmark_bar_controller.cc
++++ b/chrome/browser/ui/bookmarks/bookmark_bar_controller.cc
+@@ -79,6 +79,19 @@
+   // Set up preference observer for bookmark bar visibility.
+   Profile* profile = browser_->GetProfile();
+   PrefService* prefs = profile->GetPrefs();
++  if (!profile->IsOffTheRecord() &&
++      !prefs->GetBoolean("hrenovium.bookmark_bar_migrated")) {
++    // Older builds stored NTP-only on ordinary interaction with the bar.
++    if (prefs->GetInteger(bookmarks::prefs::kBookmarkBarVisibilityState) !=
++            static_cast<int>(bookmarks::BookmarkBarVisibilityState::kAlwaysHide) &&
++        !prefs->IsManagedPreference(bookmarks::prefs::kShowBookmarkBar) &&
++        !prefs->IsManagedPreference(bookmarks::prefs::kBookmarkBarVisibilityState)) {
++      prefs->SetInteger(bookmarks::prefs::kBookmarkBarVisibilityState,
++          static_cast<int>(bookmarks::BookmarkBarVisibilityState::kAlwaysShow));
++      prefs->SetBoolean(bookmarks::prefs::kShowBookmarkBar, true);
++    }
++    prefs->SetBoolean("hrenovium.bookmark_bar_migrated", true);
++  }
+   pref_change_registrar_.Init(prefs);
+   pref_change_registrar_.Add(
+       bookmarks::prefs::kShowBookmarkBar,
+@@ -340,6 +353,7 @@
+   const PrefService::Preference* state_pref =
+       prefs->FindPreference(bookmarks::prefs::kBookmarkBarVisibilityState);
+   if (!state_pref || !state_pref->IsDefaultValue() ||
++      prefs->GetBoolean(bookmarks::prefs::kShowBookmarkBar) ||
+       bookmark_bar_state_ != BookmarkBar::SHOW ||
+       !IsShowingNTP(web_contents())) {
+     return;
+diff --git a/chrome/browser/ui/bookmarks/bookmark_utils.cc b/chrome/browser/ui/bookmarks/bookmark_utils.cc
+--- a/chrome/browser/ui/bookmarks/bookmark_utils.cc
++++ b/chrome/browser/ui/bookmarks/bookmark_utils.cc
+@@ -223,16 +223,7 @@
+ // a bookmark/folder, interacting with saved tab groups, or modifying items via
+ // context menu/drag-and-drop).
+ //
+-// For users in the NTP Simplification transition period (`IsDefaultValue()` is
+-// true), this explicitly sets `kBookmarkBarVisibilityState` to
+-// `kOnlyShowOnNtp`. This establishes the user store as the controlling
+-// preference store, transitioning the user out of the experiment's default
+-// state and preventing future auto-hiding.
+-//
+-// Note: Users who had `kShowBookmarkBar` set to true prior to the experiment
+-// are upgraded to `kAlwaysShow` at startup in `BookmarkBarController`, making
+-// `IsDefaultValue()` false. Therefore, `IsDefaultValue()` is only true here for
+-// users in the "off by default" / "only show on NTP" transition group.
++// Keep the effective visibility when recording the first interaction.
+ void UpdateBookmarkBarVisibilityPrefOnUserAction(Profile* profile) {
+   if (!profile || !profile->GetPrefs()) {
+     return;
+@@ -250,8 +241,7 @@
+   if (state_pref && state_pref->IsDefaultValue()) {
+     prefs->SetInteger(
+         bookmarks::prefs::kBookmarkBarVisibilityState,
+-        static_cast<int>(
+-            bookmarks::BookmarkBarVisibilityState::kOnlyShowOnNtp));
++        state_pref->GetValue()->GetInt());
+   }
+ }
+ 
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.html b/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
+@@ -12,7 +12,7 @@
+ <body>
+   <div class="settings-shell">
+     <nav class="settings-nav" aria-label="$i18n{personalSettingsSections}">
+-      <a class="settings-wordmark" href="chrome://newtab">HrenOvium</a>
++      <a class="settings-wordmark" href="chrome://newtab" target="_top">HrenOvium</a>
+       <input id="settings-search-input" type="search" placeholder="$i18n{personalSearchSettings}" aria-label="$i18n{personalSearchSettingsLabel}">
+       <a href="#layout-title">$i18n{personalWindow}</a>
+       <a href="#tabs-title">$i18n{personalTabs}</a>
+@@ -36,7 +36,7 @@
+         <h1>$i18n{personalSettingsTitle}</h1>
+         <p class="subtitle">$i18n{personalWindowTabsPrivacyAndDataTransfer}</p>
+       </div>
+-      <a class="nav-link" href="chrome://newtab">$i18n{personalGoToHome}</a>
++      <a class="nav-link" href="chrome://newtab" target="_top">$i18n{personalGoToHome}</a>
+     </header>
+ 
+     <p id="save-status" class="status-banner" role="status" aria-live="polite"></p>
+@@ -295,8 +295,8 @@
+       </div>
+       <div id="trusted-cookie-list" class="chip-list"></div>
+       <div class="inline-actions">
+-        <a class="nav-link" href="chrome-extension://ndhjhjmpgogamhnpmmbofookpjppfdln/options.html" target="_blank">$i18n{personalAdBlockerBannersAndVideosSD}</a>
+-        <a class="nav-link" href="chrome://settings/content" target="_blank">$i18n{personalCameraMicrophoneAndLocationPermissions}</a>
++        <a class="nav-link" href="chrome-extension://ndhjhjmpgogamhnpmmbofookpjppfdln/options.html" target="_top">$i18n{personalAdBlockerBannersAndVideosSD}</a>
++        <a class="nav-link" href="chrome://settings/content" target="_top">$i18n{personalCameraMicrophoneAndLocationPermissions}</a>
+       </div>
+     </section>
+ 
+@@ -304,13 +304,13 @@
+       <h2 id="browser-general-title">$i18n{personalGeneralBrowserSettings}</h2>
+       <p class="hint">$i18n{personalSystemSettingsUseTheLiquidGlassAppearance}</p>
+       <div class="quick-links-grid">
+-        <a class="nav-link" href="chrome://settings/search" target="_blank">$i18n{personalDefaultSearchEngine}</a>
+-        <a class="nav-link" href="chrome://password-manager" target="_blank">$i18n{personalPasswordsAndPasskeys}</a>
+-        <a class="nav-link" href="chrome://settings/downloads" target="_blank">$i18n{personalDownloadsAndSavedFiles}</a>
+-        <a class="nav-link" href="chrome://settings/languages" target="_blank">$i18n{personalLanguagesAndTranslation}</a>
+-        <a class="nav-link" href="chrome://settings/system" target="_blank">$i18n{personalSystemAndAcceleration}</a>
+-        <a class="nav-link" href="chrome://settings/reset" target="_blank">$i18n{personalResetSettings}</a>
+-        <a class="nav-link" href="chrome://settings" target="_blank">$i18n{personalAllChromiumSettings}</a>
++        <a class="nav-link" href="chrome://settings/search" target="_top">$i18n{personalDefaultSearchEngine}</a>
++        <a class="nav-link" href="chrome://password-manager" target="_top">$i18n{personalPasswordsAndPasskeys}</a>
++        <a class="nav-link" href="chrome://settings/downloads" target="_top">$i18n{personalDownloadsAndSavedFiles}</a>
++        <a class="nav-link" href="chrome://settings/languages" target="_top">$i18n{personalLanguagesAndTranslation}</a>
++        <a class="nav-link" href="chrome://settings/system" target="_top">$i18n{personalSystemAndAcceleration}</a>
++        <a class="nav-link" href="chrome://settings/reset" target="_top">$i18n{personalResetSettings}</a>
++        <a class="nav-link" href="chrome://settings" target="_top">$i18n{personalAllChromiumSettings}</a>
+       </div>
+     </section>
+ 
+@@ -318,10 +318,10 @@
+       <h2 id="import-title" tabindex="-1">$i18n{personalTransferData}</h2>
+       <p class="hint">$i18n{personalTransferProfileHint}</p>
+       <div class="inline-actions">
+-        <a class="nav-link" href="chrome://password-manager/settings" target="_blank">$i18n{personalImportPasswordsFromCSVAndResolveConflicts}</a>
+-        <a class="nav-link" href="chrome://settings/importData" target="_blank">$i18n{personalBuiltInFirefoxImport}</a>
+-        <a class="nav-link" href="chrome://settings/contactInfo" target="_blank">$i18n{personalAddressesNamesAndContacts}</a>
+-        <a class="nav-link" href="chrome://settings/payments" target="_blank">$i18n{personalPaymentCardsAndWindowsVerification}</a>
++        <a class="nav-link" href="chrome://password-manager/settings" target="_top">$i18n{personalImportPasswordsFromCSVAndResolveConflicts}</a>
++        <a class="nav-link" href="chrome://settings/importData" target="_top">$i18n{personalBuiltInFirefoxImport}</a>
++        <a class="nav-link" href="chrome://settings/contactInfo" target="_top">$i18n{personalAddressesNamesAndContacts}</a>
++        <a class="nav-link" href="chrome://settings/payments" target="_top">$i18n{personalPaymentCardsAndWindowsVerification}</a>
+       </div>
+       <div class="inline-actions">
+         <button id="detect-profiles-btn" type="button">$i18n{personalFindBrowserProfiles}</button>
+@@ -339,7 +339,7 @@
+       <div class="inline-actions">
+         <button id="run-import-btn" type="button" class="primary">$i18n{personalImportSelectedProfile}</button>
+         <button id="import-passwords-csv-btn" type="button">$i18n{personalImportPasswordsCSV}</button>
+-        <a class="nav-link" href="chrome-extension://ndhjhjmpgogamhnpmmbofookpjppfdln/import.html" target="_blank">$i18n{personalManualHTMLImportWizard}</a>
++        <a class="nav-link" href="chrome-extension://ndhjhjmpgogamhnpmmbofookpjppfdln/import.html" target="_top">$i18n{personalManualHTMLImportWizard}</a>
+       </div>
+       <p id="import-status" class="shortcut-msg" role="status"></p>
+     </section>
+@@ -385,15 +385,15 @@
+       <h2 id="system-hub-title">$i18n{personalSystemBrowserSettings}</h2>
+       <p class="hint">$i18n{personalOpenAdvancedBrowserSettings}</p>
+       <div class="system-hub-grid">
+-        <a class="system-hub-tile" href="chrome://settings/searchEngines">$i18n{personalSearchEngines}</a>
+-        <a class="system-hub-tile" href="chrome://settings/security">$i18n{personalCertificatesAndSecurity}</a>
+-        <a class="system-hub-tile" href="chrome://settings/clearBrowserData">$i18n{personalClearBrowsingDataAndCache}</a>
+-        <a class="system-hub-tile" href="chrome://extensions">$i18n{personalExtensions}</a>
+-        <a class="system-hub-tile" href="chrome://password-manager">$i18n{personalPasswordManager}</a>
+-        <a class="system-hub-tile" href="chrome://settings/downloads">$i18n{personalDownloadsFolder}</a>
+-        <a class="system-hub-tile" href="chrome://settings/languages">$i18n{personalLanguagesAndSpelling}</a>
+-        <a class="system-hub-tile" href="chrome://settings/system">$i18n{personalSystemAndAcceleration}</a>
+-        <a class="system-hub-tile" href="chrome://settings/help">$i18n{personalAboutHrenOvium}</a>
++        <a class="system-hub-tile" href="chrome://settings/searchEngines" target="_top">$i18n{personalSearchEngines}</a>
++        <a class="system-hub-tile" href="chrome://settings/security" target="_top">$i18n{personalCertificatesAndSecurity}</a>
++        <a class="system-hub-tile" href="chrome://settings/clearBrowserData" target="_top">$i18n{personalClearBrowsingDataAndCache}</a>
++        <a class="system-hub-tile" href="chrome://extensions" target="_top">$i18n{personalExtensions}</a>
++        <a class="system-hub-tile" href="chrome://password-manager" target="_top">$i18n{personalPasswordManager}</a>
++        <a class="system-hub-tile" href="chrome://settings/downloads" target="_top">$i18n{personalDownloadsFolder}</a>
++        <a class="system-hub-tile" href="chrome://settings/languages" target="_top">$i18n{personalLanguagesAndSpelling}</a>
++        <a class="system-hub-tile" href="chrome://settings/system" target="_top">$i18n{personalSystemAndAcceleration}</a>
++        <a class="system-hub-tile" href="chrome://settings/help" target="_top">$i18n{personalAboutHrenOvium}</a>
+       </div>
+     </section>
+     </main>
+diff --git a/chrome/browser/resources/settings/autofill_page/passwords/password_manager_proxy.ts b/chrome/browser/resources/settings/autofill_page/passwords/password_manager_proxy.ts
+--- a/chrome/browser/resources/settings/autofill_page/passwords/password_manager_proxy.ts
++++ b/chrome/browser/resources/settings/autofill_page/passwords/password_manager_proxy.ts
+@@ -89,7 +89,8 @@
+   }
+ 
+   showPasswordManager(page: PasswordManagerPage) {
+-    chrome.send('showPasswordManager', [page]);
++    window.location.assign(page === PasswordManagerPage.CHECKUP ?
++        'chrome://password-manager/checkup?start=true' : 'chrome://password-manager/');
+   }
+ 
+   static getInstance(): PasswordManagerProxy {
+diff --git a/chrome/browser/resources/settings/settings_menu/settings_menu.html b/chrome/browser/resources/settings/settings_menu/settings_menu.html
+--- a/chrome/browser/resources/settings/settings_menu/settings_menu.html
++++ b/chrome/browser/resources/settings/settings_menu/settings_menu.html
+@@ -112,7 +112,7 @@
+         <div ?hidden="${this.hideBottomMenuSeparator_()}"
+             class="menu-separator"></div>
+         <a role="menuitem" id="extensionsLink" class="cr-nav-menu-item"
+-            href="chrome://extensions" target="_blank"
++            href="chrome://extensions"
+             ?hidden="${this.shouldHideMenuItem_(this.pageVisibility_?.extensions)}"
+             @click="${this.onExtensionsLinkClick_}"
+             title="$i18n{extensionsLinkTooltip}">
+diff --git a/chrome/browser/resources/settings/safety_hub/extensions_module.ts b/chrome/browser/resources/settings/safety_hub/extensions_module.ts
+--- a/chrome/browser/resources/settings/safety_hub/extensions_module.ts
++++ b/chrome/browser/resources/settings/safety_hub/extensions_module.ts
+@@ -8,7 +8,6 @@
+ import './safety_hub_module.js';
+ 
+ import {WebUiListenerMixinLit} from 'chrome://resources/cr_elements/web_ui_listener_mixin_lit.js';
+-import {OpenWindowProxyImpl} from 'chrome://resources/js/open_window_proxy.js';
+ import {PluralStringProxyImpl} from 'chrome://resources/js/plural_string_proxy.js';
+ import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+ 
+@@ -76,7 +75,7 @@
+   protected onReviewButtonClick_() {
+     MetricsBrowserProxyImpl.getInstance().recordAction(
+         'Settings.SafetyCheck.ReviewExtensionsThroughSafetyCheck');
+-    OpenWindowProxyImpl.getInstance().openUrl('chrome://extensions');
++    window.location.assign('chrome://extensions');
+   }
+ }
+ 
+diff --git a/chrome/browser/resources/settings/ai_page/skills_page.ts b/chrome/browser/resources/settings/ai_page/skills_page.ts
+--- a/chrome/browser/resources/settings/ai_page/skills_page.ts
++++ b/chrome/browser/resources/settings/ai_page/skills_page.ts
+@@ -9,7 +9,6 @@
+ import '../icons.html.js';
+ 
+ import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
+-import {OpenWindowProxyImpl} from 'chrome://resources/js/open_window_proxy.js';
+ 
+ import {SettingsViewMixinLit} from '../settings_page/settings_view_mixin_lit.js';
+ 
+@@ -32,7 +31,7 @@
+   }
+ 
+   protected onSkillsGalleryLinkClick_() {
+-    OpenWindowProxyImpl.getInstance().openUrl('chrome://skills');
++    window.location.assign('chrome://skills');
+   }
+ 
+   // SettingsViewMixinLit implementation.
+diff --git a/chrome/browser/resources/settings/search_page/extension_controlled_message.ts b/chrome/browser/resources/settings/search_page/extension_controlled_message.ts
+--- a/chrome/browser/resources/settings/search_page/extension_controlled_message.ts
++++ b/chrome/browser/resources/settings/search_page/extension_controlled_message.ts
+@@ -5,7 +5,6 @@
+ import '//resources/cr_elements/cr_icon/cr_icon.js';
+ 
+ import {assert} from '//resources/js/assert.js';
+-import {OpenWindowProxyImpl} from '//resources/js/open_window_proxy.js';
+ import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
+ import {ExtensionControlBrowserProxyImpl} from '/shared/settings/extension_control_browser_proxy.js';
+ import {I18nMixinLit} from 'chrome://resources/cr_elements/i18n_mixin_lit.js';
+@@ -68,7 +67,7 @@
+ 
+   private onManageClick_() {
+     const manageUrl = 'chrome://extensions/?id=' + this.extensionId;
+-    OpenWindowProxyImpl.getInstance().openUrl(manageUrl);
++    window.location.assign(manageUrl);
+   }
+ 
+   private onDisableClick_() {
+diff --git a/chrome/browser/resources/settings/privacy_page/security/security_page.ts b/chrome/browser/resources/settings/privacy_page/security/security_page.ts
+--- a/chrome/browser/resources/settings/privacy_page/security/security_page.ts
++++ b/chrome/browser/resources/settings/privacy_page/security/security_page.ts
+@@ -395,8 +395,7 @@
+   protected onManageCertificatesClick_() {
+     this.metricsBrowserProxy_.recordSettingsPageHistogram(
+         PrivacyElementInteractions.MANAGE_CERTIFICATES);
+-    OpenWindowProxyImpl.getInstance().openUrl(
+-        loadTimeData.getString('certManagementV2URL'));
++    window.location.assign(loadTimeData.getString('certManagementV2URL'));
+   }
+ 
+   protected onAdvancedProtectionProgramLinkClick_() {

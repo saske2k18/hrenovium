@@ -1,0 +1,445 @@
+diff --git a/chrome/browser/resources/component_extension_resources.grd b/chrome/browser/resources/component_extension_resources.grd
+--- a/chrome/browser/resources/component_extension_resources.grd
++++ b/chrome/browser/resources/component_extension_resources.grd
+@@ -85,6 +85,10 @@
+         <include name="IDR_ARC_SUPPORT_ICON_HEADER" file="chromeos/arc_support/images/header.png" type="BINDATA" />
+         <include name="IDR_ARC_SUPPORT_UI_JS" file="chromeos/arc_support/ui.js" type="chrome_html" />
+       </if>
++      <if expr="is_win">
++        <include name="IDR_HRENOVIUM_RESEARCH_HTML" file="hrenovium_sites/research.html" type="BINDATA" />
++        <include name="IDR_HRENOVIUM_RESEARCH_JS" file="hrenovium_sites/research.js" type="BINDATA" />
++      </if>
+     </includes>
+ 
+     <!-- Game Controls lottie json files -->
+diff --git a/chrome/browser/resources/hrenovium_sites/manifest.json b/chrome/browser/resources/hrenovium_sites/manifest.json
+--- a/chrome/browser/resources/hrenovium_sites/manifest.json
++++ b/chrome/browser/resources/hrenovium_sites/manifest.json
+@@ -6,6 +6,7 @@
+   "permissions": [
+     "storage",
+     "bookmarks",
++    "contextMenus",
+     "declarativeNetRequest",
+     "scripting",
+     "contentSettings",
+diff --git a/chrome/browser/resources/hrenovium_sites/popup.html b/chrome/browser/resources/hrenovium_sites/popup.html
+--- a/chrome/browser/resources/hrenovium_sites/popup.html
++++ b/chrome/browser/resources/hrenovium_sites/popup.html
+@@ -133,6 +133,7 @@
+     </section>
+     <output id="status" aria-live="polite"></output>
+     <div class="links">
++      <button id="open-research" type="button">Поиск по тексту вкладок</button>
+       <button id="open-options" type="button">Фильтры и видео</button>
+       <button id="open-privacy" type="button">Строгие cookies</button>
+     </div>
+diff --git a/chrome/browser/resources/hrenovium_sites/popup.js b/chrome/browser/resources/hrenovium_sites/popup.js
+--- a/chrome/browser/resources/hrenovium_sites/popup.js
++++ b/chrome/browser/resources/hrenovium_sites/popup.js
+@@ -191,3 +191,5 @@
+ }
+ 
+ void init();
++
++el('open-research').onclick = () => chrome.tabs.create({url: chrome.runtime.getURL('research.html')});
+diff --git a/chrome/browser/resources/hrenovium_sites/worker.js b/chrome/browser/resources/hrenovium_sites/worker.js
+--- a/chrome/browser/resources/hrenovium_sites/worker.js
++++ b/chrome/browser/resources/hrenovium_sites/worker.js
+@@ -346,3 +346,115 @@
+     scheduleFilterUpdate();
+   }
+ });
++const fragmentMenu = 'save-text-fragment';
++const editorUrl = chrome.runtime.getURL('research.html?draft');
++const pendingUrl = chrome.runtime.getURL('research.html?preparing');
++const fragmentKey = tabId => 'fragment-tab:' + tabId;
++const openDrafts = chrome.storage.session.getKeys().then(keys =>
++  new Set(keys.filter(key => key.startsWith('fragment-tab:'))));
++
++async function forgetDraft(tabId) {
++  const keys = await openDrafts;
++  const key = fragmentKey(tabId);
++  if (keys.delete(key)) await chrome.storage.session.remove(key);
++}
++
++function ensureFragmentMenu() {
++  chrome.contextMenus.remove(fragmentMenu, () => {
++    void chrome.runtime.lastError;
++    chrome.contextMenus.create({id: fragmentMenu, contexts: ['selection'],
++      documentUrlPatterns: ['http://*/*', 'https://*/*'], title: 'Сохранить фрагмент в закладки'});
++  });
++}
++chrome.runtime.onInstalled.addListener(ensureFragmentMenu);
++chrome.runtime.onStartup.addListener(ensureFragmentMenu);
++
++// Use the live selection for prefix/suffix context when the quote repeats.
++// Return surrounding words only when the anchor would otherwise be ambiguous.
++function selectionContext(quote, sourceUrl, anchorTerms) {
++  const clean = s => s.replace(/\s+/gu, ' ').trim();
++  const selection = window.getSelection();
++  if (location.href !== sourceUrl || !selection?.rangeCount ||
++      clean(selection.toString()) !== clean(quote)) return null;
++  const range = selection.getRangeAt(0);
++  const left = range.startContainer.nodeType === Node.TEXT_NODE
++    ? range.startContainer.data.slice(Math.max(0, range.startOffset - 200), range.startOffset) : '';
++  const right = range.endContainer.nodeType === Node.TEXT_NODE
++    ? range.endContainer.data.slice(range.endOffset, range.endOffset + 200) : '';
++  const word = /[\p{L}\p{M}\p{N}]+/u;
++  // Text fragments require boundaries. Complete partially selected words
++  // in the link while retaining the user's exact quotation in the title.
++  const start = word.test(quote.charAt(0)) ? (left.match(/[\p{L}\p{M}\p{N}]+$/u)?.[0] || '') : '';
++  const end = word.test(quote.at(-1)) ? (right.match(/^[\p{L}\p{M}\p{N}]+/u)?.[0] || '') : '';
++  const visible = clean(document.body?.innerText || '').toLowerCase();
++  const ambiguous = anchorTerms.some(term => {
++    const needle = term.toLowerCase();
++    const first = visible.indexOf(needle);
++    return first >= 0 && visible.indexOf(needle, first + 1) !== -1;
++  });
++  if (!ambiguous) return {start, end};
++  return {start, end,
++    prefix: clean(left.slice(0, left.length - start.length)).split(' ').slice(-3).join(' '),
++    suffix: clean(right.slice(end.length)).split(' ').slice(0, 3).join(' ')};
++}
++
++function fragmentTerms(full) {
++  const lines = full.split(/[\r\n]+/u).map(line => line.replace(/\s+/gu, ' ').trim()).filter(Boolean);
++  const first = lines[0].split(' ');
++  const last = lines.at(-1).split(' ');
++  // Chromium searches the start/end terms within individual blocks.
++  const range = lines.length > 1 || (full.length > 256 && first.length > 8);
++  return range ? [first.slice(0, 4).join(' '), last.slice(-4).join(' ')] : [lines[0]];
++}
++
++function fragmentUrl(url, quote, context) {
++  const encode = text => encodeURIComponent(text.toWellFormed()).replace(/-/g, '%2D');
++  const full = (context?.start || '') + quote + (context?.end || '');
++  const terms = fragmentTerms(full).map(encode).join(',');
++  const directive = (context?.prefix ? encode(context.prefix) + '-,' : '') +
++      terms + (context?.suffix ? ',-' + encode(context.suffix) : '');
++  url.username = '';
++  url.password = '';
++  url.hash = url.hash.split(':~:')[0] + ':~:text=' + directive;
++  return url.href;
++}
++
++async function editFragment(info, tab) {
++  const quote = info.selectionText?.trim();
++  if (!quote || !tab) return;
++  const url = new URL(info.frameUrl || info.pageUrl);
++  if (!['https:', 'http:'].includes(url.protocol)) return;
++  let context;
++  try {
++    const [frame] = await chrome.scripting.executeScript({target: {tabId: tab.id,
++      frameIds: [info.frameId ?? 0]}, func: selectionContext, args: [quote, url.href, fragmentTerms(quote)]});
++    context = frame?.result;
++  } catch {
++    // The source may have navigated while its context menu was open.
++  }
++  const bookmarkUrl = fragmentUrl(url, quote, context);
++  const editor = await chrome.tabs.create({windowId: tab.windowId, active: false, url: pendingUrl});
++  const key = fragmentKey(editor.id);
++  (await openDrafts).add(key);
++  try {
++    await chrome.storage.session.set({[key]: {quote: Array.from(quote).slice(0, 1500).join(''),
++      url: bookmarkUrl, title: tab.title || url.hostname}});
++    await chrome.tabs.update(editor.id, {url: editorUrl, active: true});
++  } catch (error) {
++    await forgetDraft(editor.id);
++    const current = await chrome.tabs.get(editor.id).catch(() => null);
++    if (current && (current.pendingUrl || current.url) === pendingUrl) await chrome.tabs.remove(editor.id);
++    throw error;
++  }
++}
++chrome.contextMenus.onClicked.addListener((info, tab) => {
++  if (info.menuItemId === fragmentMenu) void editFragment(info, tab).catch(console.error);
++});
++chrome.tabs.onRemoved.addListener(tabId => {
++  void forgetDraft(tabId);
++});
++chrome.tabs.onUpdated.addListener((tabId, change) => {
++  if (change.url && change.url !== editorUrl && change.url !== pendingUrl) {
++    void forgetDraft(tabId);
++  }
++});
+diff --git a/chrome/browser/ui/views/frame/personal_command_palette.cc b/chrome/browser/ui/views/frame/personal_command_palette.cc
+--- a/chrome/browser/ui/views/frame/personal_command_palette.cc
++++ b/chrome/browser/ui/views/frame/personal_command_palette.cc
+@@ -3,6 +3,7 @@
+ #include <algorithm>
+ #include <cmath>
+ #include <functional>
++#include <map>
+ #include <memory>
+ #include <string>
+ #include <utility>
+@@ -42,6 +43,7 @@
+ #include "components/tabs/public/split_tab_data.h"
+ #include "content/public/browser/navigation_controller.h"
+ #include "content/public/browser/web_contents.h"
++#include "extensions/browser/api/storage/session_storage_manager.h"
+ #include "ui/base/accelerators/accelerator.h"
+ #include "ui/base/l10n/l10n_util.h"
+ #include "ui/base/metadata/metadata_header_macros.h"
+@@ -66,6 +68,7 @@
+ #include "ui/views/view_utils.h"
+ #include "url/gurl.h"
+ 
++
+ namespace {
+ 
+ struct PaletteItem {
+@@ -79,6 +82,25 @@
+ constexpr int kMaxPaletteHeight = 430;
+ constexpr size_t kMaxSavedLayouts = 24;
+ constexpr size_t kMaxResultsPerCategory = 8;
++
++void OpenTabTextSearch(BrowserWindowInterface* browser, std::u16string query) {
++  constexpr char kResearchExtension[] = "ndhjhjmpgogamhnpmmbofookpjppfdln";
++  std::string url = std::string("chrome-extension://") + kResearchExtension +
++                    "/research.html";
++  if (!query.empty()) {
++    // Only an opaque ID goes into history, recently closed tabs and session restore.
++    const std::string id = base::Uuid::GenerateRandomV4().AsLowercaseString();
++    std::map<std::string, base::Value> values;
++    values.emplace("query:" + id, base::Value(base::UTF16ToUTF8(query)));
++    std::vector<extensions::SessionStorageManager::ValueChange> changes;
++    std::string error;
++    if (extensions::SessionStorageManager::GetForBrowserContext(browser->GetProfile())
++            ->Set(kResearchExtension, std::move(values), changes, &error)) {
++      url += "#search=" + id;
++    }
++  }
++  chrome::AddTabAt(browser, GURL(url), -1, true);
++}
+ 
+ std::optional<base::DictValue> BuildSavedLayout(TabStripModel* model) {
+   const auto split = model->GetSplitForTab(model->active_index());
+@@ -636,6 +658,12 @@
+     }
+ 
+     // 4. Bookmarks when query matches or space remains.
++    if (profile && profile->IsRegularProfile()) {
++      items_.push_back({l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_ACTION),
++                        u"Поиск по тексту вкладок", std::u16string(raw_query),
++                        base::BindOnce(&OpenTabTextSearch, browser,
++                                       std::u16string(raw_query.substr(0, 250)))});
++    }
+     if (profile && !query.empty()) {
+       if (bookmarks::BookmarkModel* bm =
+               BookmarkModelFactory::GetForBrowserContext(profile);
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
+@@ -51,7 +51,7 @@
+ 
+ namespace {
+ 
+-constexpr int kCurrentHrenoviumBuildRevision = 6;
++constexpr int kCurrentHrenoviumBuildRevision = 7;
+ 
+ constexpr char kDefaultPublicUpdateManifestUrl[] =
+     "https://github.com/saske2k18/hrenovium/releases/latest/download/"
+diff --git a/chrome/browser/resources/hrenovium_sites/research.js b/chrome/browser/resources/hrenovium_sites/research.js
+new file mode 100644
+--- /dev/null
++++ b/chrome/browser/resources/hrenovium_sites/research.js
+@@ -0,0 +1,173 @@
++const get = id => document.getElementById(id);
++const query = get('query');
++const status = get('status');
++let generation = 0;
++
++// Locate the same rendered text range for both the excerpt and the jump.
++// Only the short excerpt leaves the document in which the match was found.
++function matchPage(phrase, reveal) {
++  const pattern = new RegExp(phrase.split(/\s+/u).map(RegExp.escape).join('\\s+'), 'iu');
++  const body = document.body;
++  if (!body || !pattern.test(body.innerText)) return null;
++
++  const blocks = new WeakMap();
++  function enclosingBlock(el) {
++    if (!blocks.has(el)) {
++      const display = getComputedStyle(el).display;
++      const block = el.parentElement && /^(inline|contents|ruby)$/.test(display)
++          ? enclosingBlock(el.parentElement) : el;
++      blocks.set(el, block);
++    }
++    return blocks.get(el);
++  }
++  const walker = document.createTreeWalker(body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
++    acceptNode(node) {
++      if (node.nodeType === Node.TEXT_NODE) return NodeFilter.FILTER_ACCEPT;
++      if (/^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA|SELECT)$/.test(node.tagName) ||
++          getComputedStyle(node).display === 'none') return NodeFilter.FILTER_REJECT;
++      return node.tagName === 'BR' ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
++    },
++  });
++  const spans = [];
++  const parts = [];
++  const range = document.createRange();
++  let length = 0;
++  let previousBlock;
++  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
++    if (node.nodeType === Node.ELEMENT_NODE) {
++      parts.push('\n');
++      length++;
++      continue;
++    }
++    if (!node.length || getComputedStyle(node.parentElement).visibility !== 'visible') continue;
++    range.selectNodeContents(node);
++    if (!range.getClientRects().length) continue;
++    const block = enclosingBlock(node.parentElement);
++    if (previousBlock && previousBlock !== block) {
++      parts.push('\n');
++      length++;
++    }
++    spans.push({node, start: length, end: length + node.length});
++    parts.push(node.data);
++    length += node.length;
++    previousBlock = block;
++  }
++  const text = parts.join('');
++  const match = pattern.exec(text);
++  if (!match) return null;
++  const end = match.index + match[0].length;
++  if (reveal) {
++    const first = spans.find(span => span.end > match.index);
++    const last = spans.find(span => span.end >= end);
++    if (!first || !last) return null;
++    range.setStart(first.node, match.index - first.start);
++    range.setEnd(last.node, end - last.start);
++    const selection = window.getSelection();
++    selection.removeAllRanges();
++    selection.addRange(range);
++    first.node.parentElement.scrollIntoView({block: 'center', inline: 'nearest'});
++    const top = range.getBoundingClientRect().top;
++    if (top < 0 || top > innerHeight * 0.8) window.scrollBy(0, top - innerHeight / 3);
++  }
++  return text.slice(Math.max(0, match.index - 65), end + 85).replace(/\s+/g, ' ');
++}
++
++async function searchTabs(phrase) {
++  const request = ++generation;
++  get('results').replaceChildren();
++  status.textContent = 'Поиск…';
++  const self = await chrome.tabs.getCurrent();
++  const tabs = (await chrome.tabs.query({url: ['http://*/*', 'https://*/*']}))
++      .filter(tab => tab.incognito === self.incognito);
++  let count = 0;
++  let skipped = 0;
++  for (let i = 0; i < tabs.length && request === generation; i += 4) {
++    await Promise.all(tabs.slice(i, i + 4).map(async tab => {
++      if (tab.discarded || tab.frozen) { skipped++; return; }
++      try {
++        const frames = await chrome.scripting.executeScript({
++          target: {tabId: tab.id, allFrames: true}, func: matchPage, args: [phrase, false],
++        });
++        const hit = frames.find(frame => frame.result);
++        if (!hit || request !== generation) return;
++        const row = document.createElement('li');
++        const button = document.createElement('button');
++        const excerpt = document.createElement('small');
++        button.textContent = tab.title || tab.url;
++        excerpt.textContent = hit.result;
++        button.append(excerpt);
++        button.onclick = async () => {
++          try {
++            const [selected] = await chrome.scripting.executeScript({
++              target: {tabId: tab.id, documentIds: [hit.documentId]},
++              func: matchPage, args: [phrase, true],
++            });
++            if (!selected?.result) throw new Error('Match changed');
++            const active = await chrome.tabs.update(tab.id, {active: true});
++            await chrome.windows.update(active.windowId, {focused: true});
++          } catch {
++            status.textContent = 'Вкладка изменилась. Повторите поиск.';
++          }
++        };
++        row.append(button);
++        get('results').append(row);
++        count++;
++      } catch { skipped++; }
++    }));
++  }
++  if (request === generation) {
++    status.textContent = 'Вкладок с совпадениями: ' + count +
++        (skipped ? '. Пропущено: ' + skipped : '');
++  }
++}
++
++get('search').onsubmit = event => {
++  event.preventDefault();
++  if (query.value.trim()) {
++    searchTabs(query.value.trim()).catch(() => { status.textContent = 'Не удалось прочитать вкладки.'; });
++  }
++};
++
++async function initialize() {
++  const self = await chrome.tabs.getCurrent();
++  if (location.search !== '?draft') {
++    const id = new URLSearchParams(location.hash.slice(1)).get('search');
++    if (id) {
++      const key = 'query:' + id;
++      const value = (await chrome.storage.session.get(key))[key];
++      await chrome.storage.session.remove(key);
++      history.replaceState(null, '', location.pathname);
++      if (typeof value === 'string') {
++        query.value = value.slice(0, 250);
++        if (query.value.trim()) await searchTabs(query.value.trim());
++      }
++    }
++    return;
++  }
++  const key = 'fragment-tab:' + self.id;
++  const draft = (await chrome.storage.session.get(key))[key];
++  get('search').hidden = true;
++  get('heading').textContent = document.title = 'Закладка на фрагмент';
++  if (!draft) { status.textContent = 'Выделите фрагмент на странице ещё раз.'; return; }
++  get('fragment').hidden = false;
++  get('quote').textContent = draft.quote;
++  get('label').value = draft.title;
++  get('label').focus();
++  get('save').onsubmit = async event => {
++    event.preventDefault();
++    const button = get('save').querySelector('button');
++    if (button.disabled) return;
++    button.disabled = true;
++    try {
++      await chrome.bookmarks.create({title: (get('label').value.trim() || draft.title) +
++          ' — «' + draft.quote + '»', url: draft.url});
++    } catch {
++      button.disabled = false;
++      status.textContent = 'Не удалось сохранить закладку.';
++      return;
++    }
++    status.textContent = 'Закладка сохранена';
++    await chrome.storage.session.remove(key);
++  };
++}
++initialize().catch(() => { status.textContent = 'Не удалось открыть инструмент.'; });
+diff --git a/chrome/browser/resources/hrenovium_sites/research.html b/chrome/browser/resources/hrenovium_sites/research.html
+new file mode 100644
+--- /dev/null
++++ b/chrome/browser/resources/hrenovium_sites/research.html
+@@ -0,0 +1,9 @@
++<!doctype html>
++<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
++<title>Поиск по тексту вкладок · HrenOvium</title>
++<link rel="stylesheet" href="options.css">
++<style>[hidden]{display:none!important}main{max-width:760px;margin:auto}form{display:flex;gap:8px}input{flex:1;min-width:0}li{margin:10px 0}li button{width:100%;text-align:left}li small{display:block;white-space:normal}blockquote{white-space:pre-wrap;overflow-wrap:anywhere}button,input{font:inherit}</style>
++<main><h1 id="heading">Поиск по тексту вкладок</h1>
++<form id="search"><input id="query" type="search" aria-label="Фраза" placeholder="Фраза из открытой страницы" required maxlength="250" autofocus><button>Найти</button></form>
++<section id="fragment" hidden><blockquote id="quote"></blockquote><form id="save"><input id="label" aria-label="Название закладки" placeholder="Название закладки" maxlength="160"><button>Сохранить закладку</button></form></section>
++<p role="status" id="status"></p><ul id="results"></ul></main><script src="research.js"></script></html>
+diff --git a/chrome/browser/ui/views/frame/BUILD.gn b/chrome/browser/ui/views/frame/BUILD.gn
+--- a/chrome/browser/ui/views/frame/BUILD.gn
++++ b/chrome/browser/ui/views/frame/BUILD.gn
+@@ -1033,6 +1033,7 @@
+     deps += [
+       "//chrome/browser/taskbar",
+       "//chrome/browser/ui/thumbnails",
++      "//extensions/browser/api/storage",
+       "//components/favicon/content",
+       "//ui/gfx/codec",
+       "//chrome/browser/win:jumplist",
