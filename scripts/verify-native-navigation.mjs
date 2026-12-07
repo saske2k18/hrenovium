@@ -277,9 +277,12 @@ try {
       '<a href="/preview-a">Preview fixture A</a><p><a href="/preview-b">Preview fixture B</a></p>';
       document.documentElement.dataset.original = 'retained'`);
     const fullWidth = (await size(left)).width;
+    const {bounds: initialBounds} = await browser.send('Browser.getWindowBounds', {windowId});
+    const sourceWidthIntact = async () => Math.abs((await size(left)).width - fullWidth) <= 2;
     const findVisible = async (controlType, name) =>
       (await nativeElements({controlType: 'ControlType.' + controlType, name}))[0];
     const openFromMenu = async suffix => {
+      await evaluate(left, `document.querySelector('a[href="/preview-${suffix.toLowerCase()}"]').focus()`);
       const link = await poll(() => findVisible('Hyperlink', 'Preview fixture ' + suffix),
         'Fixture link missing');
       await webContextMenu(link, 'Предпросмотр ссылки рядом');
@@ -289,9 +292,13 @@ try {
     };
     const keepButton = () => findVisible('Button', 'Оставить в разделённом виде');
     const first = await openFromMenu('A');
-    await poll(async () => (await size(left)).width < fullWidth * 0.75,
-      'Source did not shrink for the preview');
-    await poll(keepButton, 'Keep action missing');
+    await poll(async () => {
+      const keep = await keepButton();
+      const rect = await client();
+      return keep && keep.rect.left > rect.left + rect.width * 0.5 &&
+        keep.rect.right <= rect.right && keep.rect.top < rect.top + rect.height * 0.4 &&
+        await sourceWidthIntact();
+    }, 'Expected a floating sheet with a top header over the full-width source');
     const updated = await openFromMenu('B');
     assert.equal(updated.id, first.id, 'Opening a second link should reuse the preview');
     const preview = await connectTarget(updated);
@@ -302,11 +309,22 @@ try {
     await poll(async () => (await size(left)).width === fullWidth &&
         await evaluate(left, 'document.hasFocus()'), 'Source size and focus did not return');
     assert.equal(await evaluate(left, 'document.documentElement.dataset.original'), 'retained');
+    assert.equal(await evaluate(left, 'document.activeElement?.textContent'), 'Preview fixture B');
     const second = await openFromMenu('A');
     const saved = await connectTarget(second);
     await waitFor(() => evaluate(saved, 'document.readyState === "complete"'), 'loaded preview');
     await evaluate(saved, "document.documentElement.dataset.keepState = 'retained'");
     await poll(keepButton, 'Keep action missing on second preview');
+    await browser.send('Browser.setWindowBounds', {windowId, bounds: {width: 620}});
+    await poll(async () => {
+      const keep = await keepButton();
+      const [sourceSize, sheetSize, rect] = await Promise.all([size(left), size(saved), client()]);
+      return sourceSize.width < 720 && sheetSize.width >= sourceSize.width * 0.88 &&
+        sheetSize.width <= sourceSize.width && keep && keep.rect.left >= rect.left &&
+        keep.rect.right <= rect.right && keep.rect.top < rect.top + rect.height * 0.4;
+    }, 'Compact preview must fit within the window and keep its controls visible');
+    await browser.send('Browser.setWindowBounds', {windowId, bounds: {width: initialBounds.width}});
+    await poll(sourceWidthIntact, 'Source viewport after resizing back to desktop');
     assert((await rpc('activate', {name: 'Оставить в разделённом виде', controlType: 'ControlType.Button'})).activated);
     await poll(async () => !await keepButton(), 'Temporary action still visible after keeping');
     await focusContent(await client(), 0.75);
@@ -315,6 +333,24 @@ try {
     assert((await listTargets()).some(target => target.id === second.id));
     assert((await size(left)).width < fullWidth * 0.75, 'Kept split closed after Escape');
     assert.equal(await evaluate(saved, 'document.documentElement.dataset.keepState'), 'retained');
+    const probes = [[left, 'Source document action'], [saved, 'Kept document action']];
+    const controls = [];
+    for (const [page, label] of probes) {
+      assert.equal(await evaluate(page, 'document.visibilityState'), 'visible');
+      await evaluate(page, `(() => {
+        const button = document.createElement('button');
+        button.textContent = ${JSON.stringify(label)};
+        button.style.cssText = 'position:fixed;left:20%;top:45%;padding:14px';
+        button.onclick = () => document.body.dataset.probe = 'clicked';
+        document.body.append(button);
+      })()`);
+      const control = await poll(() => findVisible('Button', label), label);
+      controls.push(control.rect);
+      await click(control.rect);
+      await poll(() => evaluate(page, `document.body.dataset.probe === 'clicked' && document.hasFocus()`),
+        'A physical click did not reach ' + label);
+    }
+    assert(controls[0].right < controls[1].left, 'Kept documents must be visible side by side');
     await capture('kept-link-preview');
   });
 

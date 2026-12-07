@@ -160,3 +160,16 @@ hr7-recent-files.patch
 hr7-welcome-dismiss.patch
 hrenovium-preview-session-restore.patch
 hrenovium-r8-revision.patch
+hr9-satin.patch
+hr9-standard-surfaces.patch
+hr9-page-hierarchy.patch
+hr9-start-and-research.patch
+hr9-revision.patch
+hr9-palette.patch
+hr9-settings.patch
+hr9-preview.patch
+hr9-pair.patch
+hr9-omnibox-focus.patch
+hr9-native-hierarchy.patch
+hr9-library-headings.patch
+hr9-webui-contrast.patch

@@ -1,0 +1,805 @@
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+@@ -671,6 +671,7 @@
+   const tokens = query.toLocaleLowerCase().trim().split(/\s+/).filter(Boolean);
+   for (const card of document.querySelectorAll<HTMLElement>('main section.card')) {
+     card.querySelector('.settings-search-jump')?.remove();
++    card.querySelector('.settings-search-path')?.remove();
+     card.hidden = false;
+     if (!tokens.length) {
+       continue;
+@@ -694,6 +695,17 @@
+                   element.getClientRects().length))
+         .map(normalize).join(' ');
+     card.hidden = !match(text);
++    if (!card.hidden && heading) {
++      const sectionName = document.querySelector<HTMLAnchorElement>(
++          '.settings-nav a[href="#' + CSS.escape(heading.id) + '"]')?.textContent;
++      const path = document.createElement('p');
++      path.className = 'settings-search-path';
++      path.textContent = [
++        loadTimeData.getString('personalSettingsTitle'),
++        sectionName?.trim() || heading.textContent?.trim(),
++      ].join(' › ');
++      heading.before(path);
++    }
+     if (!card.hidden && label?.control && heading) {
+       const jump = document.createElement('button');
+       jump.type = 'button';
+@@ -733,17 +745,28 @@
+   ]);
+   main.addEventListener('click', event => {
+     const link = (event.target as Element).closest<HTMLAnchorElement>('a[href]');
+-    if (!link || link.origin !== 'chrome://settings' || event.button !== 0 ||
+-        event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
++    if (!link || event.button !== 0 || event.ctrlKey || event.metaKey ||
++        event.shiftKey || event.altKey) {
+       return;
+     }
+-    const section = overviewSections.get(link.pathname);
++    const section = link.origin === 'chrome://settings' &&
++        overviewSections.get(link.pathname);
+     if (section) {
+       event.preventDefault();
+       window.parent.postMessage({type: 'settings-section', section}, 'chrome://settings');
+-    }
+-  });
+-  main.prepend(saveBar);
++      return;
++    }
++    const heading = link.closest('section')?.getAttribute('aria-labelledby');
++    if (heading && link.target === '_top' &&
++        ['chrome://password-manager', 'chrome://extensions', 'chrome://settings']
++            .includes(link.origin)) {
++      event.preventDefault();
++      window.parent.postMessage(
++          {type: 'settings-follow', href: link.href, heading}, 'chrome://settings');
++    }
++  });
++  const header = main.querySelector<HTMLElement>('.page-header')!;
++  header.append(saveBar);
+   saveBar.append(saveStatus);
+   const observer = new ResizeObserver(() => {
+     const start = main.getBoundingClientRect().top;
+@@ -756,12 +779,38 @@
+   });
+   observer.observe(main);
+   window.addEventListener('message', event => {
+-    if (event.origin === 'chrome://settings' && event.source === window.parent &&
+-        event.data?.type === 'settings-search' &&
++    if (event.origin !== 'chrome://settings' || event.source !== window.parent) {
++      return;
++    }
++    if (event.data?.type === 'settings-focus' &&
++        typeof event.data.heading === 'string') {
++      const heading = document.getElementById(event.data.heading);
++      if (!heading?.matches('h2, #memory-title')) {
++        return;
++      }
++      const target = event.data.href ?
++          Array.from(heading.closest('section')?.querySelectorAll('a[href]') ?? [])
++              .find(link => (link as HTMLAnchorElement).href === event.data.href) :
++          heading;
++      if (target instanceof HTMLElement && target.getClientRects().length) {
++        if (target === heading) {
++          target.tabIndex = -1;
++        }
++        target.focus({preventScroll: true});
++        if (event.data.href) {
++          target.classList.add('returned-setting');
++          target.addEventListener('blur', () => target.classList.remove('returned-setting'),
++                                  {once: true});
++        }
++      }
++      return;
++    }
++    if (event.data?.type === 'settings-search' &&
+         typeof event.data.query === 'string') {
+       const query = event.data.query;
+       filterPersonalSettings(query);
+       const matchCount = main.querySelectorAll('section.card:not([hidden])').length;
++      header.hidden = matchCount === 0;
+       saveBar.hidden = matchCount === 0;
+       window.parent.postMessage(
+           {type: 'settings-search-result', query, matchCount},
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+@@ -759,11 +759,6 @@
+   }
+ }
+ 
+-:root[embedded-settings] {
+-  background: transparent;
+-  overflow: hidden;
+-}
+-
+ :root[embedded-settings] .settings-shell {
+   display: block;
+   width: 100%;
+@@ -814,3 +809,146 @@
+     scroll-behavior: auto !important;
+   }
+ }
++
++
++:root[embedded-settings] {
++  background: transparent;
++  overflow: hidden;
++
++  .page-header:not([hidden]) {
++    display: flex;
++    align-items: center;
++    gap: 12px;
++    margin: 0;
++    padding: 4px 2px 14px;
++  }
++
++  .page-header > .nav-link {
++    display: none;
++  }
++
++  .page-header h1 {
++    font-size: clamp(26px, 4vw, 36px);
++    line-height: 1.12;
++    letter-spacing: -.038em;
++    font-weight: 630;
++  }
++
++  .page-header .subtitle {
++    margin-top: 6px;
++  }
++
++  .settings-shell main {
++    gap: 0;
++  }
++
++  .card {
++    border-radius: 0;
++    padding: 20px clamp(14px, 3vw, 25px);
++    gap: 8px;
++  }
++
++  .card h2 {
++    font-size: clamp(18px, 2.4vw, 22px);
++    line-height: 1.22;
++    font-weight: 620;
++    letter-spacing: -.025em;
++    margin-bottom: 5px;
++  }
++
++  .theme-gallery {
++    grid-template-columns: repeat(auto-fill, minmax(min(99px, 100%), 1fr));
++    gap: 5px 8px;
++  }
++
++  .theme-swatch {
++    min-width: 0;
++    padding: 4px;
++    gap: 3px;
++    border-radius: 8px;
++    overflow-wrap: anywhere;
++  }
++
++  .theme-swatch-preview {
++    height: 24px;
++    border-radius: 5px;
++  }
++
++  .settings-search-path {
++    margin: 0;
++    font-size: 13px;
++    color: var(--muted);
++  }
++
++  .returned-setting:focus,
++  h2:focus-visible {
++    outline: 2px solid Highlight;
++    outline-offset: 2px;
++  }
++}
++
++@media (forced-colors: none) {
++  :root[embedded-settings] {
++    .card {
++      --hrenovium-card: color-mix(in srgb, var(--hrenovium-tab-tone) 3%, light-dark(#fff, #25262a));
++      --action-ink: color-mix(in srgb, var(--accent) 30%, light-dark(#241747, #f2edff));
++      border-radius: 0 !important;
++      box-shadow: none;
++      border: 0;
++      border-block-end: 1px solid var(--line);
++    }
++
++    .card:not([hidden]):not(.card:not([hidden]) ~ .card) {
++      border-start-start-radius: 16px !important;
++      border-start-end-radius: 16px !important;
++    }
++
++    .card:not(:has(~ .card:not([hidden]))) {
++      border-end-start-radius: 16px !important;
++      border-end-end-radius: 16px !important;
++    }
++
++    :is(.mac-disclosure summary, .nav-link) {
++      color: var(--action-ink);
++    }
++
++    .toggle-row input[type='checkbox'] {
++      border-color: transparent;
++      background: light-dark(#626773, #989daa);
++    }
++
++    .toggle-row input[type='checkbox']::after {
++      background: light-dark(white, #25262a);
++    }
++
++    .toggle-row input[type='checkbox']:checked {
++      background: var(--action-ink);
++    }
++
++    .toggle-row input[type='checkbox']:checked::after {
++      background: light-dark(white, #22232a);
++    }
++
++    .theme-swatch {
++      border: 1px solid transparent;
++      background: transparent;
++      box-shadow: none;
++    }
++
++    .theme-swatch[aria-selected='true'] {
++      outline: 2px solid var(--accent);
++      outline-offset: -2px;
++      background: var(--surface-alt);
++    }
++  }
++}
++
++@media (max-width: 480px) {
++  :root[embedded-settings] .page-header {
++    align-items: start;
++  }
++
++  :root[embedded-settings] .theme-gallery {
++    grid-template-columns: repeat(3, minmax(0, 1fr));
++  }
++}
+diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.ts b/chrome/browser/resources/settings/settings_ui/settings_ui.ts
+--- a/chrome/browser/resources/settings/settings_ui/settings_ui.ts
++++ b/chrome/browser/resources/settings/settings_ui/settings_ui.ts
+@@ -53,6 +53,17 @@
+     scrollableShadow: HTMLElement,
+     toolbar: CrToolbarElement,
+   };
++}
++
++interface SettingsReturnPoint {
++  url: string;
++  scroll: number;
++  section: string;
++  heading?: string;
++  href?: string;
++  // A segment per shadow root. IDs and custom element names survive a reload.
++  path?: Array<{selector: string, index: number}>;
++  extensions?: boolean;
+ }
+ 
+ export const MAX_QUERY_LENGTH = 1000;
+@@ -103,6 +114,49 @@
+   private personalPositions_: Record<string, number> = {};
+   private pendingPersonalSection_ = '';
+   private restoreScroll_: number|null = null;
++  private returnPoint_: SettingsReturnPoint|null = null;
++  private activeSection_ = '';
++  private sectionFrame_ = 0;
++  private personalLayoutReady_ = false;
++  private completedQuery_ = '';
++  private restoringControl_ = false;
++  private readonly rememberControl_ = (event: MouseEvent) => {
++    if (event.button !== 0 || event.ctrlKey || event.metaKey ||
++        event.shiftKey || event.altKey) {
++      return;
++    }
++    const control = event.composedPath().find((node): node is HTMLElement =>
++        node instanceof HTMLElement && ['passwordManagerButton', 'extensionsLink',
++          'manageCertificatesLinkRow'].includes(node.id));
++    if (!control) {
++      return;
++    }
++    const path = [];
++    let item: Element = control;
++    while (item !== this) {
++      const root = item.getRootNode();
++      if (!(root instanceof ShadowRoot)) {
++        return;
++      }
++      const selector = item.id ? '#' + CSS.escape(item.id) : item.localName;
++      path.unshift({selector, index: Array.from(root.querySelectorAll(selector)).indexOf(item)});
++      item = root.host;
++    }
++    this.saveReturnPoint_({path, extensions: control.id === 'extensionsLink'});
++  };
++
++  private saveReturnPoint_(target: Partial<SettingsReturnPoint>) {
++    const entry = window.navigation.currentEntry;
++    if (entry) {
++      window.navigation.updateCurrentEntry({state: {
++        ...entry.getState(), settingsReturn: {
++          ...target, url: location.href, scroll: this.$.container.scrollTop,
++          section: target.heading || this.activeSection_,
++        },
++      }});
++    }
++  }
++
+   private readonly rememberScroll_ = () => {
+     if (this.showPersonalControls_) {
+       sessionStorage.setItem('overview-scroll:' + location.href,
+@@ -115,6 +169,16 @@
+         !frame || event.source !== frame.contentWindow) {
+       return;
+     }
++    if (event.data?.type === 'settings-follow') {
++      const {href, heading} = event.data;
++      if (typeof href === 'string' && typeof heading === 'string' &&
++          URL.canParse(href) && ['chrome://password-manager', 'chrome://settings',
++            'chrome://extensions'].includes(new URL(href).origin)) {
++        this.saveReturnPoint_({href, heading});
++        window.location.assign(href);
++      }
++      return;
++    }
+     if (event.data?.type === 'settings-section' &&
+         typeof event.data.section === 'string') {
+       this.selectOverviewSection_(event.data.section);
+@@ -138,6 +202,12 @@
+     }
+     frame.style.height = Math.min(height, 100000) + 'px';
+     this.personalPositions_ = positions;
++    this.personalLayoutReady_ = true;
++    this.scheduleLocation_();
++    if (this.returnPoint_) {
++      this.scheduleRestore_();
++      return;
++    }
+     if (height > 0 && this.restoreScroll_ !== null) {
+       this.$.container.scrollTop = this.restoreScroll_;
+       this.restoreScroll_ = null;
+@@ -187,9 +257,20 @@
+       const navigation = performance.getEntriesByType('navigation')[0] as
+           PerformanceNavigationTiming|undefined;
+       const saved = sessionStorage.getItem(key);
+-      if (navigation?.type === 'back_forward' && saved !== null) {
+-        this.restoreScroll_ = Number(saved);
+-      }
++      if (navigation?.type === 'back_forward') {
++        const point = window.navigation.currentEntry?.getState()?.settingsReturn;
++        if (point?.url === location.href && Number.isFinite(point.scroll)) {
++          this.returnPoint_ = point;
++          this.pendingPersonalSection_ = '';
++          void this.updateComplete.then(() => this.scheduleRestore_());
++        } else if (saved !== null) {
++          this.restoreScroll_ = Number(saved);
++        }
++      }
++      this.shadowRoot.addEventListener('click', this.rememberControl_ as EventListener, true);
++      this.$.container.addEventListener('scroll', this.scheduleLocation_);
++      this.addEventListener('keydown', this.cancelRestore_, true);
++      this.addEventListener('pointerdown', this.cancelRestore_, true);
+       sessionStorage.removeItem(key);
+       window.addEventListener('pagehide', this.rememberScroll_);
+       window.addEventListener('message', this.onPersonalMessage_);
+@@ -211,6 +292,13 @@
+   override disconnectedCallback() {
+     super.disconnectedCallback();
+ 
++    this.cancelRestore_();
++    cancelAnimationFrame(this.sectionFrame_);
++    this.sectionFrame_ = 0;
++    this.shadowRoot.removeEventListener('click', this.rememberControl_ as EventListener, true);
++    this.$.container.removeEventListener('scroll', this.scheduleLocation_);
++    this.removeEventListener('keydown', this.cancelRestore_, true);
++    this.removeEventListener('pointerdown', this.cancelRestore_, true);
+     window.removeEventListener('pagehide', this.rememberScroll_);
+     window.removeEventListener('message', this.onPersonalMessage_);
+     document.documentElement.removeAttribute('unified-hrenovium-settings');
+@@ -276,6 +364,9 @@
+   override currentRouteChanged(route: Route) {
+     if (this.unifiedSettings_) {
+       this.showPersonalControls_ = route === routes.BASIC;
++      if (route !== routes.BASIC) {
++        this.setActiveSection_('');
++      }
+     }
+     this.$.scrollableShadow.classList.toggle(
+         'force-on', route === routes.PRIVACY_GUIDE || route.depth > 1);
+@@ -286,6 +377,7 @@
+       return;
+     }
+ 
++    this.completedQuery_ = '';
+     this.lastSearchQuery_ = urlSearchQuery;
+ 
+     const searchField = this.$.toolbar.getSearchField();
+@@ -302,6 +394,115 @@
+     this.onPersonalFrameLoad_();
+   }
+ 
++  private readonly cancelRestore_ = () => {
++    this.returnPoint_ = null;
++  };
++
++  private scheduleRestore_() {
++    const point = this.returnPoint_;
++    if (!point || this.restoringControl_ ||
++        (this.showPersonalControls_ && !this.personalLayoutReady_) ||
++        this.completedQuery_ !== this.lastSearchQuery_ ||
++        this.$.main.toolbarSpinnerActive) {
++      return;
++    }
++    this.restoringControl_ = true;
++    void this.restoreControl_(point);
++  }
++
++  private async restoreControl_(point: SettingsReturnPoint) {
++    await this.$.main.whenViewSwitchingDone();
++    const deadline = performance.now() + 10000;
++    // The iframe and lazily stamped Chromium routes finish independently.
++    while (this.returnPoint_ === point && performance.now() < deadline) {
++      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
++      if (this.returnPoint_ !== point || !this.isConnected || point.url !== location.href) {
++        break;
++      }
++      let target: HTMLElement|null = null;
++      if (point.href && point.heading) {
++        if (!(point.heading in this.personalPositions_)) {
++          continue;
++        }
++        this.getPersonalFrame_()?.contentWindow?.postMessage(
++            {type: 'settings-focus', heading: point.heading, href: point.href},
++            'chrome://personal-settings');
++      } else {
++        if (point.extensions) {
++          if (this.getLeftMenuHidden_() && !this.$.drawer.open) {
++            this.$.drawer.openDrawer();
++          }
++          const menu = this.getLeftMenuHidden_() ?
++              this.$.drawerMenu.getIfExists() : this.$.leftMenu;
++          target = menu?.shadowRoot.querySelector<HTMLElement>('#extensionsLink') ?? null;
++        } else {
++          let root: ShadowRoot|null = this.shadowRoot;
++          for (const {selector, index} of point.path ?? []) {
++            target = root?.querySelectorAll<HTMLElement>(selector)[index] ?? null;
++            root = target?.shadowRoot ?? null;
++          }
++        }
++        if (!target?.getClientRects().length) {
++          continue;
++        }
++        if (point.extensions) {
++          // cr-menu-selector redirects keyboard focus entering from outside to
++          // its first item. Establish focus inside the menu before restoring.
++          const menu = target.closest('cr-menu-selector');
++          menu?.querySelector<HTMLElement>('[role=menuitem]:not([hidden])')
++              ?.focus({preventScroll: true});
++        }
++        target.focus({preventScroll: true});
++        // Keep the originating row identifiable even for nested icon buttons.
++        target.animate([{outline: '2px solid Highlight', outlineOffset: '-2px'}], 1000);
++      }
++      this.$.container.scrollTop = point.scroll;
++      this.setActiveSection_(point.section);
++      break;
++    }
++    if (this.returnPoint_ === point) {
++      this.returnPoint_ = null;
++    }
++    this.restoringControl_ = false;
++  }
++
++  private readonly scheduleLocation_ = () => {
++    if (this.sectionFrame_) {
++      return;
++    }
++    this.sectionFrame_ = requestAnimationFrame(() => {
++      this.sectionFrame_ = 0;
++      if (!this.showPersonalControls_ || this.lastSearchQuery_ || this.returnPoint_) {
++        return;
++      }
++      const frame = this.getPersonalFrame_();
++      if (!frame) {
++        return;
++      }
++      const threshold = this.$.container.getBoundingClientRect().top + 40;
++      const standard = this.$.main.overviewSectionAt(threshold);
++      const frameTop = frame.getBoundingClientRect().top;
++      const personal = this.personalSections_.filter(([id]) =>
++          frameTop + this.personalPositions_[id] <= threshold);
++      this.setActiveSection_(standard || personal.at(-1)?.[0] || 'layout-title');
++    });
++  };
++
++  private setActiveSection_(id: string) {
++    if (this.activeSection_ === id) {
++      return;
++    }
++    this.activeSection_ = id;
++    for (const link of this.shadowRoot.querySelectorAll<HTMLAnchorElement>('#personalLinks a')) {
++      if (link.hash === '#' + id) {
++        link.setAttribute('aria-current', 'location');
++      } else {
++        link.removeAttribute('aria-current');
++      }
++    }
++    this.$.leftMenu.setOverviewLocation(id);
++  }
++
+   private getPersonalFrame_(): HTMLIFrameElement|null {
+     return this.shadowRoot.querySelector<HTMLIFrameElement>('#personalSettings');
+   }
+@@ -338,12 +539,15 @@
+       history.replaceState(history.state, '', location.pathname + location.search);
+     }
+     this.pendingPersonalSection_ = '';
+-    for (const link of this.shadowRoot.querySelectorAll('#personalLinks a')) {
+-      link.removeAttribute('aria-current');
+-    }
+-    void this.$.main.updateComplete.then(() => {
+-      this.$.main.scrollToOverviewSection(section);
+-    });
++    this.setActiveSection_(section);
++    const focusSection = () => {
++      void this.$.main.updateComplete.then(() => this.$.main.scrollToOverviewSection(section));
++    };
++    if (this.$.drawer.open) {
++      listenOnce(this.$.drawer, 'close', focusSection);
++    } else {
++      focusSection();
++    }
+   }
+ 
+   private openPersonalSection_(id: string) {
+@@ -365,14 +569,9 @@
+     const container = this.$.container;
+     container.scrollBy({top: target - container.getBoundingClientRect().top - 14});
+     this.pendingPersonalSection_ = '';
+-    for (const link of this.shadowRoot.querySelectorAll<HTMLAnchorElement>(
+-             '#personalLinks a')) {
+-      if (link.hash === '#' + id) {
+-        link.setAttribute('aria-current', 'location');
+-      } else {
+-        link.removeAttribute('aria-current');
+-      }
+-    }
++    this.setActiveSection_(id);
++    frame.contentWindow?.postMessage(
++        {type: 'settings-focus', heading: id}, 'chrome://personal-settings');
+   }
+ 
+   // Override FindShortcutMixin methods.
+@@ -409,6 +608,8 @@
+    * Handles the 'search-finished' event fired from settings-main.
+    */
+   protected onSearchFinished_(e: CustomEvent<SearchFinishedDetail>) {
++    this.completedQuery_ = e.detail.query;
++    this.scheduleRestore_();
+     this.searchMetricsRecorder_.onSearchFinished(
+         e.detail.query, e.detail.matchCount);
+   }
+diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.css b/chrome/browser/resources/settings/settings_ui/settings_ui.css
+--- a/chrome/browser/resources/settings/settings_ui/settings_ui.css
++++ b/chrome/browser/resources/settings/settings_ui/settings_ui.css
+@@ -330,3 +330,56 @@
+   }
+ }
+ </if>
++
++
++@media (forced-colors: none) {
++  :host-context([unified-hrenovium-settings]) {
++    --settings-sheet: color-mix(in srgb, var(--hrenovium-card) 30%, light-dark(#fff, #25262a));
++    --cr-card-background-color: var(--settings-sheet);
++    background-color: light-dark(#f5f5f3, #1d1e21);
++    background-image: linear-gradient(140deg, var(--hrenovium-selection), transparent 38%);
++  }
++
++  #toolbar::part(search-field) {
++    --cr-toolbar-search-field-background: light-dark(#ebeaf0, #34343b);
++    --cr-toolbar-search-field-prompt-color: light-dark(#484654, #dddbe7);
++    --cr-toolbar-search-field-prompt-opacity: 1;
++    --cr-toolbar-search-field-input-text-color: light-dark(#24232c, #f8f6ff);
++    --cr-toolbar-search-field-icon-color: var(--cr-toolbar-search-field-prompt-color);
++    --color-toolbar-search-field-background-hover: light-dark(#dddae5, #46454f);
++  }
++
++  #personalLinks a[aria-current='location'] {
++    color: var(--hrenovium-ink);
++    background: var(--hrenovium-selection);
++    box-shadow: inset 3px 0 var(--hrenovium-accent);
++    font-weight: 650;
++  }
++
++  @media (width >= 980px) {
++    :host-context([unified-hrenovium-settings]) {
++      --hrenovium-rail: 218px;
++    }
++
++    #left:has(#personalLinks) {
++      padding-block-start: 88px;
++      background: color-mix(in srgb, var(--settings-sheet) 75%, var(--hrenovium-control));
++      border: 0;
++      border-radius: 15px;
++      box-shadow: none;
++      scrollbar-width: thin;
++    }
++
++    #toolbar:has(~ #container #personalLinks) {
++      --hrenovium-toolbar-title-size: 18px;
++      padding-inline: 12px;
++    }
++  }
++}
++
++@media (width < 980px) {
++  #personalJump {
++    width: 100%;
++    padding: 9px 12px;
++  }
++}
+diff --git a/chrome/browser/resources/settings/settings_main/settings_main.ts b/chrome/browser/resources/settings/settings_main/settings_main.ts
+--- a/chrome/browser/resources/settings/settings_main/settings_main.ts
++++ b/chrome/browser/resources/settings/settings_main/settings_main.ts
+@@ -332,11 +332,34 @@
+     return this.unifiedOverview_;
+   }
+ 
++  overviewSectionAt(top: number): string {
++    return Array.from(this.$.switcher.querySelectorAll<HTMLElement>('[slot=view]'))
++        .filter(view => view.offsetHeight && view.getBoundingClientRect().top <= top)
++        .at(-1)?.id ?? '';
++  }
++
+   async scrollToOverviewSection(section: string) {
+     await ensureLazyLoaded();
+     if (this.shouldShowUnifiedOverview_()) {
+-      this.$.switcher.querySelector('#' + CSS.escape(section))?.scrollIntoView(
+-          {block: 'start'});
++      const view = this.$.switcher.querySelector<HTMLElement>('#' + CSS.escape(section));
++      if (view) {
++        const findTitle = (root: ParentNode): HTMLElement|null => {
++          for (const node of root.querySelectorAll<HTMLElement>('*')) {
++            if (node.matches('h2#title') && node.offsetHeight && node.textContent?.trim()) {
++              return node;
++            }
++            const nested = node.shadowRoot && findTitle(node.shadowRoot);
++            if (nested) {
++              return nested;
++            }
++          }
++          return null;
++        };
++        const target = findTitle(view) ?? view;
++        target.tabIndex = -1;
++        target.focus({preventScroll: true});
++        view.scrollIntoView({block: 'start'});
++      }
+     }
+   }
+ 
+diff --git a/chrome/browser/resources/settings/settings_main/settings_main.html b/chrome/browser/resources/settings/settings_main/settings_main.html
+--- a/chrome/browser/resources/settings/settings_main/settings_main.html
++++ b/chrome/browser/resources/settings/settings_main/settings_main.html
+@@ -12,7 +12,8 @@
+ ` : ''}
+ 
+ <cr-view-manager id="switcher" ?show-all="${this.shouldShowAll_()}"
+-    ?unified-overview="${this.shouldShowUnifiedOverview_()}">
++    ?unified-overview="${this.shouldShowUnifiedOverview_()}"
++    ?settings-search-paths="${this.shouldShowUnifiedOverview_() && this.inSearchMode_}">
+   ${this.showPage_(this.pageVisibility_?.people) ? html`
+     <div slot="view" id="people">
+       ${this.renderPlugin_(this.routes_.PEOPLE) ? html`
+diff --git a/chrome/browser/resources/settings/settings_page/settings_section.html.ts b/chrome/browser/resources/settings/settings_page/settings_section.html.ts
+--- a/chrome/browser/resources/settings/settings_page/settings_section.html.ts
++++ b/chrome/browser/resources/settings/settings_page/settings_section.html.ts
+@@ -12,7 +12,7 @@
+ <div id="header">
+   <h2 id="title" class="title" tabindex="-1"
+       aria-hidden="${this.getTitleHiddenStatus_() || nothing}">
+-    ${this.pageTitle}
++    <span id="searchRoot" no-search>$i18n{settings} › </span>${this.pageTitle}
+   </h2>
+   ${this.showSendFeedbackButton ? html`
+     <cr-icon-button id="feedback" iron-icon="settings:feedback"
+diff --git a/chrome/browser/resources/settings/settings_page/settings_section.css b/chrome/browser/resources/settings/settings_page/settings_section.css
+--- a/chrome/browser/resources/settings/settings_page/settings_section.css
++++ b/chrome/browser/resources/settings/settings_page/settings_section.css
+@@ -103,3 +103,44 @@
+   }
+ }
+ </if>
++
++
++#searchRoot {
++  display: none;
++}
++
++:host-context([settings-search-paths]) #searchRoot {
++  display: inline;
++  color: var(--cr-secondary-text-color);
++  font-weight: 450;
++}
++
++:host-context([unified-hrenovium-settings]) #header .title {
++  margin: 0;
++  padding: 18px 20px 8px;
++  font-size: clamp(18px, 2.2vw, 22px);
++  line-height: 1.22;
++  font-weight: 620;
++  letter-spacing: -.025em;
++}
++
++:host-context([unified-hrenovium-settings]) #title:focus-visible {
++  outline: 2px solid Highlight;
++  outline-offset: -2px;
++}
++
++@media (forced-colors: none) {
++  :host-context([unified-hrenovium-settings]) {
++    background: var(--cr-card-background-color);
++    border: 0;
++    border-block-end: 1px solid var(--hrenovium-line);
++    border-radius: 12px;
++    margin-block-end: 8px;
++  }
++
++  :host-context([unified-hrenovium-settings]) #card {
++    background: transparent;
++    border-radius: 0 0 12px 12px;
++    box-shadow: none;
++  }
++}
+diff --git a/chrome/browser/resources/settings/settings_menu/settings_menu.ts b/chrome/browser/resources/settings/settings_menu/settings_menu.ts
+--- a/chrome/browser/resources/settings/settings_menu/settings_menu.ts
++++ b/chrome/browser/resources/settings/settings_menu/settings_menu.ts
+@@ -168,6 +168,17 @@
+         route, /* dynamicParams */ undefined, /* removeSearch */ true);
+   }
+ 
++  setOverviewLocation(section: string) {
++    this.toggleAttribute('overview-location', Boolean(section));
++    for (const link of this.shadowRoot.querySelectorAll<HTMLAnchorElement>('a[href^="/"]')) {
++      if (section && Router.getInstance().getRouteForPath(link.pathname)?.section === section) {
++        link.setAttribute('aria-current', 'location');
++      } else {
++        link.removeAttribute('aria-current');
++      }
++    }
++  }
++
+   protected onExtensionsLinkClick_() {
+     chrome.metricsPrivate.recordUserAction(
+         'SettingsMenu_ExtensionsLinkClicked');
+diff --git a/chrome/browser/resources/settings/settings_menu/settings_menu.css b/chrome/browser/resources/settings/settings_menu/settings_menu.css
+--- a/chrome/browser/resources/settings/settings_menu/settings_menu.css
++++ b/chrome/browser/resources/settings/settings_menu/settings_menu.css
+@@ -197,3 +197,18 @@
+   }
+ }
+ </if>
++
++
++@media (forced-colors: none) {
++  :host([overview-location]) #menu > .cr-nav-menu-item[selected]:not([aria-current]) {
++    color: var(--hrenovium-ink);
++    background: transparent;
++  }
++
++  :host([overview-location]) #menu > .cr-nav-menu-item[aria-current='location'] {
++    color: var(--hrenovium-ink);
++    background: var(--hrenovium-selection);
++    box-shadow: inset 3px 0 var(--hrenovium-accent);
++    font-weight: 650;
++  }
++}

@@ -1,0 +1,86 @@
+diff --git a/ui/webui/resources/css/hrenovium_surfaces.css b/ui/webui/resources/css/hrenovium_surfaces.css
+--- a/ui/webui/resources/css/hrenovium_surfaces.css
++++ b/ui/webui/resources/css/hrenovium_surfaces.css
+@@ -26,4 +26,10 @@
+         var(--hrenovium-frame-tone));
+     --hrenovium-accent: var(--color-sys-primary, light-dark(#245db7, #94b5ff));
++    /* Keep a theme's hue while reserving enough luminance contrast for text. */
++    --hrenovium-accent-ink: color-mix(in srgb, var(--hrenovium-accent) 30%,
++        light-dark(#241747, #f2edff));
++    --hrenovium-field: light-dark(#ebeaf0, #34343b);
++    --hrenovium-field-text: light-dark(#24232c, #f8f6ff);
++    --hrenovium-field-hint: light-dark(#484654, #dddbe7);
+     --hrenovium-canvas: color-mix(in oklab, var(--hrenovium-frame-tone) 12%,
+         light-dark(#f5f5f7, #1d1d20));
+@@ -60,17 +66,27 @@
+     --cr-dialog-title-font-size: 19px;
+     --cr-form-field-label-font-size: 13px;
+-    --cr-input-background-color: var(--hrenovium-control);
++    --cr-input-background-color: var(--hrenovium-field);
++    --cr-input-color: var(--hrenovium-field-text);
++    --cr-input-placeholder-color: var(--hrenovium-field-hint);
++    --color-textfield-filled-background: var(--hrenovium-field);
++    --color-textfield-foreground-label: var(--hrenovium-field-hint);
++    --color-textfield-foreground-placeholder: var(--hrenovium-field-hint);
+     --cr-input-border-radius: 8px;
+     --cr-card-shadow: var(--hrenovium-flat-card);
+-    --cr-focus-outline-color: var(--hrenovium-accent);
++    --cr-focus-outline-color: var(--hrenovium-accent-ink);
+     --cr-primary-text-color: var(--hrenovium-ink);
+     --cr-secondary-text-color: var(--hrenovium-muted);
+     --cr-hover-background-color: var(--hrenovium-hover);
+     --cr-checked-color: var(--hrenovium-accent);
+-    --cr-link-color: var(--hrenovium-accent);
+-    --cr-toolbar-search-field-background: var(--hrenovium-control);
+-    --cr-toolbar-search-field-input-text-color: var(--hrenovium-ink);
+-    --color-toolbar-search-field-background-hover: var(--hrenovium-hover);
+-    --color-toolbar-search-field-text-color: var(--hrenovium-ink);
++    --cr-link-color: var(--hrenovium-accent-ink);
++    --color-link-foreground: var(--hrenovium-accent-ink);
++    --cr-toolbar-search-field-background: var(--hrenovium-field);
++    --cr-toolbar-search-field-prompt-color: var(--hrenovium-field-hint);
++    --cr-toolbar-search-field-prompt-opacity: 1;
++    --cr-toolbar-search-field-icon-color: var(--hrenovium-field-hint);
++    --color-toolbar-search-field-foreground-placeholder: var(--hrenovium-field-hint);
++    --cr-toolbar-search-field-input-text-color: var(--hrenovium-field-text);
++    --color-toolbar-search-field-background-hover: light-dark(#dddae5, #46454f);
++    --color-toolbar-search-field-text-color: var(--hrenovium-field-text);
+     --color-webui-page-background: var(--hrenovium-canvas);
+     --color-settings-webui-page-background: var(--hrenovium-canvas);
+@@ -90,8 +106,8 @@
+     --color-side-panel-filter-chip-background-selected: var(--hrenovium-accent);
+     --color-side-panel-filter-chip-foreground-selected: var(--hrenovium-on-accent);
+-    --color-toggle-button-track-on: var(--hrenovium-accent);
+-    --color-toggle-button-thumb-on: #ffffff;
+-    --color-toggle-button-track-off: light-dark(#d1d1d6, #48484a);
+-    --color-toggle-button-thumb-off: #ffffff;
++    --color-toggle-button-track-on: var(--hrenovium-accent-ink);
++    --color-toggle-button-thumb-on: light-dark(white, #22232a);
++    --color-toggle-button-track-off: light-dark(#626773, #989daa);
++    --color-toggle-button-thumb-off: light-dark(white, #25262a);
+     --cr-toggle-bar-width: 36px;
+     --cr-toggle-knob-diameter: 16px;
+diff --git a/chrome/browser/resources/history/app.css b/chrome/browser/resources/history/app.css
+--- a/chrome/browser/resources/history/app.css
++++ b/chrome/browser/resources/history/app.css
+@@ -105,6 +105,6 @@
+ @media (forced-colors: none) {
+   #tabs cr-tabs {
+-    --color-tab-nav-item-selected: var(--hrenovium-accent);
+-    --cr-tabs-selected-color: var(--hrenovium-accent);
++    --color-tab-nav-item-selected: var(--hrenovium-accent-ink);
++    --cr-tabs-selected-color: var(--hrenovium-accent-ink);
+   }
+ }
+diff --git a/ui/webui/resources/cr_elements/cr_button/cr_button.css b/ui/webui/resources/cr_elements/cr_button/cr_button.css
+--- a/ui/webui/resources/cr_elements/cr_button/cr_button.css
++++ b/ui/webui/resources/cr_elements/cr_button/cr_button.css
+@@ -15,6 +15,6 @@
+   --cr-button-border-color:  var(--color-button-border,
+       var(--cr-fallback-color-tonal-outline));
+-  --cr-button-text-color: var(--color-button-foreground,
+-      var(--cr-fallback-color-primary));
++  --cr-button-text-color: var(--hrenovium-accent-ink,
++      var(--color-button-foreground, var(--cr-fallback-color-primary)));
+   --cr-button-ripple-opacity: 1;
+   --cr-button-ripple-color: var(--cr-active-background-color);

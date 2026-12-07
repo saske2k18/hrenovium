@@ -1,0 +1,108 @@
+diff --git a/chrome/browser/ui/tabs/tab_style.cc b/chrome/browser/ui/tabs/tab_style.cc
+--- a/chrome/browser/ui/tabs/tab_style.cc
++++ b/chrome/browser/ui/tabs/tab_style.cc
+@@ -41,9 +41,9 @@
+ 
+ int TabStyle::GetStandardWidth(const bool is_split) const {
+   if (is_split) {
+-    // Split tabs appear as half width with one bottom extension. They also must
+-    // include half the tab overlap as the tabs fill the space between them.
+-    return g_personal_normal_tab_width / 2 + GetBottomExtensionWidth() +
++    // Give each page room for its title. The strip still contracts to the
++    // split minimum when the window fills up.
++    return g_personal_normal_tab_width + GetBottomExtensionWidth() +
+            GetTabOverlap() / 2;
+   } else {
+     // The full width includes two extensions widths.
+diff --git a/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc b/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
+--- a/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
++++ b/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
+@@ -404,17 +404,20 @@
+   if (card.width() < 12 || card.height() < 12) {
+     return false;
+   }
+-  constexpr int kRadius = 11;
++  constexpr int kRadius = 8;
+   const auto state = GetSelectionState();
+   const bool active = state == TabStyle::TabSelectionState::kActive;
+   const bool hovered = IsHoverAnimationActive();
+   const bool prominent = active || hovered ||
+                          state == TabStyle::TabSelectionState::kSelected;
++  if (!prominent) {
++    return true;  // Inactive tabs share the site-tinted frame surface.
++  }
+   const SkColor base = GetCurrentTabBackgroundColor(state, hovered);
+   const SkColor highlight =
+-      gfx::Tween::ColorValueBetween(prominent ? 0.14 : 0.06, base, SK_ColorWHITE);
++      gfx::Tween::ColorValueBetween(active ? 0.09 : 0.04, base, SK_ColorWHITE);
+   const SkColor shade =
+-      gfx::Tween::ColorValueBetween(prominent ? 0.035 : 0.02, base, SK_ColorBLACK);
++      gfx::Tween::ColorValueBetween(0.015, base, SK_ColorBLACK);
+   cc::PaintFlags paint;
+   paint.setAntiAlias(true);
+   paint.setShader(gfx::CreateGradientShader(
+@@ -426,7 +429,7 @@
+   paint.setStrokeWidth(1.0f);
+   paint.setColor(SkColorSetA(
+       gfx::Tween::ColorValueBetween(0.55, base, SK_ColorWHITE),
+-      active ? 185 : (prominent ? 120 : 83)));
++      active ? 112 : 64));
+   gfx::RectF rim(card);
+   rim.Inset(0.5f);
+   canvas->DrawRoundRect(rim, kRadius - 0.5f, paint);
+diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/browser/ui/views/location_bar/location_bar_view.cc
+--- a/chrome/browser/ui/views/location_bar/location_bar_view.cc
++++ b/chrome/browser/ui/views/location_bar/location_bar_view.cc
+@@ -191,7 +191,7 @@
+       return;
+     }
+     const SkColor highlight = SkColorSetA(
+-        gfx::Tween::ColorValueBetween(0.14, color_, SK_ColorWHITE),
++        gfx::Tween::ColorValueBetween(0.045, color_, SK_ColorWHITE),
+         SkColorGetA(color_));
+     cc::PaintFlags paint;
+     paint.setAntiAlias(true);
+@@ -1490,11 +1490,11 @@
+       !theme_service->GetUserColor();
+   if (use_glass) {
+     background_color_ = SkColorSetA(
+-        background_color_, input_in_progress || is_caret_visible ? 246 : 217);
++        background_color_, input_in_progress || is_caret_visible ? 250 : 236);
+     if (border_color == SK_ColorTRANSPARENT) {
+       border_color = (is_caret_visible || opacity > 0.0)
+                          ? color_provider->GetColor(kColorLocationBarBorder)
+-                         : SkColorSetARGB(119, 227, 238, 255);
++                         : SkColorSetA(color_provider->GetColor(kColorLocationBarBorder), 96);
+     }
+   }
+ #endif
+@@ -1504,7 +1504,7 @@
+ #if BUILDFLAG(IS_WIN)
+   } else if (use_glass && !is_caret_visible && !input_in_progress) {
+     SetBackground(std::make_unique<PersonalLocationBarBackground>(
+-        background_color_, border_color, GetBorderRadius()));
++        background_color_, border_color, std::min(GetBorderRadius(), 9)));
+ #endif
+   } else {
+     SetBackground(CreateRoundRectBackground(
+diff --git a/chrome/browser/themes/theme_service.cc b/chrome/browser/themes/theme_service.cc
+--- a/chrome/browser/themes/theme_service.cc
++++ b/chrome/browser/themes/theme_service.cc
+@@ -329,10 +329,13 @@
+     }
+     const auto top_bar = top_bar_ ? top_bar_ :
+         (synthesized ? std::optional(synthesized->frame) : std::nullopt);
+-    const auto tab_active = adaptive_top_bar_ ? std::optional(color_utils::AlphaBlend(
+-        color_utils::IsDark(*adaptive_top_bar_) ? SK_ColorWHITE : SK_ColorBLACK,
+-        *adaptive_top_bar_, 0.14f)) : tab_active_ ? tab_active_ :
+-        (synthesized ? std::optional(synthesized->tab_active) : std::nullopt);
++    const auto tab_active = adaptive_top_bar_
++        ? std::optional(color_utils::AlphaBlend(
++              SK_ColorWHITE, *adaptive_top_bar_,
++              color_utils::IsDark(*adaptive_top_bar_) ? 0.16f : 0.68f))
++        : tab_active_ ? tab_active_
++                      : (synthesized ? std::optional(synthesized->tab_active)
++                                     : std::nullopt);
+     const auto tab_inactive = tab_inactive_ ? tab_inactive_ :
+         (synthesized ? std::optional(synthesized->tab_inactive) : std::nullopt);
+     ui::ColorMixer& mixer = provider->AddMixer();

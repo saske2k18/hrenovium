@@ -1,0 +1,108 @@
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+@@ -356,11 +356,9 @@
+   align-items: center;
+   border: 1px solid #fff9;
+   border-radius: 100px;
+-  background: radial-gradient(ellipse at 30% 0, #fff8, transparent 70%),
+-      var(--search-glass);
++  background: var(--search-glass);
+   backdrop-filter: blur(26px) saturate(1.35);
+-  box-shadow: inset 0 2px 3px #fff9, inset 0 -2px 5px #62507a28,
+-      0 14px 38px #211a3b6b;
++  box-shadow: 0 3px 14px #13141b2b;
+   color: #2c2338;
+ }
+ 
+@@ -382,7 +380,7 @@
+   margin-inline: 8px 10px;
+   border-radius: 50%;
+   background: var(--search-button-glass);
+-  box-shadow: inset 0 1px #fff9, 0 2px 6px #573c5940;
++  box-shadow: none;
+ }
+ 
+ #query { width: 100%;
+@@ -716,7 +714,8 @@
+ .home-grid-col h2 {
+   margin: 0;
+   padding-inline: 5px;
+-  font-size: 15px;
++  letter-spacing: -.015em;
++  font-size: 17px;
+   line-height: 1.25;
+   font-weight: 650;
+   color: #fff;
+diff --git a/chrome/browser/resources/hrenovium_sites/options.css b/chrome/browser/resources/hrenovium_sites/options.css
+--- a/chrome/browser/resources/hrenovium_sites/options.css
++++ b/chrome/browser/resources/hrenovium_sites/options.css
+@@ -1,8 +1,8 @@
+ :root {
+   color-scheme: light dark;
+   font: 14px/1.45 -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+-  --dusk-bg: light-dark(#eef2f8, #171c26);
+-  --dusk-card: light-dark(#ffffff, #292e3a);
++  --dusk-bg: light-dark(#f5f5f7, #1d1d20);
++  --dusk-card: light-dark(#ffffff, #2b2b2e);
+   --dusk-border: light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.1));
+   --dusk-rim: light-dark(rgba(0, 0, 0, 0.08), rgba(215, 230, 255, 0.23));
+   --dusk-ink: light-dark(#1d1d1f, #f5f5f7);
+@@ -24,18 +24,18 @@
+   padding: 5vh 5vw;
+ }
+ h1 {
+-  font-size: 1.5rem;
++  font-size: 1.75rem;
+   font-weight: 650;
+   margin: 0 0 18px;
+   letter-spacing: -0.01em;
+ }
+ section {
+-  border-radius: 20px;
++  border-radius: 12px;
+   padding: 20px 24px;
+   margin: 16px 0;
+   background: var(--dusk-card);
+   border: 1px solid var(--dusk-border);
+-  box-shadow: inset 0 1px var(--dusk-rim), 0 3px 12px #0f172a24;
++  box-shadow: none;
+ }
+ h2 {
+   font-size: 1.05rem;
+diff --git a/chrome/browser/resources/hrenovium_sites/research.js b/chrome/browser/resources/hrenovium_sites/research.js
+--- a/chrome/browser/resources/hrenovium_sites/research.js
++++ b/chrome/browser/resources/hrenovium_sites/research.js
+@@ -79,6 +79,7 @@
+   const self = await chrome.tabs.getCurrent();
+   const tabs = (await chrome.tabs.query({url: ['http://*/*', 'https://*/*']}))
+       .filter(tab => tab.incognito === self.incognito);
++  const windowIds = [...new Set(tabs.map(tab => tab.windowId))];
+   let count = 0;
+   let skipped = 0;
+   for (let i = 0; i < tabs.length && request === generation; i += 4) {
+@@ -95,7 +96,11 @@
+         const excerpt = document.createElement('small');
+         button.textContent = tab.title || tab.url;
+         excerpt.textContent = hit.result;
+-        button.append(excerpt);
++        const source = document.createElement('small');
++        const host = new URL(tab.url).host;
++        source.textContent = windowIds.length > 1 ?
++            host + ' · Окно ' + (windowIds.indexOf(tab.windowId) + 1) : host;
++        button.append(source, excerpt);
+         button.onclick = async () => {
+           try {
+             const [selected] = await chrome.scripting.executeScript({
+diff --git a/chrome/browser/resources/hrenovium_sites/research.html b/chrome/browser/resources/hrenovium_sites/research.html
+--- a/chrome/browser/resources/hrenovium_sites/research.html
++++ b/chrome/browser/resources/hrenovium_sites/research.html
+@@ -2,7 +2,7 @@
+ <html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+ <title>Поиск по тексту вкладок · HrenOvium</title>
+ <link rel="stylesheet" href="options.css">
+-<style>[hidden]{display:none!important}main{max-width:760px;margin:auto}form{display:flex;gap:8px}input{flex:1;min-width:0}li{margin:10px 0}li button{width:100%;text-align:left}li small{display:block;white-space:normal}blockquote{white-space:pre-wrap;overflow-wrap:anywhere}button,input{font:inherit}</style>
++<style>[hidden]{display:none!important}main{max-width:760px;margin:auto}form{display:flex;gap:8px}input{flex:1;min-width:0}#results{list-style:none;padding:0}li{border-bottom:1px solid var(--dusk-border)}li button{width:100%;text-align:left;padding:12px;background:var(--dusk-card);color:var(--dusk-ink);border:0}li button:hover{background:var(--dusk-input)}li small{display:block;margin-top:3px;white-space:normal;color:var(--dusk-muted)}blockquote{white-space:pre-wrap;overflow-wrap:anywhere}button,input{font:inherit}</style>
+ <main><h1 id="heading">Поиск по тексту вкладок</h1>
+ <form id="search"><input id="query" type="search" aria-label="Фраза" placeholder="Фраза из открытой страницы" required maxlength="250" autofocus><button>Найти</button></form>
+ <section id="fragment" hidden><blockquote id="quote"></blockquote><form id="save"><input id="label" aria-label="Название закладки" placeholder="Название закладки" maxlength="160"><button>Сохранить закладку</button></form></section>

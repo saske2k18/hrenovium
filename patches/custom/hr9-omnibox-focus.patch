@@ -1,0 +1,12 @@
+diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/browser/ui/views/location_bar/location_bar_view.cc
+--- a/chrome/browser/ui/views/location_bar/location_bar_view.cc
++++ b/chrome/browser/ui/views/location_bar/location_bar_view.cc
+@@ -1502,7 +1502,7 @@
+   if (is_popup_mode_) {
+     SetBackground(views::CreateSolidBackground(background_color_));
+ #if BUILDFLAG(IS_WIN)
+-  } else if (use_glass && !is_caret_visible && !input_in_progress) {
++  } else if (use_glass) {
+     SetBackground(std::make_unique<PersonalLocationBarBackground>(
+         background_color_, border_color, std::min(GetBorderRadius(), 9)));
+ #endif

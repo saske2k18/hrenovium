@@ -1,0 +1,167 @@
+diff --git a/chrome/browser/resources/downloads/item.css b/chrome/browser/resources/downloads/item.css
+--- a/chrome/browser/resources/downloads/item.css
++++ b/chrome/browser/resources/downloads/item.css
+@@ -374,3 +374,15 @@
+   }
+ }
+ </if>
++
++@media (forced-colors: none) {
++  #fileLink,
++  #name {
++    font-size: 15px;
++    font-weight: 600;
++  }
++  #initiator-origin {
++    font-size: 12px;
++    color: var(--cr-secondary-text-color);
++  }
++}
+diff --git a/chrome/browser/resources/history/history_item.css b/chrome/browser/resources/history/history_item.css
+--- a/chrome/browser/resources/history/history_item.css
++++ b/chrome/browser/resources/history/history_item.css
+@@ -378,3 +378,20 @@
+   }
+ }
+ </if>
++
++@media (forced-colors: none) {
++  #date-accessed [role=heading] {
++    font-size: 17px;
++    font-weight: 600;
++    letter-spacing: -.015em;
++  }
++  .website-title {
++    font-weight: 500;
++  }
++  #timeAccessed {
++    font-variant-numeric: tabular-nums;
++  }
++  #background {
++    box-shadow: none;
++  }
++}
+diff --git a/chrome/browser/resources/bookmarks/item.css b/chrome/browser/resources/bookmarks/item.css
+--- a/chrome/browser/resources/bookmarks/item.css
++++ b/chrome/browser/resources/bookmarks/item.css
+@@ -161,3 +161,13 @@
+   text-overflow: ellipsis;
+   white-space: nowrap;
+ }
++
++@media (forced-colors: none) {
++  #website-title {
++    font-size: 14px;
++    font-weight: 500;
++  }
++  #website-url {
++    font-size: 12px;
++  }
++}
+diff --git a/chrome/browser/resources/extensions/item.css b/chrome/browser/resources/extensions/item.css
+--- a/chrome/browser/resources/extensions/item.css
++++ b/chrome/browser/resources/extensions/item.css
+@@ -255,3 +255,17 @@
+   height: 0;
+   overflow: hidden;
+ }
++
++@media (forced-colors: none) {
++  #name {
++    font-size: 15px;
++    font-weight: 600;
++  }
++  #description {
++    color: var(--cr-secondary-text-color);
++    line-height: 1.45;
++  }
++  #button-strip {
++    border-top: 1px solid var(--hrenovium-line);
++  }
++}
+diff --git a/chrome/browser/resources/extensions/item_list.css b/chrome/browser/resources/extensions/item_list.css
+--- a/chrome/browser/resources/extensions/item_list.css
++++ b/chrome/browser/resources/extensions/item_list.css
+@@ -152,3 +152,11 @@
+   }
+ }
+ </if>
++
++@media (forced-colors: none) {
++  .section-header {
++    font-size: 18px;
++    font-weight: 600;
++    letter-spacing: -.015em;
++  }
++}
+diff --git a/chrome/browser/resources/password_manager/password_list_item.html b/chrome/browser/resources/password_manager/password_list_item.html
+--- a/chrome/browser/resources/password_manager/password_list_item.html
++++ b/chrome/browser/resources/password_manager/password_list_item.html
+@@ -53,6 +53,18 @@
+   span {
+     color: var(--cr-secondary-text-color);
+   }
++
++@media (forced-colors: none) {
++  .label {
++    font-size: 14px;
++    font-weight: 550;
++  }
++  #numberOfAccounts {
++    font-size: 12px;
++    font-weight: 400;
++    color: var(--cr-secondary-text-color);
++  }
++}
+ </style>
+ <div id="container" class="flex-centered">
+   <!-- TODO(crbug.com/40234318): Support icons for android apps. -->
+diff --git a/chrome/browser/resources/print_preview/ui/header.css b/chrome/browser/resources/print_preview/ui/header.css
+--- a/chrome/browser/resources/print_preview/ui/header.css
++++ b/chrome/browser/resources/print_preview/ui/header.css
+@@ -50,3 +50,14 @@
+   margin-inline-start: 8px;
+   width: 16px;
+ }
++
++@media (forced-colors: none) {
++  .title {
++    font-size: 19px;
++    font-weight: 600;
++    letter-spacing: -.015em;
++  }
++  .summary {
++    font-variant-numeric: tabular-nums;
++  }
++}
+diff --git a/chrome/browser/resources/certificate_manager/certificate_list.css b/chrome/browser/resources/certificate_manager/certificate_list.css
+--- a/chrome/browser/resources/certificate_manager/certificate_list.css
++++ b/chrome/browser/resources/certificate_manager/certificate_list.css
+@@ -33,3 +33,11 @@
+   font-weight: 400;
+   font-size: 14px;
+ }
++
++@media (forced-colors: none) {
++  .list-title h3 {
++    font-size: 17px;
++    font-weight: 600;
++    letter-spacing: -.015em;
++  }
++}
+diff --git a/chrome/browser/resources/tab_search/tab_search_item.css b/chrome/browser/resources/tab_search/tab_search_item.css
+--- a/chrome/browser/resources/tab_search/tab_search_item.css
++++ b/chrome/browser/resources/tab_search/tab_search_item.css
+@@ -208,3 +208,12 @@
+     -webkit-mask-image: url(alert_indicators/tab_audio_rounded.svg);
+   }
+ }
++
++@media (forced-colors: none) {
++  #primaryText {
++    font-weight: 550;
++  }
++  #secondaryText {
++    font-size: 12px;
++  }
++}

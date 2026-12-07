@@ -1,0 +1,683 @@
+diff --git a/chrome/browser/ui/tabs/split_tab_util.h b/chrome/browser/ui/tabs/split_tab_util.h
+--- a/chrome/browser/ui/tabs/split_tab_util.h
++++ b/chrome/browser/ui/tabs/split_tab_util.h
+@@ -4,6 +4,8 @@
+ 
+ #ifndef CHROME_BROWSER_UI_TABS_SPLIT_TAB_UTIL_H_
+ #define CHROME_BROWSER_UI_TABS_SPLIT_TAB_UTIL_H_
++
++#include "base/callback_list.h"
+ 
+ class TabStripModel;
+ namespace content {
+@@ -28,6 +30,8 @@
+ // Temporary previews belong to the exact source and split that opened them.
+ void MarkLinkPreview(content::WebContents* preview, content::WebContents* source,
+                      SplitTabId split);
++base::CallbackListSubscription ObserveLinkPreview(
++    content::WebContents* contents, base::RepeatingClosure callback);
+ bool IsLinkPreview(content::WebContents* contents);
+ content::WebContents* GetLinkPreviewSource(content::WebContents* contents);
+ void KeepLinkPreview(content::WebContents* contents);
+diff --git a/chrome/browser/ui/tabs/split_tab_util.cc b/chrome/browser/ui/tabs/split_tab_util.cc
+--- a/chrome/browser/ui/tabs/split_tab_util.cc
++++ b/chrome/browser/ui/tabs/split_tab_util.cc
+@@ -21,6 +21,18 @@
+ namespace split_tabs {
+ namespace {
+ constexpr char kLinkPreviewKey = 0;
++constexpr char kLinkPreviewObserversKey = 0;
++struct PreviewObservers : base::SupportsUserData::Data {
++  base::RepeatingClosureList callbacks;
++};
++PreviewObservers* GetPreviewObservers(content::WebContents* contents) {
++  return static_cast<PreviewObservers*>(contents->GetUserData(&kLinkPreviewObserversKey));
++}
++void NotifyPreviewObservers(content::WebContents* contents) {
++  if (auto* observers = GetPreviewObservers(contents)) {
++    observers->callbacks.Notify();
++  }
++}
+ struct LinkPreview : base::SupportsUserData::Data {
+   LinkPreview(content::WebContents* opener, SplitTabId id)
+       : source(opener->GetWeakPtr()), split(id) {}
+@@ -56,9 +68,22 @@
+ 
+ void MarkLinkPreview(content::WebContents* preview, content::WebContents* source,
+                      SplitTabId split) {
++  source->StoreFocus();
+   preview->SetUserData(&kLinkPreviewKey, std::make_unique<LinkPreview>(source, split));
+   RecordPreviewState(preview, sessions::EncodeLinkPreviewSource(
+                                   split, sessions::SessionTabHelper::IdForTab(source)));
++  NotifyPreviewObservers(preview);
++}
++
++base::CallbackListSubscription ObserveLinkPreview(
++    content::WebContents* contents, base::RepeatingClosure callback) {
++  auto* observers = GetPreviewObservers(contents);
++  if (!observers) {
++    auto data = std::make_unique<PreviewObservers>();
++    observers = data.get();
++    contents->SetUserData(&kLinkPreviewObserversKey, std::move(data));
++  }
++  return observers->callbacks.Add(std::move(callback));
+ }
+ 
+ bool IsLinkPreview(content::WebContents* contents) {
+@@ -73,6 +98,7 @@
+ void KeepLinkPreview(content::WebContents* contents) {
+   contents->RemoveUserData(&kLinkPreviewKey);
+   RecordPreviewState(contents, {});
++  NotifyPreviewObservers(contents);
+ }
+ 
+ content::WebContents* FindLinkPreview(TabStripModel* model, SplitTabId split) {
+@@ -97,7 +123,7 @@
+   model->ActivateTabAt(model->GetIndexOfWebContents(source.get()));
+   model->CloseWebContents(contents, TabCloseTypes::CLOSE_USER_GESTURE);
+   if (source && model->GetActiveWebContents() == source.get()) {
+-    source->Focus();
++    source->RestoreFocus();
+   }
+   return true;
+ }
+diff --git a/chrome/browser/ui/views/frame/multi_contents_view.h b/chrome/browser/ui/views/frame/multi_contents_view.h
+--- a/chrome/browser/ui/views/frame/multi_contents_view.h
++++ b/chrome/browser/ui/views/frame/multi_contents_view.h
+@@ -11,6 +11,7 @@
+ #include "base/callback_list.h"
+ #include "base/functional/callback_forward.h"
+ #include "base/gtest_prod_util.h"
++#include "base/memory/weak_ptr.h"
+ #include "base/memory/raw_ptr.h"
+ #include "chrome/browser/ui/tabs/split_tab_highlight_controller.h"
+ #include "chrome/browser/ui/ui_features.h"
+@@ -19,6 +20,8 @@
+ #include "components/split_tabs/split_tab_visual_data.h"
+ #include "ui/base/interaction/element_identifier.h"
+ #include "ui/base/metadata/metadata_header_macros.h"
++#include "ui/gfx/animation/animation_delegate.h"
++#include "ui/gfx/animation/slide_animation.h"
+ #include "ui/gfx/geometry/rounded_corners_f.h"
+ #include "ui/views/controls/resize_area_delegate.h"
+ #include "ui/views/layout/proposed_layout.h"
+@@ -50,6 +53,7 @@
+ // manages their layout relative to each other.
+ class MultiContentsView
+     : public views::View,
++      public gfx::AnimationDelegate,
+       public views::ResizeAreaDelegate,
+       public views::LayoutDelegate,
+       public split_tabs::SplitTabHighlightController::Delegate {
+@@ -105,6 +109,10 @@
+   // Preserves the active WebContents and hides extra ContentsContainerViews
+   // and resize handle.
+   void CloseSplitView();
++
++  // A repeated preview request reverses a dismissal still in flight.
++  void OnLinkPreviewChanged();
++  bool DismissPreviewSheet();
+ 
+   // Hides any split containers at indices >= |visible_count| and clears their
+   // WebContents when shrinking a multi-pane split.
+@@ -248,6 +256,10 @@
+   static constexpr int kConstrainedMinWebContentsSize = 50;
+   static constexpr double kMinWebContentsSizePercentage = 0.1;
+ 
++  void SyncPreviewSheet(bool reopen);
++  void AnimationProgressed(const gfx::Animation* animation) override;
++  void AnimationEnded(const gfx::Animation* animation) override;
++
+   // LayoutDelegate:
+   views::ProposedLayout CalculateProposedLayout(
+       const views::SizeBounds& size_bounds) const override;
+@@ -329,6 +341,10 @@
+ 
+   // The index in contents_views_ of the active contents view.
+   int active_index_ = 0;
++
++  base::WeakPtr<content::WebContents> sheet_contents_;
++  gfx::SlideAnimation sheet_animation_{this};
++  bool sheet_closing_ = false;
+ 
+   // Current ratio of |contents_views_|'s first ContentsContainerView's width /
+   // overall contents view width.
+diff --git a/chrome/browser/ui/views/frame/multi_contents_view_mini_toolbar.h b/chrome/browser/ui/views/frame/multi_contents_view_mini_toolbar.h
+--- a/chrome/browser/ui/views/frame/multi_contents_view_mini_toolbar.h
++++ b/chrome/browser/ui/views/frame/multi_contents_view_mini_toolbar.h
+@@ -43,6 +43,7 @@
+   ~MultiContentsViewMiniToolbar() override;
+ 
+   void UpdateState(bool is_active, bool is_highlighted);
++  static bool IsSheetHeader(const views::View* view);
+ 
+   // Trigger an update of the tab data used to populate the mini toolbar.
+   void UpdateContents();
+@@ -65,6 +66,7 @@
+ 
+   void CloseCurrentView();
+   void KeepPreview();
++  void OnLinkPreviewChanged();
+ 
+   raw_ptr<views::ImageView> favicon_;
+   raw_ptr<views::Label> domain_label_;
+@@ -78,6 +80,7 @@
+   base::CallbackListSubscription web_contents_detached_subscription_;
+   std::optional<base::CallbackListSubscription> tab_alert_status_subscription_;
+   std::optional<base::CallbackListSubscription> tab_ui_updated_subscription_;
++  base::CallbackListSubscription preview_subscription_;
+ };
+ 
+ #endif  // CHROME_BROWSER_UI_VIEWS_FRAME_MULTI_CONTENTS_VIEW_MINI_TOOLBAR_H_
+diff --git a/chrome/browser/ui/views/frame/multi_contents_view_mini_toolbar.cc b/chrome/browser/ui/views/frame/multi_contents_view_mini_toolbar.cc
+--- a/chrome/browser/ui/views/frame/multi_contents_view_mini_toolbar.cc
++++ b/chrome/browser/ui/views/frame/multi_contents_view_mini_toolbar.cc
+@@ -23,6 +23,7 @@
+ #include "chrome/browser/ui/views/frame/browser_view.h"
+ #include "chrome/browser/ui/views/frame/contents_container_outline.h"
+ #include "chrome/browser/ui/views/frame/contents_web_view.h"
++#include "chrome/browser/ui/views/frame/multi_contents_view.h"
+ #include "chrome/browser/ui/views/frame/themed_background.h"
+ #include "chrome/common/webui_url_constants.h"
+ #include "chrome/grit/generated_resources.h"
+@@ -46,6 +47,7 @@
+ #include "ui/views/controls/highlight_path_generator.h"
+ #include "ui/views/controls/image_view.h"
+ #include "ui/views/controls/label.h"
++#include "ui/views/view_utils.h"
+ #include "ui/views/layout/flex_layout.h"
+ #include "ui/views/view.h"
+ #include "ui/views/view_utils.h"
+@@ -148,6 +150,12 @@
+ 
+ MultiContentsViewMiniToolbar::~MultiContentsViewMiniToolbar() = default;
+ 
++// static
++bool MultiContentsViewMiniToolbar::IsSheetHeader(const views::View* view) {
++  const auto* toolbar = views::AsViewClass<MultiContentsViewMiniToolbar>(view);
++  return toolbar && split_tabs::IsLinkPreview(toolbar->web_contents_);
++}
++
+ void MultiContentsViewMiniToolbar::UpdateState(bool is_active,
+                                                bool is_highlighted) {
+   const int contents_container_outline_thickness =
+@@ -166,15 +174,25 @@
+       contents_container_outline_thickness,
+       contents_container_outline_thickness);
+ 
+-  static_cast<views::FlexLayout*>(GetLayoutManager())
+-      ->SetInteriorMargin(is_active ? kActiveInteriorMargins
+-                                    : kInactiveInteriorMargins);
+-
+-  keep_preview_->SetVisible(split_tabs::IsLinkPreview(web_contents_));
++  const bool preview = split_tabs::IsLinkPreview(web_contents_);
++  auto* layout = static_cast<views::FlexLayout*>(GetLayoutManager());
++  layout->SetInteriorMargin(preview ? gfx::Insets::VH(4, 10)
++                                    : (is_active ? kActiveInteriorMargins
++                                                 : kInactiveInteriorMargins));
++  layout->SetMainAxisAlignment(preview ? views::LayoutAlignment::kStart
++                                       : views::LayoutAlignment::kCenter);
++  domain_label_->SetProperty(
++      views::kFlexBehaviorKey,
++      views::FlexSpecification(views::MinimumFlexSizeRule::kScaleToMinimumSnapToZero,
++                               preview ? views::MaximumFlexSizeRule::kUnbounded
++                                       : views::MaximumFlexSizeRule::kPreferred)
++          .WithOrder(4));
++  domain_label_->SetHorizontalAlignment(preview ? gfx::ALIGN_LEFT : gfx::ALIGN_CENTER);
++  keep_preview_->SetVisible(preview);
+   SetVisible(!is_highlighted || keep_preview_->GetVisible());
+ 
+-  favicon_->SetVisible(!is_active);
+-  domain_label_->SetVisible(!is_active);
++  favicon_->SetVisible(preview || !is_active);
++  domain_label_->SetVisible(preview || !is_active);
+   alert_state_indicator_->SetVisible(!is_active);
+ }
+ 
+@@ -234,6 +252,7 @@
+ void MultiContentsViewMiniToolbar::ClearWebContents(views::WebView*) {
+   tab_alert_status_subscription_.reset();
+   OnAlertStatusIndicatorChanged(std::nullopt);
++  preview_subscription_ = {};
+   web_contents_ = nullptr;
+ }
+ 
+@@ -259,6 +278,9 @@
+ 
+ void MultiContentsViewMiniToolbar::RegisterTabSubscriptions() {
+   if (auto* interface = GetTabInterface(web_contents_)) {
++    preview_subscription_ = split_tabs::ObserveLinkPreview(
++        web_contents_, base::BindRepeating(&MultiContentsViewMiniToolbar::OnLinkPreviewChanged,
++                                           base::Unretained(this)));
+     auto* tab_alert_controller = tabs::TabAlertController::From(interface);
+     OnAlertStatusIndicatorChanged(tab_alert_controller->GetAlertToShow());
+     tab_alert_status_subscription_ =
+@@ -308,11 +330,17 @@
+   favicon_->SetImage(favicon);
+ }
+ 
++void MultiContentsViewMiniToolbar::OnLinkPreviewChanged() {
++  if (auto* multi = browser_view_->multi_contents_view()) {
++    multi->OnLinkPreviewChanged();
++  }
++}
++
+ void MultiContentsViewMiniToolbar::KeepPreview() {
+   if (split_tabs::IsLinkPreview(web_contents_)) {
+     split_tabs::KeepLinkPreview(web_contents_);
+-  }
+-  keep_preview_->SetVisible(false);
++    web_contents_->Focus();
++  }
+ }
+ 
+ void MultiContentsViewMiniToolbar::CloseCurrentView() {
+@@ -326,7 +354,7 @@
+   }
+ 
+   if (split_tabs::IsLinkPreview(web_contents_)) {
+-    split_tabs::DismissLinkPreview(model);
++    browser_view_->multi_contents_view()->DismissPreviewSheet();
+     return;
+   }
+   model->CloseWebContents(web_contents_,
+diff --git a/chrome/browser/ui/views/frame/contents_container_view.cc b/chrome/browser/ui/views/frame/contents_container_view.cc
+--- a/chrome/browser/ui/views/frame/contents_container_view.cc
++++ b/chrome/browser/ui/views/frame/contents_container_view.cc
+@@ -20,6 +20,7 @@
+ #include "chrome/browser/ui/read_anything/read_anything_immersive_overlay_view.h"
+ #include "chrome/browser/ui/ui_features.h"
+ #include "chrome/browser/ui/view_ids.h"
++#include "chrome/browser/ui/tabs/split_tab_util.h"
+ #include "chrome/browser/ui/views/frame/browser_view.h"
+ #include "chrome/browser/ui/views/frame/contents_capture_border_view.h"
+ #include "chrome/browser/ui/views/frame/contents_container_outline.h"
+@@ -478,6 +479,16 @@
+   }
+ 
+   gfx::Rect full_contents_bounds = GetContentsBounds();
++  const bool preview = mini_toolbar_ &&
++      split_tabs::IsLinkPreview(contents_view_->web_contents());
++  gfx::Rect sheet_header;
++  if (preview) {
++    const int header_height = std::min(full_contents_bounds.height(),
++        std::max(40, mini_toolbar_->GetPreferredSize().height()));
++    sheet_header = full_contents_bounds;
++    sheet_header.set_height(header_height);
++    full_contents_bounds.Inset(gfx::Insets::TLBR(header_height, 0, 0, 0));
++  }
+   gfx::Rect devtools_bounds;
+   // The area contents excluding devtools is drawn (ie |contents_view_|,
+   // |new_tab_footer_view_|, etc).
+@@ -616,7 +627,8 @@
+         gfx::Rect(offset_x, offset_y, mini_toolbar_size.width(),
+                   mini_toolbar_size.height());
+     layouts.child_layouts.emplace_back(
+-        mini_toolbar_.get(), mini_toolbar_->GetVisible(), mini_toolbar_rect);
++        mini_toolbar_.get(), mini_toolbar_->GetVisible(),
++        preview ? sheet_header : mini_toolbar_rect);
+   }
+ 
+   if (container_outline_) {
+diff --git a/chrome/browser/ui/views/frame/multi_contents_view.cc b/chrome/browser/ui/views/frame/multi_contents_view.cc
+--- a/chrome/browser/ui/views/frame/multi_contents_view.cc
++++ b/chrome/browser/ui/views/frame/multi_contents_view.cc
+@@ -5,9 +5,11 @@
+ #include "chrome/browser/ui/views/frame/multi_contents_view.h"
+ 
+ #include <algorithm>
++#include <cmath>
+ #include <cstdlib>
+ 
+ #include "base/check_deref.h"
++#include "base/time/time.h"
+ #include "base/notreached.h"
+ #include "chrome/browser/actor/ui/actor_overlay_web_view.h"
+ #include "chrome/browser/browser_process.h"
+@@ -16,6 +18,7 @@
+ #include "chrome/browser/ui/color/chrome_color_id.h"
+ #include "chrome/browser/ui/read_anything/read_anything_immersive_overlay_view.h"
+ #include "chrome/browser/ui/sad_tab_helper.h"
++#include "chrome/browser/ui/tabs/split_tab_util.h"
+ #include "chrome/browser/ui/tabs/tab_strip_model.h"
+ #include "chrome/browser/ui/view_ids.h"
+ #include "chrome/browser/ui/views/frame/browser_view.h"
+@@ -54,6 +57,14 @@
+ 
+ namespace {
+ constexpr int kSnapDistance = 15;
++constexpr int kPreviewCompactWidth = 720;
++constexpr int kPreviewMinimumWidth = 400;
++constexpr int kPreviewMaximumWidth = 680;
++
++bool AnimatePreviewSheet() {
++  return gfx::Animation::ShouldRenderRichAnimation() &&
++         !gfx::Animation::PrefersReducedMotion();
++}
+ }
+ 
+ void MultiContentsView::ContentsSeparators::Reset() {
+@@ -72,6 +83,8 @@
+                                            kSplitViewContentInset,
+                                            kSplitViewContentInset,
+                                            kSplitViewContentInset)) {
++  sheet_animation_.SetSlideDuration(base::Milliseconds(180));
++  sheet_animation_.SetTweenType(gfx::Tween::EASE_OUT);
+   SetLayoutManager(std::make_unique<views::DelegatingLayoutManager>(this));
+   SetProperty(views::kElementIdentifierKey, kMultiContentsViewElementId);
+ 
+@@ -190,6 +203,8 @@
+ }
+ 
+ MultiContentsView::~MultiContentsView() {
++  sheet_closing_ = false;
++  sheet_animation_.Reset();
+   // Clear the map and vectors before `RemoveAllChildViews()` to avoid having
+   // dangling pointers.
+   container_focusable_map_.clear();
+@@ -603,10 +618,6 @@
+   available_space =
+       CalculateSeparatorLayouts(available_space, layouts.child_layouts);
+ 
+-  if (IsInSplitView()) {
+-    available_space.Inset(split_view_insets_);
+-  }
+-
+   int visible_count = 0;
+   for (const auto& container : contents_container_views_) {
+     if (container->GetVisible()) {
+@@ -614,7 +625,65 @@
+     }
+   }
+ 
+-  if (visible_count == 3) {
++  auto* sheet = sheet_contents_
++                    ? GetContentsContainerViewFor(sheet_contents_.get())
++                    : nullptr;
++  if (IsInSplitView() && (!sheet || visible_count > 2)) {
++    available_space.Inset(split_view_insets_);
++  }
++
++  if (sheet && visible_count >= 2) {
++    // The preview overlays the existing arrangement. In particular the
++    // renderer behind a single sheet keeps its pre-preview viewport width.
++    const int base_count = visible_count - 1;
++    const int gap = kSplitViewContentInset;
++    const bool horizontal =
++        GetSplitLayout() == split_tabs::SplitTabLayout::kSideBySide;
++    const ViewSizes sizes = base_count == 2 ? GetViewSizes(available_space)
++                                           : ViewSizes{};
++    const int third = std::max(0, (available_space.width() - 2 * gap) / 3);
++    int column = 0;
++    for (const auto& container : contents_container_views_) {
++      if (container.get() == sheet) {
++        continue;
++      }
++      gfx::Rect bounds = available_space;
++      if (container->GetVisible()) {
++        if (base_count == 2) {
++          const int offset = column ? sizes.start + sizes.resize : 0;
++          const int length = std::max(0, column ? sizes.end : sizes.start);
++          if (horizontal) {
++            bounds.Offset(offset, 0);
++            bounds.set_width(length);
++          } else {
++            bounds.Offset(0, offset);
++            bounds.set_height(length);
++          }
++        } else if (base_count == 3) {
++          bounds.Offset(column * (third + gap), 0);
++          bounds.set_width(column == 2 ? std::max(0, available_space.right() - bounds.x())
++                                      : third);
++        }
++        ++column;
++      }
++      layouts.child_layouts.emplace_back(container.get(), container->GetVisible(), bounds);
++    }
++    const bool compact = available_space.width() < kPreviewCompactWidth;
++    const int margin = compact ? 6 : 12;
++    gfx::Rect sheet_bounds = available_space;
++    sheet_bounds.Inset(gfx::Insets::VH(margin, margin));
++    const int sheet_width = compact ? sheet_bounds.width() :
++        std::min(sheet_bounds.width(), std::clamp(
++            static_cast<int>(std::lround(available_space.width() * 0.44)),
++            kPreviewMinimumWidth, kPreviewMaximumWidth));
++    const int right = sheet_bounds.right();
++    const int travel = std::lround((sheet_width + margin) *
++                                   (1.0 - sheet_animation_.GetCurrentValue()));
++    sheet_bounds.set_x(right - sheet_width + travel);
++    sheet_bounds.set_width(sheet_width);
++    layouts.child_layouts.emplace_back(sheet, true, sheet_bounds);
++    layouts.child_layouts.emplace_back(resize_area_.get(), false, gfx::Rect());
++  } else if (visible_count == 3) {
+     const int gap = kSplitViewContentInset;
+     const int col_w = std::max(0, (available_space.width() - gap * 2) / 3);
+     const int x0 = available_space.x();
+@@ -675,7 +744,7 @@
+                                        contents_container_views_[0]->GetVisible(),
+                                        start_rect);
+     layouts.child_layouts.emplace_back(resize_area_.get(),
+-                                       resize_area_->GetVisible(), resize_rect);
++                                       visible_count == 2, resize_rect);
+     layouts.child_layouts.emplace_back(contents_container_views_[1].get(),
+                                        contents_container_views_[1]->GetVisible(),
+                                        end_rect);
+@@ -797,7 +866,11 @@
+ gfx::Rect MultiContentsView::CalculateSeparatorLayouts(
+     const gfx::Rect& available_space,
+     views::ProposedLayout::ChildLayoutList& child_layouts) const {
+-  if (IsInSplitView()) {
++  const bool single_source = sheet_contents_ &&
++      std::ranges::count_if(contents_container_views_, [](const auto& pane) {
++        return pane->GetVisible();
++      }) == 2;
++  if (IsInSplitView() && !single_source) {
+     child_layouts.emplace_back(contents_separators_.top_separator.get(), false,
+                                gfx::Rect());
+     child_layouts.emplace_back(contents_separators_.leading_separator.get(),
+@@ -933,17 +1006,115 @@
+                   std::max(kConstrainedMinWebContentsSize, min_percentage));
+ }
+ 
++void MultiContentsView::SyncPreviewSheet(bool reopen) {
++  ContentsContainerView* sheet = nullptr;
++  for (const auto& pane : contents_container_views_) {
++    if (pane->GetVisible() &&
++        split_tabs::IsLinkPreview(pane->contents_view()->web_contents())) {
++      sheet = pane.get();
++      break;
++    }
++  }
++  auto* contents = sheet ? sheet->contents_view()->web_contents() : nullptr;
++  if (contents == sheet_contents_.get()) {
++    if (contents && reopen && sheet_closing_) {
++      sheet_closing_ = false;
++      if (AnimatePreviewSheet()) {
++        sheet_animation_.Show();
++      } else {
++        sheet_animation_.Reset(1.0);
++      }
++      InvalidateLayout();
++    }
++    return;
++  }
++  sheet_closing_ = false;
++  sheet_contents_ = contents ? contents->GetWeakPtr() : nullptr;
++  sheet_animation_.Reset(contents && AnimatePreviewSheet() ? 0.0 : 1.0);
++  if (sheet) {
++    // Keep higher-priority overlays (Lens, capture) above the sheet.
++    size_t top = 0;
++    for (const auto& pane : contents_container_views_) {
++      top = std::max(top, GetIndexOf(pane.get()).value());
++    }
++    ReorderChildView(sheet, top);
++    if (sheet_animation_.GetCurrentValue() < 1.0) {
++      sheet_animation_.Show();
++    }
++  }
++  InvalidateLayout();
++}
++
++void MultiContentsView::OnLinkPreviewChanged() {
++  SyncPreviewSheet(/*reopen=*/true);
++  UpdateContentsBorderAndOverlay();
++  for (const auto& pane : contents_container_views_) {
++    pane->InvalidateLayout();
++  }
++  InvalidateLayout();
++}
++
++bool MultiContentsView::DismissPreviewSheet() {
++  auto* model = browser_view_->browser()->GetTabStripModel();
++  auto* active = model->GetActiveTab();
++  if (!active || !active->GetSplit()) {
++    return false;
++  }
++  auto* preview = split_tabs::FindLinkPreview(model, *active->GetSplit());
++  if (!preview) {
++    return false;
++  }
++  if (preview != sheet_contents_.get() || !AnimatePreviewSheet() ||
++      sheet_animation_.GetCurrentValue() <= 0.0) {
++    sheet_closing_ = false;
++    return split_tabs::DismissLinkPreview(model);
++  }
++  sheet_closing_ = true;
++  sheet_animation_.Hide();
++  return true;
++}
++
++void MultiContentsView::AnimationProgressed(const gfx::Animation*) {
++  InvalidateLayout();
++}
++
++void MultiContentsView::AnimationEnded(const gfx::Animation*) {
++  if (!sheet_closing_) {
++    return;
++  }
++  sheet_closing_ = false;
++  auto* model = browser_view_->browser()->GetTabStripModel();
++  auto* active = model->GetActiveTab();
++  if (sheet_contents_ && active && active->GetSplit() &&
++      split_tabs::FindLinkPreview(model, *active->GetSplit()) == sheet_contents_.get()) {
++    split_tabs::DismissLinkPreview(model);
++  }
++  // An unload dialog may defer or veto the close. Keep the live sheet usable.
++  if (sheet_contents_ && split_tabs::IsLinkPreview(sheet_contents_.get())) {
++    sheet_animation_.Reset(1.0);
++    InvalidateLayout();
++  }
++}
++
+ void MultiContentsView::UpdateContentsBorderAndOverlay() {
++  SyncPreviewSheet(/*reopen=*/false);
+   const bool is_in_split = IsInSplitView();
++  const bool one_source = sheet_contents_ &&
++      std::ranges::count_if(contents_container_views_, [](const auto& pane) {
++        return pane->GetVisible();
++      }) == 2;
+   for (auto& contents_container_view : contents_container_views_) {
+     const bool is_active =
+         contents_container_view->contents_view() == GetActiveContentsView();
++    const bool split_frame = is_in_split &&
++        (!one_source || contents_container_view->contents_view()->web_contents() ==
++                            sheet_contents_.get());
+     contents_container_view->SetRoundedCorners(
+-        is_in_split
++        split_frame
+             ? kSplitViewContentRoundedCorners
+             : (is_active ? GetBackgroundRadii() : gfx::RoundedCornersF()));
+     contents_container_view->UpdateBorderAndOverlay(
+-        is_in_split, is_active, is_active && active_contents_view_highlighted_);
++        split_frame, is_active, is_active && active_contents_view_highlighted_);
+   }
+ }
+ 
+diff --git a/chrome/browser/ui/views/frame/browser_view.cc b/chrome/browser/ui/views/frame/browser_view.cc
+--- a/chrome/browser/ui/views/frame/browser_view.cc
++++ b/chrome/browser/ui/views/frame/browser_view.cc
+@@ -3462,7 +3462,7 @@
+ 
+   if (accelerator.key_code() == ui::VKEY_ESCAPE && !accelerator.modifiers() &&
+       accelerator.key_state() == ui::Accelerator::KeyState::PRESSED &&
+-      split_tabs::DismissLinkPreview(browser_->GetTabStripModel())) {
++      multi_contents_view_->DismissPreviewSheet()) {
+     return content::KeyboardEventProcessingResult::HANDLED;
+   }
+ 
+@@ -5551,17 +5551,15 @@
+   }
+ #endif
+ 
++  if (accelerator.key_code() == ui::VKEY_ESCAPE && !accelerator.modifiers() &&
++      accelerator.key_state() == ui::Accelerator::KeyState::PRESSED &&
++      multi_contents_view_->DismissPreviewSheet()) {
++    return true;
++  }
++
+   int command_id;
+-  // Though AcceleratorManager should not send unknown |accelerator| to us, it's
+-  // still possible the command cannot be executed now.
+   if (!FindCommandIdForAccelerator(accelerator, &command_id)) {
+     return false;
+-  }
+-
+-  if (accelerator.key_code() == ui::VKEY_ESCAPE && !accelerator.modifiers() &&
+-      accelerator.key_state() == ui::Accelerator::KeyState::PRESSED &&
+-      split_tabs::DismissLinkPreview(browser_->GetTabStripModel())) {
+-    return true;
+   }
+   UpdateAcceleratorMetrics(accelerator, command_id);
+ 
+diff --git a/chrome/browser/ui/views/frame/contents_container_outline.cc b/chrome/browser/ui/views/frame/contents_container_outline.cc
+--- a/chrome/browser/ui/views/frame/contents_container_outline.cc
++++ b/chrome/browser/ui/views/frame/contents_container_outline.cc
+@@ -4,6 +4,7 @@
+ 
+ #include "chrome/browser/ui/views/frame/contents_container_outline.h"
+ 
++#include "chrome/browser/ui/views/frame/multi_contents_view_mini_toolbar.h"
+ #include "base/i18n/rtl.h"
+ #include "third_party/skia/include/core/SkMatrix.h"
+ #include "third_party/skia/include/core/SkPath.h"
+@@ -141,7 +142,7 @@
+   // Get the mini toolbar size if it's visible.
+   gfx::SizeF mini_toolbar_size;
+   const bool hide_mini_toolbar = is_active_ && is_highlighted_;
+-  if (!hide_mini_toolbar) {
++  if (!hide_mini_toolbar && !MultiContentsViewMiniToolbar::IsSheetHeader(mini_toolbar_)) {
+     CHECK(mini_toolbar_.get());
+     mini_toolbar_size = gfx::SizeF(mini_toolbar_->size());
+   }
+@@ -167,6 +168,10 @@
+ void ContentsContainerOutline::SetClipPath() {
+   // Set clip path on the mini toolbar view, it uses half thickness less corner
+   // radius than the outline. This path needs to match the outline path.
++  if (MultiContentsViewMiniToolbar::IsSheetHeader(mini_toolbar_)) {
++    mini_toolbar_->SetClipPath(SkPath());
++    return;
++  }
+   gfx::Rect mini_toolbar_rect(mini_toolbar_->GetLocalBounds());
+   const float half_thickness = GetThickness(is_highlighted_) / 2.0f;
+   mini_toolbar_rect.Inset(half_thickness);
+diff --git a/chrome/browser/ui/views/frame/contents_capture_border_view.cc b/chrome/browser/ui/views/frame/contents_capture_border_view.cc
+--- a/chrome/browser/ui/views/frame/contents_capture_border_view.cc
++++ b/chrome/browser/ui/views/frame/contents_capture_border_view.cc
+@@ -9,6 +9,7 @@
+ #include "chrome/browser/ui/immersive/immersive_mode_controller.h"
+ #include "chrome/browser/ui/views/frame/browser_view.h"
+ #include "chrome/browser/ui/views/frame/contents_container_outline.h"
++#include "chrome/browser/ui/views/frame/multi_contents_view_mini_toolbar.h"
+ #include "chrome/browser/ui/views/frame/top_container_view.h"
+ #include "ui/base/metadata/metadata_impl_macros.h"
+ #include "ui/color/color_provider.h"
+@@ -101,7 +102,8 @@
+ 
+   // Get the mini toolbar size if it's visible.
+   gfx::SizeF mini_toolbar_size;
+-  if (mini_toolbar_ && mini_toolbar_->GetVisible()) {
++  if (mini_toolbar_ && mini_toolbar_->GetVisible() &&
++      !MultiContentsViewMiniToolbar::IsSheetHeader(mini_toolbar_)) {
+     mini_toolbar_size = gfx::SizeF(mini_toolbar_->size());
+   }
+ 

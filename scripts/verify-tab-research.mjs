@@ -52,6 +52,8 @@ try {
   await research.send('Page.navigate', {url: extension + 'research.html?entry#search=test-id'});
   const result = () => read('document.querySelector("#results li button")?.innerText');
   await waitFor(async () => (await result())?.includes(phrase), 'search snippet');
+  assert.ok((await result()).includes(new URL(origin).host),
+      'text search identifies the source domain beside the excerpt');
   assert.equal(await read('location.href'), extension + 'research.html');
   assert.equal(await read("chrome.storage.session.get('query:test-id').then(x=>Object.keys(x).length)"), 0);
   await read('document.querySelector("#results button").click()');

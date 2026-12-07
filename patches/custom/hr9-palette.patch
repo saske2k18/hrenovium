@@ -1,0 +1,70 @@
+diff --git a/chrome/app/generated_resources.grd b/chrome/app/generated_resources.grd
+--- a/chrome/app/generated_resources.grd
++++ b/chrome/app/generated_resources.grd
+@@ -20903,6 +20903,9 @@
+     <message name="IDS_HRENOVIUM_NATIVE_PALETTE_GROUP_COUNT" meaning="HrenOvium native PALETTE_GROUP_COUNT" desc="Number of tabs in a saved tab group.">
+       Tabs: <ph name="COUNT">$1<ex>4</ex></ph>
+     </message>
++    <message name="IDS_HRENOVIUM_RETURN_TO_SPLIT" desc="Command to activate two or more pages already open together in this window.">
++      Return to split view
++    </message>
+     <message name="IDS_HRENOVIUM_NATIVE_PALETTE_LAYOUT" meaning="HrenOvium native PALETTE_LAYOUT" desc="Command palette category for saved split views.">
+       Layout
+     </message>
+diff --git a/chrome/app/resources/generated_resources_ru.xtb b/chrome/app/resources/generated_resources_ru.xtb
+--- a/chrome/app/resources/generated_resources_ru.xtb
++++ b/chrome/app/resources/generated_resources_ru.xtb
+@@ -10949,4 +10949,5 @@
+ <translation id="1375842816729665967">Предпросмотр ссылки рядом</translation>
+ <translation id="5749540760980027326">Оставить в разделённом виде</translation>
+ <translation id="7403431986018918139">Сохранить эту страницу. Esc закрывает предпросмотр.</translation>
++<translation id="4339545923797600595">Вернуться к паре</translation>
+ </translationbundle>
+\ No newline at end of file
+diff --git a/chrome/browser/ui/views/frame/personal_command_palette.cc b/chrome/browser/ui/views/frame/personal_command_palette.cc
+--- a/chrome/browser/ui/views/frame/personal_command_palette.cc
++++ b/chrome/browser/ui/views/frame/personal_command_palette.cc
+@@ -573,6 +573,43 @@
+     // 1. Open tabs first when searching or browsing.
+     if (browser && browser->GetTabStripModel()) {
+       TabStripModel* const tsm = browser->GetTabStripModel();
++      const auto active_split = tsm->GetSplitForTab(tsm->active_index());
++      for (int i = 0; i < tsm->count(); ++i) {
++        const auto split = tsm->GetSplitForTab(i);
++        if (!split || split == active_split) {
++          continue;
++        }
++        const auto members = tsm->GetSplitData(*split)->ListTabs();
++        if (members.empty() || members.front() != tsm->GetTabAtIndex(i)) {
++          continue;
++        }
++        auto* target = members.front()->GetContents();
++        PaletteItem pair;
++        pair.category = l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_LAYOUT);
++        pair.title = l10n_util::GetStringUTF16(IDS_HRENOVIUM_RETURN_TO_SPLIT);
++        for (auto* member : members) {
++          auto* contents = member->GetContents();
++          if (!pair.detail.empty()) {
++            pair.detail += u" · ";
++          }
++          pair.detail += contents->GetTitle();
++          if (contents->GetLastActiveTimeTicks() > target->GetLastActiveTimeTicks()) {
++            target = contents;
++          }
++        }
++        if (MatchesQuery(query, pair.title, pair.detail)) {
++          pair.action = base::BindOnce(
++              [](TabStripModel* model, base::WeakPtr<content::WebContents> page) {
++                if (page) {
++                  const int index = model->GetIndexOfWebContents(page.get());
++                  if (index >= 0) {
++                    model->ActivateTabAt(index);
++                  }
++                }
++              }, tsm, target->GetWeakPtr());
++          items_.push_back(std::move(pair));
++        }
++      }
+       const size_t max_items = items_.size() + kMaxResultsPerCategory;
+       for (int i = 0; i < tsm->count() && items_.size() < max_items; ++i) {
+         content::WebContents* wc = tsm->GetWebContentsAt(i);

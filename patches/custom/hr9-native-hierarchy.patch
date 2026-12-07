@@ -1,0 +1,389 @@
+diff --git a/chrome/browser/ui/views/frame/personal_command_palette.cc b/chrome/browser/ui/views/frame/personal_command_palette.cc
+--- a/chrome/browser/ui/views/frame/personal_command_palette.cc
++++ b/chrome/browser/ui/views/frame/personal_command_palette.cc
+@@ -233,56 +233,87 @@
+     auto* layout = SetLayoutManager(std::make_unique<views::FlexLayout>());
+     layout->SetOrientation(views::LayoutOrientation::kHorizontal);
+     layout->SetCrossAxisAlignment(views::LayoutAlignment::kCenter);
+-    SetBorder(views::CreateEmptyBorder(gfx::Insets::VH(7, 12)));
++    SetBorder(views::CreateEmptyBorder(gfx::Insets::VH(7, 10)));
+     SetFocusBehavior(FocusBehavior::ACCESSIBLE_ONLY);
+-
+-    category_label_ = AddChildView(std::make_unique<views::Label>(category));
+-    category_label_->SetHorizontalAlignment(gfx::ALIGN_LEFT);
+-    category_label_->SetProperty(views::kMarginsKey,
+-                                 gfx::Insets::TLBR(0, 0, 0, 10));
+-
+-    title_label_ = AddChildView(std::make_unique<views::Label>(title));
+-    title_label_->SetHorizontalAlignment(gfx::ALIGN_LEFT);
+-    title_label_->SetProperty(
+-        views::kFlexBehaviorKey,
++    marker_ = AddChildView(std::make_unique<views::View>());
++    marker_->SetPreferredSize(gfx::Size(3, 22));
++    marker_->SetProperty(views::kMarginsKey, gfx::Insets::TLBR(0, 0, 0, 10));
++    marker_->GetViewAccessibility().SetIsIgnored(true);
++
++    auto* text = AddChildView(std::make_unique<views::View>());
++    text->SetProperty(views::kFlexBehaviorKey,
+         views::FlexSpecification(views::MinimumFlexSizeRule::kScaleToZero,
+                                  views::MaximumFlexSizeRule::kUnbounded));
+-
++    text->SetLayoutManager(std::make_unique<views::BoxLayout>(
++        views::BoxLayout::Orientation::kVertical, gfx::Insets(), 2));
++
++    title_label_ = text->AddChildView(std::make_unique<views::Label>(title));
++    title_label_->SetFontList(title_label_->font_list().Derive(
++        1, gfx::Font::NORMAL, gfx::Font::Weight::SEMIBOLD));
++    title_label_->SetHorizontalAlignment(gfx::ALIGN_LEFT);
++    title_label_->SetElideBehavior(gfx::ELIDE_TAIL);
+     if (!detail.empty()) {
+-      detail_label_ = AddChildView(std::make_unique<views::Label>(detail));
+-      detail_label_->SetHorizontalAlignment(gfx::ALIGN_RIGHT);
+-      detail_label_->SetProperty(views::kMarginsKey,
+-                                 gfx::Insets::TLBR(0, 10, 0, 0));
+-      detail_label_->SetProperty(
+-          views::kFlexBehaviorKey,
+-          views::FlexSpecification(views::MinimumFlexSizeRule::kScaleToZero,
+-                                   views::MaximumFlexSizeRule::kPreferred)
+-              .WithOrder(2));
++      detail_label_ = text->AddChildView(std::make_unique<views::Label>(detail));
++      detail_label_->SetHorizontalAlignment(gfx::ALIGN_LEFT);
++      detail_label_->SetFontList(detail_label_->font_list().DeriveWithSizeDelta(-1));
++      detail_label_->SetElideBehavior(gfx::ELIDE_TAIL);
+       GetViewAccessibility().SetDescription(detail);
+     }
++
++    category_label_ = AddChildView(std::make_unique<views::Label>(category));
++    category_label_->SetFontList(category_label_->font_list().DeriveWithSizeDelta(-1));
++    category_label_->SetMaximumWidthSingleLine(132);
++    category_label_->SetElideBehavior(gfx::ELIDE_TAIL);
++    category_label_->SetProperty(views::kMarginsKey, gfx::Insets::TLBR(0, 12, 0, 0));
++    category_label_->SetProperty(views::kFlexBehaviorKey,
++        views::FlexSpecification(views::MinimumFlexSizeRule::kScaleToZero,
++                                 views::MaximumFlexSizeRule::kPreferred)
++            .WithOrder(2));
++    // Horizontal flex content may be measured at the full viewport height
++    // inside ScrollView. Each result occupies only its title and detail lines.
++    int text_height = title_label_->font_list().GetHeight();
++    if (detail_label_) {
++      text_height += 2 + detail_label_->font_list().GetHeight();
++    }
++    const int row_height = GetInsets().height() + std::max(22, text_height);
++    SetPreferredSize(gfx::Size(260, row_height));
+     GetViewAccessibility().SetRole(ax::mojom::Role::kListBoxOption);
+     GetViewAccessibility().SetName(category + u" " + title);
+   }
+   ~PaletteRowButton() override = default;
+ 
+   void SetHighlighted(bool selected) {
+-    SetBackground(views::CreateRoundedRectBackground(
+-        selected ? ui::kColorMenuItemBackgroundSelected
+-                 : ui::kColorMenuBackground,
+-        10));
+-    const ui::ColorId foreground = selected
+-        ? ui::kColorMenuItemForegroundSelected
+-        : ui::kColorPrimaryForeground;
++    highlighted_ = selected;
++    UpdateColors();
++    GetViewAccessibility().SetIsSelected(selected);
++  }
++
++ private:
++  void StateChanged(ButtonState old_state) override {
++    views::Button::StateChanged(old_state);
++    if (category_label_) {
++      UpdateColors();
++    }
++  }
++
++  void UpdateColors() {
++    const bool disabled = !GetEnabled();
++    const ui::ColorId foreground = disabled ? ui::kColorDisabledForeground :
++        highlighted_ ? ui::kColorMenuItemForegroundSelected : ui::kColorPrimaryForeground;
++    const ui::ColorId secondary = highlighted_ || disabled ? foreground : ui::kColorSecondaryForeground;
++    const ui::ColorId background = highlighted_ ? ui::kColorMenuItemBackgroundSelected :
++        GetState() == STATE_HOVERED ? ui::kColorSubtleEmphasisBackground : ui::kColorBubbleBackground;
++    SetBackground(views::CreateRoundedRectBackground(background, 9));
++    marker_->SetBackground(highlighted_ ? views::CreateRoundedRectBackground(foreground, 2) : nullptr);
+     title_label_->SetEnabledColor(foreground);
+-    category_label_->SetEnabledColor(selected ? foreground : ui::kColorSysPrimary);
++    category_label_->SetEnabledColor(secondary);
+     if (detail_label_) {
+-      detail_label_->SetEnabledColor(
+-          selected ? foreground : ui::kColorSecondaryForeground);
+-    }
+-    GetViewAccessibility().SetIsSelected(selected);
+-  }
+-
+- private:
++      detail_label_->SetEnabledColor(secondary);
++    }
++  }
++
++  bool highlighted_ = false;
++  raw_ptr<views::View> marker_ = nullptr;
+   raw_ptr<views::Label> category_label_ = nullptr;
+   raw_ptr<views::Label> title_label_ = nullptr;
+   raw_ptr<views::Label> detail_label_ = nullptr;
+@@ -310,7 +341,16 @@
+     panel_->SetBorder(views::CreateRoundedRectBorder(
+         1, 18, ui::kColorSysOutline));
+ 
++    heading_ = panel_->AddChildView(std::make_unique<views::Label>(
++        l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE)));
++    heading_->SetHorizontalAlignment(gfx::ALIGN_LEFT);
++    heading_->SetFontList(heading_->font_list().Derive(
++        4, gfx::Font::NORMAL, gfx::Font::Weight::SEMIBOLD));
++    heading_->SetEnabledColor(ui::kColorPrimaryForeground);
++
+     query_input_ = panel_->AddChildView(std::make_unique<views::Textfield>());
++    query_input_->SetFontList(query_input_->GetFontList().DeriveWithSizeDelta(1));
++    query_input_->SetExtraInsets(gfx::Insets::VH(4, 8));
+     query_input_->SetPlaceholderText(
+         l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_PLACEHOLDER));
+     query_input_->SetController(this);
+@@ -338,6 +378,7 @@
+     hint_ = panel_->AddChildView(std::make_unique<views::Label>(
+         l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_HINT)));
+     hint_->SetHorizontalAlignment(gfx::ALIGN_LEFT);
++    hint_->SetFontList(hint_->font_list().DeriveWithSizeDelta(-1));
+     hint_->SetEnabledColor(ui::kColorSecondaryForeground);
+   }
+ 
+@@ -373,7 +414,8 @@
+     const int margin_y = std::min(24, height() / 12);
+     const int card_w = std::min(660, width() - 2 * margin_x);
+     const int card_h = std::min(kMaxPaletteHeight, height() - 2 * margin_y);
+-    hint_->SetVisible(card_h >= 130);
++    heading_->SetVisible(card_h >= 220);
++    hint_->SetVisible(card_h >= 160);
+     panel_->SetBounds((width() - card_w) / 2, margin_y, card_w, card_h);
+   }
+ 
+@@ -722,6 +764,7 @@
+     if (items_.empty()) {
+       auto* empty = results_container_->AddChildView(
+           std::make_unique<views::Label>(l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_EMPTY)));
++      empty->SetBorder(views::CreateEmptyBorder(gfx::Insets::VH(24, 12)));
+       empty->SetEnabledColor(ui::kColorSecondaryForeground);
+       if (query_input_->HasFocus()) {
+         query_ax.AnnounceText(l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_EMPTY));
+@@ -783,6 +826,7 @@
+ 
+   raw_ptr<BrowserView> owner_;
+   raw_ptr<views::View> panel_ = nullptr;
++  raw_ptr<views::Label> heading_ = nullptr;
+   raw_ptr<views::Textfield> query_input_ = nullptr;
+   raw_ptr<views::View> results_container_ = nullptr;
+   raw_ptr<views::Label> hint_ = nullptr;
+diff --git a/chrome/browser/ui/views/frame/personal_tab_carousel.cc b/chrome/browser/ui/views/frame/personal_tab_carousel.cc
+--- a/chrome/browser/ui/views/frame/personal_tab_carousel.cc
++++ b/chrome/browser/ui/views/frame/personal_tab_carousel.cc
+@@ -63,6 +63,9 @@
+ #include "ui/native_theme/native_theme.h"
+ #include "ui/views/accessibility/ax_virtual_view.h"
+ #include "ui/views/accessibility/view_accessibility.h"
++#include "ui/views/background.h"
++#include "ui/views/border.h"
++#include "ui/views/controls/label.h"
+ #include "ui/views/controls/textfield/textfield.h"
+ #include "ui/views/controls/textfield/textfield_controller.h"
+ #include "ui/views/focus/focus_manager.h"
+@@ -242,7 +245,19 @@
+  public:
+   explicit PersonalTabCarousel(BrowserView* owner) : owner_(owner) {
+     SetPaintToLayer();
+-    query_input_ = AddChildView(std::make_unique<views::Textfield>());
++    header_ = AddChildView(std::make_unique<views::View>());
++    header_->SetBackground(views::CreateRoundedRectBackground(
++        ui::kColorBubbleBackground, 12));
++    header_->SetBorder(views::CreateRoundedRectBorder(1, 12, ui::kColorSysOutline));
++    heading_ = header_->AddChildView(std::make_unique<views::Label>(
++        l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_CAROUSEL)));
++    heading_->SetHorizontalAlignment(gfx::ALIGN_LEFT);
++    heading_->SetFontList(heading_->font_list().Derive(
++        2, gfx::Font::NORMAL, gfx::Font::Weight::SEMIBOLD));
++    heading_->SetEnabledColor(ui::kColorPrimaryForeground);
++    heading_->GetViewAccessibility().SetIsIgnored(true);
++    query_input_ = header_->AddChildView(std::make_unique<views::Textfield>());
++    query_input_->SetExtraInsets(gfx::Insets::VH(0, 6));
+     query_input_->SetPlaceholderText(l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_CAROUSEL_PLACEHOLDER));
+     query_input_->SetCornerRadius(12);
+     query_input_->SetBackgroundColor(ui::kColorBubbleBackground);
+@@ -271,8 +286,14 @@
+   }
+ 
+   void Layout(PassKey) override {
+-    const int input_width = std::clamp(width() - 32, 0, 420);
+-    query_input_->SetBounds((width() - input_width) / 2, 14, input_width, 34);
++    const int header_width = std::clamp(width() - 32, 0, 600);
++    const int title_width = std::min(220, heading_->GetPreferredSize().width());
++    const bool show_title = header_width >= title_width + 260;
++    header_->SetBounds((width() - header_width) / 2, 12, header_width, 46);
++    heading_->SetVisible(show_title);
++    heading_->SetBounds(16, 0, title_width, 46);
++    const int input_x = show_title ? title_width + 30 : 6;
++    query_input_->SetBounds(input_x, 6, std::max(0, header_width - input_x - 6), 34);
+     results_->SetBoundsRect(GetLocalBounds());
+     UpdateAccessibleGeometry();
+   }
+@@ -916,6 +937,18 @@
+                            preview_area.CenterPoint().x() - w / 2,
+                            preview_area.CenterPoint().y() - h / 2, w, h, true);
+       canvas->Restore();
++      if (entry.is_unloaded || entry.is_discarded) {
++        const auto status = l10n_util::GetStringUTF16(
++            entry.is_discarded ? IDS_HRENOVIUM_NATIVE_CAROUSEL_DISCARDED
++                               : IDS_HRENOVIUM_NATIVE_CAROUSEL_DEFERRED);
++        const auto font = gfx::FontList().DeriveWithSizeDelta(-1);
++        const int width = std::min(preview_area.width() - 16,
++                                   gfx::GetStringWidth(status, font) + 18);
++        gfx::Rect pill(preview_area.x() + 8, preview_area.y() + 8, width, 24);
++        canvas->DrawRoundRect(pill, 8, fill);
++        pill.Inset(gfx::Insets::VH(0, 8));
++        canvas->DrawStringRect(status, font, fg_primary, pill);
++      }
+     } else if (preview_area.width() > 32 && preview_area.height() > 32) {
+       cc::PaintFlags stub;
+       stub.setAntiAlias(true);
+@@ -929,18 +962,9 @@
+                      : l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_CAROUSEL_PREVIEW_UNAVAILABLE));
+       canvas->DrawStringRectWithFlags(
+           badge, gfx::FontList(), fg_secondary,
+-          gfx::Rect(preview_area.x() + 16, preview_area.CenterPoint().y() + 14,
++          gfx::Rect(preview_area.x() + 16, preview_area.CenterPoint().y() - 14,
+                     std::max(1, preview_area.width() - 32), 28),
+           gfx::Canvas::TEXT_ALIGN_CENTER);
+-      if (!entry.domain.empty()) {
+-        canvas->DrawStringRectWithFlags(
+-            entry.domain, gfx::FontList().Derive(3, gfx::Font::NORMAL,
+-                                                 gfx::Font::Weight::BOLD),
+-            fg_primary,
+-            gfx::Rect(preview_area.x() + 16, preview_area.CenterPoint().y() - 22,
+-                      std::max(1, preview_area.width() - 32), 30),
+-            gfx::Canvas::TEXT_ALIGN_CENTER);
+-      }
+     }
+ 
+     int left = bounds.x() + 18;
+@@ -959,7 +983,9 @@
+     const int text_w = std::max(1, bounds.right() - 18 - left);
+     canvas->DrawStringRect(
+         entry.title,
+-        gfx::FontList().Derive(1, gfx::Font::NORMAL, gfx::Font::Weight::SEMIBOLD),
++        gfx::FontList().Derive(is_selected ? 3 : 1, gfx::Font::NORMAL,
++                               is_selected ? gfx::Font::Weight::SEMIBOLD
++                                           : gfx::Font::Weight::MEDIUM),
+         fg_primary, gfx::Rect(left, bounds.bottom() - 56, text_w, 24));
+     if (!entry.domain.empty()) {
+       canvas->DrawStringRect(
+@@ -1000,6 +1026,8 @@
+   }
+ 
+   raw_ptr<BrowserView> owner_;
++  raw_ptr<views::View> header_ = nullptr;
++  raw_ptr<views::Label> heading_ = nullptr;
+   raw_ptr<views::Textfield> query_input_ = nullptr;
+   raw_ptr<views::View> results_ = nullptr;
+   raw_ptr<views::FocusManager> focus_manager_ = nullptr;
+diff --git a/chrome/browser/ui/tabs/split_tab_menu_model.cc b/chrome/browser/ui/tabs/split_tab_menu_model.cc
+--- a/chrome/browser/ui/tabs/split_tab_menu_model.cc
++++ b/chrome/browser/ui/tabs/split_tab_menu_model.cc
+@@ -42,6 +42,7 @@
+ #include "ui/base/models/image_model.h"
+ #include "ui/base/models/menu_separator_types.h"
+ #include "ui/base/ui_base_features.h"
++#include "ui/gfx/text_elider.h"
+ #include "ui/menus/simple_menu_model.h"
+ 
+ namespace {
+@@ -138,14 +139,33 @@
+       IDC_NEW_SPLIT_TAB, IDS_HRENOVIUM_NATIVE_SPLIT_ADD,
+       ui::ImageModel::FromVectorIcon(kAddIcon, ui::kColorMenuIcon,
+                                     ui::SimpleMenuModel::kDefaultIconSize));
++  if (base::FeatureList::IsEnabled(tabs::kSplitViewHorizontal)) {
++    AddItem(GetCommandIdInt(CommandId::kToggleOrientation), std::u16string());
++    SetElementIdentifierAt(
++        GetIndexOfCommandId(GetCommandIdInt(CommandId::kToggleOrientation))
++            .value(),
++        kToggleOrientationMenuItem);
++  }
++
++  AddItem(GetCommandIdInt(CommandId::kReversePosition), std::u16string());
++
++  SetElementIdentifierAt(
++      GetIndexOfCommandId(GetCommandIdInt(CommandId::kReversePosition)).value(),
++      kReversePositionMenuItem);
++
++  AddSeparator(ui::MenuSeparatorType::NORMAL_SEPARATOR);
+   AddItemWithStringIdAndIcon(
+       GetCommandIdInt(CommandId::kExitSplit), IDS_SPLIT_TAB_SEPARATE_VIEWS,
+       ui::ImageModel::FromVectorIcon(
+           features::IsRoundedIconsEnabled() ? kOpenInFullIcon
+                                             : kOpenInFullOldIcon,
+           ui::kColorMenuIcon, ui::SimpleMenuModel::kDefaultIconSize));
++
++  SetElementIdentifierAt(
++      GetIndexOfCommandId(GetCommandIdInt(CommandId::kExitSplit)).value(),
++      kExitSplitMenuItem);
++
+   AddSeparator(ui::MenuSeparatorType::NORMAL_SEPARATOR);
+-
+   if (menu_source == MenuSource::kMiniToolbar) {
+     CHECK(split_tab_index.has_value());
+     AddItemWithStringIdAndIcon(
+@@ -163,7 +183,6 @@
+              menu_source == MenuSource::kToolbarButton) {
+     AddItem(GetCommandIdInt(CommandId::kCloseStartTab), std::u16string());
+     AddItem(GetCommandIdInt(CommandId::kCloseEndTab), std::u16string());
+-    AddSeparator(ui::MenuSeparatorType::NORMAL_SEPARATOR);
+ 
+     SetElementIdentifierAt(
+         GetIndexOfCommandId(GetCommandIdInt(CommandId::kCloseStartTab)).value(),
+@@ -175,22 +194,30 @@
+     NOTREACHED() << "Unknown close menu item option";
+   }
+ 
+-  if (base::FeatureList::IsEnabled(tabs::kSplitViewHorizontal)) {
+-    AddItem(GetCommandIdInt(CommandId::kToggleOrientation), std::u16string());
+-    SetElementIdentifierAt(
+-        GetIndexOfCommandId(GetCommandIdInt(CommandId::kToggleOrientation))
+-            .value(),
+-        kToggleOrientationMenuItem);
+-  }
+-
+-  AddItem(GetCommandIdInt(CommandId::kReversePosition), std::u16string());
+-
+-  SetElementIdentifierAt(
+-      GetIndexOfCommandId(GetCommandIdInt(CommandId::kReversePosition)).value(),
+-      kReversePositionMenuItem);
+-  SetElementIdentifierAt(
+-      GetIndexOfCommandId(GetCommandIdInt(CommandId::kExitSplit)).value(),
+-      kExitSplitMenuItem);
++  const int anchor = split_tab_index.value_or(tab_strip_model->active_index());
++  if (tab_strip_model->ContainsIndex(anchor)) {
++    if (const auto split = tab_strip_model->GetSplitForTab(anchor)) {
++      const auto members = tab_strip_model->GetSplitData(*split)->ListTabs();
++      const auto add_target = [this](CommandId id, content::WebContents* contents) {
++        const auto index = GetIndexOfCommandId(GetCommandIdInt(id));
++        if (index && contents) {
++          std::u16string title = gfx::TruncateString(
++              contents->GetTitle(), 48, gfx::CHARACTER_BREAK);
++          base::i18n::SanitizeUserSuppliedString(&title);
++          SetSecondaryLabel(*index, title);
++        }
++      };
++      if (menu_source == MenuSource::kMiniToolbar) {
++        add_target(CommandId::kCloseSpecifiedTab, tab_strip_model->GetWebContentsAt(anchor));
++      } else if (members.size() >= 2) {
++        for (const auto id : {CommandId::kCloseStartTab, CommandId::kCloseEndTab}) {
++          const size_t position = GetCloseViewPosition(
++              members.size(), id == CommandId::kCloseStartTab, GetSplitLayout());
++          add_target(id, members[position]->GetContents());
++        }
++      }
++    }
++  }
+ 
+   // Only render feedback in the toolbar button menu.
+   if (menu_source == MenuSource::kToolbarButton &&

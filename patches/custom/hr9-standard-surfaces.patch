@@ -1,0 +1,115 @@
+diff --git a/ui/webui/resources/css/hrenovium_surfaces.css b/ui/webui/resources/css/hrenovium_surfaces.css
+--- a/ui/webui/resources/css/hrenovium_surfaces.css
++++ b/ui/webui/resources/css/hrenovium_surfaces.css
+@@ -10,54 +10,53 @@
+     --hrenovium-rail: 190px;
+     --hrenovium-gap: 28px;
+     --hrenovium-gutter: max(18px, calc((100% - var(--hrenovium-shell)) / 2));
+-    --hrenovium-nav-fill: linear-gradient(155deg, #fff5, transparent 65%),
+-        var(--hrenovium-accent);
++    --hrenovium-nav-fill: var(--hrenovium-accent);
+     --hrenovium-outline: 1px solid var(--hrenovium-line);
+     --hrenovium-empty-min-height: 80px;
+     --hrenovium-empty-padding: 16px 18px;
+     --hrenovium-empty-font-size: 13px;
+     --hrenovium-rail-edge: inset 0 1px var(--hrenovium-rim);
+     --hrenovium-flat-card: inset 0 0 0 1px var(--hrenovium-line);
+-    --hrenovium-ink: light-dark(#182035, #f1f4fb);
+-    --hrenovium-muted: light-dark(#4b5970, #b9c5d8);
++    --hrenovium-ink: light-dark(#1d1d1f, #f5f5f7);
++    --hrenovium-muted: light-dark(#515158, #c0c0c6);
+     --hrenovium-frame-tone: var(--color-toolbar, light-dark(#ecf0f8, #273148));
+     --hrenovium-tab-tone: var(--color-tab-background-active-frame-active,
+         var(--hrenovium-frame-tone));
+     --hrenovium-accent: var(--color-sys-primary, light-dark(#245db7, #94b5ff));
+     --hrenovium-canvas: color-mix(in oklab, var(--hrenovium-frame-tone) 12%,
+-        light-dark(#eef2f8, #171c26));
++        light-dark(#f5f5f7, #1d1d20));
+     --hrenovium-glass: color-mix(in srgb, var(--hrenovium-card) 87%, transparent);
+-    --hrenovium-card: color-mix(in oklab, var(--hrenovium-tab-tone) 12%,
+-        light-dark(#fff, #292e3a));
++    --hrenovium-card: color-mix(in oklab, var(--hrenovium-tab-tone) 4%,
++        light-dark(#fff, #2b2b2e));
+     --hrenovium-sidebar: color-mix(in srgb, var(--hrenovium-card) 94%, transparent);
+-    --hrenovium-control: color-mix(in oklab, var(--hrenovium-frame-tone) 19%,
+-        light-dark(#e7ecf6, #363b45));
++    --hrenovium-control: color-mix(in oklab, var(--hrenovium-frame-tone) 8%,
++        light-dark(#efeff2, #38383c));
+     --hrenovium-hover: light-dark(rgba(0, 0, 0, 0.045), rgba(255, 255, 255, 0.08));
+     --hrenovium-selection: color-mix(in srgb, var(--hrenovium-accent) 18%, transparent);
+-    --hrenovium-line: light-dark(#52688938, #d0e0ff35);
++    --hrenovium-line: light-dark(#29292e26, #ffffff2b);
+     --hrenovium-shadow: light-dark(rgba(0, 0, 0, 0.06), rgba(0, 0, 0, 0.34));
+     --hrenovium-rim: light-dark(#ffffffce, #d4e4ff37);
+     --hrenovium-edge-inset: clamp(8px, 1.8vw, 22px);
+     --hrenovium-glass-shadow: inset 0 1px var(--hrenovium-rim),
+-        0 4px 20px var(--hrenovium-shadow);
++        0 2px 10px var(--hrenovium-shadow);
+     --hrenovium-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.04),
+         0 3px 12px var(--hrenovium-shadow);
+ 
+-    --hrenovium-backdrop: blur(18px) saturate(1.28);
++    --hrenovium-backdrop: blur(14px) saturate(1.08);
+     --hrenovium-on-accent: var(--color-sys-on-primary, light-dark(#fff, #101b32));
+     --hrenovium-control-gradient: linear-gradient(150deg,
+-        var(--hrenovium-rim), transparent 64%);
++        transparent, transparent);
+     --cr-checkbox-checked-box-background-color: var(--hrenovium-control-gradient),
+         var(--hrenovium-accent);
+     --color-checkbox-check: var(--hrenovium-on-accent);
+ 
+     --cr-card-background-color: var(--hrenovium-card);
+-    --cr-card-border-radius: 16px;
++    --cr-card-border-radius: 12px;
+     --cr-dialog-background-color: var(--hrenovium-card);
+     --cr-dialog-border-radius: 16px;
+     --hrenovium-dialog-max-width: calc(100vw - 32px);
+-    --cr-dialog-title-font-size: 15px;
+-    --cr-form-field-label-font-size: 12.5px;
++    --cr-dialog-title-font-size: 19px;
++    --cr-form-field-label-font-size: 13px;
+     --cr-input-background-color: var(--hrenovium-control);
+     --cr-input-border-radius: 8px;
+     --cr-card-shadow: var(--hrenovium-flat-card);
+@@ -117,14 +116,14 @@
+   html:root .card {
+     background: var(--hrenovium-card) !important;
+     border: 1px solid var(--hrenovium-line);
+-    border-radius: 16px !important;
++    border-radius: 12px !important;
+     box-shadow: none !important;
+   }
+ 
+   html:root cr-button {
+     border-radius: 10px !important;
+     background-image: var(--hrenovium-control-gradient);
+-    box-shadow: inset 0 1px var(--hrenovium-rim);
++    box-shadow: none;
+     font-family: inherit;
+   }
+ 
+diff --git a/chrome/browser/ui/color/hrenovium_popup_colors.cc b/chrome/browser/ui/color/hrenovium_popup_colors.cc
+--- a/chrome/browser/ui/color/hrenovium_popup_colors.cc
++++ b/chrome/browser/ui/color/hrenovium_popup_colors.cc
+@@ -14,6 +14,9 @@
+                            SkColor surface,
+                            SkColor accent,
+                            bool dark) {
++  // Keep the frame tint visible on a quiet neutral menu and dialog surface.
++  surface = color_utils::AlphaBlend(
++      surface, dark ? SkColorSetRGB(0x2b, 0x2b, 0x2e) : SK_ColorWHITE, 0.26f);
+   const SkColor ink = dark ? SkColorSetRGB(0xf5, 0xf5, 0xf7)
+                            : SkColorSetRGB(0x1d, 0x1d, 0x1f);
+   const SkColor emphasis = color_utils::AlphaBlend(accent, ink, 0.55f);
+@@ -22,9 +25,9 @@
+   const SkColor footer =
+       color_utils::AlphaBlend(ink, surface, dark ? 0.08f : 0.04f);
+   const SkColor border =
+-      color_utils::AlphaBlend(ink, surface, dark ? 0.29f : 0.18f);
++      color_utils::AlphaBlend(ink, surface, dark ? 0.23f : 0.13f);
+   const SkColor separator =
+-      color_utils::AlphaBlend(ink, surface, dark ? 0.16f : 0.10f);
++      color_utils::AlphaBlend(ink, surface, dark ? 0.13f : 0.08f);
+   const SkColor secondary = color_utils::AlphaBlend(ink, surface, 0.68f);
+ 
+   mixer[ui::kColorMenuBackground] = {surface};

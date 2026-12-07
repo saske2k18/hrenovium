@@ -1,0 +1,28 @@
+diff --git a/ui/webui/resources/css/hrenovium_surfaces.css b/ui/webui/resources/css/hrenovium_surfaces.css
+--- a/ui/webui/resources/css/hrenovium_surfaces.css
++++ b/ui/webui/resources/css/hrenovium_surfaces.css
+@@ -7,7 +7,9 @@
+ @media (forced-colors: none) {
+   html:root {
+     --hrenovium-shell: 1100px;
+-    --hrenovium-rail: 190px;
++    --hrenovium-rail: 216px;
++    --hrenovium-heading-weight: 600;
++    --hrenovium-heading-tracking: -.015em;
+     --hrenovium-gap: 28px;
+     --hrenovium-gutter: max(18px, calc((100% - var(--hrenovium-shell)) / 2));
+     --hrenovium-nav-fill: var(--hrenovium-accent);
+diff --git a/ui/webui/resources/cr_elements/cr_toolbar/cr_toolbar.css b/ui/webui/resources/cr_elements/cr_toolbar/cr_toolbar.css
+--- a/ui/webui/resources/cr_elements/cr_toolbar/cr_toolbar.css
++++ b/ui/webui/resources/cr_elements/cr_toolbar/cr_toolbar.css
+@@ -152,7 +152,9 @@
+   }
+ 
+   h1 {
+-    font-size: var(--hrenovium-toolbar-title-size, 170%);
++    font-size: max(18px, var(--hrenovium-toolbar-title-size, 170%));
++    font-weight: var(--hrenovium-heading-weight, 500);
++    letter-spacing: var(--hrenovium-heading-tracking, normal);
+     margin-block: var(--hrenovium-toolbar-title-margin, revert);
+   }
+ 
