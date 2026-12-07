@@ -1,19 +1,19 @@
 diff --git a/chrome/app/generated_resources.grd b/chrome/app/generated_resources.grd
 --- a/chrome/app/generated_resources.grd
 +++ b/chrome/app/generated_resources.grd
-@@ -21020,6 +21020,12 @@
-     <message name="IDS_HRENOVIUM_PREVIEW_HINT" meaning="HrenOvium link preview HINT" desc="Tooltip for the button that keeps a preview pane.">
-       Keep this page open. Esc closes the preview.
-     </message>
-+    <message name="IDS_HRENOVIUM_PAIR_CLOSED" meaning="HrenOvium closed split toast" desc="Toast after both pages in a split view were closed.">
-+      Split view closed
-+    </message>
-+    <message name="IDS_HRENOVIUM_RESTORE_BOTH_PAGES" meaning="HrenOvium restore both pages" desc="Undo button that restores both pages of a closed split view.">
-+      Restore both pages
-+    </message>
-   </messages>
- </release>
- </grit>
+@@ -1784,6 +1784,12 @@
+            (system menu bar and right-click context menus) follow Apple Human
+            Interface Guidelines (HIG) and use Title Case (e.g. `_MAC`
+            variants). -->
++      <message name="IDS_HRENOVIUM_PAIR_CLOSED" meaning="HrenOvium closed split toast" desc="Toast after both pages in a split view were closed.">
++        Split view closed
++      </message>
++      <message name="IDS_HRENOVIUM_RESTORE_BOTH_PAGES" meaning="HrenOvium restore both pages" desc="Undo button that restores both pages of a closed split view.">
++        Restore both pages
++      </message>
+       <message name="IDS_RESTORE_SPLIT" desc="The text label of the Restore Split View menu item.">
+         R&amp;estore split view
+       </message>
 diff --git a/chrome/app/resources/generated_resources_ru.xtb b/chrome/app/resources/generated_resources_ru.xtb
 --- a/chrome/app/resources/generated_resources_ru.xtb
 +++ b/chrome/app/resources/generated_resources_ru.xtb
