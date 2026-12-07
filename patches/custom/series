@@ -158,3 +158,5 @@ hr7-accounts.patch
 hr7-preview.patch
 hr7-recent-files.patch
 hr7-welcome-dismiss.patch
+hrenovium-preview-session-restore.patch
+hrenovium-r8-revision.patch
