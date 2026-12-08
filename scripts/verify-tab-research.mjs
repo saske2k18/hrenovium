@@ -26,7 +26,10 @@ const server = createServer((request, response) => {
 await new Promise(ready => server.listen(0, '127.0.0.1', ready));
 const origin = 'http://127.0.0.1:' + server.address().port;
 const profile = await mkdtemp(join(tmpdir(), 'hr7-research-'));
-const proc = spawn(executable, ['--headless=new', '--no-first-run', '--disable-background-networking',
+// A headless window has no foreground HWND. Keep the hidden fixture renderer
+// scheduled while the extension reads its text without activating the tab.
+const proc = spawn(executable, ['--headless=new', '--disable-renderer-backgrounding',
+  '--no-first-run', '--disable-background-networking',
   '--user-data-dir=' + profile, '--remote-debugging-port=0',
   ...(unpacked ? ['--load-extension=' + resolve(unpacked)] : []), origin], {stdio: 'ignore'});
 const exited = once(proc, 'exit');
@@ -44,6 +47,9 @@ try {
     return page;
   };
   const page = await connectTarget(target => target.url === origin + '/');
+  await waitFor(() => evaluate(page,
+      'document.readyState === "complete" && frames[0]?.document.readyState === "complete"'),
+      'source page and its inline frame loaded');
   const {targetId} = await browser.send('Target.createTarget', {url: extension + 'research.html'});
   const research = await connectTarget(target => target.id === targetId);
   const read = expression => evaluate(research, expression);

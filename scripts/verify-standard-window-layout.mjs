@@ -59,7 +59,7 @@ try {
   const reference = await read(`(() => {
     const rail = document.querySelector('.settings-nav').getBoundingClientRect();
     const main = document.querySelector('main').getBoundingClientRect();
-    return {width: rail.width, left: rail.left, top: rail.top,
+    return {left: rail.left, top: rail.top,
       gap: main.left - rail.right};
   })()`);
   await capture('personal-settings-reference');
@@ -93,7 +93,9 @@ try {
           ?.querySelector('settings-privacy-page')?.offsetHeight > 0`),
       'direct privacy link displays its settings card');
     }
-    assert(Math.abs(dark.rail.width - reference.width) < 3, label + ' uses the same rail width');
+    const sharedRailWidth = Number.parseFloat(dark.token);
+    assert(dark.token.endsWith('px') && Math.abs(dark.rail.width - sharedRailWidth) < 3,
+           label + ' uses the shared library rail width');
     assert(Math.abs(dark.rail.left - reference.left) < 18, label + ' aligns its left edge');
     assert(Math.abs(dark.rail.top - reference.top) < 3, label + ' aligns its top edge');
     assert(Math.abs(dark.body.left - dark.rail.right - reference.gap) < 3, label + ' uses the same gutter');
@@ -108,7 +110,7 @@ try {
     await viewport(1140);
     await waitFor(async () => {
       const medium = await measure();
-      return Math.abs(medium.rail.width - reference.width) < 3 &&
+      return Math.abs(medium.rail.width - sharedRailWidth) < 3 &&
           medium.scrollWidth <= medium.viewport && medium.body.width > 700;
     }, label + ' uses the same desktop layout at 1140px');
     await viewport(760);

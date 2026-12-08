@@ -1,13 +1,12 @@
 import assert from 'node:assert/strict';
 import {execFile, spawn} from 'node:child_process';
-import {once} from 'node:events';
 import {mkdtemp, readFile, rm} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
-import {setTimeout as delay} from 'node:timers/promises';
 import {promisify} from 'node:util';
 import {connect, waitFor} from './chromium-test-cdp.mjs';
+import {closeNativeTestBrowser} from './native-browser-uia.mjs';
 
 const exe = process.argv[2];
 const onlyAction = process.argv[3];
@@ -27,7 +26,6 @@ const proc = spawn(resolve(exe), ['--user-data-dir=' + profile, '--remote-debugg
   '--no-first-run', '--no-default-browser-check', '--disable-background-networking',
   '--lang=ru', '--force-renderer-accessibility', '--window-size=1150,760', origin + '/keep'],
   {stdio: 'ignore'});
-const exited = once(proc, 'exit');
 const run = promisify(execFile);
 let browser;
 
@@ -59,14 +57,32 @@ if action=='pair':
     link.click_input(button='right')
     obtain('MenuItem',lambda n:n=='Предпросмотр ссылки рядом').click_input()
     obtain('Button',lambda n:n=='Оставить в разделённом виде').click_input()
-elif action=='close':
+elif action in ('close','close-and-undo'):
     tab=obtain('TabItem',lambda n:'Pair '+side in n)
     tab.top_level_parent().set_focus()
     assert tab.top_level_parent().window_text().startswith('Pair '+side),tab.top_level_parent().window_text()
     tab.click_input(button='right')
     obtain('MenuItem',lambda n:n.startswith('Закрыть') and 'Ctrl+W' in n).click_input()
-elif action=='undo':
-    obtain('Button',lambda n:n=='Вернуть обе страницы').click_input()
+if action=='close-and-undo':
+    # ToastView exposes its action as an accessibility alert on Windows.
+    # Match the user's visible label across UIA roles.
+    end=time.monotonic()+8
+    while time.monotonic()<end:
+        buttons=[c for w in desktop.windows(process=pid)
+                 for c in w.descendants(title='Вернуть обе страницы') if c.is_visible()]
+        if buttons:
+            tabs=controls('TabItem')
+            assert len(tabs)==1 and 'Keep open' in tabs[0].window_text(),[t.window_text() for t in tabs]
+            print('Toast action:',buttons[0].element_info.control_type,buttons[0].window_text())
+            buttons[0].click_input()
+            break
+        time.sleep(.1)
+    else:
+        names=[(w.window_text(),[(c.element_info.control_type,c.window_text()) for c in w.descendants()
+                 if c.is_visible() and c.window_text() and
+                 ('страниц' in c.window_text().lower() or 'закрыт' in c.window_text().lower())])
+               for w in desktop.windows(process=pid)]
+        raise RuntimeError(f'No visible toast action to restore both pages. Native windows: {names}')
 elif action=='shortcut':
     window=obtain('TabItem',lambda n:'Keep open' in n).top_level_parent()
     window.set_focus()
@@ -113,9 +129,19 @@ try {
     const targets = await pages();
     await browser.send('Target.activateTarget', {targetId: targets.find(t => t.url === activeURL).id});
     console.log('Closing pair for', action, 'with', side, 'active');
-    await ui('close',side);
-    await waitFor(async () => (await pages()).length === 1, 'closed both pages');
-    await ui(action);
+    if (action === 'undo') {
+      try {
+        console.log(await ui('close-and-undo',side));
+      } catch (error) {
+        console.error('Native toast metrics', JSON.stringify(await browser.send('Browser.getHistograms',
+            {query: 'Toast.'})));
+        throw error;
+      }
+    } else {
+      await ui('close',side);
+      await waitFor(async () => (await pages()).length === 1, 'closed both pages');
+      await ui(action);
+    }
     try {
       await waitFor(async () => (await pages()).some(t => t.url === activeURL), 'restored active page URL');
     } catch (error) {
@@ -129,12 +155,7 @@ try {
   console.error(error.message);
   throw error;
 } finally {
-  if (browser) void browser.send('Browser.close').catch(() => {});
-  if (proc.exitCode === null) {
-    await Promise.race([exited, delay(120000, null, {ref:false})]);
-    if (proc.exitCode === null) {proc.kill(); await exited;}
-  }
-  browser?.close();
+  await closeNativeTestBrowser(proc, browser, []);
   server.closeAllConnections();
   await new Promise(r => server.close(r));
   await rm(profile,{recursive:true,force:true,maxRetries:8,retryDelay:200});

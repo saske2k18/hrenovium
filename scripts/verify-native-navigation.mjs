@@ -1,14 +1,13 @@
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {createHash, generateKeyPairSync, sign} from 'node:crypto';
-import {once} from 'node:events';
-import {mkdir, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
+import {mkdir, mkdtemp, readFile, writeFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
 import {connect, evaluate, waitFor} from './chromium-test-cdp.mjs';
-import {startUiaHelper} from './native-browser-uia.mjs';
+import {closeNativeTestBrowser, removeNativeTestProfile, startUiaHelper} from './native-browser-uia.mjs';
 
 const executable = process.argv[2];
 assert(executable, 'Usage: node verify-native-navigation.mjs PATH_TO_CHROME_EXE');
@@ -93,7 +92,6 @@ const proc = spawn(resolve(executable), [
   ...(process.argv.includes('--diagnose') ? ['--enable-logging=stderr'] : []),
   origin + '/left',
 ], {stdio: process.argv.includes('--diagnose') ? ['ignore', 'ignore', 'inherit'] : 'ignore'});
-const exited = once(proc, 'exit');
 const uia = startUiaHelper();
 const connections = [];
 const captureOption = process.argv.find(arg => arg.startsWith('--capture-dir='));
@@ -299,6 +297,14 @@ try {
         keep.rect.right <= rect.right && keep.rect.top < rect.top + rect.height * 0.4 &&
         await sourceWidthIntact();
     }, 'Expected a floating sheet with a top header over the full-width source');
+    await poll(async () => {
+      const {rect} = await keepButton();
+      const point = center(rect);
+      const {color} = await rpc('screenColor', point);
+      const source = await client();
+      const backdrop = await rpc('screenColor', {x: source.left + 20, y: point.y});
+      return backdrop.color === pageColor && color !== pageColor && color !== 0xffffffff;
+    }, 'The Keep button must paint above the source document');
     const updated = await openFromMenu('B');
     assert.equal(updated.id, first.id, 'Opening a second link should reuse the preview');
     const preview = await connectTarget(updated);
@@ -325,7 +331,7 @@ try {
     }, 'Compact preview must fit within the window and keep its controls visible');
     await browser.send('Browser.setWindowBounds', {windowId, bounds: {width: initialBounds.width}});
     await poll(sourceWidthIntact, 'Source viewport after resizing back to desktop');
-    assert((await rpc('activate', {name: 'Оставить в разделённом виде', controlType: 'ControlType.Button'})).activated);
+    await click((await poll(keepButton, 'Keep button after resizing')).rect);
     await poll(async () => !await keepButton(), 'Temporary action still visible after keeping');
     await focusContent(await client(), 0.75);
     await keys('ESC');
@@ -849,19 +855,10 @@ try {
   });
 
 } finally {
-  if (browser) void browser.send('Browser.close').catch(() => {});
-  if (proc.exitCode === null) {
-    await Promise.race([exited, delay(3500, undefined, {ref: false})]);
-    if (proc.exitCode === null) {
-      proc.kill();
-      await exited;
-    }
-  }
-  browser?.close();
-  for (const connection of connections) connection.close();
-  await uia.close();
+  await closeNativeTestBrowser(proc, browser, connections, uia);
+  server.closeAllConnections();
   await new Promise(resolveClose => server.close(resolveClose));
-  await rm(profile, {recursive: true, force: true, maxRetries: 8, retryDelay: 180});
+  await removeNativeTestProfile(profile);
 }
 
 assert.equal(failures.length, 0, 'Failed cases: ' + failures.join(', '));

@@ -640,7 +640,15 @@ diff --git a/chrome/browser/ui/views/frame/contents_container_outline.cc b/chrom
  #include "base/i18n/rtl.h"
  #include "third_party/skia/include/core/SkMatrix.h"
  #include "third_party/skia/include/core/SkPath.h"
-@@ -141,7 +142,7 @@
+@@ -13,6 +14,7 @@
+ #include "ui/compositor/layer.h"
+ #include "ui/gfx/canvas.h"
+ #include "ui/gfx/geometry/rect.h"
++#include "ui/gfx/geometry/skia_conversions.h"
+ #include "ui/views/accessibility/view_accessibility.h"
+ #include "ui/views/border.h"
+ #include "ui/views/view_class_properties.h"
+@@ -141,7 +143,7 @@
    // Get the mini toolbar size if it's visible.
    gfx::SizeF mini_toolbar_size;
    const bool hide_mini_toolbar = is_active_ && is_highlighted_;
@@ -649,12 +657,15 @@ diff --git a/chrome/browser/ui/views/frame/contents_container_outline.cc b/chrom
      CHECK(mini_toolbar_.get());
      mini_toolbar_size = gfx::SizeF(mini_toolbar_->size());
    }
-@@ -167,6 +168,10 @@
+@@ -167,6 +169,13 @@
  void ContentsContainerOutline::SetClipPath() {
    // Set clip path on the mini toolbar view, it uses half thickness less corner
    // radius than the outline. This path needs to match the outline path.
 +  if (MultiContentsViewMiniToolbar::IsSheetHeader(mini_toolbar_)) {
-+    mini_toolbar_->SetClipPath(SkPath());
++    // A layered View draws its clip path into an alpha mask. An empty path
++    // masks out the header, including the native controls and domain label.
++    mini_toolbar_->SetClipPath(
++        SkPath::Rect(gfx::RectToSkRect(mini_toolbar_->GetLocalBounds())));
 +    return;
 +  }
    gfx::Rect mini_toolbar_rect(mini_toolbar_->GetLocalBounds());

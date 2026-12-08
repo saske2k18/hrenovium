@@ -11,8 +11,9 @@ import {connect, evaluate, waitFor} from './chromium-test-cdp.mjs';
 const [exe] = process.argv.slice(2);
 assert(exe, 'Usage: node verify-audit-webui.mjs CHROME_EXE');
 const profile = await mkdtemp(join(tmpdir(), 'hrenovium-audit-ui-'));
+// The test edits multiple open forms while only one headless tab is selected.
 const child = spawn(resolve(exe), [
-  '--headless=new', '--no-first-run', '--no-default-browser-check',
+  '--headless=new', '--disable-renderer-backgrounding', '--no-first-run', '--no-default-browser-check',
   '--disable-background-networking', '--remote-debugging-port=0',
   '--user-data-dir=' + profile, 'about:blank',
 ], {stdio: 'ignore', windowsHide: true});

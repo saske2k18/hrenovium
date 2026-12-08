@@ -5,7 +5,8 @@ import {mkdir, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
-import {setTimeout as delay} from 'node:timers/promises';
+import {createInterface} from 'node:readline';
+import {fileURLToPath} from 'node:url';
 import {connect, evaluate, waitFor} from './chromium-test-cdp.mjs';
 import {startUiaHelper} from './native-browser-uia.mjs';
 
@@ -43,7 +44,7 @@ async function start(url) {
     '--force-renderer-accessibility', '--window-size=1150,760',
     ...(url ? [url] : []),
   ], {stdio: 'ignore'});
-  session = {proc, exited: once(proc, 'exit')};
+  session = {proc};
   const [port, path] = await waitFor(async () => {
     const parts = (await readFile(portFile, 'utf8')).trim().split(/\r?\n/);
     return parts.length === 2 && parts;
@@ -68,9 +69,18 @@ async function start(url) {
 
 async function stop(viaWindow = false) {
   if (!session) return;
-  const {proc, browser, worker, exited} = session;
+  const {proc, browser, worker} = session;
+  const script = fileURLToPath(new URL('./watch-browser-exit.ps1', import.meta.url));
+  const observer = spawn('pwsh.exe', ['-NoProfile', '-File', script, String(proc.pid)],
+      {windowsHide: true, stdio: ['ignore', 'pipe', 'inherit']});
+  const lines = createInterface({input: observer.stdout});
+  const ready = once(lines, 'line').then(([line]) => line);
+  const observed = once(observer, 'close');
+  let cleanExit = false;
   try {
     assert(browser, 'browser startup completed');
+    assert.equal(await Promise.race([ready, observed]), 'ready', 'Windows process handle acquired');
+    lines.on('line', line => console.log(line));
     // Detach the inspection client so it cannot keep the extension worker alive at shutdown.
     worker?.close();
     if (viaWindow) {
@@ -86,15 +96,16 @@ async function stop(viaWindow = false) {
     } else {
       browser.close();
     }
-    const result = await Promise.race([exited, delay(120000, null, {ref: false})]);
-    assert(result, `Timed out waiting for chrome.exe PID ${proc.pid} to exit`);
-    assert.deepEqual(result, [0, null], 'previous chrome.exe must exit cleanly before restart');
+    const result = await observed;
+    assert.deepEqual(result, [0, null], 'Windows must confirm a clean browser exit before restart');
+    cleanExit = true;
     console.log('Clean exit of chrome.exe PID', proc.pid, viaWindow ? 'Alt+F4' : 'Browser.close');
   } finally {
-    if (proc.exitCode === null && proc.signalCode === null) {
+    if (observer.exitCode === null && observer.signalCode === null) observer.kill();
+    if (!cleanExit && proc.exitCode === null && proc.signalCode === null) {
       proc.kill();
-      await exited;
     }
+    proc.unref();
     worker?.close();
     browser?.close();
     session = undefined;

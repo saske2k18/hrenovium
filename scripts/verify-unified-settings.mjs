@@ -11,8 +11,10 @@ const navigationOnly = args.includes('--navigation-only');
 const [exe, captureDirectory] = args.filter(arg => arg !== '--navigation-only');
 assert(exe, 'Usage: node verify-unified-settings.mjs CHROME_EXE [CAPTURE_DIR] [--navigation-only]');
 const profile = await mkdtemp(join(tmpdir(), 'hrenovium-unified-settings-'));
+// The headless browser has no foreground HWND. Keep inactive renderers
+// scheduled while checking that palette changes reach already-open pages.
 const child = spawn(resolve(exe), [
-  '--headless=new', '--no-first-run', '--disable-background-networking',
+  '--headless=new', '--disable-renderer-backgrounding', '--no-first-run', '--disable-background-networking',
   '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank',
 ], {stdio: 'ignore', windowsHide: true});
 const exited = once(child, 'exit');
