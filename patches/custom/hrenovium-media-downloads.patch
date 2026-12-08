@@ -1,0 +1,771 @@
+--- a/chrome/browser/resources/hrenovium_sites/content.js
++++ b/chrome/browser/resources/hrenovium_sites/content.js
+@@ -419,3 +419,620 @@
+     }
+   });
+ })();
++
++(() => {
++  const mediaSelector = 'video,audio';
++  const pageHost = location.hostname;
++  const youtube = /(^|\.)youtube(?:-nocookie)?\.com$/.test(pageHost);
++  const instagram = /(^|\.)instagram\.com$/.test(pageHost);
++  const mediaStates = new Map();
++  const encrypted = new WeakSet();
++  const hosts = new WeakSet();
++  const buttonSize = 34;
++  const gap = 6;
++  let openControl = null;
++  let updateFrame = 0;
++  let pointerX = -1;
++  let pointerY = -1;
++  let pageUrl = location.href;
++  let pageStartedAt = 0;
++
++  const styles = `
++    :host([hidden]), [hidden] { display: none !important; }
++    button, #details {
++      font: var(--media-font-weight, 500) 13px/1.35 var(--media-font, system-ui, sans-serif);
++      color: var(--media-ink, #fff);
++    }
++    button {
++      display: grid; place-items: center; min-height: 34px; padding: 0 10px;
++      border: 1px solid var(--media-border, #ffffff36);
++      border-radius: var(--media-radius, 8px); background: var(--media-fill, #232630f2);
++      cursor: pointer; touch-action: manipulation;
++    }
++    button:hover, button:focus-visible {
++      background: color-mix(in srgb, var(--media-fill, #232630f2), currentColor 14%);
++    }
++    button:focus-visible { outline: 2px solid #b9c9ff; outline-offset: 2px; }
++    button[aria-disabled=true] { opacity: .65; cursor: progress; }
++    #toggle { width: 34px; padding: 0; }
++    :host([data-docked]) #toggle {
++      width: var(--media-toggle-size, 34px); min-height: var(--media-toggle-size, 34px);
++      border-color: transparent;
++    }
++    :host([data-instagram]) #toggle:not(:hover, :focus-visible) { background: transparent; }
++    @media (hover: hover) and (pointer: fine) {
++      :host(:not([data-docked], [data-pointer-near], :focus-within)) #toggle {
++        opacity: 0; pointer-events: none;
++      }
++    }
++    #details {
++      position: absolute; z-index: 1; top: calc(100% + 6px);
++      left: var(--media-panel-left, 0px);
++      box-sizing: border-box; display: grid; gap: 5px;
++      width: min(174px, calc(100vw - 12px)); padding: 6px;
++      border: 1px solid var(--media-border, #ffffff36); border-radius: 11px;
++      background: var(--media-surface, #191c26fa);
++      box-shadow: 0 4px 16px #0006;
++    }
++    :host([data-panel-above]) #details { top: auto; bottom: calc(100% + 6px); }
++    #download-status:not(:empty) { padding: 4px; overflow-wrap: anywhere; }
++    @media (forced-colors: active) {
++      button, :host([data-docked]) #toggle { border: 1px solid ButtonText; }
++      button:focus-visible { outline-color: Highlight; }
++      #details { background: Canvas; color: CanvasText; border-color: CanvasText; }
++    }
++  `;
++  const controlStyle = new CSSStyleSheet();
++  controlStyle.replaceSync(styles);
++
++  function webUrl(value) {
++    if (!value) return null;
++    try {
++      const url = new URL(value, document.baseURI);
++      return (url.protocol === 'https:' || url.protocol === 'http:') &&
++          !url.username && !url.password ? url : null;
++    } catch {
++      return null;
++    }
++  }
++
++  function sourceFor(media) {
++    if (media.srcObject) return null;
++    const sources = [...media.querySelectorAll(':scope > source[src]')];
++    const selected = media.currentSrc || (media.hasAttribute('src') ? media.src : '');
++    const candidates = selected ?
++        [{src: selected, type: sources.find(source => source.src === selected)?.type}] :
++        sources;
++    for (const {src, type} of candidates) {
++      const url = webUrl(src);
++      if (!url) continue;
++      const mime = type?.split(';', 1)[0].trim().toLowerCase() || '';
++      const adaptive = isManifestUrl(url) ||
++          /^(application|audio)\/(vnd\.apple\.mpegurl|x-mpegurl|mpegurl|dash\+xml)$/
++              .test(mime);
++      if (!adaptive && (mime && !/^(?:video\/|audio\/|application\/(?:mp4|ogg)$)/.test(mime) ||
++          !selected && mime && !media.canPlayType(type) ||
++          /\.(?:html?|js|css|json|xml|jpg|jpeg|png|gif|webp|svg)$/i.test(url.pathname))) {
++        continue;
++      }
++      return {url: url.href, adaptive};
++    }
++    return null;
++  }
++
++  function isManifestUrl(url) {
++    return /\.(m3u8|mpd)$/i.test(url.pathname);
++  }
++
++  function blobUrl(media) {
++    const url = media.currentSrc || media.src;
++    return !media.srcObject && url.startsWith('blob:') ? url : '';
++  }
++
++  function soleBlobPlayer() {
++    let player = null;
++    for (const media of mediaStates.keys()) {
++      if (!media.isConnected || !blobUrl(media)) continue;
++      if (player) return null;
++      player = media;
++    }
++    return player;
++  }
++
++  function observeBlobSource(media, state) {
++    const url = blobUrl(media);
++    if (state.sourceUrl === url && state.sourcePage === pageUrl) return;
++    if (state.sourcePage !== pageUrl) {
++      state.sourceStartedAt = pageStartedAt;
++    } else if (state.sourceUrl) {
++      state.sourceStartedAt = performance.now();
++    }
++    state.sourceUrl = url;
++    state.sourcePage = pageUrl;
++    state.manifest = url ? {
++      startedAt: state.sourceStartedAt, lastResource: null, pending: false, url: '',
++    } : null;
++  }
++
++  function findManifest(media, state) {
++    const manifest = state.manifest;
++    if (!manifest || manifest.pending) return;
++    const resources = performance.getEntriesByType('resource')
++        .filter(entry => entry.startTime >= manifest.startedAt)
++        .slice(-250).map(entry => entry.name).filter(name => /^https?:\/\//i.test(name));
++    const latest = resources.at(-1);
++    if (!latest || latest === manifest.lastResource) return;
++    manifest.lastResource = latest;
++    manifest.pending = true;
++    const requestedPage = pageUrl;
++    const requestedSource = state.sourceUrl;
++    const fallback = new Set(resources.filter(name => {
++      const url = webUrl(name);
++      return url && isManifestUrl(url);
++    }));
++    void chrome.runtime.sendMessage({
++      type: 'personalFindManifest', pageUrl: requestedPage, resources,
++    }).then(response => response?.url || '').catch(() =>
++      fallback.size === 1 ? fallback.values().next().value : '',
++    ).then(value => {
++      manifest.pending = false;
++      if (requestedPage !== location.href || media !== soleBlobPlayer() ||
++          requestedSource !== blobUrl(media) || state.manifest !== manifest) return;
++      manifest.url = webUrl(value)?.href || '';
++      scheduleUpdate();
++    });
++  }
++
++  function youtubeId(url) {
++    if (!url || !/(^|\.)youtube(?:-nocookie)?\.com$/.test(url.hostname)) return '';
++    const id = url.pathname === '/watch' ? url.searchParams.get('v') :
++        /^\/(?:shorts|embed|live)\/([\w-]+)\/?$/.exec(url.pathname)?.[1];
++    return /^[\w-]{11}$/.test(id || '') ? id : '';
++  }
++
++  function instagramPermalink(url) {
++    if (!url || !/(^|\.)instagram\.com$/.test(url.hostname)) return '';
++    const post = /^\/(p|reels?|tv)\/([\w-]+)\/?$/.exec(url.pathname);
++    if (!post) return '';
++    const [, kind, id] = post;
++    return `https://www.instagram.com/${kind === 'reels' ? 'reel' : kind}/${id}/`;
++  }
++
++  function permalinkFor(media) {
++    const page = new URL(location.href);
++    if (youtube) {
++      const card = media.closest(
++          'ytd-rich-item-renderer,ytd-video-renderer,ytd-grid-video-renderer,' +
++          'ytd-compact-video-renderer,ytd-reel-video-renderer,yt-lockup-view-model,' +
++          'ytm-video-with-context-renderer,ytm-shorts-lockup-view-model,#inline-preview');
++      const ids = new Set();
++      for (const link of card?.querySelectorAll('a[href]') || []) {
++        const id = youtubeId(webUrl(link.href));
++        if (id) ids.add(id);
++      }
++      const player = media.closest('#movie_player');
++      const onPlayerPage = player || !document.querySelector('#movie_player');
++      const id = ids.size === 1 ? ids.values().next().value :
++          (!card || card.matches('ytd-reel-video-renderer[is-active]')) && onPlayerPage ?
++              youtubeId(page) : '';
++      return id ? `https://www.youtube.com/watch?v=${id}` : '';
++    }
++    if (instagram) {
++      const card = media.closest('article,[role="dialog"]');
++      const posts = new Set();
++      for (const link of card?.querySelectorAll('a[href]') || []) {
++        const post = instagramPermalink(webUrl(link.href));
++        if (post) posts.add(post);
++      }
++      if (posts.size === 1) return posts.values().next().value;
++      const pagePost = instagramPermalink(page);
++      if (!card || card.matches('[role="dialog"]') || !posts.size &&
++          document.querySelectorAll('main article').length <= 1) return pagePost;
++      return posts.has(pagePost) ? pagePost : '';
++    }
++    return '';
++  }
++
++  function isInstagramCarousel(media) {
++    if (!instagram) return false;
++    if (Number(new URL(location.href).searchParams.get('img_index')) > 1) return true;
++    const card = media.closest('article,[role="dialog"]');
++    if (!card) return false;
++    if (card.querySelectorAll(mediaSelector).length > 1) return true;
++    return [...card.querySelectorAll('button[aria-label],[role="button"][aria-label]')]
++        .some(button => /^(next|previous|далее|назад|следующ\S*|предыдущ\S*)(?:\s|$)/i
++            .test(button.getAttribute('aria-label')));
++  }
++
++  function downloadTarget(media, state) {
++    if (media.srcObject || media.mediaKeys || encrypted.has(media) ||
++        youtube && media.closest('.ad-showing,.ad-interrupting')) return null;
++    const direct = sourceFor(media);
++    const carousel = isInstagramCarousel(media);
++    if (carousel && !direct) return null;
++    const targetPageUrl = (youtube || instagram) && !carousel ? permalinkFor(media) : '';
++    let source = direct;
++    if (!direct && !targetPageUrl && state.sourcePage === location.href &&
++        state.sourceUrl === blobUrl(media) && state.manifest && media === soleBlobPlayer() &&
++        state.manifest.url) {
++      source = {url: state.manifest.url, adaptive: true};
++    }
++    if (!source && !targetPageUrl) return null;
++    return {
++      mediaType: media instanceof HTMLAudioElement ? 'audio' : 'video',
++      pageUrl: location.href,
++      targetPageUrl,
++      platform: Boolean(targetPageUrl),
++      url: source?.url || '',
++      adaptive: source?.adaptive || false,
++    };
++  }
++
++  function actionRow(media, target) {
++    if (document.fullscreenElement) return null;
++    let rows;
++    if (youtube && target.targetPageUrl && location.pathname === '/watch' &&
++        media.closest('#movie_player')) {
++      rows = document.querySelectorAll('ytd-watch-metadata #actions #top-level-buttons-computed');
++    } else if (instagram) {
++      rows = media.closest('article,[role="dialog"]')?.querySelectorAll('section');
++    }
++    for (const row of rows || []) {
++      const buttons = row.querySelectorAll('button,[role="button"]');
++      if (buttons.length >= 2 && getComputedStyle(row).display.includes('flex') &&
++          row.checkVisibility({opacityProperty: true, visibilityProperty: true})) {
++        return {row, neighbor: buttons[0]};
++      }
++    }
++    return null;
++  }
++
++  function styleDock(control, dock) {
++    const host = control.host;
++    host.toggleAttribute('data-docked', Boolean(dock));
++    host.toggleAttribute('data-instagram', Boolean(dock) && instagram);
++    if (!dock) {
++      host.style.cssText = 'all:initial;position:fixed;z-index:2147483645';
++      const family = getComputedStyle(control.media).fontFamily;
++      if (family && !/^["']?Times New Roman["']?$/.test(family)) {
++        host.style.setProperty('--media-font', family);
++      }
++      return;
++    }
++    const neighbor = getComputedStyle(dock.neighbor);
++    host.style.cssText = 'all:initial;position:relative;display:inline-flex;flex:none;' +
++        'align-self:center;margin-inline-start:4px';
++    host.style.setProperty('--media-font', neighbor.fontFamily);
++    host.style.setProperty('--media-font-weight', neighbor.fontWeight);
++    const neighborHeight = dock.neighbor.getBoundingClientRect().height;
++    host.style.setProperty('--media-toggle-size',
++        `${Math.min(42, Math.max(26, neighborHeight))}px`);
++    host.style.setProperty('--media-radius', neighbor.borderTopLeftRadius);
++    host.style.setProperty('--media-ink', instagram ?
++        'rgb(var(--ig-primary-text, 38, 38, 38))' :
++        `var(--yt-spec-text-primary, ${neighbor.color})`);
++    host.style.setProperty('--media-surface', instagram ?
++        'rgb(var(--ig-primary-background, 255, 255, 255))' :
++        'var(--yt-spec-menu-background, var(--yt-spec-base-background, #fff))');
++    host.style.setProperty('--media-fill',
++        `var(--yt-spec-badge-chip-background, color-mix(in srgb, currentColor 9%, transparent))`);
++    host.style.setProperty('--media-border', 'color-mix(in srgb, currentColor 18%, transparent)');
++  }
++
++  const intersection = new IntersectionObserver(entries => {
++    for (const entry of entries) {
++      const state = mediaStates.get(entry.target);
++      if (state) state.visible = entry.isIntersecting;
++    }
++    scheduleUpdate();
++  });
++
++  function observeMedia(media) {
++    if (mediaStates.has(media)) return;
++    mediaStates.set(media, {
++      visible: false, control: null, sourceUrl: '', sourcePage: '', sourceStartedAt: 0,
++      manifest: null,
++    });
++    intersection.observe(media);
++    media.addEventListener('encrypted', markEncrypted);
++  }
++
++  function markEncrypted(event) {
++    encrypted.add(event.target);
++    scheduleUpdate();
++  }
++
++  function findMedia(root) {
++    if (root instanceof HTMLMediaElement) observeMedia(root);
++    for (const media of root.querySelectorAll(mediaSelector)) observeMedia(media);
++  }
++
++  function setExpanded(control, expanded) {
++    if (expanded && openControl && openControl !== control) {
++      setExpanded(openControl, false);
++    }
++    control.details.hidden = !expanded;
++    if (control.mediaType === 'video') {
++      control.toggle.setAttribute('aria-expanded', String(expanded));
++    }
++    if (expanded) {
++      openControl = control;
++      positionPanel(control);
++    } else if (openControl === control) {
++      openControl = null;
++    }
++    updatePointer(control);
++  }
++
++  function setStatus(control, text) {
++    control.status.textContent = text;
++    if (control.mediaType === 'audio') {
++      setExpanded(control, Boolean(text));
++    } else if (openControl === control) {
++      positionPanel(control);
++    }
++  }
++
++  async function download(event, control, kind) {
++    if (!event.isTrusted || control.pending) return;
++    const state = mediaStates.get(control.media);
++    if (!state || !control.media.isConnected) return;
++    const target = downloadTarget(control.media, state);
++    if (!target || control.targetKey !== JSON.stringify(target)) {
++      scheduleUpdate();
++      return;
++    }
++    control.pending = true;
++    for (const button of control.buttons) button.setAttribute('aria-disabled', 'true');
++    setStatus(control, 'Подготовка скачивания…');
++    let response;
++    try {
++      response = await chrome.runtime.sendMessage({
++        type: 'personalDownloadMedia', kind, ...target,
++      });
++    } catch {
++      // The service worker may be unavailable during an extension update.
++    }
++    for (const button of control.buttons) button.removeAttribute('aria-disabled');
++    control.pending = false;
++    if (!control.host.isConnected || control.targetKey !== JSON.stringify(target)) return;
++    setStatus(control, response?.ok ?
++        (response.completed ? 'Сохранено в Загрузки/HrenOvium' : 'Скачивание запущено') :
++        typeof response?.error === 'string' && response.error ?
++            response.error.slice(0, 180) : 'Не удалось скачать медиа');
++  }
++
++  function downloadIcon() {
++    const namespace = 'http://www.w3.org/2000/svg';
++    const svg = document.createElementNS(namespace, 'svg');
++    svg.setAttribute('viewBox', '0 0 24 24');
++    svg.setAttribute('width', '20');
++    svg.setAttribute('height', '20');
++    svg.setAttribute('aria-hidden', 'true');
++    const path = document.createElementNS(namespace, 'path');
++    path.setAttribute('d', 'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4');
++    path.setAttribute('fill', 'none');
++    path.setAttribute('stroke', 'currentColor');
++    path.setAttribute('stroke-width', '1.8');
++    path.setAttribute('stroke-linecap', 'round');
++    path.setAttribute('stroke-linejoin', 'round');
++    svg.append(path);
++    return svg;
++  }
++
++  function createControl(media, target) {
++    const host = document.createElement('div');
++    hosts.add(host);
++    host.setAttribute('data-hrenovium-media-download', '');
++    host.style.cssText = 'all:initial;position:fixed;z-index:2147483645';
++    const shadow = host.attachShadow({mode: 'closed'});
++    shadow.adoptedStyleSheets = [controlStyle];
++    const toggle = document.createElement('button');
++    toggle.id = 'toggle';
++    toggle.type = 'button';
++    toggle.append(downloadIcon());
++    const details = document.createElement('div');
++    details.id = 'details';
++    details.hidden = true;
++    const status = document.createElement('div');
++    status.id = 'download-status';
++    status.setAttribute('role', 'status');
++    const control = {
++      host, media, toggle, details, status, buttons: [], pending: false,
++      mediaType: target.mediaType, targetKey: JSON.stringify(target), rect: null,
++    };
++    if (target.mediaType === 'audio') {
++      toggle.title = 'Скачать аудио';
++      toggle.dataset.kind = 'audio';
++      control.buttons.push(toggle);
++      toggle.addEventListener('click', event => void download(event, control, 'audio'));
++    } else {
++      toggle.title = 'Скачать медиа';
++      toggle.setAttribute('aria-controls', details.id);
++      toggle.setAttribute('aria-expanded', 'false');
++      details.setAttribute('role', 'group');
++      details.setAttribute('aria-label', toggle.title);
++      for (const [kind, label] of [['video', 'Скачать видео'], ['audio', 'Скачать аудио']]) {
++        const button = document.createElement('button');
++        button.type = 'button';
++        button.dataset.kind = kind;
++        button.textContent = label;
++        button.addEventListener('click', event => void download(event, control, kind));
++        control.buttons.push(button);
++      }
++      details.append(...control.buttons);
++      toggle.addEventListener('click', event => {
++        if (event.isTrusted) setExpanded(control, details.hidden);
++      });
++    }
++    toggle.setAttribute('aria-label', toggle.title);
++    details.append(status);
++    shadow.append(toggle, details);
++    shadow.addEventListener('click', event => event.stopPropagation());
++    shadow.addEventListener('keydown', event => {
++      if (event.key === 'Escape' && !details.hidden) {
++        setExpanded(control, false);
++        toggle.focus();
++        event.stopPropagation();
++      }
++    });
++    return control;
++  }
++
++  function scheduleUpdate() {
++    if (!updateFrame) updateFrame = requestAnimationFrame(updateControls);
++  }
++
++  function updatePointer(control) {
++    const rect = control.rect;
++    const near = rect && pointerX >= rect.left - buttonSize && pointerX <= rect.right + buttonSize &&
++        pointerY >= rect.top - buttonSize && pointerY <= rect.bottom + buttonSize;
++    control.host.toggleAttribute('data-pointer-near', Boolean(near) || !control.details.hidden);
++  }
++
++  function positionPanel(control) {
++    const rect = control.host.getBoundingClientRect();
++    const height = control.details.offsetHeight + gap;
++    control.host.toggleAttribute(
++        'data-panel-above', rect.bottom + height > innerHeight && rect.top >= height);
++  }
++
++  function updatePage() {
++    if (pageUrl !== location.href) {
++      pageUrl = location.href;
++      pageStartedAt = performance.now();
++    }
++  }
++
++  function updateControls() {
++    updateFrame = 0;
++    updatePage();
++    const fullscreen = document.fullscreenElement;
++    const parent = fullscreen || document.documentElement;
++    const modal = document.querySelector('dialog:modal,[aria-modal="true"][role="dialog"]');
++    const visibleModal = modal?.checkVisibility({opacityProperty: true, visibilityProperty: true}) ?
++        modal : null;
++    const blobPlayer = soleBlobPlayer();
++    for (const [media, state] of mediaStates) {
++      const connected = media.isConnected;
++      const visible = connected && state.visible && media !== document.pictureInPictureElement &&
++          (!fullscreen || fullscreen !== media && fullscreen.contains(media)) &&
++          (!visibleModal || visibleModal.contains(media)) &&
++          media.checkVisibility({opacityProperty: true, visibilityProperty: true});
++      const rect = visible ? media.getBoundingClientRect() : null;
++      const top = rect && Math.max(rect.top, 0);
++      const left = rect && Math.max(rect.left, 0);
++      const right = rect && Math.min(rect.right, innerWidth);
++      const isAudio = media instanceof HTMLAudioElement;
++      const eligible = rect && right - left >= 70 &&
++          Math.min(rect.bottom, innerHeight) - top >= (isAudio ? 18 : 54);
++      observeBlobSource(media, state);
++      const target = eligible ? downloadTarget(media, state) : null;
++      if (eligible && media === blobPlayer && !target?.platform && !media.mediaKeys &&
++          !encrypted.has(media) && !isInstagramCarousel(media)) {
++        findManifest(media, state);
++      }
++      if (!target) {
++        if (state.control) {
++          setExpanded(state.control, false);
++          state.control.host.remove();
++          state.control = null;
++        }
++        if (!connected) {
++          media.removeEventListener('encrypted', markEncrypted);
++          intersection.unobserve(media);
++          mediaStates.delete(media);
++        }
++        continue;
++      }
++
++      const control = state.control || (state.control = createControl(media, target));
++      const targetKey = JSON.stringify(target);
++      if (control.targetKey !== targetKey) {
++        control.targetKey = targetKey;
++        setStatus(control, '');
++        setExpanded(control, false);
++      }
++      const host = control.host;
++      const dock = actionRow(media, target);
++      const rowControl = dock?.row.querySelector('[data-hrenovium-media-download]');
++      const useDock = dock && (!rowControl || rowControl === host);
++      const mount = useDock ? dock.row : parent;
++      if (host.parentElement !== mount) {
++        styleDock(control, useDock ? dock : null);
++        mount.append(host);
++      }
++      const anchor = useDock ? host.getBoundingClientRect() : null;
++      const x = anchor ? anchor.left : isAudio ?
++          Math.min(right + gap, innerWidth - buttonSize - gap) : left + gap;
++      const y = anchor ? anchor.top : isAudio && right + buttonSize + gap * 2 > innerWidth ?
++          (top >= buttonSize + gap ? top - buttonSize - gap : rect.bottom + gap) :
++          top + (isAudio ? 0 : gap);
++      const panelWidth = Math.min(174, innerWidth - gap * 2);
++      if (!anchor) {
++        host.style.left = `${x}px`;
++        host.style.top = `${Math.min(y, innerHeight - buttonSize - gap)}px`;
++      }
++      host.style.setProperty('--media-panel-left',
++          `${Math.min(x, innerWidth - panelWidth - gap) - x}px`);
++      if (openControl === control) positionPanel(control);
++      control.rect = rect;
++      updatePointer(control);
++    }
++  }
++
++  findMedia(document);
++  new MutationObserver(records => {
++    let changed = false;
++    for (const record of records) {
++      if (record.type === 'attributes') {
++        if (record.attributeName !== 'class' || record.target.id === 'movie_player') {
++          changed = true;
++        }
++        continue;
++      }
++      for (const node of record.addedNodes) {
++        if (!(node instanceof Element) || hosts.has(node)) continue;
++        findMedia(node);
++        changed = true;
++      }
++      for (const node of record.removedNodes) {
++        if (node instanceof Element && !hosts.has(node)) changed = true;
++      }
++    }
++    if (changed && mediaStates.size) scheduleUpdate();
++  }).observe(document.documentElement, {
++    childList: true, subtree: true, attributes: true,
++    attributeFilter: ['src', 'type', 'hidden', ...(youtube || instagram ? ['href'] : []),
++                      ...(youtube ? ['class'] : [])],
++  });
++
++  addEventListener('pointerover', event => {
++    const media = event.composedPath().find(node => node instanceof HTMLMediaElement);
++    if (media) {
++      observeMedia(media);
++      scheduleUpdate();
++    }
++  }, {capture: true, passive: true});
++  addEventListener('pointermove', event => {
++    pointerX = event.clientX;
++    pointerY = event.clientY;
++    for (const {control} of mediaStates.values()) {
++      if (control) updatePointer(control);
++    }
++  }, {capture: true, passive: true});
++  addEventListener('pointerdown', event => {
++    if (openControl && !event.composedPath().includes(openControl.host)) {
++      setExpanded(openControl, false);
++    }
++  }, {capture: true, passive: true});
++  for (const type of ['scroll', 'resize', 'fullscreenchange', 'loadedmetadata', 'emptied',
++                      'play', 'enterpictureinpicture', 'leavepictureinpicture',
++                      'popstate', 'yt-navigate-finish']) {
++    addEventListener(type, scheduleUpdate, {capture: true, passive: true});
++  }
++  window.navigation?.addEventListener('currententrychange', () => {
++    updatePage();
++    scheduleUpdate();
++  });
++})();
+--- a/chrome/browser/resources/hrenovium_sites/worker.js
++++ b/chrome/browser/resources/hrenovium_sites/worker.js
+@@ -458,3 +458,123 @@
+     void forgetDraft(tabId);
+   }
+ });
++
++const mediaHost = 'org.hrenovium.media';
++
++function mediaHttpUrl(value) {
++  if (typeof value !== 'string' || value.length > 16384) return null;
++  try {
++    const url = new URL(value);
++    return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password ? url : null;
++  } catch {
++    return null;
++  }
++}
++
++function mediaPlatform(url) {
++  if (!url) return '';
++  const domain = url.hostname.toLowerCase();
++  if (domain === 'youtu.be' || domain === 'youtube.com' || domain.endsWith('.youtube.com') ||
++      domain === 'youtube-nocookie.com' || domain.endsWith('.youtube-nocookie.com')) return 'youtube';
++  if (domain === 'instagram.com' || domain.endsWith('.instagram.com')) return 'instagram';
++  return '';
++}
++
++function mediaSaveError(reason) {
++  const text = String(reason || '');
++  if (/not a bot|sign in|login|log in|private|403|401|age.restricted/i.test(text))
++    return 'Сервис ограничил доступ к этой записи.';
++  if (/drm|encrypted/i.test(text)) return 'Эта запись защищена от скачивания.';
++  if (/timed? out|connection|resolve|name resolution|10054|10060|11001|getaddrinfo/i.test(text))
++    return 'Не удалось подключиться к источнику. Проверьте соединение и повторите.';
++  if (/disk|space|permission denied|access.*denied/i.test(text))
++    return 'Не удалось записать файл. Проверьте место и доступ к папке загрузок.';
++  if (/unsupported|no .*stream|no downloadable|format is not available|missing .*stream|does not contain any stream/i.test(text))
++    return 'Для этой записи выбранный формат недоступен.';
++  return 'Не удалось сохранить запись. Источник мог изменить или отозвать ссылку.';
++}
++
++function saveWithMediaHost(url, kind) {
++  return new Promise((resolve, reject) => {
++    const port = chrome.runtime.connectNative(mediaHost);
++    port.onDisconnect.addListener(() => {
++      // Read lastError in the callback even if the host already sent its reply.
++      const detail = chrome.runtime.lastError?.message || '';
++      const missing = /not found|not registered|access.*forbidden/i.test(detail);
++      reject(new Error(missing ?
++        'Для этого формата запустите установку медиамодуля из комплекта HrenOvium.' :
++        'Связь с медиамодулем прервалась. Попробуйте сохранить файл ещё раз.'));
++    });
++    port.onMessage.addListener(result => {
++      if (result?.ok === true) resolve({ok: true, completed: true, filename: result.filename});
++      else reject(new Error(mediaSaveError(result?.error)));
++      port.disconnect();
++    });
++    port.postMessage({action: 'download', url: url.href, mode: kind});
++  });
++}
++
++async function savePageMedia(msg, sender) {
++  const page = mediaHttpUrl(sender.url);
++  const requestedPage = mediaHttpUrl(msg.pageUrl);
++  const direct = mediaHttpUrl(msg.url);
++  if (!sender.tab || sender.id !== chrome.runtime.id || !page || !requestedPage ||
++      page.origin !== requestedPage.origin ||
++      !['video', 'audio'].includes(msg.kind) || !['video', 'audio'].includes(msg.mediaType)) {
++    throw new Error('Вкладка изменилась. Откройте меню нужного плеера ещё раз.');
++  }
++  if (msg.platform) {
++    const target = mediaHttpUrl(msg.targetPageUrl || msg.pageUrl);
++    if (!mediaPlatform(page) || mediaPlatform(page) !== mediaPlatform(target)) {
++      throw new Error('Не удалось определить адрес этой записи.');
++    }
++    return saveWithMediaHost(target, msg.kind);
++  }
++  if (!direct) throw new Error('Плеер не предоставил доступный адрес файла.');
++  if (msg.adaptive || (msg.mediaType === 'video' && msg.kind === 'audio')) {
++    return saveWithMediaHost(direct, msg.kind);
++  }
++  const id = await chrome.downloads.download({url: direct.href, conflictAction: 'uniquify'});
++  return {ok: true, completed: false, downloadId: id};
++}
++
++chrome.runtime.onMessage.addListener((message, sender, reply) => {
++  if (message?.type !== 'personalDownloadMedia') return;
++  savePageMedia(message, sender).then(reply, error => reply({ok: false, error: error.message}));
++  return true;
++});
++
++const manifestRequests = new Map();
++const manifestLifetime = 120000;
++const playlistPath = /\.(?:m3u8|mpd)$/i;
++const playlistType = /^(?:application\/(?:dash\+xml|(?:vnd\.apple\.|x-)?mpegurl)|audio\/(?:x-)?mpegurl)(?:\s*;|$)/i;
++
++chrome.webRequest.onCompleted.addListener(details => {
++  if (details.tabId < 0 || !details.documentId || details.statusCode < 200 || details.statusCode >= 300) return;
++  const url = mediaHttpUrl(details.url);
++  if (!url) return;
++  const mime = details.responseHeaders?.find(h => h.name.toLowerCase() === 'content-type')?.value || '';
++  if (!playlistPath.test(url.pathname) && !playlistType.test(mime)) return;
++  const now = Date.now();
++  // Ambiguous playlists are intentionally left to the player-specific resolver.
++  for (const [key, record] of manifestRequests) {
++    if (now - record.time > manifestLifetime) manifestRequests.delete(key);
++  }
++  const key = details.tabId + ':' + details.documentId;
++  const record = manifestRequests.get(key) || {urls: new Set(), time: now};
++  if (record.urls.size < 8) record.urls.add(url.href);
++  record.time = now;
++  manifestRequests.delete(key);
++  manifestRequests.set(key, record);
++  if (manifestRequests.size > 64) manifestRequests.delete(manifestRequests.keys().next().value);
++}, {urls: ['http://*/*', 'https://*/*'], types: ['media', 'xmlhttprequest', 'other']}, ['responseHeaders']);
++
++chrome.runtime.onMessage.addListener((message, sender, reply) => {
++  if (message?.type !== 'personalFindManifest') return;
++  const record = manifestRequests.get(sender.tab?.id + ':' + sender.documentId);
++  const recent = record && Date.now() - record.time <= manifestLifetime;
++  const candidates = Array.isArray(message.resources) ? message.resources.slice(-250) : [];
++  const matches = recent ? candidates.filter(url => record.urls.has(url)) : [];
++  const unique = [...new Set(matches)];
++  reply({url: unique.length === 1 ? unique[0] : ''});
++});
+--- a/chrome/browser/resources/hrenovium_sites/manifest.json
++++ b/chrome/browser/resources/hrenovium_sites/manifest.json
+@@ -1,6 +1,6 @@
+ {
+   "manifest_version": 3,
+-  "version": "1.1",
++  "version": "1.2",
+   "name": "HrenOvium · Сайты и видео",
+   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvKXH/jipAdpcBnmi2wYQWQWohdRG8973ofXP1OA04kXN7qUshDqkn+FHvsRmBnB2DRrDJ7o1LQdRwqWOSQmtZa7WZrpdUi31pNZPLm9Bqxsw5NL51vyeEFQk5+P26fjMroeFXYFpx7XdrAqOdG4zKgvyz9vI5uYPZRm/iHb7JH7XduGzWdL3t/CXYyt1SMSrN8EIakYcPpqrCcTaJ5NSj3g6/wz3LEXt/prOPqR3KCi0UnGX1H6m5y7rF5sEOfws3TAwVwBUb6gOLaJPFEhObpQ+pl9v3yARVuJNAmNnC1Eka8x5M+TufYUbugbXLtsVmyBEmXRmlA+bo5yo1UnJ5QIDAQAB",
+   "permissions": [
+@@ -11,7 +11,10 @@
+     "scripting",
+     "contentSettings",
+     "tabs",
+-    "browsingData"
++    "browsingData",
++    "downloads",
++    "nativeMessaging",
++    "webRequest"
+   ],
+   "action": {
+     "default_popup": "popup.html",

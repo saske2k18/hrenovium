@@ -1,0 +1,43 @@
+[
+  {
+    "file": "yt-dlp-2026.12.06.exe",
+    "url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.06/yt-dlp.exe",
+    "sha256": "ac8abef21e2c2a6a341cff7969b05497aad40390b22beb5ab1bd1cdcf8792df5",
+    "output": "yt-dlp.exe"
+  },
+  {
+    "file": "ffmpeg-9.1.zip",
+    "url": "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip",
+    "sha256": "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd",
+    "entries": {
+      "ffmpeg-9.1-essentials_build/bin/ffmpeg.exe": "ffmpeg.exe",
+      "ffmpeg-9.1-essentials_build/bin/ffprobe.exe": "ffprobe.exe",
+      "ffmpeg-9.1-essentials_build/LICENSE": "licenses/FFmpeg.txt",
+      "ffmpeg-9.1-essentials_build/README.txt": "licenses/FFmpeg-build.txt"
+    }
+  },
+  {
+    "file": "deno-2.9.8.zip",
+    "url": "https://github.com/denoland/deno/releases/download/v2.9.8/deno-x86_64-pc-windows-msvc.zip",
+    "sha256": "cba84b26e0df5ae7f74fc66b86a95b866872a86292ebd84fa1e959927edd93bf",
+    "entries": { "deno.exe": "deno.exe" }
+  },
+  {
+    "file": "deno-2.9.8-license.txt",
+    "url": "https://raw.githubusercontent.com/denoland/deno/v2.9.8/LICENSE.md",
+    "sha256": "f62497fffecc0852960c8d3e6934b9db86d16396e9b604072e923892cae3a588",
+    "output": "licenses/Deno.txt"
+  },
+  {
+    "file": "yt-dlp-2026.12.06-license.txt",
+    "url": "https://raw.githubusercontent.com/yt-dlp/yt-dlp/2026.12.06/LICENSE",
+    "sha256": "7e12e5df4bae12cb21581ba157ced20e1986a0508dd10d0e8a4ab9a4cf94e85c",
+    "output": "licenses/yt-dlp.txt"
+  },
+  {
+    "file": "yt-dlp-2026.12.06-third-party.txt",
+    "url": "https://raw.githubusercontent.com/yt-dlp/yt-dlp/2026.12.06/THIRD_PARTY_LICENSES.txt",
+    "sha256": "510233b06ab5222b087d3384ac82ee3f369fde9991fb71e08175d88b72383584",
+    "output": "licenses/yt-dlp-third-party.txt"
+  }
+]

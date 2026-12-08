@@ -1,0 +1,7 @@
+{
+  "name": "org.hrenovium.media",
+  "description": "HrenOvium media downloader",
+  "path": "MediaHost.exe",
+  "type": "stdio",
+  "allowed_origins": ["chrome-extension://ndhjhjmpgogamhnpmmbofookpjppfdln/"]
+}
