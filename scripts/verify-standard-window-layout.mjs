@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import {once} from 'node:events';
-import {mkdir, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
+import {mkdir, mkdtemp, readFile, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
 import {connect, evaluate, waitFor} from './chromium-test-cdp.mjs';
+import {closeNativeTestBrowser, removeNativeTestProfile} from './native-browser-uia.mjs';
 
 const [exe, captureDirectory] = process.argv.slice(2);
 assert(exe, 'Usage: node verify-standard-window-layout.mjs CHROME_EXE [CAPTURE_DIR]');
@@ -13,7 +13,6 @@ const child = spawn(resolve(exe), [
   '--headless=new', '--no-first-run', '--disable-background-networking',
   '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank',
 ], {stdio: 'ignore', windowsHide: true});
-const exited = once(child, 'exit');
 let page;
 let browser;
 const surfaces = [
@@ -144,13 +143,6 @@ try {
   await capture('clear-browsing-data-dialog-dark');
   console.log('PASS shared dialog card');
 } finally {
-  if (browser) void browser.send('Browser.close').catch(() => {});
-  if (child.exitCode === null) {
-    const timeout = setTimeout(() => child.kill(), 3500);
-    await exited;
-    clearTimeout(timeout);
-  }
-  page?.close();
-  browser?.close();
-  await rm(profile, {recursive: true, force: true, maxRetries: 8, retryDelay: 180});
+  await closeNativeTestBrowser(child, browser, page ? [page] : []);
+  await removeNativeTestProfile(profile);
 }

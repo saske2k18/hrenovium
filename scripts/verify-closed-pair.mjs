@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import {execFile, spawn} from 'node:child_process';
-import {mkdtemp, readFile, rm} from 'node:fs/promises';
+import {mkdtemp, readFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
 import {promisify} from 'node:util';
 import {connect, waitFor} from './chromium-test-cdp.mjs';
-import {closeNativeTestBrowser} from './native-browser-uia.mjs';
+import {closeNativeTestBrowser, removeNativeTestProfile} from './native-browser-uia.mjs';
 
 const exe = process.argv[2];
 const onlyAction = process.argv[3];
@@ -158,5 +158,5 @@ try {
   await closeNativeTestBrowser(proc, browser, []);
   server.closeAllConnections();
   await new Promise(r => server.close(r));
-  await rm(profile,{recursive:true,force:true,maxRetries:8,retryDelay:200});
+  await removeNativeTestProfile(profile);
 }

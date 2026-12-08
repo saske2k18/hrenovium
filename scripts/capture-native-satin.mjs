@@ -75,7 +75,7 @@ async function capture(name) {
   await rpc('moveMouse', {x: client.right - 8, y: client.bottom - 8});
   await delay(400);
   const path = resolve(output, name + '.png');
-  await rpc('captureWindow', {path});
+  await rpc('captureWindow', {path, visibleFrameOnly: true});
   console.log(path);
 }
 try {

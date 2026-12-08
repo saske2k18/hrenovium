@@ -92,6 +92,8 @@ public static class Stage2Win32 {
   [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
 
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+  [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(
+      IntPtr hwnd, int attribute, out RECT rect, int size);
   [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr hWnd, out RECT lpRect);
   [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr hWnd, ref POINT point);
   [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hWnd);
@@ -525,6 +527,13 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
       $rect = New-Object Stage2Win32+RECT
       if (-not [Stage2Win32]::GetWindowRect($hwnd, [ref]$rect)) {
         throw 'Unable to locate the test window'
+      }
+      if ($req.visibleFrameOnly) {
+        $frame = New-Object Stage2Win32+RECT
+        # DWMWA_EXTENDED_FRAME_BOUNDS excludes the transparent resize margins.
+        if ([Stage2Win32]::DwmGetWindowAttribute($hwnd, 9, [ref]$frame, 16) -eq 0) {
+          $rect = $frame
+        }
       }
       if (($rect.Right - $rect.Left) -le 0 -or ($rect.Bottom - $rect.Top) -le 0) {
         throw 'Test window has empty bounds'

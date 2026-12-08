@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
-import {mkdtemp, readFile, rm} from 'node:fs/promises';
+import {mkdtemp, readFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
 import {connect, evaluate, waitFor} from './chromium-test-cdp.mjs';
+import {closeNativeTestBrowser, removeNativeTestProfile} from './native-browser-uia.mjs';
 
 const [exe] = process.argv.slice(2);
 assert(exe, 'Usage: node verify-audit-webui.mjs CHROME_EXE');
@@ -17,7 +18,6 @@ const child = spawn(resolve(exe), [
   '--disable-background-networking', '--remote-debugging-port=0',
   '--user-data-dir=' + profile, 'about:blank',
 ], {stdio: 'ignore', windowsHide: true});
-const exited = once(child, 'exit');
 const connections = [];
 let browser;
 let endpoint;
@@ -161,16 +161,11 @@ try {
   assert.equal(requests, 0, 'displaying a new tile must not contact the site for favicons');
   console.log('PASS pinned grid, reduced transparency and local-only icons');
 } finally {
-  if (browser) void browser.send('Browser.close').catch(() => {});
-  if (child.exitCode === null && child.signalCode === null) {
-    await Promise.race([exited, delay(5500, false, {ref: false})]);
-    if (child.exitCode === null && child.signalCode === null) {
-      child.kill();
-      await exited;
-    }
+  await closeNativeTestBrowser(child, browser, connections);
+  if (site.listening) {
+    const closed = new Promise(resolve => site.close(resolve));
+    site.closeAllConnections();
+    await closed;
   }
-  for (const page of connections) page.close();
-  browser?.close();
-  if (site.listening) await new Promise(resolve => site.close(resolve));
-  await rm(profile, {recursive: true, force: true, maxRetries: 8, retryDelay: 180});
+  await removeNativeTestProfile(profile);
 }

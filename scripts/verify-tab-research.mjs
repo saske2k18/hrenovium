@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import {once} from 'node:events';
 import {createServer} from 'node:http';
-import {mkdtemp, readFile, rm} from 'node:fs/promises';
+import {mkdtemp, readFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
 import {connect, evaluate, waitFor} from './chromium-test-cdp.mjs';
+import {closeNativeTestBrowser, removeNativeTestProfile} from './native-browser-uia.mjs';
 
 assert(process.argv[2], 'Usage: node verify-tab-research.mjs chrome.exe [--unpacked=EXTENSION_ROOT]');
 const executable = resolve(process.argv[2]);
@@ -32,7 +32,6 @@ const proc = spawn(executable, ['--headless=new', '--disable-renderer-background
   '--no-first-run', '--disable-background-networking',
   '--user-data-dir=' + profile, '--remote-debugging-port=0',
   ...(unpacked ? ['--load-extension=' + resolve(unpacked)] : []), origin], {stdio: 'ignore'});
-const exited = once(proc, 'exit');
 const connections = [];
 let browser;
 try {
@@ -124,14 +123,11 @@ try {
   assert((await targets()).length >= originalCount);
   console.log('PASS registered selection menu, worker draft flow, close/navigation/save cleanup and multi-block quote reopening');
 } finally {
-  if (browser) void browser.send('Browser.close').catch(() => {});
-  if (proc.exitCode === null) {
-    const timer = setTimeout(() => proc.kill(), 3000);
-    await exited;
-    clearTimeout(timer);
+  await closeNativeTestBrowser(proc, browser, connections);
+  if (server.listening) {
+    const closed = new Promise(resolve => server.close(resolve));
+    server.closeAllConnections();
+    await closed;
   }
-  for (const connection of connections) connection.close();
-  browser?.close();
-  await new Promise(done => server.close(done));
-  await rm(profile, {recursive: true, force: true, maxRetries: 8, retryDelay: 200});
+  await removeNativeTestProfile(profile);
 }

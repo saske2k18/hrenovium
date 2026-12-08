@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import {once} from 'node:events';
-import {mkdir, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
+import {mkdir, mkdtemp, readFile, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
 import {connect, evaluate, waitFor} from './chromium-test-cdp.mjs';
+import {closeNativeTestBrowser, removeNativeTestProfile} from './native-browser-uia.mjs';
 
 const args = process.argv.slice(2);
 const navigationOnly = args.includes('--navigation-only');
@@ -17,7 +17,6 @@ const child = spawn(resolve(exe), [
   '--headless=new', '--disable-renderer-backgrounding', '--no-first-run', '--disable-background-networking',
   '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank',
 ], {stdio: 'ignore', windowsHide: true});
-const exited = once(child, 'exit');
 const connections = [];
 let browser;
 
@@ -323,13 +322,6 @@ try {
   console.log('PASS same-tab password import and extensions, return to scroll position');
   console.log('PASS unified scroll, keyboard focus, search paths and layout at width 390px');
 } finally {
-  if (browser) void browser.send('Browser.close').catch(() => {});
-  if (child.exitCode === null) {
-    const timeout = setTimeout(() => child.kill(), 3500);
-    await exited;
-    clearTimeout(timeout);
-  }
-  for (const connection of connections) connection.close();
-  browser?.close();
-  await rm(profile, {recursive: true, force: true, maxRetries: 8, retryDelay: 180});
+  await closeNativeTestBrowser(child, browser, connections);
+  await removeNativeTestProfile(profile);
 }

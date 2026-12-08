@@ -5,7 +5,8 @@ import {mkdir, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
-import {startUiaHelper} from './native-browser-uia.mjs';
+import {createInterface} from 'node:readline';
+import {closeNativeTestBrowser, removeNativeTestProfile, startUiaHelper} from './native-browser-uia.mjs';
 import {setTimeout as delay} from 'node:timers/promises';
 
 const chrome = process.argv[2];
@@ -113,6 +114,10 @@ async function connectCdp(url) {
     }
   });
   socket.addEventListener('close', () => {
+    for (const task of pending.values()) task.reject(new Error('CDP connection closed'));
+    pending.clear();
+  });
+  socket.addEventListener('close', () => {
     for (const task of pending.values()) task.reject(new Error('CDP socket closed'));
   });
   await opened.promise;
@@ -134,7 +139,8 @@ async function launch(url) {
   const proc = spawn(resolve(chrome), [
     '--user-data-dir=' + profile,
     '--remote-debugging-port=0',
-    ...(windowed ? [] : ['--headless=new']),
+    // The test reads the settings page and its background control tab.
+    ...(windowed ? [] : ['--headless=new', '--disable-renderer-backgrounding']),
     '--load-extension=' + extDir,
     '--no-first-run',
     '--no-default-browser-check',
@@ -168,20 +174,43 @@ async function launch(url) {
 
 async function shutdown(session) {
   const {proc, page, helper, browser} = session;
-  if (proc.exitCode === null && proc.signalCode === null) {
-    const exited = once(proc, 'exit');
-    if (browser) void browser.send('Browser.close').catch(() => {});
-    const graceful = await Promise.race([exited.then(() => true), delay(8000, false, {ref: false})]);
-    if (!graceful) {
-      proc.kill();
-      await exited;
-    }
-    assert(graceful, 'Chromium did not close gracefully');
-  }
-  helper?.close();
-  page?.close();
-  browser?.close();
   sessions.delete(session);
+  let observer;
+  try {
+    let exitCode;
+    if (process.platform === 'win32') {
+      // Hold the original process handle before requesting shutdown. This
+      // observes the OS exit status even if libuv delivers its event later.
+      observer = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+        `$ErrorActionPreference='Stop'; $p=[Diagnostics.Process]::GetProcessById(${proc.pid}); ` +
+        '$null=$p.Handle; [Console]::WriteLine("ready"); ' +
+        '$end=[DateTime]::UtcNow.AddSeconds(120); ' +
+        'while (!$p.HasExited -and [DateTime]::UtcNow -lt $end) { Start-Sleep -Milliseconds 150; $p.Refresh() }; ' +
+        'if ($p.HasExited) { [Console]::WriteLine($p.ExitCode) }'],
+      {windowsHide: true, stdio: ['ignore', 'pipe', 'inherit']});
+      const lines = createInterface({input: observer.stdout})[Symbol.asyncIterator]();
+      assert.equal((await lines.next()).value, 'ready', 'Windows opened the browser process handle');
+      exitCode = lines.next().then(line => line.done ? null : Number(line.value));
+    } else {
+      exitCode = once(proc, 'exit').then(([code]) => code);
+    }
+    helper?.close();
+    page?.close();
+    if (browser) {
+      await Promise.race([browser.send('Browser.close').catch(() => {}), delay(1500)]);
+      browser.close();
+    }
+    const code = await Promise.race([exitCode, delay(121000, null, {ref: false})]);
+    assert.equal(code, 0, 'Chromium must exit normally after Browser.close');
+    proc.unref();
+    console.log('PASS: Browser.close completed with exit code 0, PID', proc.pid);
+  } catch (error) {
+    // Forced cleanup can only run on the failure path.
+    await closeNativeTestBrowser(proc, browser, [page, helper].filter(Boolean));
+    throw error;
+  } finally {
+    if (observer && observer.exitCode === null) observer.kill();
+  }
 }
 
 async function evaluate(client, expression) {
@@ -662,6 +691,6 @@ try {
   } finally {
     await uia?.close();
     server.close();
-    await rm(workDir, {recursive: true, force: true, maxRetries: 5});
+    await removeNativeTestProfile(workDir);
   }
 }
