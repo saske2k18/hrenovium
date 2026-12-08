@@ -251,7 +251,7 @@ try {
     return (await rpc('screenColor', {x: center(rect).x, y: rect.top + 57})).color !== pageColor;
   };
   await browser.send('Target.activateTarget', {targetId: leftTarget.id});
-  if (previewOnly || quoteOnly) {
+  if (previewOnly || quoteOnly || siteNavigation) {
     await left.send('Page.bringToFront');
     await waitFor(async () => (await rpc('focusWindow', {focusFixture: true})).foreground,
       'foreground for isolated browser');
@@ -386,21 +386,30 @@ try {
     await capture('saved-native-quotation');
   });
   await check('site: native toolbar follows the active website and bookmark clicks reuse only the start page', async () => {
-    const sampleFrame = async () => {
+    const sampleFrame = async filename => {
       const rect = await client();
       return (await rpc('windowPixel', {
         x: Math.round(rect.left + rect.width * 0.62), y: rect.top + 17,
-        path: captureDir && join(captureDir, 'native-site-color.png'),
+        path: captureDir && join(captureDir, filename),
       })).color;
     };
     const matches = (actual, expected) => [0, 8, 16].every(shift =>
         Math.abs(((actual >> shift) & 255) - ((expected >> shift) & 255)) <= 16);
-    await poll(async () => matches(await sampleFrame(), pageColor),
-               'The native frame did not use the website header color');
+    const checkColor = async (expected, filename, message) => {
+      let actual;
+      await poll(async () => {
+        actual = await sampleFrame(filename);
+        return matches(actual, expected);
+      }, message);
+      const rgb = [0, 8, 16].map(shift => ((actual >> shift) & 255).toString(16).padStart(2, '0')).join('');
+      console.log(filename, 'frame #' + rgb);
+    };
+    await checkColor(pageColor, 'native-site-background-color.png',
+                     'The native frame did not use the website header color');
     await evaluate(left, `const meta = document.createElement('meta');
         meta.name = 'theme-color'; meta.content = '#862bad'; document.head.append(meta)`);
-    await poll(async () => matches(await sampleFrame(), 0xad2b86),
-               'The native frame did not update to the declared theme-color');
+    await checkColor(0xad2b86, 'native-site-color.png',
+                     'The native frame did not update to the declared theme-color');
     await left.send('Page.navigate', {url: 'chrome://bookmarks/'});
     await waitFor(() => evaluate(left, "typeof chrome.bookmarks?.create === 'function'"),
                   'bookmark manager APIs');
@@ -412,7 +421,7 @@ try {
     const clickBookmark = async () => {
       const item = await poll(async () => (await nativeElements({name: bookmarkTitle}))[0],
                               'Bookmark button is missing');
-      assert((await rpc('activate', {name: bookmarkTitle, controlType: item.controlType})).activated);
+      await click(item.rect);
     };
     await left.send('Page.navigate', {url: 'chrome://newtab/'});
     await poll(async () => /^chrome:\/\/(newtab|new-tab-page(-third-party)?)\//.test(await urlOf(left)), 'New tab page');
@@ -426,6 +435,7 @@ try {
                'Bookmark did not open in another tab');
     assert.equal(await urlOf(left), origin + '/original');
     assert.equal((await pages()).length, count + 1);
+    console.log('Start page reused its tab. Opening a bookmark from a website preserved the source URL in its own tab.');
   });
 
   await check('toolbar: bookmarks are visible on normal websites', async () => {
@@ -448,7 +458,8 @@ try {
   });
 
   await check('toolbar: the update dialog keeps the address bar in place', async () => {
-    await waitFor(async () => (await rpc('focusWindow')).foreground,
+    await left.send('Page.bringToFront');
+    await waitFor(async () => (await rpc('focusWindow', {focusFixture: true})).foreground,
                   'foreground for isolated browser');
     await browser.send('Browser.setWindowBounds', {windowId, bounds: {windowState: 'maximized'}});
     const rect = await client();
