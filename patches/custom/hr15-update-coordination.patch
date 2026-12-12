@@ -1,0 +1,455 @@
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.h b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.h
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.h
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.h
+@@ -3,6 +3,7 @@
+ 
+ #include <string>
+ 
++#include "base/callback_list.h"
+ #include "base/functional/callback.h"
+ 
+ class Profile;
+@@ -11,6 +12,7 @@
+   std::string current_version;
+   bool available = false;
+   std::string tag;
++  std::string release_label;
+   std::string installer_name;
+   std::string installer_path;
+   std::string installer_url;
+@@ -19,6 +21,11 @@
+   bool check_completed = false;
+   std::string message;
+ };
++
++// All windows and WebUIs of one profile receive the same verified result.
++base::CallbackListSubscription ObservePersonalUpdates(
++    Profile* profile,
++    base::RepeatingCallback<void(const PersonalUpdateInfo&)> observer);
+ 
+ void CheckForVerifiedLocalUpdate(
+     Profile* profile,
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
+@@ -33,6 +33,7 @@
+ #include "base/strings/string_split.h"
+ #include "base/strings/string_util.h"
+ #include "base/strings/utf_string_conversions.h"
++#include "base/supports_user_data.h"
+ #include "base/task/bind_post_task.h"
+ #include "base/task/sequenced_task_runner.h"
+ #include "base/task/thread_pool.h"
+@@ -96,8 +97,26 @@
+ }
+ 
+ std::string CurrentBuildLabel() {
+-  return "HrenOvium r" + base::NumberToString(kCurrentHrenoviumBuildRevision) +
+-         " (" + CurrentBuildTag() + ")";
++  return HrenoviumBuildLabel();
++}
++
++constexpr char kUpdateStateKey[] = "hrenovium.update-state";
++
++struct UpdateState : base::SupportsUserData::Data {
++  uint64_t requested = 0;
++  uint64_t delivered = 0;
++  PersonalUpdateInfo latest;
++  base::RepeatingCallbackList<void(const PersonalUpdateInfo&)> observers;
++};
++
++UpdateState& UpdatesFor(Profile* profile) {
++  auto* state = static_cast<UpdateState*>(profile->GetUserData(kUpdateStateKey));
++  if (!state) {
++    auto owned = std::make_unique<UpdateState>();
++    state = owned.get();
++    profile->SetUserData(kUpdateStateKey, std::move(owned));
++  }
++  return *state;
+ }
+ 
+ base::Version BuildVersion(std::string tag) {
+@@ -275,9 +294,8 @@
+     rejected.available = false;
+     rejected.sha256_verified = false;
+     rejected.message =
+-        PersonalText("Найдено обновление ", "Update found: ") + *tag +
+-        PersonalText(", но подпись манифеста недействительна или отсутствует.",
+-                     ", but the manifest signature is missing or invalid.");
++        PersonalText("Не удалось проверить подпись обновления.",
++                     "The update signature could not be verified.");
+     *out_info = std::move(rejected);
+     *out_version = version;
+     *out_revision = revision;
+@@ -287,6 +305,7 @@
+   PersonalUpdateInfo info;
+   info.current_version = CurrentBuildLabel();
+   info.tag = *tag;
++  info.release_label = HrenoviumReleaseLabel(revision);
+   info.installer_name = *exe_file;
+   info.installer_url = exe_url;
+   info.sha256 = expected_sha;
+@@ -310,9 +329,8 @@
+   info.available = is_remote;
+   if (is_remote) {
+     info.message =
+-        PersonalText("Доступна версия HrenOvium r",
+-                     "HrenOvium update available: r") +
+-        base::NumberToString(revision) + " (" + *tag + ").";
++        PersonalText("Доступно обновление до ", "Update available to ") +
++        info.release_label + ".";
+   }
+   *out_info = std::move(info);
+   *out_version = version;
+@@ -403,11 +421,10 @@
+       parsed.available = hash_ok;
+       parsed.message =
+           hash_ok
+-              ? (PersonalText("Доступно обновление HrenOvium r",
+-                              "Update available: HrenOvium r") +
+-                 base::NumberToString(revision) +
+-                 " (" + parsed.tag + ").")
+-              : (PersonalText("Найдена сборка ", "Build found: ") + parsed.tag +
++              ? PersonalText("Доступно обновление до ", "Update available to ") +
++                    parsed.release_label + "."
++              : (PersonalText("Найдена сборка ", "Build found: ") +
++                 parsed.release_label +
+                  PersonalText(", но контрольная сумма SHA-256 не совпала.",
+                               ", but its SHA-256 checksum did not match."));
+       if (hash_ok || !best.available) {
+@@ -1057,9 +1074,41 @@
+ 
+ }  // namespace
+ 
++base::CallbackListSubscription ObservePersonalUpdates(
++    Profile* profile,
++    base::RepeatingCallback<void(const PersonalUpdateInfo&)> observer) {
++  return UpdatesFor(profile).observers.Add(std::move(observer));
++}
++
+ void CheckForVerifiedLocalUpdate(
+     Profile* profile,
+-    base::OnceCallback<void(PersonalUpdateInfo)> callback) {
++    base::OnceCallback<void(PersonalUpdateInfo)> completion) {
++  if (!profile) {
++    std::move(completion).Run(PersonalUpdateInfo());
++    return;
++  }
++  auto callback = base::BindOnce(
++      [](base::WeakPtr<Profile> weak, uint64_t request,
++         base::OnceCallback<void(PersonalUpdateInfo)> done,
++         PersonalUpdateInfo result) {
++        if (!weak) {
++          std::move(done).Run(PersonalUpdateInfo());
++          return;
++        }
++        auto& state = UpdatesFor(weak.get());
++        // A slow background request cannot resurrect an offer a newer
++        // check has already withdrawn. Never share results across profiles.
++        if (request <= state.delivered) {
++          result = state.latest;
++        } else {
++          state.delivered = request;
++          state.latest = result;
++          state.observers.Notify(result);
++        }
++        std::move(done).Run(std::move(result));
++      },
++      profile->GetWeakPtr(), ++UpdatesFor(profile).requested,
++      std::move(completion));
+   const std::string feed = ResolveFeedSetting(profile);
+   if (IsRemoteFeedString(feed)) {
+     StartRemoteManifestFetch(profile, feed, std::move(callback));
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
+@@ -186,6 +186,7 @@
+   string current_version;
+   bool available;
+   string tag;
++  string release_label;
+   string installer_name;
+   string sha256;
+   bool sha256_verified;
+@@ -310,7 +311,7 @@
+   OnSavedGroupsChanged();
+   OnNtpStateRestored();
+ 
+-  // Notifies the page that an on-demand favicon is now cached.
+-
++  // Includes checks triggered from settings or another window.
++  OnUpdateStatusChanged(LocalUpdateStatus status);
+   OnUpdateProgress(string message, int32 percent);
+ };
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
+@@ -10,6 +10,7 @@
+ 
+ #include <set>
+ 
++#include "base/callback_list.h"
+ #include "base/memory/raw_ptr.h"
+ #include "base/memory/weak_ptr.h"
+ #include "base/scoped_observation.h"
+@@ -190,6 +191,7 @@
+   std::unique_ptr<SavedGroupObserver> saved_group_observer_;
+   std::unique_ptr<PersonalDataExchange> data_exchange_;
+   PrefChangeRegistrar pref_change_registrar_;
++  base::CallbackListSubscription update_subscription_;
+ #endif
+ 
+ #if BUILDFLAG(IS_ANDROID)
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+@@ -163,6 +163,25 @@
+ };
+ #endif  // BUILDFLAG(IS_WIN)
+ 
++#if BUILDFLAG(IS_WIN)
++namespace {
++new_tab_page_third_party::mojom::LocalUpdateStatusPtr MakeUpdateStatus(
++    const PersonalUpdateInfo& info) {
++  auto out = new_tab_page_third_party::mojom::LocalUpdateStatus::New();
++  out->current_version = info.current_version;
++  out->available = info.available;
++  out->tag = info.tag;
++  out->release_label = info.release_label;
++  out->installer_name = info.installer_name;
++  out->sha256 = info.sha256;
++  out->sha256_verified = info.sha256_verified;
++  out->check_completed = info.check_completed;
++  out->message = info.message;
++  return out;
++}
++}  // namespace
++#endif
++
+ NewTabPageThirdPartyHandler::NewTabPageThirdPartyHandler(
+     mojo::PendingReceiver<new_tab_page_third_party::mojom::PageHandler>
+         pending_page_handler,
+@@ -181,6 +200,16 @@
+         tab_groups::TabGroupSyncServiceFactory::GetForProfile(profile_), this);
+   }
+   if (profile_ && profile_->GetPrefs()) {
++    update_subscription_ = ObservePersonalUpdates(
++        profile_, base::BindRepeating(
++                      [](base::WeakPtr<NewTabPageThirdPartyHandler> handler,
++                         const PersonalUpdateInfo& info) {
++                        if (handler && handler->page_.is_connected()) {
++                          handler->page_->OnUpdateStatusChanged(
++                              MakeUpdateStatus(info));
++                        }
++                      },
++                      weak_ptr_factory_.GetWeakPtr()));
+     pref_change_registrar_.Init(profile_->GetPrefs());
+     auto notify_cb = base::BindRepeating(
+         &NewTabPageThirdPartyHandler::NotifyAboutTheme,
+@@ -1456,17 +1485,7 @@
+       profile_, base::BindOnce(
+                     [](CheckLocalUpdateCallback cb,
+                        PersonalUpdateInfo info) {
+-                      auto out = new_tab_page_third_party::mojom::
+-                          LocalUpdateStatus::New();
+-                      out->current_version = info.current_version;
+-                      out->available = info.available;
+-                      out->tag = info.tag;
+-                      out->installer_name = info.installer_name;
+-                      out->sha256 = info.sha256;
+-                      out->sha256_verified = info.sha256_verified;
+-                      out->check_completed = info.check_completed;
+-                      out->message = info.message;
+-                      std::move(cb).Run(std::move(out));
++                      std::move(cb).Run(MakeUpdateStatus(info));
+                     },
+                     std::move(callback)));
+ }
+diff --git a/chrome/browser/ui/webui/personal_ui_strings.cc b/chrome/browser/ui/webui/personal_ui_strings.cc
+--- a/chrome/browser/ui/webui/personal_ui_strings.cc
++++ b/chrome/browser/ui/webui/personal_ui_strings.cc
+@@ -9,6 +9,7 @@
+ 
+ #include "base/containers/span.h"
+ #include "base/strings/string_number_conversions.h"
++#include "base/unguessable_token.h"
+ #include "chrome/browser/browser_process.h"
+ #include "chrome/browser/ui/webui/hrenovium_build_version.h"
+ #include "content/public/browser/web_ui_data_source.h"
+@@ -35,6 +36,8 @@
+ 
+ void AddPersonalShellStrings(content::WebUIDataSource* source) {
+   source->AddString("personalBuildLabel", HrenoviumBuildLabel());
++  static const auto session = base::UnguessableToken::Create();
++  source->AddString("personalUpdateSession", session.ToString());
+   static constexpr PersonalUiString kStrings[] = {
+       {"personalTechnicalInfo", "Технические сведения", "Technical details"},
+       {"personalHelpLink", "Как пользоваться браузером", "Browser guide"},
+diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.h b/chrome/browser/ui/views/toolbar/toolbar_view.h
+--- a/chrome/browser/ui/views/toolbar/toolbar_view.h
++++ b/chrome/browser/ui/views/toolbar/toolbar_view.h
+@@ -9,6 +9,7 @@
+ #include <optional>
+ #include <vector>
+ 
++#include "base/callback_list.h"
+ #include "base/gtest_prod_util.h"
+ #include "base/memory/raw_ptr.h"
+ #include "base/memory/weak_ptr.h"
+@@ -500,7 +501,7 @@
+   raw_ptr<ToolbarButton> personal_shield_button_ = nullptr;
+   raw_ptr<ToolbarButton> personal_update_button_ = nullptr;
+   std::string personal_update_tag_;
+-  std::string personal_update_sha256_;
++  base::CallbackListSubscription update_subscription_;
+   raw_ptr<ToolbarButton> personal_side_panel_button_ = nullptr;
+   raw_ptr<ToolbarButton> personal_downloads_button_ = nullptr;
+   raw_ptr<ToolbarButton> personal_pin_top_bar_button_ = nullptr;
+diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.cc b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+--- a/chrome/browser/ui/views/toolbar/toolbar_view.cc
++++ b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+@@ -24,6 +24,7 @@
+ #include "build/build_config.h"
+ #include "chrome/app/chrome_command_ids.h"
+ #include "chrome/app/vector_icons/vector_icons.h"
++#include "chrome/browser/ui/webui/new_tab_page_third_party/personal_localization.h"
+ #include "chrome/browser/actor/ui/actor_ui_metrics.h"
+ #include "chrome/browser/command_updater.h"
+ #include "chrome/browser/glic/browser_ui/activity_list_bubble/glic_activity_list_bubble.h"
+@@ -170,6 +171,7 @@
+ #include "ui/base/ui_base_features.h"
+ #include "ui/base/window_open_disposition.h"
+ #include "ui/base/window_open_disposition_utils.h"
++#include "ui/base/models/image_model.h"
+ #include "ui/color/color_id.h"
+ #include "ui/color/color_provider.h"
+ #include "ui/compositor/layer.h"
+@@ -640,18 +642,23 @@
+     update_btn->SetVisible(false);
+     personal_update_button_ = AddChildView(std::move(update_btn));
+ #if BUILDFLAG(IS_WIN)
+-    CheckForVerifiedLocalUpdate(
++    update_subscription_ = ObservePersonalUpdates(
+         browser_->GetProfile(),
+-        base::BindOnce(
+-            [](base::WeakPtr<ToolbarView> self, PersonalUpdateInfo info) {
+-              if (!self || !self->personal_update_button_ || !info.available) {
++        base::BindRepeating(
++            [](base::WeakPtr<ToolbarView> self, const PersonalUpdateInfo& info) {
++              if (!self || !self->personal_update_button_) {
+                 return;
+               }
+-              self->personal_update_tag_ = info.tag;
+-              self->personal_update_sha256_ = info.sha256;
++              if (!info.available || !info.check_completed) {
++                self->personal_update_tag_.clear();
++                self->personal_update_button_->SetVisible(false);
++                self->InvalidateLayout();
++                return;
++              }
++              self->personal_update_tag_ = info.release_label;
+               const std::u16string label = l10n_util::GetStringFUTF16(
+                   IDS_HRENOVIUM_NATIVE_UPDATE_VERSION,
+-                  base::UTF8ToUTF16(info.tag));
++                  base::UTF8ToUTF16(info.release_label));
+               self->personal_update_button_->SetHighlight(
+                   l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_UPDATE),
+                   std::nullopt);
+@@ -662,6 +669,8 @@
+               self->InvalidateLayout();
+             },
+             weak_ptr_factory_.GetWeakPtr()));
++    CheckForVerifiedLocalUpdate(
++        browser_->GetProfile(), base::BindOnce([](PersonalUpdateInfo) {}));
+ #endif
+ 
+     auto downloads_btn = std::make_unique<ToolbarButton>(base::BindRepeating(
+@@ -2372,7 +2381,6 @@
+   PersonalUpdateConfirmBubble(views::View* anchor,
+                               Profile* profile,
+                               const std::string& tag,
+-                              const std::string& sha256,
+                               base::ScopedClosureRunner top_bar_hold)
+       : views::BubbleDialogDelegate(anchor, views::BubbleBorder::TOP_RIGHT),
+         top_bar_hold_(std::move(top_bar_hold)) {
+@@ -2381,20 +2389,38 @@
+           bubble->top_bar_hold_.RunAndReset();
+         },
+         base::Unretained(this)));
+-    SetTitle(l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_UPDATE_TITLE));
++    SetTitle(base::UTF8ToUTF16(tag));
++    SetShowIcon(true);
++    SetIcon(ui::ImageModel::FromVectorIcon(kHrenoviumUpdateIcon,
++                                           ui::kColorSysPrimary, 22));
++    set_fixed_width(352);
++#if BUILDFLAG(IS_WIN)
++    subscription_ = ObservePersonalUpdates(
++        profile, base::BindRepeating(
++                     [](base::WeakPtr<PersonalUpdateConfirmBubble> bubble,
++                        const std::string& label, const PersonalUpdateInfo& info) {
++                       if (bubble && (!info.available ||
++                                      info.release_label != label)) {
++                         bubble->OnLater();
++                       }
++                     },
++                     weak_factory_.GetWeakPtr(), tag));
++#endif
+     SetButtons(static_cast<int>(ui::mojom::DialogButton::kNone));
+     SetShowCloseButton(true);
+-    set_corner_radius(18);
+-    set_margins(gfx::Insets(8));
++    set_corner_radius(20);
++    set_margins(gfx::Insets::TLBR(0, 8, 8, 8));
+     SetBackgroundColor(ui::kColorBubbleBackground);
+     auto content = std::make_unique<views::View>();
+     auto* layout = content->SetLayoutManager(std::make_unique<views::BoxLayout>(
+         views::BoxLayout::Orientation::kVertical, gfx::Insets(12), 10));
+     layout->set_cross_axis_alignment(
+         views::BoxLayout::CrossAxisAlignment::kStretch);
+-    const std::u16string summary = l10n_util::GetStringFUTF16(
+-        IDS_HRENOVIUM_NATIVE_UPDATE_BODY, base::UTF8ToUTF16(tag),
+-        base::UTF8ToUTF16(sha256.substr(0, 16)));
++    const std::u16string summary = PersonalText(
++        u"Браузер перезапустится и снова откроет ваши вкладки. "
++        u"Сохраните изменения в формах.",
++        u"The browser will restart and reopen your tabs. "
++        u"Save any unfinished forms first.");
+     auto* label =
+         content->AddChildView(std::make_unique<views::Label>(summary));
+     label->SetMultiLine(true);
+@@ -2408,7 +2434,8 @@
+ 
+     auto* row = content->AddChildView(std::make_unique<views::View>());
+     row->SetLayoutManager(std::make_unique<views::BoxLayout>(
+-        views::BoxLayout::Orientation::kHorizontal, gfx::Insets(), 8));
++           views::BoxLayout::Orientation::kHorizontal, gfx::Insets(), 8))
++        ->set_main_axis_alignment(views::BoxLayout::MainAxisAlignment::kEnd);
+     auto* later = row->AddChildView(std::make_unique<views::MdTextButton>(
+         base::BindRepeating(&PersonalUpdateConfirmBubble::OnLater,
+                             base::Unretained(this)),
+@@ -2419,7 +2446,7 @@
+     auto* install = row->AddChildView(std::make_unique<views::MdTextButton>(
+         base::BindRepeating(&PersonalUpdateConfirmBubble::OnInstall,
+                             base::Unretained(this), profile),
+-        l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_UPDATE_INSTALL)));
++        PersonalText(u"Обновить", u"Update")));
+     install->SetStyle(ui::ButtonStyle::kProminent);
+     install_ = install;
+     install->GetViewAccessibility().SetName(
+@@ -2433,6 +2460,7 @@
+   raw_ptr<views::ProgressBar> progress_;
+   raw_ptr<views::MdTextButton> later_;
+   raw_ptr<views::MdTextButton> install_;
++  base::CallbackListSubscription subscription_;
+   base::WeakPtrFactory<PersonalUpdateConfirmBubble> weak_factory_{this};
+ 
+   void OnLater() {
+@@ -2486,7 +2514,7 @@
+   views::BubbleDialogDelegate::CreateBubbleDeprecated(
+       std::make_unique<PersonalUpdateConfirmBubble>(
+           personal_update_button_.get(), browser_->GetProfile(),
+-          personal_update_tag_, personal_update_sha256_,
++          personal_update_tag_,
+           browser_view_->HoldPersonalTopBarOpen()),
+       views::Widget::InitParams::NATIVE_WIDGET_OWNS_WIDGET)
+       ->Show();

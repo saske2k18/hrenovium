@@ -26,12 +26,28 @@ class VideoSetup:Form {
             if(DwmSetWindowAttribute(Handle,20,ref mode,4)!=0)
                 DwmSetWindowAttribute(Handle,19,ref mode,4);
             DwmSetWindowAttribute(Handle,33,ref corners,4);
+            int background=ColorTranslator.ToWin32(paper);
+            DwmSetWindowAttribute(Handle,35,ref background,4);
         }catch(DllNotFoundException){}catch(EntryPointNotFoundException){}
     }
     static string Root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),@"HrenOvium\Video");
     static string Dir=AppDomain.CurrentDomain.BaseDirectory;
     static string Core=Dir;
-    static bool update,existing;
+    static bool update,existing,upgrade=false;
+    static readonly string InstalledBrowser=Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        @"Chromium\Application\chrome.exe");
+    static bool InstalledHere(){
+        return File.Exists(InstalledBrowser) &&
+            String.Equals(FileVersionInfo.GetVersionInfo(InstalledBrowser).ProductName,
+                          "HrenOvium",StringComparison.OrdinalIgnoreCase);
+    }
+    static bool MayLaunch(){
+        // Never start a per-user browser with installer elevation.
+        using(var user=System.Security.Principal.WindowsIdentity.GetCurrent())
+            return !new System.Security.Principal.WindowsPrincipal(user).IsInRole(
+                System.Security.Principal.WindowsBuiltInRole.Administrator);
+    }
 #if !PREVIEW
     static bool fromBrowser=false,systemLevel=false;
 #endif
@@ -51,7 +67,7 @@ class VideoSetup:Form {
             string path=Path.Combine(Environment.GetFolderPath(folder),"HrenOvium Preview.lnk");
             dynamic link=shell.CreateShortcut(path);
             link.TargetPath=browserExe;
-            link.Arguments="--user-data-dir=\""+Path.Combine(PreviewRoot,"Profile")+"\" --no-default-browser-check --no-first-run";
+            link.Arguments="--user-data-dir=\""+Path.Combine(PreviewRoot,"Profile")+"\" --hrenovium-preview --no-default-browser-check --no-first-run";
             link.WorkingDirectory=Path.GetDirectoryName(browserExe);
             link.IconLocation=browserExe+",0";
             link.Description=SetupBuild.Label+" · отдельный профиль";
@@ -66,8 +82,8 @@ class VideoSetup:Form {
     static Package[] packages;
     static string[] enabled=new string[0];
     static string[] groups={"media","local","asr","languages","voices","gpu"};
-    static string[] names={"Скачивание видео и музыки","Перевод на компьютере","Распознавание речи","Дополнительные языки","Голоса для озвучки","Ускорение на видеокарте NVIDIA"};
-    static string[] desc={"Выбор качества, MP3 и объединение дорожек","С английского на русский и обратно","Whisper для видео без субтитров","Немецкий, испанский и французский","Дмитрий, Ирина и английский голос Piper","CUDA 12 для распознавания речи"};
+    static string[] names={"Видео и музыка","Перевод на компьютере","Распознавание речи","Немецкий, испанский и французский","Голоса для озвучки","Ускорение NVIDIA"};
+    static string[] desc={"Скачивание, обрезка и сжатие видео, MP3","Английский и русский в обе стороны","Whisper для видео без субтитров","Включает перевод на компьютере","Дмитрий, Ирина и английский голос Piper","Включает распознавание речи · CUDA 12"};
     static bool IsDark(){
         if(SystemInformation.HighContrast)return false;
         try{return Convert.ToInt32(Microsoft.Win32.Registry.GetValue(
@@ -75,18 +91,25 @@ class VideoSetup:Form {
             "AppsUseLightTheme",1))==0;}catch{return false;}
     }
     static bool dark=IsDark();
-    static Color ink=dark?Color.FromArgb(245,245,247):Color.FromArgb(29,29,31);
-    static Color muted=dark?Color.FromArgb(190,192,200):Color.FromArgb(86,89,97);
-    static Color accent=dark?Color.FromArgb(40,118,219):Color.FromArgb(9,99,205);
-    static Color linkText=dark?Color.FromArgb(136,189,255):accent;
-    static Color surface=dark?Color.FromArgb(43,43,46):Color.White;
-    static Color paper=dark?Color.FromArgb(29,29,31):Color.FromArgb(245,245,247);
-    static Color rule=dark?Color.FromArgb(64,64,69):Color.FromArgb(228,228,232);
+    static bool contrast {get{return SystemInformation.HighContrast;}}
+    static Color ink {get{return contrast?SystemColors.WindowText:dark?Color.FromArgb(247,247,249):Color.FromArgb(29,30,34);}}
+    static Color muted {get{return contrast?ink:dark?Color.FromArgb(195,199,207):Color.FromArgb(83,89,100);}}
+    static Color accent {get{return contrast?SystemColors.Highlight:Color.FromArgb(9,105,213);}}
+    static Color linkText {get{return contrast?SystemColors.HotTrack:dark?Color.FromArgb(134,194,255):Color.FromArgb(6,89,184);}}
+    static Color paper {get{return contrast?SystemColors.Window:dark?Color.FromArgb(35,36,39):Color.FromArgb(247,247,249);}}
+    static Color rule {get{return contrast?SystemColors.GrayText:dark?Color.FromArgb(71,74,81):Color.FromArgb(219,222,229);}}
+    static Color hoverColor {get{return dark?Color.FromArgb(49,51,57):Color.FromArgb(233,236,242);}}
     Dictionary<string,CheckBox> boxes=new Dictionary<string,CheckBox>();
-    Label status;
-    Button apply,back;
-    ProgressBar bar;
+    Label heading,subtitle,status,profileInfo;
+    TextBox error;
+    Button apply,back,clear,transfer;
+    bool confirmRemoval,offerLaunch;
+    ActivityBar bar;
+    PictureBox logo;
     bool busy=false,done=false;
+    int dpi;
+    Font titleFont,bodyFont,choiceFont,detailFont,buttonFont;
+    int U(int n){return (n*dpi+48)/96;}
 
     // Keep the entire row a native checkbox for tab, space and screen readers.
     static void Round(Graphics g,Rectangle bounds,int r,Color fill,Color border){
@@ -153,75 +176,174 @@ class VideoSetup:Form {
     class Choice:CheckBox {
         public int index;
         public string amount;
+        public Font detailFont;
         bool hover;
+        public Choice(){DoubleBuffered=true;}
         protected override void OnMouseEnter(EventArgs e){base.OnMouseEnter(e);hover=true;Invalidate();}
         protected override void OnMouseLeave(EventArgs e){base.OnMouseLeave(e);hover=false;Invalidate();}
         protected override void OnPaint(PaintEventArgs e){
             var g=e.Graphics;
+            var form=(VideoSetup)Parent;
+            g.Clear(form.BackColor);
             g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            int u=Height/2,side=Height*4/9,mark=Height/3;
-            bool hc=SystemInformation.HighContrast;
-            var fg=hc?SystemColors.WindowText:ink;
-            var hint=hc?fg:muted;
-            var blue=hc?SystemColors.Highlight:accent;
-            var bg=hc?SystemColors.Window:surface;
-            if(Enabled&&hover&&!hc)bg=dark?Color.FromArgb(52,52,57):Color.FromArgb(239,243,250);
-            if(!Enabled)fg=hint=blue=hc?SystemColors.GrayText:muted;
-            if(index==0||index==groups.Length-1){
-                // A buffered WinForms paint can hand us an opaque black
-                // surface, especially on scaled Windows 10 desktops.
-                g.Clear(Parent==null?paper:Parent.BackColor);
-                Round(g,ClientRectangle,u/2,bg,Color.Empty);
-                using(var brush=new SolidBrush(bg))g.FillRectangle(brush,0,index==0?u:0,Width,Height-u);
-            }else g.Clear(bg);
-            int start=Height+u/12,end=Width-Height*5/2;
-            if(index>0&&!hc)using(var pen=new Pen(rule))g.DrawLine(pen,start,0,Width-u/2,0);
-            DrawComponent(g,new Rectangle(u-side/2,u-side/2,side,side),index,hc?fg:Checked&&Enabled?linkText:hint);
-            TextRenderer.DrawText(g,Text,Font,new Rectangle(start,Height/12,end-start,u),fg,middle);
-            using(var small=new Font("Segoe UI",9.75f)){
-                TextRenderer.DrawText(g,desc[index],small,new Rectangle(start,u-Height/12,end-start,u),hint,middle);
-                TextRenderer.DrawText(g,amount,small,new Rectangle(end,0,Height*3/2,Height),hint,middle|TextFormatFlags.Right);
-            }
-            int x=Width-u/2-mark,y=u-mark/2;
-            Round(g,new Rectangle(x,y,mark,mark),mark/4,Checked?blue:bg,Checked?blue:hc?fg:Color.FromArgb(124,133,148));
-            if(Checked)using(var pen=new Pen(hc?SystemColors.HighlightText:Color.White,mark/8f)){
-                pen.LineJoin=System.Drawing.Drawing2D.LineJoin.Round;
-                g.DrawLines(pen,new[]{new Point(x+mark/5,y+mark/2),new Point(x+mark*2/5,y+mark*7/10),new Point(x+mark*4/5,y+mark/4)});
-            }
-            if(Focused&&ShowFocusCues)Round(g,Rectangle.Inflate(ClientRectangle,-2,-2),u/3,Color.Transparent,hc?fg:blue);
+            int center=Height/2,side=form.U(22);
+            if(Enabled&&hover&&!contrast)Round(g,ClientRectangle,form.U(10),hoverColor,Color.Empty);
+            DrawComponent(g,new Rectangle(form.U(13),center-side/2,side,side),index,Checked?linkText:muted);
+            int start=form.U(48),end=Width-form.U(122);
+            TextRenderer.DrawText(g,Text,Font,new Rectangle(start,form.U(5),end-start,form.U(21)),ink,middle);
+            TextRenderer.DrawText(g,desc[index],detailFont,new Rectangle(start,form.U(26),end-start,form.U(20)),muted,middle);
+            TextRenderer.DrawText(g,amount,detailFont,new Rectangle(end,0,form.U(60),Height),muted,middle|TextFormatFlags.Right);
+
+            int w=form.U(34),h=form.U(20),gap=form.U(2),x=Width-form.U(12)-w,y=center-h/2;
+            var track=Checked?accent:contrast?SystemColors.Window:dark?Color.FromArgb(102,106,115):Color.FromArgb(128,134,144);
+            Round(g,new Rectangle(x,y,w,h),h/2,track,contrast?ink:Color.Empty);
+            int thumb=h-gap*2-1;
+            var thumbColor=contrast?(Checked?SystemColors.HighlightText:ink):Color.White;
+            using(var brush=new SolidBrush(thumbColor))
+                g.FillEllipse(brush,x+gap+(Checked?w-h:0),y+gap,thumb,thumb);
+            if(Focused&&ShowFocusCues)
+                Round(g,Rectangle.Inflate(ClientRectangle,-1,-1),form.U(10),Color.Transparent,linkText);
         }
     }
+
     class SetupButton:Button {
-        public bool primary;
+        public bool primary,link;
         bool hover,pressed;
+        public SetupButton(){DoubleBuffered=true;}
         protected override void OnMouseEnter(EventArgs e){base.OnMouseEnter(e);hover=true;Invalidate();}
-        protected override void OnMouseLeave(EventArgs e){base.OnMouseLeave(e);hover=false;Invalidate();}
+        protected override void OnMouseLeave(EventArgs e){base.OnMouseLeave(e);hover=false;pressed=false;Invalidate();}
         protected override void OnMouseDown(MouseEventArgs e){base.OnMouseDown(e);pressed=true;Invalidate();}
         protected override void OnMouseUp(MouseEventArgs e){base.OnMouseUp(e);pressed=false;Invalidate();}
         protected override void OnPaint(PaintEventArgs e){
-            if(SystemInformation.HighContrast){base.OnPaint(e);return;}
+            if(contrast){base.OnPaint(e);return;}
             var g=e.Graphics;
-            g.Clear(Parent==null?paper:Parent.BackColor);
+            var form=(VideoSetup)Parent;
+            g.Clear(form.BackColor);
             g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            var fill=primary?accent:surface;
-            if(hover)fill=primary?Color.FromArgb(12,82,175):dark?Color.FromArgb(57,57,62):Color.FromArgb(232,237,245);
-            if(pressed)fill=primary?Color.FromArgb(9,65,155):dark?Color.FromArgb(70,70,76):Color.FromArgb(218,225,235);
-            if(!Enabled)fill=rule;
-            Round(g,ClientRectangle,Height/4,fill,primary?Color.Empty:rule);
-            var fg=Enabled?(primary?Color.White:ink):muted;
+            var fill=primary?accent:link?paper:dark?Color.FromArgb(62,64,69):Color.FromArgb(231,233,238);
+            if(hover)fill=primary?Color.FromArgb(7,94,195):dark?Color.FromArgb(72,75,82):Color.FromArgb(220,224,231);
+            if(pressed)fill=primary?Color.FromArgb(6,74,160):dark?Color.FromArgb(52,54,60):Color.FromArgb(204,211,221);
+            if(!Enabled)fill=link?paper:rule;
+            var box=ClientRectangle;
+            if(Focused&&ShowFocusCues){
+                Round(g,box,form.U(12),linkText,Color.Empty);
+                box.Inflate(-form.U(2),-form.U(2));
+                Round(g,box,form.U(10),paper,Color.Empty);
+            }
+            box=Rectangle.Inflate(ClientRectangle,-form.U(4),-form.U(4));
+            Round(g,box,form.U(8),fill,Color.Empty);
+            var fg=Enabled?(primary?Color.White:link?linkText:ink):muted;
             TextRenderer.DrawText(g,Text,Font,ClientRectangle,fg,middle|TextFormatFlags.HorizontalCenter);
-            if(Focused&&ShowFocusCues)Round(g,Rectangle.Inflate(ClientRectangle,-3,-3),Height/5,Color.Transparent,fg);
         }
     }
-    Label Line(string text,int x,int y,int width,int h,float pt,Color c,bool bold=false){
-        var lab=new Label{Text=text,Left=x,Top=y,Width=width,Height=h,ForeColor=SystemInformation.HighContrast?SystemColors.WindowText:c,TextAlign=ContentAlignment.MiddleLeft,
-          Font=new Font("Segoe UI",pt,bold?FontStyle.Bold:FontStyle.Regular),BackColor=Color.Transparent};
+
+    class ActivityBar:Control {
+        readonly System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer{Interval=40};
+        int tick;
+        public ActivityBar(){
+            AccessibleRole=AccessibleRole.ProgressBar;
+            AccessibleName="Выполняется установка";
+            TabStop=false;
+            DoubleBuffered=true;
+            timer.Tick+=delegate{tick=(tick+1)%80;Invalidate();};
+        }
+        protected override void OnVisibleChanged(EventArgs e){
+            base.OnVisibleChanged(e);
+            timer.Enabled=Visible&&SystemInformation.IsMenuAnimationEnabled;
+        }
+        protected override void OnPaint(PaintEventArgs e){
+            var g=e.Graphics;
+            g.Clear(Parent.BackColor);
+            g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            Round(g,ClientRectangle,Height/2,rule,Color.Empty);
+            int t=timer.Enabled?(tick<=40?tick:80-tick):20;
+            int w=Width/4,x=(int)((Width-w)*(long)t*t*(60-t)/32000);
+            Round(g,new Rectangle(x,0,w,Height),Height/2,accent,Color.Empty);
+        }
+        protected override void Dispose(bool disposing){
+            if(disposing)timer.Dispose();
+            base.Dispose(disposing);
+        }
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode)]
+    static extern uint PrivateExtractIcons(string file,int index,int width,int height,out IntPtr icon,out uint id,uint count,uint flags);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool DestroyIcon(IntPtr icon);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern uint GetDpiForWindow(IntPtr window);
+
+    Bitmap LogoAt(int size){
+        IntPtr handle;
+        uint id;
+        if(PrivateExtractIcons(Assembly.GetExecutingAssembly().Location,0,size,size,out handle,out id,1,0)==1&&handle!=IntPtr.Zero){
+            try{return Icon.FromHandle(handle).ToBitmap();}
+            finally{DestroyIcon(handle);}
+        }
+        return Icon.ToBitmap();
+    }
+    static void RunInteractive(){
+        IntPtr previous=IntPtr.Zero;
+        try{previous=SetThreadDpiAwarenessContext(new IntPtr(-4));}catch(EntryPointNotFoundException){}
+        try{Application.Run(new VideoSetup());}
+        finally{if(previous!=IntPtr.Zero)SetThreadDpiAwarenessContext(previous);}
+    }
+    protected override void WndProc(ref Message m){
+        base.WndProc(ref m);
+        if(m.Msg==0x02E0&&apply!=null)LayoutForDpi(m.WParam.ToInt32()&0xffff);
+    }
+    protected override void OnLoad(EventArgs e){
+        base.OnLoad(e);
+        int d=dpi;
+        try{d=(int)GetDpiForWindow(Handle);}catch(EntryPointNotFoundException){}
+        if(d>0&&d!=dpi)LayoutForDpi(d);
+    }
+    static void DisposeFont(Font f){if(f!=null)f.Dispose();}
+    void DisposeFonts(){
+        DisposeFont(titleFont);DisposeFont(bodyFont);DisposeFont(choiceFont);DisposeFont(detailFont);DisposeFont(buttonFont);
+    }
+    protected override void Dispose(bool disposing){
+        if(disposing&&logo!=null){
+            if(logo.Image!=null){logo.Image.Dispose();logo.Image=null;}
+            DisposeFonts();logo=null;
+        }
+        base.Dispose(disposing);
+    }
+    Font UiFont(int px,bool strong){
+        return new Font(strong?"Segoe UI Semibold":"Segoe UI",U(px),FontStyle.Regular,GraphicsUnit.Pixel);
+    }
+    void LayoutForDpi(int value){
+        if(value<96||value==dpi)return;
+        dpi=value;
+        SuspendLayout();
+        var previous=logo.Image;
+        logo.Image=LogoAt(U(52));
+        if(previous!=null)previous.Dispose();
+        var old=new[]{titleFont,bodyFont,choiceFont,detailFont,buttonFont};
+        titleFont=UiFont(18,true);bodyFont=UiFont(14,false);choiceFont=UiFont(14,true);
+        detailFont=UiFont(13,false);buttonFont=UiFont(14,true);
+        heading.Font=titleFont;subtitle.Font=bodyFont;status.Font=detailFont;error.Font=detailFont;
+        profileInfo.Font=detailFont;transfer.Font=detailFont;
+        foreach(Choice row in boxes.Values){row.Font=choiceFont;row.detailFont=detailFont;}
+        back.Font=apply.Font=buttonFont;clear.Font=detailFont;
+        // Control.Font can retain the old instance if two scales round
+        // to the same pixel size. Only release fonts no control still owns.
+        foreach(var f in old)
+            if(f!=null&&!Controls.Cast<Control>().Any(c=>ReferenceEquals(c.Font,f)))f.Dispose();
+        LayoutPhase();
+        ResumeLayout(true);
+        Invalidate(true);
+    }
+    Label Line(Color color){
+        var lab=new Label{ForeColor=color,TextAlign=ContentAlignment.MiddleLeft,UseMnemonic=false,
+                          Margin=Padding.Empty,Padding=Padding.Empty,BackColor=BackColor};
         Controls.Add(lab);return lab;
     }
-    Button ActionButton(string text,int x,int w,bool primary){
-        var b=new SetupButton{Text=text,Left=x,Top=ClientSize.Height-54,Width=w,Height=36,primary=primary,
-            Font=new Font("Segoe UI Semibold",10),Cursor=Cursors.Hand};
-        Controls.Add(b);return b;
+    Button ActionButton(string text,bool primary){
+        var button=new SetupButton{Text=text,primary=primary,Cursor=Cursors.Hand};
+        Controls.Add(button);return button;
     }
     static string SizeOf(long length){return Math.Ceiling(length/1048576.0)+" МБ";}
 #if BUNDLE
@@ -229,41 +351,144 @@ class VideoSetup:Form {
 #else
     string Title(){return "HrenOvium";}
 #endif
+    string ActionName(){
+        return update?"Обновить загрузчик":upgrade?"Обновить":setup?"Установить":"Применить";
+    }
+    string Subtitle(){
 #if PREVIEW
-    string Subtitle(){return "У Preview свой профиль и ярлык. Основной браузер не изменится.";}
+        return "Отдельный профиль и ярлык Preview";
 #else
-    string Subtitle(){return "Выберите инструменты. Остальные можно добавить позже.";}
+        return upgrade?"Выберите модули для обновления.":setup?"Инструменты можно добавить позже.":"Выбор можно изменить в любое время.";
 #endif
+    }
+    void Place(Control c,int x,int y,int w,int h){
+        c.SetBounds(U(x),U(y),U(x+w)-U(x),U(y+h)-U(y));
+    }
+    void LayoutPhase(){
+        SuspendLayout();
+        bool choose=!busy&&!done;
+        bool list=choose&&!update;
+        bool failed=choose&&error.TextLength>0;
+        int w=list?512:424;
+        bool showProfile=false,offerImport=false;
+#if BUNDLE && !PREVIEW
+        showProfile=list;
+        offerImport=done&&!fromBrowser&&!systemLevel&&MayLaunch();
+#endif
+        int extra=showProfile?52:0;
+        int h=list?508+extra:choose?166:busy?116:140;
+        if(failed)h+=70;
+        int detailHeight=update&&choose?56:26;
+        if(busy){
+            int measured=TextRenderer.MeasureText(subtitle.Text,bodyFont,new Size(U(w-108),Int32.MaxValue),TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix).Height;
+            detailHeight=Math.Max(detailHeight,(measured*96+dpi-1)/dpi);
+            h+=detailHeight-26;
+        }
+        var center=new Point(Left+Width/2,Top+Height/2);
+        var work=Screen.FromPoint(center).WorkingArea;
+        bool onScreen=StartPosition!=FormStartPosition.Manual||work.Contains(center);
+        int limit=onScreen?work.Height-(Height-ClientSize.Height)-U(12):U(h);
+        bool scroll=limit<U(h);
+        var target=new Size(U(w)+(scroll?SystemInformation.VerticalScrollBarWidth:0),Math.Min(U(h),Math.Max(U(100),limit)));
+        bool reposition=onScreen&&Visible&&WindowState==FormWindowState.Normal&&ClientSize!=target;
+        AutoScrollPosition=Point.Empty;
+        AutoScroll=scroll;
+        AutoScrollMinSize=scroll?new Size(U(w),U(h)):Size.Empty;
+        ClientSize=target;
+        if(reposition){
+            Left=Math.Max(work.Left,Math.Min(work.Right-Width,center.X-Width/2));
+            Top=Math.Max(work.Top,Math.Min(work.Bottom-Height,center.Y-Height/2));
+        }
+        Place(logo,20,18,52,52);
+        Place(heading,84,16,w-(list?208:108),28);
+        Place(subtitle,84,44,w-(list?208:108),detailHeight);
+        clear.Visible=list;
+        Place(clear,w-122,35,102,40);
+        for(int i=0;i<groups.Length;i++){
+            var row=boxes[groups[i]];
+            row.Visible=list;
+            Place(row,12,80+i*52,w-24,52);
+        }
+        profileInfo.Visible=showProfile;
+        Place(profileInfo,24,446,w-48,46);
+        transfer.Visible=offerImport;
+        Place(transfer,16,h-58,252,42);
+        status.Visible=list;
+        Place(status,24,398,w-48,46);
+        error.Visible=failed;
+        if(failed){
+            int required=TextRenderer.MeasureText(error.Text,detailFont,new Size(U(w-52),Int32.MaxValue),TextFormatFlags.WordBreak|TextFormatFlags.TextBoxControl|TextFormatFlags.NoPrefix).Height;
+            error.ScrollBars=required>U(58)?ScrollBars.Vertical:ScrollBars.None;
+            Place(error,24,list?446+extra:108,w-48,62);
+        }
+        bar.Visible=busy;
+        Place(bar,24,busy?h-28:88,w-48,4);
+        back.Visible=choose;
+        apply.Visible=!busy;
+        int width=done?108:update?204:132;
+        Place(apply,w-20-width,h-58,width,42);
+        Place(back,w-20-width-112,h-58,108,42);
+        ResumeLayout(true);
+        Invalidate();
+    }
     VideoSetup(){
-        Text=setup?Title():"HrenOvium  ·  Видео"; StartPosition=FormStartPosition.CenterScreen;
-        AutoScaleDimensions=new SizeF(96,96);AutoScaleMode=AutoScaleMode.Dpi;
-        ClientSize=new Size(552,update?210:534); Font=new Font("Segoe UI",10);
+        SuspendLayout();
+        Text=setup?Title():"HrenOvium · Видео";
+        StartPosition=FormStartPosition.CenterScreen;
+        AutoScaleMode=AutoScaleMode.None;
         FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;
-        BackColor=SystemInformation.HighContrast?SystemColors.Window:paper;
-        Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-        Line(setup?"Что добавить к браузеру?":update?"Обновление загрузчика":"Видео и перевод",19,9,512,34,15,ink,true);
-        Line(setup?Subtitle():update?"При обновлении набор компонентов сохранится.":"Можно изменить выбор в любое время.",20,43,512,24,10,muted);
+        BackColor=paper;ForeColor=ink;
+        Icon=Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location);
+        logo=new PictureBox{SizeMode=PictureBoxSizeMode.Zoom,TabStop=false,AccessibleRole=AccessibleRole.Graphic,AccessibleName="HrenOvium"};
+        Controls.Add(logo);
+        heading=Line(ink);subtitle=Line(muted);status=Line(muted);
+        status.AccessibleRole=AccessibleRole.StatusBar;
+        profileInfo=Line(ink);
+        profileInfo.Text=upgrade?
+            "Пароли, закладки, группы вкладок и настройки останутся в профиле.\nДля данных другого браузера откройте «Настройки → Импорт».":
+            "После установки можно перенести закладки, историю и настройки.\nПароли импортируются отдельно через менеджер паролей.";
+        error=new TextBox{ReadOnly=true,Multiline=true,WordWrap=true,ScrollBars=ScrollBars.Vertical,
+            AccessibleName="Ошибка",BorderStyle=BorderStyle.None,BackColor=BackColor,
+            ForeColor=contrast?ink:dark?Color.FromArgb(255,165,154):Color.FromArgb(171,45,37)};
+        Controls.Add(error);
         for(int i=0;i<groups.Length;i++){
             string group=groups[i];
             string amount=SizeOf(packages.Where(p=>p.group==group).Sum(p=>p.size));
-            var cb=new Choice{Left=20,Top=80+i*54,Width=512,Height=54,Text=names[i],index=i,amount=amount,
+            var cb=new Choice{Text=names[i],index=i,amount=amount,
                 AccessibleDescription=desc[i]+". "+amount,TabIndex=i,Visible=!update,
-                Font=new Font("Segoe UI Semibold",10.5f),Checked=existing ? enabled.Contains(group) : group=="media",Cursor=Cursors.Hand};
+                Checked=existing ? enabled.Contains(group) : group=="media",Cursor=Cursors.Hand};
             boxes.Add(group,cb);Controls.Add(cb);
             cb.CheckedChanged+=delegate{RefreshState(group);};
         }
-        status=Line("",20,ClientSize.Height-126,512,57,9.75f,muted);
-        bar=new ProgressBar{Left=20,Top=ClientSize.Height-67,Width=512,Height=4,Visible=false,Style=ProgressBarStyle.Marquee};
+        bar=new ActivityBar{Visible=false};
         Controls.Add(bar);
-        back=ActionButton("Отмена",update?226:274,112,false);
-        apply=ActionButton(update?"Обновить загрузчик":setup?"Установить":"Применить",update?348:396,update?184:136,true);
-        back.TabIndex=groups.Length;apply.TabIndex=groups.Length+1;
+        clear=ActionButton("Снять все",false);
+        ((SetupButton)clear).link=true;
+        clear.AccessibleName="Снять выбор всех компонентов";
+        back=ActionButton("Отмена",false);
+        apply=ActionButton(ActionName(),true);
+        transfer=ActionButton("Импорт из другого браузера",false);
+        ((SetupButton)transfer).link=true;
+        transfer.TabIndex=groups.Length+4;
+        transfer.Click+=delegate{OpenBrowser(true);};
+        clear.TabIndex=groups.Length;error.TabIndex=groups.Length+1;
+        back.TabIndex=groups.Length+2;apply.TabIndex=groups.Length+3;
+        clear.Click+=delegate{
+            foreach(var cb in boxes.Values)cb.Checked=false;
+            if(!clear.Enabled)boxes["media"].Focus();
+        };
         back.Click+=delegate{Close();};
         apply.Click+=async delegate{await Go();};
         FormClosing+=delegate(object sender,FormClosingEventArgs e){if(busy)e.Cancel=true;};
         AcceptButton=apply;CancelButton=back;
         RefreshState("");
         if(update)foreach(var b in boxes.Values)b.Enabled=false;
+        using(var g=Graphics.FromHwnd(IntPtr.Zero))LayoutForDpi((int)Math.Round(g.DpiX));
+        ResumeLayout(true);
+    }
+    void ResetHeading(){
+        heading.Text=upgrade?"Обновление HrenOvium":setup?"Установка HrenOvium":update?"Обновление загрузчика":"Видео и перевод";
+        subtitle.Text=update?"Обновить yt-dlp с GitHub? Выбранные компоненты сохранятся.":Subtitle();
     }
     void RefreshState(string group){
         if(group=="languages" && boxes[group].Checked)boxes["local"].Checked=true;
@@ -271,13 +496,60 @@ class VideoSetup:Form {
         if(group=="gpu" && boxes[group].Checked)boxes["asr"].Checked=true;
         if(group=="asr" && !boxes[group].Checked)boxes["gpu"].Checked=false;
         long total=packages.Where(p=>boxes[p.group].Checked && !enabled.Contains(p.group)).Sum(p=>p.size);
-        status.Text=update?"Проверить и установить последнюю версию yt-dlp с GitHub?":
-            (total==0?"Скачивать ничего не нужно.":"Скачаем до "+SizeOf(total)+".")+" Выбор сохранится при обновлении.\n"+
-            (enabled.Any(g=>boxes.ContainsKey(g)&&!boxes[g].Checked)?"После проверки новых файлов удалим компоненты без галочки.":
-            "Облачная обработка отключена. Модели загружаются из внешних источников.");
+        clear.Enabled=boxes.Values.Any(cb=>cb.Checked);
+        ResetHeading();
+        confirmRemoval=false;
+        if(!busy&&!done)apply.Text=ActionName();
+        int removed=enabled.Count(g=>boxes.ContainsKey(g)&&!boxes[g].Checked);
+        int added=groups.Count(g=>boxes[g].Checked&&!enabled.Contains(g));
+        status.Text=(total==0?"Скачивать ничего не нужно.":"Загрузка из внешних источников до "+SizeOf(total)+".")+"\n"+
+            (removed>0?"Удалим модули без отметки ("+removed+")."+(added>0?" Добавим ещё "+added+".":""):
+            upgrade?(added==0?"Состав модулей не изменится.":"К установке — "+added+". Остальные останутся."):
+            "Облачная обработка отключена. Выбор сохранится при обновлении.");
+        if(error.TextLength!=0){
+            error.Clear();
+            apply.Text=ActionName();
+            LayoutPhase();
+        }
     }
     void ShowState(string text){
-        if(InvokeRequired){BeginInvoke(new Action<string>(ShowState),text);return;}status.Text=text;
+        if(InvokeRequired){BeginInvoke(new Action<string>(ShowState),text);return;}
+        if(!busy||subtitle.Text==text)return;
+        subtitle.Text=text;
+        bar.AccessibleDescription=text;
+        if(subtitle.Height!=U(26)||TextRenderer.MeasureText(text,bodyFont).Width>subtitle.Width)LayoutPhase();
+    }
+    void StartProgress(){
+        busy=true;
+        error.Clear();
+        apply.Enabled=back.Enabled=false;
+        foreach(var b in boxes.Values)b.Enabled=false;
+        heading.Text=upgrade?"Обновление HrenOvium":setup?"Установка HrenOvium":update?"Обновление загрузчика":"Настройка компонентов";
+        subtitle.Text=update?"Проверяем версию yt-dlp…":setup?"Готовим файлы браузера…":"Проверяем файлы…";
+        LayoutPhase();
+    }
+    void FinishProgress(string message){
+        busy=false;
+        done=message==null;
+        apply.Enabled=back.Enabled=true;
+        if(done){
+#if PREVIEW
+            heading.Text="HrenOvium Preview установлен";
+            subtitle.Text="Запустите браузер с ярлыка Preview.";
+#else
+            heading.Text=upgrade?"HrenOvium обновлён":update?"Загрузчик обновлён":setup?"HrenOvium установлен":"Изменения сохранены";
+            subtitle.Text=upgrade?"Ваш профиль сохранён.":setup?"Откройте HrenOvium из меню «Пуск».":"Настройки применены.";
+#endif
+            offerLaunch=upgrade&&MayLaunch();
+            apply.Text=offerLaunch?"Открыть":"Готово";
+        }else{
+            ResetHeading();
+            if(!update)foreach(var b in boxes.Values)b.Enabled=true;
+            error.Text=String.IsNullOrWhiteSpace(message)?"Не удалось завершить установку. Повторите попытку.":message;
+            apply.Text="Повторить";
+        }
+        LayoutPhase();
+        apply.Focus();
     }
     static void Extract(string resource,string file){
         using(var s=Assembly.GetExecutingAssembly().GetManifestResourceStream(resource))
@@ -330,25 +602,46 @@ class VideoSetup:Form {
         ActivatePreview();
 #endif
     }
+    void OpenBrowser(bool import){
+        if(!done||!MayLaunch())return;
+        try{
+            if(!InstalledHere())throw new InvalidOperationException();
+            string args=(upgrade?"--restore-last-session ":"")+
+                (import?"chrome://settings/#import-title":"");
+            using(Process.Start(new ProcessStartInfo(InstalledBrowser,args){UseShellExecute=false})){}
+            Close();
+        }catch{
+            subtitle.Text="Откройте HrenOvium из меню «Пуск».";
+            offerLaunch=false;
+            apply.Text="Готово";
+        }
+    }
     async Task Go(){
-        if(done){Close();return;}
+        if(done){
+            if(offerLaunch)OpenBrowser(false);
+            else Close();
+            return;
+        }
+        if(!update&&!confirmRemoval&&enabled.Any(g=>boxes.ContainsKey(g)&&!boxes[g].Checked)){
+            confirmRemoval=true;
+            status.Text="Удалим модули без отметки. Ваши файлы и профиль останутся.\nЧтобы продолжить, подтвердите выбор.";
+            apply.Text="Подтвердить";
+            apply.Focus();
+            return;
+        }
+        confirmRemoval=false;
         string choice=update?"update":String.Join(",",groups.Where(g=>boxes[g].Checked));
-        busy=true;bar.Visible=true;apply.Enabled=back.Enabled=false;
-        foreach(var b in boxes.Values)b.Enabled=false;
+        StartProgress();
         try{
             await Task.Run(()=>Install(choice));
-            done=true;
-#if PREVIEW
-            status.Text=Title()+" установлена. Запустите её через ярлык HrenOvium Preview.";
-#else
-            status.Text=update?"Загрузчик обновлён.":setup?Title()+" установлен. Откройте HrenOvium через меню «Пуск».":"Изменения сохранены.";
+            FinishProgress(null);
+#if BUNDLE && !PREVIEW
+            // The browser broker restores the original profile after we exit.
+            if(fromBrowser)Close();
 #endif
-            apply.Text="Готово";back.Visible=false;
         }catch(Exception e){
-            status.Text=e.Message;
-            if(!update)foreach(var b in boxes.Values)b.Enabled=true;
-            apply.Text="Повторить";
-        }finally{busy=false;bar.Visible=false;apply.Enabled=back.Enabled=true;apply.Focus();}
+            FinishProgress(e.Message);
+        }
     }
     [STAThread] static void Main(string[] args){
         using(var mutex=new Mutex(false,@"Local\HrenOvium.VideoSetup")){
@@ -362,17 +655,21 @@ class VideoSetup:Form {
                 existing=File.Exists(state);
                 enabled=existing?json.Deserialize<State>(File.ReadAllText(state)).groups:new string[0];
 #if BUNDLE && !PREVIEW
+                upgrade=InstalledHere();
+                if(enabled==null || enabled.Except(groups).Any())
+                    throw new Exception("Не удалось прочитать выбранные компоненты.");
                 if(args.Contains("--personal-updater")){
                     if(args.Any(a=>a!="--personal-updater" && a!="--system-level"))
                         throw new Exception("Неизвестный параметр обновления.");
                     fromBrowser=true;
                     systemLevel=args.Contains("--system-level");
-                    if(enabled==null || enabled.Except(groups).Any())
-                        throw new Exception("Не удалось прочитать выбранные компоненты.");
-                    using(var form=new VideoSetup()){
-                        form.Install(String.Join(",",enabled));
+                    upgrade=true;
+                    if(systemLevel){
+                        // No per-user module changes in the elevated installer.
+                        using(var form=new VideoSetup())form.Install(String.Join(",",enabled));
+                        return;
                     }
-                    return;
+                    existing=true;
                 }
 #endif
 #if PREVIEW
@@ -383,7 +680,7 @@ class VideoSetup:Form {
                     return;
                 }
 #endif
-                Application.Run(new VideoSetup());
+                RunInteractive();
             }catch(Exception e){
                 Environment.ExitCode=1;
                 if(args.Any(a=>a.StartsWith("--components=")))Console.Error.WriteLine(e.Message);

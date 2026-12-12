@@ -1,0 +1,1260 @@
+diff --git a/chrome/installer/mini_installer/installer_ui.cc b/chrome/installer/mini_installer/installer_ui.cc
+--- a/chrome/installer/mini_installer/installer_ui.cc
++++ b/chrome/installer/mini_installer/installer_ui.cc
+@@ -4,9 +4,10 @@
+ 
+ #include "chrome/installer/mini_installer/installer_ui.h"
+ 
++#include <shobjidl.h>
++
+ #include <commctrl.h>
+ #include <shlobj.h>
+-#include <shobjidl.h>
+ #include <winver.h>
+ 
+ #include "chrome/installer/mini_installer/mini_installer.h"
+@@ -29,8 +30,11 @@
+ constexpr wchar_t kTitle[] = L"HrenOvium";
+ constexpr wchar_t kWindowClass[] = L"HrenOviumInstallerWizardClass";
+ 
+-constexpr int kClientWidth = 500;
+-constexpr int kClientHeight = 356;
++constexpr int kClientWidth = 424;
++constexpr int kProgressHeight = 116;
++constexpr int kConfirmHeight = 166;
++constexpr int kDoneHeight = 140;
++constexpr int kErrorHeight = 190;
+ 
+ constexpr UINT kMsgStageChanged = WM_APP + 1;
+ constexpr UINT_PTR kAnimTimerId = 1;
+@@ -44,47 +48,43 @@
+ constexpr int kIdClose = 1002;
+ constexpr int kMaxButtons = 2;
+ 
+-// Desktop installer colours.
+-constexpr COLORREF kColorBg = RGB(0x1D, 0x1D, 0x1F);
+-constexpr COLORREF kColorCard = RGB(0x2B, 0x2B, 0x2E);
+-constexpr COLORREF kColorCardBorder = RGB(0x40, 0x40, 0x44);
+-constexpr COLORREF kColorDivider = RGB(0x45, 0x45, 0x4A);
+-constexpr COLORREF kColorTextPrimary = RGB(0xF5, 0xF5, 0xF7);
+-constexpr COLORREF kColorTextSecondary = RGB(0xC5, 0xC6, 0xCC);
+-constexpr COLORREF kColorTextMuted = RGB(0xB5, 0xB7, 0xBE);
+-constexpr COLORREF kColorTextStepDone = RGB(0xE8, 0xE8, 0xEC);
+-constexpr COLORREF kColorAccentTint = RGB(0xAF, 0xD2, 0xFF);
+-constexpr COLORREF kColorAccent = RGB(0x17, 0x6B, 0xCE);
+-constexpr COLORREF kColorAccentBright = RGB(0x25, 0x79, 0xE0);
+-constexpr COLORREF kColorAccentPressed = RGB(0x0F, 0x55, 0xAD);
+-constexpr COLORREF kColorPercent = RGB(0xAB, 0xD2, 0xFF);
+-constexpr COLORREF kColorTrackBg = RGB(0x22, 0x22, 0x26);
+-constexpr COLORREF kColorTrackBorder = RGB(0x3F, 0x40, 0x45);
+-constexpr COLORREF kColorSuccess = RGB(0x54, 0xCE, 0x89);
+-constexpr COLORREF kColorSuccessStart = RGB(0x42, 0xC8, 0x80);
+-constexpr COLORREF kColorError = RGB(0xFF, 0x84, 0x82);
+-constexpr COLORREF kColorErrorStart = RGB(0xFF, 0x69, 0x61);
+-constexpr COLORREF kColorBtnSecondary = RGB(0x36, 0x36, 0x3B);
+-constexpr COLORREF kColorBtnSecondaryHover = RGB(0x40, 0x40, 0x46);
+-constexpr COLORREF kColorBtnSecondaryPress = RGB(0x30, 0x30, 0x35);
+-constexpr COLORREF kColorBtnSecondaryBorder = RGB(0x56, 0x56, 0x5D);
+-constexpr COLORREF kColorBtnDisabled = RGB(0x30, 0x30, 0x33);
+-constexpr COLORREF kColorBtnDisabledBorder = RGB(0x47, 0x47, 0x4B);
+-
+-constexpr int kStageCount = 4;
+-
+-const wchar_t* const kStepLabels[kStageCount] = {
+-    L"1. Подготовка",
+-    L"2. Распаковка файлов",
+-    L"3. Установка браузера и ярлыков",
+-    L"4. Очистка временных файлов",
++using Stage = InstallerProgress::Stage;
++
++struct Palette {
++  COLORREF surface;
++  COLORREF text;
++  COLORREF detail;
++  COLORREF track;
++  COLORREF accent;
++  COLORREF on_accent;
++  COLORREF secondary;
++  COLORREF hover;
++  COLORREF pressed;
++  COLORREF focus;
++  COLORREF error;
+ };
+ 
+-const wchar_t* const kConfirmBullets[3] = {
+-    L"Установка или обновление браузера",
+-    L"Сохранение профилей и закладок",
+-    L"Ярлыки и очистка временных файлов",
+-};
++Palette GetPalette(bool dark, bool high_contrast) {
++  if (high_contrast) {
++    return {::GetSysColor(COLOR_WINDOW),     ::GetSysColor(COLOR_WINDOWTEXT),
++            ::GetSysColor(COLOR_WINDOWTEXT), ::GetSysColor(COLOR_GRAYTEXT),
++            ::GetSysColor(COLOR_HIGHLIGHT),  ::GetSysColor(COLOR_HIGHLIGHTTEXT),
++            ::GetSysColor(COLOR_BTNFACE),    ::GetSysColor(COLOR_BTNFACE),
++            ::GetSysColor(COLOR_BTNFACE),    ::GetSysColor(COLOR_WINDOWTEXT),
++            ::GetSysColor(COLOR_WINDOWTEXT)};
++  }
++  return {dark ? RGB(35, 36, 39) : RGB(247, 247, 249),
++          dark ? RGB(247, 247, 249) : RGB(29, 30, 34),
++          dark ? RGB(195, 199, 207) : RGB(83, 89, 100),
++          dark ? RGB(71, 74, 81) : RGB(219, 222, 229),
++          RGB(9, 105, 213),
++          RGB(255, 255, 255),
++          dark ? RGB(62, 64, 69) : RGB(231, 233, 238),
++          dark ? RGB(72, 75, 82) : RGB(220, 224, 231),
++          dark ? RGB(52, 54, 60) : RGB(204, 211, 221),
++          dark ? RGB(134, 194, 255) : RGB(9, 105, 213),
++          dark ? RGB(255, 165, 154) : RGB(171, 45, 37)};
++}
+ 
+ enum class WizardMode {
+   kConfirm,
+@@ -95,6 +95,9 @@
+   HMODULE module = nullptr;
+   WizardMode mode = WizardMode::kConfirm;
+   int dpi = 96;
++  Palette colors = {};
++  bool high_contrast = false;
++  bool animate = true;
+ 
+   HWND hwnd = nullptr;
+   HWND btn_left = nullptr;
+@@ -106,9 +109,7 @@
+   HICON icon_hero = nullptr;
+ 
+   HFONT font_title = nullptr;
+-  HFONT font_heading = nullptr;
+   HFONT font_body = nullptr;
+-  HFONT font_small = nullptr;
+   HFONT font_button = nullptr;
+ 
+   // Confirmation mode result.
+@@ -116,8 +117,6 @@
+ 
+   // Progress mode state.
+   InstallerProgress::Stage stage = InstallerProgress::Stage::kPrepare;
+-  int active_step = 0;
+-  int failed_step = 0;
+   int activity_tick = 0;
+   DWORD exit_code = 0;
+   bool can_close = true;
+@@ -132,6 +131,33 @@
+ int Scale(int px, int dpi) {
+   return ::MulDiv(px, dpi, 96);
+ }
++
++// Only the wizard should opt into per-monitor layout. The extraction and
++// setup paths on the caller's thread retain their existing DPI context.
++class ScopedWizardDpi {
++ public:
++  ScopedWizardDpi() {
++    HMODULE user = ::GetModuleHandleW(L"user32.dll");
++    if (user) {
++      change_ = reinterpret_cast<ChangeDpi>(
++          ::GetProcAddress(user, "SetThreadDpiAwarenessContext"));
++      if (change_) {
++        previous_ = change_(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
++      }
++    }
++  }
++
++  ~ScopedWizardDpi() {
++    if (previous_) {
++      change_(previous_);
++    }
++  }
++
++ private:
++  using ChangeDpi = DPI_AWARENESS_CONTEXT(WINAPI*)(DPI_AWARENESS_CONTEXT);
++  ChangeDpi change_ = nullptr;
++  DPI_AWARENESS_CONTEXT previous_ = nullptr;
++};
+ 
+ int QuerySystemOrWindowDpi(HWND hwnd) {
+   HMODULE user32 = ::GetModuleHandleW(L"user32.dll");
+@@ -159,12 +185,12 @@
+ }
+ 
+ HICON LoadAppIcon(HMODULE module, int size_px) {
+-  HICON icon = static_cast<HICON>(::LoadImageW(
+-      module, MAKEINTRESOURCEW(IDI_MINI_INSTALLER), IMAGE_ICON, size_px,
+-      size_px, 0));
++  HICON icon = static_cast<HICON>(
++      ::LoadImageW(module, MAKEINTRESOURCEW(IDI_MINI_INSTALLER), IMAGE_ICON,
++                   size_px, size_px, 0));
+   if (!icon) {
+-    icon = static_cast<HICON>(::LoadImageW(
+-        module, MAKEINTRESOURCEW(1), IMAGE_ICON, size_px, size_px, 0));
++    icon = static_cast<HICON>(::LoadImageW(module, MAKEINTRESOURCEW(1),
++                                           IMAGE_ICON, size_px, size_px, 0));
+   }
+   if (!icon) {
+     icon = ::LoadIconW(module, MAKEINTRESOURCEW(IDI_MINI_INSTALLER));
+@@ -175,7 +201,27 @@
+   return icon;
+ }
+ 
+-void ApplyDwmDarkRoundedFrame(HWND hwnd) {
++void UpdateAppearance(WizardState* state) {
++  HIGHCONTRASTW contrast = {};
++  contrast.cbSize = sizeof(contrast);
++  ::SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(contrast), &contrast, 0);
++  state->high_contrast = (contrast.dwFlags & HCF_HIGHCONTRASTON) != 0;
++  BOOL animations = TRUE;
++  ::SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &animations, 0);
++  state->animate = !!animations;
++  DWORD light = 1;
++  DWORD size = sizeof(light);
++  const bool use_dark =
++      !state->high_contrast &&
++      ::RegGetValueW(
++          HKEY_CURRENT_USER,
++          L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
++          L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &light,
++          &size) == ERROR_SUCCESS &&
++      !light;
++  state->colors = GetPalette(use_dark, state->high_contrast);
++
++  HWND hwnd = state->hwnd;
+   HMODULE dwmapi = ::LoadLibraryW(L"dwmapi.dll");
+   if (!dwmapi) {
+     return;
+@@ -184,11 +230,14 @@
+   auto set_attr = reinterpret_cast<DwmSetWindowAttributeFn>(
+       ::GetProcAddress(dwmapi, "DwmSetWindowAttribute"));
+   if (set_attr) {
+-    BOOL dark = TRUE;
++    BOOL dark = use_dark;
+     if (FAILED(set_attr(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark,
+                         sizeof(dark)))) {
+       set_attr(hwnd, 19, &dark, sizeof(dark));
+     }
++    // Use the system caption in contrast themes and on older Windows.
++    DWORD caption = state->high_contrast ? 0xFFFFFFFF : state->colors.surface;
++    set_attr(hwnd, 35 /* DWMWA_CAPTION_COLOR */, &caption, sizeof(caption));
+     DWORD corner = DWMWCP_ROUND;
+     set_attr(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, &corner, sizeof(corner));
+   }
+@@ -210,7 +259,8 @@
+   if (!co_init || !co_create) {
+     return;
+   }
+-  HRESULT hr = co_init(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
++  HRESULT hr =
++      co_init(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+   if (SUCCEEDED(hr)) {
+     state->co_initialized = true;
+   }
+@@ -254,16 +304,13 @@
+   if (!state->taskbar || !state->hwnd) {
+     return;
+   }
+-  if (state->stage == InstallerProgress::Stage::kFailed) {
++  if (state->stage == Stage::kFailed) {
+     state->taskbar->SetProgressState(state->hwnd, TBPF_ERROR);
+-    state->taskbar->SetProgressValue(
+-        state->hwnd, state->failed_step + 1, kStageCount);
+-  } else if (state->stage == InstallerProgress::Stage::kSucceeded) {
++    state->taskbar->SetProgressValue(state->hwnd, 1, 1);
++  } else if (state->stage == Stage::kSucceeded) {
+     state->taskbar->SetProgressState(state->hwnd, TBPF_NOPROGRESS);
+   } else {
+-    state->taskbar->SetProgressState(state->hwnd, TBPF_NORMAL);
+-    state->taskbar->SetProgressValue(state->hwnd, state->active_step,
+-                                     kStageCount);
++    state->taskbar->SetProgressState(state->hwnd, TBPF_INDETERMINATE);
+   }
+ }
+ 
+@@ -276,27 +323,68 @@
+   }
+ }
+ 
+-const wchar_t* GetStageHeadline(InstallerProgress::Stage stage,
+-                                DWORD exit_code,
+-                                wchar_t* buffer,
+-                                size_t buffer_count) {
+-  switch (stage) {
+-    case InstallerProgress::Stage::kPrepare:
+-      return L"1/4 \u00B7 Подготовка рабочей папки";
+-    case InstallerProgress::Stage::kExtract:
+-      return L"2/4 \u00B7 Распаковка архива и компонентов HrenOvium";
+-    case InstallerProgress::Stage::kInstall:
+-      return L"3/4 \u00B7 Установка HrenOvium и настройка ярлыков";
+-    case InstallerProgress::Stage::kCleanUp:
+-      return L"4/4 \u00B7 Очистка временных файлов";
+-    case InstallerProgress::Stage::kSucceeded:
+-      return L"HrenOvium успешно установлен";
+-    case InstallerProgress::Stage::kFailed:
+-      if (buffer && buffer_count > 0) {
+-        ::wsprintfW(buffer, L"Установка не завершена (код %lu)", exit_code);
+-        return buffer;
+-      }
+-      return L"Установка не завершена";
++int ClientHeight(const WizardState& state) {
++  if (state.mode == WizardMode::kConfirm) {
++    return kConfirmHeight;
++  }
++  if (state.stage == Stage::kFailed) {
++    return kErrorHeight;
++  }
++  if (state.stage == Stage::kSucceeded && !state.updater_mode) {
++    return kDoneHeight;
++  }
++  return kProgressHeight;
++}
++
++const wchar_t* Heading(const WizardState& state) {
++  if (state.mode == WizardMode::kConfirm) {
++    return L"Установить HrenOvium?";
++  }
++  if (state.stage == Stage::kFailed) {
++    return state.updater_mode ? L"Не удалось обновить браузер"
++                              : L"Не удалось установить браузер";
++  }
++  if (state.stage == Stage::kSucceeded) {
++    return state.updater_mode ? L"HrenOvium обновлён" : L"HrenOvium установлен";
++  }
++  return state.updater_mode ? L"Обновление HrenOvium" : L"Установка HrenOvium";
++}
++
++const wchar_t* Detail(const WizardState& state) {
++  if (state.mode == WizardMode::kConfirm) {
++    return L"Для текущего пользователя Windows x64. При обновлении профили и "
++           L"закладки сохранятся.";
++  }
++  switch (state.stage) {
++    case Stage::kPrepare:
++      return L"Готовим папку для установки…";
++    case Stage::kExtract:
++      return L"Распаковываем файлы браузера…";
++    case Stage::kInstall:
++      return state.updater_mode ? L"Обновляем файлы и ярлыки…"
++                                : L"Устанавливаем браузер и создаём ярлыки…";
++    case Stage::kCleanUp:
++      return L"Удаляем временные файлы…";
++    case Stage::kSucceeded:
++      return state.updater_mode ? L"Готово"
++                                : L"Браузер можно открыть из меню «Пуск».";
++    case Stage::kFailed:
++      switch (state.exit_code) {
++        case 7:  // installer::INSTALL_FAILED
++          return L"Закройте все окна HrenOvium и запустите установщик ещё раз.";
++        case UNABLE_TO_GET_WORK_DIRECTORY:
++        case UNABLE_TO_SET_DIRECTORY_ACL:
++          return L"Проверьте доступ к папке временных файлов и повторите "
++                 L"установку.";
++        case UNABLE_TO_EXTRACT_CHROME_ARCHIVE:
++        case UNABLE_TO_EXTRACT_SETUP_EXE:
++        case UNABLE_TO_EXTRACT_SETUP:
++          return L"Проверьте свободное место на диске и скачайте установщик "
++                 L"заново.";
++        default:
++          return L"Запустите установщик ещё раз. Если ошибка повторится, "
++                 L"сохраните её код.";
++      }
+   }
+ }
+ 
+@@ -333,9 +421,8 @@
+       UINT length = 0;
+       if (::VerQueryValueW(version_info, query, &name, &length) &&
+           length == ARRAYSIZE(L"HrenOvium") &&
+-          ::CompareStringOrdinal(static_cast<const wchar_t*>(name),
+-                                 length - 1, L"HrenOvium", -1, TRUE) ==
+-              CSTR_EQUAL) {
++          ::CompareStringOrdinal(static_cast<const wchar_t*>(name), length - 1,
++                                 L"HrenOvium", -1, TRUE) == CSTR_EQUAL) {
+         matches = true;
+         break;
+       }
+@@ -373,147 +460,71 @@
+   return true;
+ }
+ 
+-COLORREF LerpColor(COLORREF c0, COLORREF c1, int num, int den) {
+-  if (den <= 0 || num <= 0) {
+-    return c0;
+-  }
+-  if (num >= den) {
+-    return c1;
+-  }
+-  int r0 = GetRValue(c0);
+-  int g0 = GetGValue(c0);
+-  int b0 = GetBValue(c0);
+-  int r1 = GetRValue(c1);
+-  int g1 = GetGValue(c1);
+-  int b1 = GetBValue(c1);
+-  int r = r0 + (r1 - r0) * num / den;
+-  int g = g0 + (g1 - g0) * num / den;
+-  int b = b0 + (b1 - b0) * num / den;
+-  return RGB(r, g, b);
+-}
+-
+-void FillRoundRect(HDC hdc,
+-                   const RECT& rect,
+-                   int radius,
+-                   COLORREF fill,
+-                   COLORREF border) {
+-  HGDIOBJ old_brush = ::SelectObject(hdc, ::GetStockObject(DC_BRUSH));
+-  HGDIOBJ old_pen = ::SelectObject(hdc, ::GetStockObject(DC_PEN));
+-  ::SetDCBrushColor(hdc, fill);
+-  ::SetDCPenColor(hdc, border);
+-  ::RoundRect(hdc, rect.left, rect.top, rect.right, rect.bottom, radius,
+-              radius);
+-  ::SelectObject(hdc, old_pen);
+-  ::SelectObject(hdc, old_brush);
+-}
+-
+-void DrawHorizontalDivider(HDC hdc, int left, int right, int y, COLORREF color) {
+-  HPEN pen = ::CreatePen(PS_SOLID, 1, color);
+-  HGDIOBJ old_pen = ::SelectObject(hdc, pen);
+-  ::MoveToEx(hdc, left, y, nullptr);
+-  ::LineTo(hdc, right, y);
+-  ::SelectObject(hdc, old_pen);
+-  ::DeleteObject(pen);
+-}
+-
+-void DrawStepMarker(HDC hdc,
+-                    int cx,
+-                    int cy,
+-                    int radius,
+-                    int step_state,
+-                    int dpi) {
+-  // step_state: 0 = pending, 1 = active, 2 = done, 3 = failed.
+-  HGDIOBJ old_brush = ::SelectObject(hdc, ::GetStockObject(DC_BRUSH));
+-  HGDIOBJ old_pen = ::SelectObject(hdc, ::GetStockObject(DC_PEN));
+-  if (step_state == 2) {
+-    ::SetDCBrushColor(hdc, kColorSuccess);
+-    ::SetDCPenColor(hdc, kColorSuccess);
+-    ::Ellipse(hdc, cx - radius, cy - radius, cx + radius, cy + radius);
+-    HPEN check_pen =
+-        ::CreatePen(PS_SOLID, Scale(2, dpi) > 1 ? Scale(2, dpi) : 2, kColorBg);
+-    HGDIOBJ prev_pen = ::SelectObject(hdc, check_pen);
+-    ::MoveToEx(hdc, cx - Scale(3, dpi), cy, nullptr);
+-    ::LineTo(hdc, cx - Scale(1, dpi), cy + Scale(3, dpi));
+-    ::LineTo(hdc, cx + Scale(4, dpi), cy - Scale(3, dpi));
+-    ::SelectObject(hdc, prev_pen);
+-    ::DeleteObject(check_pen);
+-  } else if (step_state == 3) {
+-    ::SetDCBrushColor(hdc, kColorError);
+-    ::SetDCPenColor(hdc, kColorError);
+-    ::Ellipse(hdc, cx - radius, cy - radius, cx + radius, cy + radius);
+-    HPEN x_pen =
+-        ::CreatePen(PS_SOLID, Scale(2, dpi) > 1 ? Scale(2, dpi) : 2, kColorBg);
+-    HGDIOBJ prev_pen = ::SelectObject(hdc, x_pen);
+-    int d = Scale(3, dpi);
+-    ::MoveToEx(hdc, cx - d, cy - d, nullptr);
+-    ::LineTo(hdc, cx + d + 1, cy + d + 1);
+-    ::MoveToEx(hdc, cx + d, cy - d, nullptr);
+-    ::LineTo(hdc, cx - d - 1, cy + d + 1);
+-    ::SelectObject(hdc, prev_pen);
+-    ::DeleteObject(x_pen);
+-  } else if (step_state == 1) {
+-    ::SetDCBrushColor(hdc, kColorAccent);
+-    ::SetDCPenColor(hdc, kColorAccentBright);
+-    ::Ellipse(hdc, cx - radius, cy - radius, cx + radius, cy + radius);
+-    int inner = Scale(3, dpi);
+-    ::SetDCBrushColor(hdc, kColorTextPrimary);
+-    ::SetDCPenColor(hdc, kColorTextPrimary);
+-    ::Ellipse(hdc, cx - inner, cy - inner, cx + inner, cy + inner);
+-  } else {
+-    ::SetDCBrushColor(hdc, kColorCard);
+-    ::SetDCPenColor(hdc, kColorBtnSecondaryBorder);
+-    ::Ellipse(hdc, cx - radius, cy - radius, cx + radius, cy + radius);
+-  }
+-  ::SelectObject(hdc, old_pen);
+-  ::SelectObject(hdc, old_brush);
+-}
+-
+-void DrawPillProgressBar(HDC hdc,
+-                         const RECT& track,
+-                         int activity_tick,
+-                         InstallerProgress::Stage stage,
+-                         int active_step,
+-                         int failed_step) {
+-  const int height = track.bottom - track.top;
+-  const int width = track.right - track.left;
+-
+-  FillRoundRect(hdc, track, height, kColorTrackBg, kColorTrackBorder);
+-
+-  int fill_w = width;
+-  int start = 0;
+-  COLORREF c0 = kColorAccentTint;
+-  COLORREF c1 = kColorAccent;
+-  if (stage == InstallerProgress::Stage::kSucceeded) {
+-    c0 = kColorSuccessStart;
+-    c1 = kColorSuccess;
+-  } else if (stage == InstallerProgress::Stage::kFailed) {
+-    c0 = kColorErrorStart;
+-    c1 = kColorError;
+-    fill_w = ::MulDiv(width, failed_step + 1, kStageCount);
+-  } else {
+-    const int completed = ::MulDiv(width, active_step, kStageCount);
+-    fill_w = completed + ::MulDiv(width, activity_tick, kStageCount * 80);
+-  }
+-
+-  const int fill_left = track.left + start;
+-  HRGN clip = ::CreateRoundRectRgn(track.left + 1, track.top + 1,
+-                                   track.right - 1, track.bottom,
+-                                   height, height);
+-  if (!clip) {
+-    return;
+-  }
+-  ::SelectClipRgn(hdc, clip);
+-  HGDIOBJ old_brush = ::SelectObject(hdc, ::GetStockObject(DC_BRUSH));
+-  for (int x = 0; x < fill_w; ++x) {
+-    COLORREF col = LerpColor(c0, c1, x, fill_w > 1 ? fill_w - 1 : 1);
+-    ::SetDCBrushColor(hdc, col);
+-    RECT col_rc = {fill_left + x, track.top + 1, fill_left + x + 1,
+-                   track.bottom};
+-    ::FillRect(hdc, &col_rc, static_cast<HBRUSH>(::GetStockObject(DC_BRUSH)));
+-  }
+-  ::SelectObject(hdc, old_brush);
+-  ::SelectClipRgn(hdc, nullptr);
+-  ::DeleteObject(clip);
++// RoundRect produces visibly stepped corners at 125%. Keep the flat fill
++// in GDI and supersample just one corner, mirrored to the other three.
++// The mini installer has neither a graphics runtime nor a floating-point CRT.
++void FillRoundRect(HDC dc,
++                   const RECT& box,
++                   int diameter,
++                   COLORREF color,
++                   COLORREF background) {
++  const int radius = diameter / 2;
++  HBRUSH brush = static_cast<HBRUSH>(::GetStockObject(DC_BRUSH));
++  ::SetDCBrushColor(dc, color);
++  RECT middle = {box.left + radius, box.top, box.right - radius, box.bottom};
++  RECT sides = {box.left, box.top + radius, box.right, box.bottom - radius};
++  ::FillRect(dc, &middle, brush);
++  ::FillRect(dc, &sides, brush);
++  for (int y = 0; y < radius; ++y) {
++    for (int x = 0; x < radius; ++x) {
++      int coverage = 0;
++      for (int dy = 1; dy < 8; dy += 2) {
++        for (int dx = 1; dx < 8; dx += 2) {
++          const int u = (radius - x) * 8 - dx;
++          const int v = (radius - y) * 8 - dy;
++          coverage += u * u + v * v <= radius * radius * 64;
++        }
++      }
++      if (!coverage) {
++        continue;
++      }
++      auto blend = [coverage](int fg, int bg) {
++        return (coverage * fg + (16 - coverage) * bg + 8) / 16;
++      };
++      const COLORREF pixel =
++          RGB(blend(GetRValue(color), GetRValue(background)),
++              blend(GetGValue(color), GetGValue(background)),
++              blend(GetBValue(color), GetBValue(background)));
++      ::SetPixelV(dc, box.left + x, box.top + y, pixel);
++      ::SetPixelV(dc, box.right - 1 - x, box.top + y, pixel);
++      ::SetPixelV(dc, box.left + x, box.bottom - 1 - y, pixel);
++      ::SetPixelV(dc, box.right - 1 - x, box.bottom - 1 - y, pixel);
++    }
++  }
++}
++
++RECT TrackBounds(int dpi, int width) {
++  const int margin = Scale(24, dpi);
++  return {margin, Scale(88, dpi), width - margin, Scale(92, dpi)};
++}
++
++void PaintTrack(HDC dc, const WizardState& state, int width) {
++  const RECT track = TrackBounds(state.dpi, width);
++  const int h = track.bottom - track.top;
++  FillRoundRect(dc, track, h, state.colors.track, state.colors.surface);
++  RECT segment = track;
++  if (state.stage != Stage::kSucceeded) {
++    // The installer reports phases, not byte counts. Use an activity marker
++    // instead of advancing and resetting a simulated percentage.
++    const int span = track.right - track.left;
++    const int length = span / 4;
++    const int tick = state.activity_tick;
++    const int t = state.animate ? (tick <= 40 ? tick : 80 - tick) : 20;
++    const int offset = ::MulDiv(span - length, t * t * (60 - t), 32000);
++    segment.left += offset;
++    segment.right = segment.left + length;
++  }
++  FillRoundRect(dc, segment, h, state.colors.accent, state.colors.track);
+ }
+ 
+ void DrawWizardText(HDC hdc,
+@@ -564,16 +575,13 @@
+ }
+ 
+ void CreateWizardFonts(WizardState* state) {
+-  state->font_title = CreateUiFont(Scale(20, state->dpi), FW_BOLD);
+-  state->font_heading = CreateUiFont(Scale(15, state->dpi), FW_SEMIBOLD);
+-  state->font_body = CreateUiFont(Scale(13, state->dpi), FW_NORMAL);
+-  state->font_small = CreateUiFont(Scale(12, state->dpi), FW_NORMAL);
+-  state->font_button = CreateUiFont(Scale(13, state->dpi), FW_SEMIBOLD);
++  state->font_title = CreateUiFont(Scale(18, state->dpi), FW_SEMIBOLD);
++  state->font_body = CreateUiFont(Scale(14, state->dpi), FW_NORMAL);
++  state->font_button = CreateUiFont(Scale(14, state->dpi), FW_SEMIBOLD);
+ }
+ 
+ void DestroyWizardFonts(WizardState* state) {
+-  HFONT* fonts[] = {&state->font_title, &state->font_heading, &state->font_body,
+-                    &state->font_small, &state->font_button};
++  HFONT* fonts[] = {&state->font_title, &state->font_body, &state->font_button};
+   for (HFONT* f : fonts) {
+     if (*f) {
+       ::DeleteObject(*f);
+@@ -586,15 +594,11 @@
+                            HMODULE module,
+                            int id,
+                            const wchar_t* label,
+-                           int x,
+-                           int y,
+-                           int w,
+-                           int h,
+                            bool* hover_flag) {
+   HWND btn = ::CreateWindowExW(
+-      0, L"BUTTON", label,
+-      WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW, x, y, w, h, parent,
+-      reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), module, nullptr);
++      0, L"BUTTON", label, WS_CHILD | WS_TABSTOP | BS_OWNERDRAW, 0, 0, 0, 0,
++      parent, reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), module,
++      nullptr);
+   if (btn && hover_flag) {
+     ::SetWindowSubclass(btn, &ButtonHoverProc, 0,
+                         reinterpret_cast<DWORD_PTR>(hover_flag));
+@@ -602,263 +606,165 @@
+   return btn;
+ }
+ 
+-void ApplyStageToState(WizardState* state, InstallerProgress::Stage stage) {
++RECT ButtonBounds(const WizardState& state, bool left, int width, int height) {
++  const int d = state.dpi;
++  const bool confirm = state.mode == WizardMode::kConfirm;
++  int right = width - Scale(20, d);
++  const int right_width = Scale(confirm ? 132 : 108, d);
++  const int bottom = height - Scale(16, d);
++  if (left) {
++    right -= right_width + Scale(4, d);
++  }
++  const int w = left ? Scale(confirm ? 108 : 176, d) : right_width;
++  return {right - w, bottom - Scale(42, d), right, bottom};
++}
++
++void PositionButtons(WizardState* state) {
++  RECT client = {};
++  ::GetClientRect(state->hwnd, &client);
++  const bool confirm = state->mode == WizardMode::kConfirm;
++  const bool done = state->stage == Stage::kSucceeded && !state->updater_mode;
++  const bool failed = state->stage == Stage::kFailed;
++  for (int i = 0; i < kMaxButtons; ++i) {
++    HWND button = i == 0 ? state->btn_left : state->btn_right;
++    if (!button) {
++      continue;
++    }
++    const RECT rc = ButtonBounds(*state, i == 0, client.right, client.bottom);
++    const bool visible = confirm || done || (failed && i == 1);
++    ::SetWindowPos(button, nullptr, rc.left, rc.top, rc.right - rc.left,
++                   rc.bottom - rc.top,
++                   SWP_NOZORDER | SWP_NOACTIVATE |
++                       (visible ? SWP_SHOWWINDOW : SWP_HIDEWINDOW));
++    ::EnableWindow(button, visible);
++  }
++}
++
++void ApplyStageToState(WizardState* state, Stage stage) {
+   state->stage = stage;
+-  switch (stage) {
+-    case InstallerProgress::Stage::kPrepare:
+-      state->active_step = 0;
+-      break;
+-    case InstallerProgress::Stage::kExtract:
+-      state->active_step = 1;
+-      break;
+-    case InstallerProgress::Stage::kInstall:
+-      state->active_step = 2;
+-      break;
+-    case InstallerProgress::Stage::kCleanUp:
+-      state->active_step = 3;
+-      break;
+-    case InstallerProgress::Stage::kSucceeded:
+-      state->active_step = 4;
+-      state->can_close = true;
+-      UpdateClosePermissions(state->hwnd, true);
+-      if (!state->updater_mode && state->btn_left) {
+-        ::ShowWindow(state->btn_left, SW_SHOW);
+-        ::EnableWindow(state->btn_left, TRUE);
+-      }
+-      if (state->btn_right) {
+-        ::EnableWindow(state->btn_right, TRUE);
++  if (stage == Stage::kSucceeded || stage == Stage::kFailed) {
++    state->can_close = true;
++    ::KillTimer(state->hwnd, kAnimTimerId);
++    UpdateClosePermissions(state->hwnd, true);
++    if (stage == Stage::kSucceeded && state->updater_mode) {
++      ::SetTimer(state->hwnd, kAutoCloseTimerId, kAutoCloseDelayMs, nullptr);
++    } else {
++      // Only terminal states need space for actions. Keep the dialog centred
++      // where the user left it and respect the work area of that monitor.
++      RECT window = {};
++      RECT client = {};
++      if (::IsIconic(state->hwnd)) {
++        ::ShowWindow(state->hwnd, SW_SHOWNOACTIVATE);
++      }
++      ::GetWindowRect(state->hwnd, &window);
++      ::GetClientRect(state->hwnd, &client);
++      const int extra = Scale(ClientHeight(*state), state->dpi) - client.bottom;
++      const int height = window.bottom - window.top + extra;
++      int top = window.top - extra / 2;
++      MONITORINFO mi = {};
++      mi.cbSize = sizeof(mi);
++      if (::GetMonitorInfoW(
++              ::MonitorFromWindow(state->hwnd, MONITOR_DEFAULTTONEAREST),
++              &mi)) {
++        if (top + height > mi.rcWork.bottom) {
++          top = mi.rcWork.bottom - height;
++        }
++        if (top < mi.rcWork.top) {
++          top = mi.rcWork.top;
++        }
++      }
++      ::SetWindowPos(state->hwnd, nullptr, window.left, top,
++                     window.right - window.left, height,
++                     SWP_NOZORDER | SWP_NOACTIVATE);
++      PositionButtons(state);
++      if (state->btn_right && ::GetActiveWindow() == state->hwnd) {
+         ::SetFocus(state->btn_right);
+       }
+-      if (state->updater_mode && state->hwnd) {
+-        ::SetTimer(state->hwnd, kAutoCloseTimerId, kAutoCloseDelayMs, nullptr);
+-      }
+-      break;
+-    case InstallerProgress::Stage::kFailed:
+-      state->failed_step = state->active_step < kStageCount
+-                               ? state->active_step
+-                               : kStageCount - 1;
+-      state->can_close = true;
+-      UpdateClosePermissions(state->hwnd, true);
+-      if (state->btn_right) {
+-        ::EnableWindow(state->btn_right, TRUE);
+-        ::SetFocus(state->btn_right);
+-      }
+-      break;
++    }
+   }
+   UpdateTaskbarProgress(state);
+ }
+ 
+-void PaintWizardContent(HDC hdc, WizardState* state, const RECT& client) {
++void PaintWizardContent(HDC dc, WizardState* state, const RECT& client) {
+   const int d = state->dpi;
+-  HGDIOBJ old_bg = ::SelectObject(hdc, ::GetStockObject(DC_BRUSH));
+-  ::SetDCBrushColor(hdc, kColorBg);
+-  ::FillRect(hdc, &client, static_cast<HBRUSH>(::GetStockObject(DC_BRUSH)));
+-  ::SelectObject(hdc, old_bg);
+-  ::SetBkMode(hdc, TRANSPARENT);
+-
+-  // Header icon + brand title + subtitle.
++  const Palette& colors = state->colors;
++  ::SetDCBrushColor(dc, colors.surface);
++  ::FillRect(dc, &client, static_cast<HBRUSH>(::GetStockObject(DC_BRUSH)));
++  ::SetBkMode(dc, TRANSPARENT);
++
+   if (state->icon_hero) {
+-    ::DrawIconEx(hdc, Scale(24, d), Scale(20, d), state->icon_hero,
+-                 Scale(40, d), Scale(40, d), 0, nullptr, DI_NORMAL);
+-  }
+-  RECT title_rc = {Scale(76, d), Scale(18, d), client.right - Scale(24, d),
+-                   Scale(44, d)};
+-  DrawWizardText(hdc, state->font_title, kColorTextPrimary, kTitle, &title_rc,
+-                 DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+-
+-  const wchar_t* subtitle = L"Установщик браузера для Windows x64";
+-  if (state->mode == WizardMode::kProgress) {
+-    if (state->stage == InstallerProgress::Stage::kSucceeded) {
+-      subtitle = L"Готово";
+-    } else if (state->stage == InstallerProgress::Stage::kFailed) {
+-      constexpr DWORD kSetupInstallFailed = 7;  // installer::INSTALL_FAILED
+-      subtitle = state->exit_code == kSetupInstallFailed
+-                     ? L"Если HrenOvium открыт, закройте его и повторите установку"
+-                     : L"Установка завершилась с ошибкой";
+-    } else {
+-      subtitle = L"Обновление файлов браузера";
+-    }
+-  }
+-  RECT sub_rc = {Scale(76, d), Scale(44, d), client.right - Scale(24, d),
+-                 Scale(64, d)};
+-  DrawWizardText(hdc, state->font_small, kColorTextSecondary, subtitle, &sub_rc,
+-                 DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+-
+-  // Installation steps.
+-  RECT card_rc = {Scale(24, d), Scale(78, d), client.right - Scale(24, d),
+-                  Scale(280, d)};
+-  FillRoundRect(hdc, card_rc, Scale(14, d), kColorCard, kColorCardBorder);
+-
++    ::DrawIconEx(dc, Scale(20, d), Scale(18, d), state->icon_hero, Scale(52, d),
++                 Scale(52, d), 0, nullptr, DI_NORMAL);
++  }
++  const int left = Scale(state->icon_hero ? 84 : 24, d);
++  const int right = client.right - Scale(24, d);
++  RECT title = {left, Scale(18, d), right, Scale(44, d)};
++  DrawWizardText(dc, state->font_title, colors.text, Heading(*state), &title,
++                 DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
++  RECT detail = {left, Scale(47, d), right, Scale(106, d)};
++  DrawWizardText(dc, state->font_body, colors.detail, Detail(*state), &detail,
++                 DT_LEFT | DT_WORDBREAK | DT_NOPREFIX);
+   if (state->mode == WizardMode::kConfirm) {
+-    RECT head_rc = {Scale(44, d), Scale(96, d), card_rc.right - Scale(20, d),
+-                    Scale(120, d)};
+-    DrawWizardText(hdc, state->font_heading, kColorTextPrimary,
+-                   L"Установить HrenOvium", &head_rc,
+-                   DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+-
+-    RECT body_rc = {Scale(44, d), Scale(124, d), card_rc.right - Scale(20, d),
+-                    Scale(164, d)};
+-    DrawWizardText(
+-        hdc, state->font_body, kColorTextSecondary,
+-        L"Браузер будет установлен для текущего пользователя Windows x64 без "
+-        L"изменения существующих данных профиля.",
+-        &body_rc, DT_LEFT | DT_WORDBREAK);
+-
+-    DrawHorizontalDivider(hdc, Scale(44, d), card_rc.right - Scale(20, d),
+-                          Scale(174, d), kColorDivider);
+-
+-    for (int i = 0; i < 3; ++i) {
+-      int row_y = Scale(188 + i * 26, d);
+-      int cy = row_y + Scale(9, d);
+-      int cx = Scale(51, d);
+-      int r = Scale(4, d);
+-      HGDIOBJ prev_b = ::SelectObject(hdc, ::GetStockObject(DC_BRUSH));
+-      HGDIOBJ prev_p = ::SelectObject(hdc, ::GetStockObject(DC_PEN));
+-      ::SetDCBrushColor(hdc, i == 0 ? kColorAccentTint : kColorAccentBright);
+-      ::SetDCPenColor(hdc, i == 0 ? kColorAccentTint : kColorAccentBright);
+-      ::Ellipse(hdc, cx - r, cy - r, cx + r, cy + r);
+-      ::SelectObject(hdc, prev_p);
+-      ::SelectObject(hdc, prev_b);
+-
+-      RECT b_rc = {Scale(66, d), row_y, card_rc.right - Scale(20, d),
+-                   row_y + Scale(20, d)};
+-      DrawWizardText(hdc, state->font_body, kColorTextStepDone,
+-                     kConfirmBullets[i], &b_rc,
+-                     DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+-    }
+     return;
+   }
+-
+-  // Progress mode card contents.
+-  wchar_t stage_buf[128];
+-  const wchar_t* headline = GetStageHeadline(state->stage, state->exit_code,
+-                                             stage_buf, ARRAYSIZE(stage_buf));
+-  RECT stage_rc = {Scale(44, d), Scale(94, d), card_rc.right - Scale(20, d),
+-                   Scale(116, d)};
+-  COLORREF head_color = kColorTextPrimary;
+-  if (state->stage == InstallerProgress::Stage::kSucceeded) {
+-    head_color = kColorSuccess;
+-  } else if (state->stage == InstallerProgress::Stage::kFailed) {
+-    head_color = kColorError;
+-  }
+-  DrawWizardText(hdc, state->font_heading, head_color, headline, &stage_rc,
+-                 DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+-
+-  RECT bar_rc = {Scale(44, d), Scale(124, d), card_rc.right - Scale(20, d),
+-                 Scale(136, d)};
+-  DrawPillProgressBar(hdc, bar_rc, state->activity_tick, state->stage,
+-                      state->active_step, state->failed_step);
+-
+-  DrawHorizontalDivider(hdc, Scale(44, d), card_rc.right - Scale(20, d),
+-                        Scale(152, d), kColorDivider);
+-
+-  for (int i = 0; i < kStageCount; ++i) {
+-    int row_y = Scale(165 + i * 26, d);
+-    int step_state = 0;
+-    if (state->stage == InstallerProgress::Stage::kSucceeded) {
+-      step_state = 2;
+-    } else if (state->stage == InstallerProgress::Stage::kFailed) {
+-      if (i < state->failed_step) {
+-        step_state = 2;
+-      } else if (i == state->failed_step) {
+-        step_state = 3;
+-      }
+-    } else {
+-      if (i < state->active_step) {
+-        step_state = 2;
+-      } else if (i == state->active_step) {
+-        step_state = 1;
+-      }
+-    }
+-
+-    DrawStepMarker(hdc, Scale(53, d), row_y + Scale(10, d), Scale(7, d),
+-                   step_state, d);
+-
+-    COLORREF text_col = kColorTextMuted;
+-    HFONT row_font = state->font_body;
+-    if (step_state == 1) {
+-      text_col = kColorTextPrimary;
+-      row_font = state->font_button;
+-    } else if (step_state == 2) {
+-      text_col = kColorTextStepDone;
+-    } else if (step_state == 3) {
+-      text_col = kColorError;
+-      row_font = state->font_button;
+-    }
+-    RECT step_rc = {Scale(70, d), row_y, card_rc.right - Scale(20, d),
+-                    row_y + Scale(21, d)};
+-    DrawWizardText(hdc, row_font, text_col, kStepLabels[i], &step_rc,
+-                   DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+-  }
+-
+-  if (state->stage == InstallerProgress::Stage::kFailed) {
+-    RECT hint_rc = {Scale(24, d), Scale(294, d), Scale(344, d), Scale(334, d)};
+-    DrawWizardText(hdc, state->font_small, kColorTextPrimary,
+-                   L"Журнал: %TEMP%\\chrome_installer.log", &hint_rc,
+-                   DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+-  } else if (!state->can_close) {
+-    RECT hint_rc = {Scale(24, d), Scale(296, d), Scale(344, d), Scale(334, d)};
+-    DrawWizardText(hdc, state->font_small, kColorTextMuted,
+-                   L"Пожалуйста, не закрывайте окно до завершения", &hint_rc,
+-                   DT_LEFT | DT_VCENTER | DT_SINGLELINE);
++  if (state->stage == Stage::kFailed) {
++    wchar_t error[48];
++    ::wsprintfW(error, L"Код ошибки %lu", state->exit_code);
++    RECT code = {left, Scale(107, d), right, Scale(130, d)};
++    DrawWizardText(dc, state->font_body, colors.error, error, &code,
++                   DT_LEFT | DT_SINGLELINE | DT_NOPREFIX);
++    RECT log = {Scale(24, d), Scale(134, d), client.right - Scale(140, d),
++                Scale(172, d)};
++    DrawWizardText(dc, state->font_body, colors.detail,
++                   L"Журнал: %TEMP%\\chrome_installer.log", &log,
++                   DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
++  } else if (state->stage != Stage::kSucceeded || state->updater_mode) {
++    PaintTrack(dc, *state, client.right);
+   }
+ }
+ 
+ void DrawOwnerButton(WizardState* state, const DRAWITEMSTRUCT* dis) {
+-  const int id = static_cast<int>(dis->CtlID);
+-  const bool is_primary =
+-      (id == kIdPrimary) ||
+-      (id == kIdClose && state->stage != InstallerProgress::Stage::kSucceeded);
+-  const bool is_disabled = (dis->itemState & ODS_DISABLED) != 0;
+-  const bool is_pressed = (dis->itemState & ODS_SELECTED) != 0;
+-  const bool has_focus = (dis->itemState & ODS_FOCUS) != 0;
+-  const int btn_idx = (dis->hwndItem == state->btn_left) ? 0 : 1;
+-  const bool hovered = state->btn_hover[btn_idx];
+-
+-  HDC hdc = dis->hDC;
+-  HGDIOBJ old_bg = ::SelectObject(hdc, ::GetStockObject(DC_BRUSH));
+-  ::SetDCBrushColor(hdc, kColorBg);
+-  ::FillRect(hdc, &dis->rcItem, static_cast<HBRUSH>(::GetStockObject(DC_BRUSH)));
+-  ::SelectObject(hdc, old_bg);
+-
+-  COLORREF fill = kColorBtnSecondary;
+-  COLORREF border = kColorBtnSecondaryBorder;
+-  COLORREF text_col = kColorTextPrimary;
+-
+-  if (is_disabled) {
+-    fill = kColorBtnDisabled;
+-    border = kColorBtnDisabledBorder;
+-    text_col = kColorTextMuted;
+-  } else if (is_primary) {
+-    fill = is_pressed ? kColorAccentPressed
+-                      : (hovered ? kColorAccentBright : kColorAccent);
+-    border = fill;
+-  } else {
+-    fill = is_pressed
+-               ? kColorBtnSecondaryPress
+-               : (hovered ? kColorBtnSecondaryHover : kColorBtnSecondary);
+-  }
+-
+-  FillRoundRect(hdc, dis->rcItem, Scale(10, state->dpi), fill, border);
+-
+-  if (has_focus && !is_disabled) {
+-    RECT focus_rc = {dis->rcItem.left + 2, dis->rcItem.top + 2,
+-                     dis->rcItem.right - 2, dis->rcItem.bottom - 2};
+-    HGDIOBJ prev_b = ::SelectObject(hdc, ::GetStockObject(NULL_BRUSH));
+-    HGDIOBJ prev_p = ::SelectObject(hdc, ::GetStockObject(DC_PEN));
+-    ::SetDCPenColor(hdc, kColorPercent);
+-    ::RoundRect(hdc, focus_rc.left, focus_rc.top, focus_rc.right,
+-                focus_rc.bottom, Scale(8, state->dpi), Scale(8, state->dpi));
+-    ::SelectObject(hdc, prev_p);
+-    ::SelectObject(hdc, prev_b);
+-  }
+-
+-  wchar_t label[64];
++  const bool primary =
++      dis->CtlID == kIdPrimary || dis->CtlID == kIdLaunch ||
++      (dis->CtlID == kIdClose && state->stage == Stage::kFailed);
++  const bool pressed = (dis->itemState & ODS_SELECTED) != 0;
++  const bool hovered =
++      state->btn_hover[dis->hwndItem == state->btn_left ? 0 : 1];
++  const Palette& colors = state->colors;
++  const int d = state->dpi;
++  HDC dc = dis->hDC;
++  ::SetDCBrushColor(dc, colors.surface);
++  ::FillRect(dc, &dis->rcItem, static_cast<HBRUSH>(::GetStockObject(DC_BRUSH)));
++  COLORREF fill = pressed   ? colors.pressed
++                  : hovered ? colors.hover
++                            : colors.secondary;
++  if (primary) {
++    fill = state->high_contrast ? colors.accent
++           : pressed            ? RGB(6, 74, 160)
++           : hovered            ? RGB(7, 94, 195)
++                                : colors.accent;
++  }
++  RECT box = dis->rcItem;
++  if ((dis->itemState & (ODS_FOCUS | ODS_NOFOCUSRECT)) == ODS_FOCUS) {
++    FillRoundRect(dc, box, Scale(24, d), colors.focus, colors.surface);
++    ::InflateRect(&box, -Scale(2, d), -Scale(2, d));
++    FillRoundRect(dc, box, Scale(20, d), colors.surface, colors.focus);
++  }
++  box = dis->rcItem;
++  ::InflateRect(&box, -Scale(4, d), -Scale(4, d));
++  if (state->high_contrast) {
++    FillRoundRect(dc, box, Scale(16, d), colors.text, colors.surface);
++    ::InflateRect(&box, -Scale(1, d), -Scale(1, d));
++  }
++  FillRoundRect(dc, box, Scale(state->high_contrast ? 14 : 16, d), fill,
++                state->high_contrast ? colors.text : colors.surface);
++
++  wchar_t label[64] = {};
+   ::GetWindowTextW(dis->hwndItem, label, ARRAYSIZE(label));
+-  ::SetBkMode(hdc, TRANSPARENT);
+-  RECT text_rc = dis->rcItem;
+-  DrawWizardText(hdc, state->font_button, text_col, label, &text_rc,
+-                 DT_CENTER | DT_VCENTER | DT_SINGLELINE);
++  ::SetBkMode(dc, TRANSPARENT);
++  DrawWizardText(dc, state->font_button,
++                 primary ? colors.on_accent : colors.text, label, &box,
++                 DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+ }
+ 
+ LRESULT CALLBACK WizardWindowProc(HWND hwnd,
+@@ -887,7 +793,7 @@
+       CreateWizardFonts(state);
+       state->icon_big = LoadAppIcon(state->module, 32);
+       state->icon_small = LoadAppIcon(state->module, 16);
+-      state->icon_hero = LoadAppIcon(state->module, Scale(40, d));
++      state->icon_hero = LoadAppIcon(state->module, Scale(52, d));
+       if (state->icon_big) {
+         ::SendMessageW(hwnd, WM_SETICON, ICON_BIG,
+                        reinterpret_cast<LPARAM>(state->icon_big));
+@@ -896,40 +802,55 @@
+         ::SendMessageW(hwnd, WM_SETICON, ICON_SMALL,
+                        reinterpret_cast<LPARAM>(state->icon_small));
+       }
+-      ApplyDwmDarkRoundedFrame(hwnd);
+-
+-      if (state->mode == WizardMode::kConfirm) {
+-        state->btn_left = CreateOwnerDrawButton(
+-            hwnd, state->module, kIdCancel, L"Отмена", Scale(176, d),
+-            Scale(296, d), Scale(104, d), Scale(38, d), &state->btn_hover[0]);
+-        state->btn_right = CreateOwnerDrawButton(
+-            hwnd, state->module, kIdPrimary, L"Установить HrenOvium",
+-            Scale(292, d), Scale(296, d), Scale(184, d), Scale(38, d),
+-            &state->btn_hover[1]);
++      UpdateAppearance(state);
++      const bool confirm = state->mode == WizardMode::kConfirm;
++      state->btn_left = CreateOwnerDrawButton(
++          hwnd, state->module, confirm ? kIdCancel : kIdLaunch,
++          confirm ? L"Отмена" : L"Открыть HrenOvium", &state->btn_hover[0]);
++      state->btn_right = CreateOwnerDrawButton(
++          hwnd, state->module, confirm ? kIdPrimary : kIdClose,
++          confirm ? L"Установить" : L"Закрыть", &state->btn_hover[1]);
++      PositionButtons(state);
++      if (confirm) {
+         if (state->btn_right) {
+           ::SetFocus(state->btn_right);
+         }
+       } else {
+         state->can_close = false;
+         UpdateClosePermissions(hwnd, false);
+-        state->btn_left = CreateOwnerDrawButton(
+-            hwnd, state->module, kIdLaunch, L"Открыть HrenOvium",
+-            Scale(168, d), Scale(296, d), Scale(176, d), Scale(38, d),
+-            &state->btn_hover[0]);
+-        if (state->btn_left) {
+-          ::ShowWindow(state->btn_left, SW_HIDE);
+-          ::EnableWindow(state->btn_left, FALSE);
+-        }
+-        state->btn_right = CreateOwnerDrawButton(
+-            hwnd, state->module, kIdClose, L"Закрыть", Scale(356, d),
+-            Scale(296, d), Scale(120, d), Scale(38, d), &state->btn_hover[1]);
+-        if (state->btn_right) {
+-          ::EnableWindow(state->btn_right, FALSE);
+-        }
+         InitTaskbarProgress(state);
+         UpdateTaskbarProgress(state);
+         ::SetTimer(hwnd, kAnimTimerId, kAnimIntervalMs, nullptr);
+       }
++      return 0;
++    }
++
++    case WM_SIZE:
++      if (wparam != SIZE_MINIMIZED) {
++        PositionButtons(state);
++      }
++      break;
++
++    case WM_SETTINGCHANGE:
++    case WM_THEMECHANGED:
++    case WM_SYSCOLORCHANGE:
++      UpdateAppearance(state);
++      ::RedrawWindow(hwnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN);
++      break;
++
++    case WM_DPICHANGED: {
++      state->dpi = HIWORD(wparam);
++      DestroyWizardFonts(state);
++      CreateWizardFonts(state);
++      if (state->icon_hero) {
++        ::DestroyIcon(state->icon_hero);
++      }
++      state->icon_hero = LoadAppIcon(state->module, Scale(52, state->dpi));
++      auto* rc = reinterpret_cast<const RECT*>(lparam);
++      ::SetWindowPos(hwnd, nullptr, rc->left, rc->top, rc->right - rc->left,
++                     rc->bottom - rc->top, SWP_NOZORDER | SWP_NOACTIVATE);
++      PositionButtons(state);
++      ::InvalidateRect(hwnd, nullptr, FALSE);
+       return 0;
+     }
+ 
+@@ -942,11 +863,18 @@
+       RECT client = {};
+       ::GetClientRect(hwnd, &client);
+       HDC mem_dc = ::CreateCompatibleDC(hdc);
+-      HBITMAP bmp =
+-          ::CreateCompatibleBitmap(hdc, client.right, client.bottom);
++      HBITMAP bmp = ::CreateCompatibleBitmap(hdc, client.right, client.bottom);
+       if (mem_dc && bmp) {
+         HGDIOBJ old_bmp = ::SelectObject(mem_dc, bmp);
+-        PaintWizardContent(mem_dc, state, client);
++        const RECT track = TrackBounds(state->dpi, client.right);
++        if (!state->can_close && ::EqualRect(&track, &ps.rcPaint)) {
++          ::SetDCBrushColor(mem_dc, state->colors.surface);
++          ::FillRect(mem_dc, &track,
++                     static_cast<HBRUSH>(::GetStockObject(DC_BRUSH)));
++          PaintTrack(mem_dc, *state, client.right);
++        } else {
++          PaintWizardContent(mem_dc, state, client);
++        }
+         ::BitBlt(hdc, 0, 0, client.right, client.bottom, mem_dc, 0, 0, SRCCOPY);
+         ::SelectObject(mem_dc, old_bmp);
+       } else {
+@@ -996,9 +924,12 @@
+ 
+     case WM_TIMER:
+       if (wparam == kAnimTimerId && state->mode == WizardMode::kProgress &&
+-          !state->can_close) {
++          !state->can_close && state->animate && !::IsIconic(hwnd)) {
+         state->activity_tick = (state->activity_tick + 1) % 80;
+-        ::InvalidateRect(hwnd, nullptr, FALSE);
++        RECT client = {};
++        ::GetClientRect(hwnd, &client);
++        RECT dirty = TrackBounds(state->dpi, client.right);
++        ::InvalidateRect(hwnd, &dirty, FALSE);
+       } else if (wparam == kAutoCloseTimerId &&
+                  state->mode == WizardMode::kProgress && state->can_close) {
+         ::KillTimer(hwnd, kAutoCloseTimerId);
+@@ -1024,10 +955,10 @@
+           if (LaunchInstalledHrenOvium()) {
+             ::DestroyWindow(hwnd);
+           } else {
+-            ::MessageBoxW(
+-                hwnd,
+-                L"Не удалось открыть установленный HrenOvium. Его можно найти в меню «Пуск».",
+-                kTitle, MB_OK | MB_ICONWARNING);
++            ::MessageBoxW(hwnd,
++                          L"Не удалось открыть установленный HrenOvium. Его "
++                          L"можно найти в меню «Пуск».",
++                          kTitle, MB_OK | MB_ICONWARNING);
+           }
+           return 0;
+         }
+@@ -1121,11 +1052,12 @@
+     }
+   }
+ 
+-  const DWORD style =
+-      WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
++  const DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX |
++                      WS_CLIPCHILDREN;
+   const DWORD ex_style = WS_EX_APPWINDOW;
+   const int dpi = QuerySystemOrWindowDpi(nullptr);
+-  RECT desired = {0, 0, Scale(kClientWidth, dpi), Scale(kClientHeight, dpi)};
++  RECT desired = {0, 0, Scale(kClientWidth, dpi),
++                  Scale(ClientHeight(*state), dpi)};
+ 
+   HMODULE user32 = ::GetModuleHandleW(L"user32.dll");
+   bool adjusted = false;
+@@ -1149,8 +1081,7 @@
+ 
+   MONITORINFO mi = {};
+   mi.cbSize = sizeof(mi);
+-  HMONITOR monitor =
+-      ::MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY);
++  HMONITOR monitor = ::MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY);
+   if (::GetMonitorInfoW(monitor, &mi)) {
+     const int work_w = mi.rcWork.right - mi.rcWork.left;
+     const int work_h = mi.rcWork.bottom - mi.rcWork.top;
+@@ -1198,6 +1129,7 @@
+   state.module = module;
+   state.mode = WizardMode::kConfirm;
+ 
++  ScopedWizardDpi dpi_context;
+   HWND hwnd = CreateCenteredWizardWindow(module, &state);
+   if (hwnd) {
+     ::ShowWindow(hwnd, SW_SHOWNORMAL);
+@@ -1208,13 +1140,13 @@
+   }
+ 
+   const TASKDIALOG_BUTTON buttons[] = {
+-      {IDOK, L"Установить HrenOvium"},
++      {IDOK, L"Установить"},
+       {IDCANCEL, L"Отмена"},
+   };
+   TASKDIALOGCONFIG config = {};
+   InitializeFallbackDialog(module, &config);
+   config.dwFlags = TDF_ALLOW_DIALOG_CANCELLATION;
+-  config.pszMainInstruction = L"Установить HrenOvium";
++  config.pszMainInstruction = L"Установить HrenOvium?";
+   config.pszContent =
+       L"Браузер будет установлен для текущего пользователя Windows x64.";
+   config.pButtons = buttons;
+@@ -1291,11 +1223,16 @@
+   }
+ 
+   if (result.IsSuccess()) {
+-    ::MessageBoxW(nullptr, L"HrenOvium успешно установлен.", kTitle,
+-                  MB_OK | MB_ICONINFORMATION);
++    ::MessageBoxW(
++        nullptr,
++        updater_mode_ ? L"HrenOvium обновлён." : L"HrenOvium установлен.",
++        kTitle, MB_OK | MB_ICONINFORMATION);
+   } else {
+     wchar_t message[128];
+-    ::wsprintfW(message, L"Установка не завершена (код %lu).",
++    ::wsprintfW(message,
++                updater_mode_
++                    ? L"Не удалось обновить браузер. Код ошибки %lu."
++                    : L"Не удалось установить браузер. Код ошибки %lu.",
+                 result.exit_code);
+     ::MessageBoxW(nullptr, message, kTitle, MB_OK | MB_ICONERROR);
+   }
+@@ -1308,6 +1245,7 @@
+   state.mode = WizardMode::kProgress;
+   state.updater_mode = progress.updater_mode_;
+ 
++  ScopedWizardDpi dpi_context;
+   HWND hwnd = CreateCenteredWizardWindow(progress.module_, &state);
+   if (!hwnd) {
+     if (progress.ready_event_) {
+@@ -1325,8 +1263,8 @@
+   const auto initial_stage =
+       static_cast<Stage>(::InterlockedCompareExchange(&progress.stage_, 0, 0));
+   if (initial_stage != state.stage) {
+-    state.exit_code =
+-        static_cast<DWORD>(::InterlockedCompareExchange(&progress.exit_code_, 0, 0));
++    state.exit_code = static_cast<DWORD>(
++        ::InterlockedCompareExchange(&progress.exit_code_, 0, 0));
+     ApplyStageToState(&state, initial_stage);
+   }
+ 

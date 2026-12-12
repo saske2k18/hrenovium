@@ -1,0 +1,2421 @@
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+@@ -1,83 +1,269 @@
+ :root {
+   color-scheme: light dark;
+-  --background: light-dark(#f5f5f7, #171c26);
+-  --surface: light-dark(#fff, #292e3a);
+-  --surface-alt: light-dark(#fbfbfd, #363b45);
+-  --ink: light-dark(#1d1d1f, #f5f5f7);
+-  --muted: light-dark(#6e6e73, #98989d);
+-  --line: light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.1));
+-  --accent: light-dark(#50479b, #d6ceff);
+-  --warn: light-dark(#9a5b00, #ffd60a);
+-  --err: light-dark(#d93025, #ff453a);
+-  --on-accent: light-dark(#fff, #111b30);
+-  --glass-rim: light-dark(#51648b52, #e1ecff49);
+-  --glass-sheen: light-dark(#fff9, #e4edff24);
+-  --glass-button: linear-gradient(155deg, var(--glass-sheen), transparent 58%),
+-      var(--surface-alt);
+-  --glass-selected: linear-gradient(155deg, #fff5, transparent 65%),
+-      var(--accent);
++  --canvas: var(--hr-panel-bg, light-dark(#f5f6f8, #1d2025));
++  --accent: var(--hr-accent, light-dark(#1767bb, #90c2ff));
++  --on-accent: var(--hr-on-accent, light-dark(white, #0d2540));
++  --link: var(--hr-accent-ink, light-dark(#115bab, #94c7ff));
++  --tint: var(--hr-tint, var(--accent));
++  --surface: color-mix(in srgb, var(--tint) 1%, light-dark(white, #2b2c30));
++  --ink: light-dark(#1d1d21, #f5f5f7);
++  --muted: light-dark(#5c5c65, #bebfc6);
++  --line: light-dark(#1818201a, #ffffff1f);
++  --field: color-mix(in srgb, var(--ink) 5%, var(--surface));
++  --field-edge: light-dark(#14141f30, #ffffff36);
++  --hover: color-mix(in srgb, var(--tint) 9%, transparent);
++  --rail: color-mix(in srgb, var(--tint) 7%, var(--canvas));
++  --group-edge: inset 0 0 0 1px var(--line), 0 1px 2px light-dark(#16152205, #0002);
+   accent-color: var(--accent);
+-  background: var(--background);
++  font: 14px/1.45 'Segoe UI Variable', 'Segoe UI', sans-serif;
++}
++
++html:root:not([embedded-settings]) {
++  background: var(--canvas);
+   color: var(--ink);
+-  font: 13.5px/1.42 -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable', 'Segoe UI', sans-serif;
+-}
+-
+-* { box-sizing: border-box; }
+-
+-body { margin: 0; }
++}
++
++* {
++  box-sizing: border-box;
++}
++
++[hidden] {
++  display: none !important;
++}
++
++body,
++h1,
++h2,
++h3,
++p {
++  margin: 0;
++}
++
++h1 {
++  font-size: clamp(22px, 3vw, 25px);
++  font-weight: 630;
++  letter-spacing: -.025em;
++  line-height: 1.2;
++}
++
++h2 {
++  width: fit-content;
++  max-width: calc(100% - 8px);
++  border-radius: 4px;
++  margin-inline: 4px;
++  font-size: 18px;
++  line-height: 1.25;
++  font-weight: 610;
++  letter-spacing: -.015em;
++  scroll-margin-top: 28px;
++}
++
++h3 {
++  font-size: 14px;
++  font-weight: 600;
++}
++
++a {
++  text-decoration: none;
++  color: var(--link);
++}
++
++#build-link {
++  white-space: nowrap;
++  font-weight: 500;
++}
++
++#build-link:hover {
++  text-decoration: underline;
++  text-underline-offset: 3px;
++}
++
++.subtitle,
++.hint,
++.shortcut-msg,
++.settings-search-path,
++.file-picker-name,
++#edge-help {
++  font-size: 13px;
++  color: var(--muted);
++}
++
++.subtitle {
++  margin-block-start: 5px;
++}
++
++.shortcut-msg:empty,
++#save-status:empty {
++  display: none;
++}
++
++.status-banner,
++.shortcut-msg.ok,
++.wallpaper-range-heading output {
++  color: var(--link);
++  font-size: 13px;
++  font-weight: 500;
++}
++
++.shortcut-msg.warn {
++  color: light-dark(#8f5200, #ffdb82);
++}
++
++.shortcut-msg.err {
++  color: light-dark(#b22420, #ff9994);
++}
++
++/* Standalone navigation and embedded settings share the same type scale. */
++.settings-shell {
++  width: min(var(--hrenovium-shell, 1100px), 100% - 36px);
++  margin: 34px auto 56px;
++  display: grid;
++  grid-template-columns: var(--hrenovium-rail, 236px) minmax(0, 1fr);
++  align-items: start;
++  gap: var(--hrenovium-gap, 28px);
++}
++
++.settings-nav {
++  display: grid;
++  position: sticky;
++  top: 18px;
++  padding: 14px 10px 10px;
++  border-radius: 16px;
++  background: var(--rail);
++  max-height: calc(100vh - 52px);
++  overflow: auto;
++  scrollbar-width: thin;
++}
++
++.settings-nav a {
++  display: flex;
++  align-items: center;
++  gap: 9px;
++  min-height: 33px;
++  padding: 5px 8px;
++  border-radius: 8px;
++  color: var(--ink);
++  font-size: 13px;
++  line-height: 18px;
++  overflow-wrap: anywhere;
++}
++
++.settings-nav .settings-wordmark {
++  font-size: 17px;
++  font-weight: 610;
++}
++
++.settings-nav a:hover {
++  background: var(--hover);
++}
++
++.settings-nav a[aria-current='location'] {
++  background: var(--accent);
++  color: var(--on-accent);
++  font-weight: 600;
++}
++
++#settings-search-input {
++  width: 100%;
++  margin: 6px 0 10px;
++  background: var(--surface);
++}
++
++.nav-save-wrap {
++  padding-top: 10px;
++  margin-top: 8px;
++  border-top: 1px solid var(--line);
++}
++
++.nav-save-wrap button {
++  width: 100%;
++}
+ 
+ main {
+-  width: min(760px, 100% - 32px);
+-  margin: 20px auto 48px;
+-  display: grid;
+-  gap: 12px;
++  display: grid;
++  grid-template-columns: minmax(0, 1fr);
++  gap: 24px;
++  overflow-wrap: anywhere;
+ }
+ 
+ .page-header {
+   display: flex;
+   justify-content: space-between;
+   align-items: center;
++  gap: 10px;
++  padding: 4px;
++}
++
++html:root[embedded-settings] {
++  background: transparent;
++  overflow: hidden;
++}
++
++:root[embedded-settings] .settings-shell {
++  display: block;
++  width: 100%;
++  margin: 0;
++}
++
++:root[embedded-settings] main {
++  padding-block-end: 24px;
++}
++
++:root[embedded-settings] .settings-nav,
++:root[embedded-settings] .page-header > .nav-link,
++:root[embedded-settings] section[aria-labelledby='system-hub-title'],
++:root[embedded-settings] section[aria-labelledby='browser-general-title'] {
++  display: none;
++}
++
++:root[embedded-settings] .nav-save-wrap {
++  flex: none;
++  max-width: 100%;
++  border: 0;
++  margin: 0;
++  padding: 0;
++  text-align: end;
++}
++
++:root[embedded-settings] .nav-save-wrap button {
++  width: auto;
++}
++
++:root[embedded-settings] .nav-save-wrap .status-banner {
++  margin-block-start: 4px;
++}
++
++/* Place the section title and search breadcrumbs outside the grouped rows. */
++html:root main section.card {
++  display: grid;
++  grid-template-columns: minmax(0, 1fr);
++  gap: 9px;
++  background: transparent !important;
++  border: 0;
++}
++
++.settings-search-jump {
++  justify-self: start;
++}
++
++.settings-group {
++  display: grid;
++  grid-template-columns: minmax(0, 1fr);
++  padding: 14px 17px;
+   gap: 12px;
+-}
+-
+-h1 {
+-  margin: 0;
+-  font-size: clamp(22px, 3.6vw, 28px);
+-  font-weight: 700;
+-  letter-spacing: -0.025em;
+-  line-height: 1.15;
+-}
+-
+-.subtitle {
+-  margin: 3px 0 0;
+-  font-size: 13px;
+-  color: var(--muted);
+-}
+-
+-.nav-link {
+-  color: var(--accent);
+-  text-decoration: none;
+-  font-weight: 600;
+-  font-size: 13px;
+-  padding: 6px 13px;
+-  border: 1px solid var(--line);
+-  border-radius: 999px;
++  border-radius: 13px;
+   background: var(--surface);
+-  white-space: nowrap;
+-}
+-
+-.card {
+-  background: var(--surface);
+-  border: 1px solid var(--line);
+-  border-radius: 16px;
+-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 22px rgba(0, 0, 0, 0.04);
+-  padding: 14px 18px;
+-  display: grid;
+-  gap: 8px;
+-}
+-
+-.card[hidden] {
+-  display: none;
++  box-shadow: var(--group-edge);
++  container-type: inline-size;
++}
++
++.settings-group:has(> .toggle-row:first-child) {
++  padding-block-start: 2px;
++}
++
++.settings-group:has(> .toggle-row:last-child),
++.settings-group:has(> #memory-title) {
++  padding-block-end: 2px;
+ }
+ 
+ .toggle-row {
+@@ -85,569 +271,316 @@
+   justify-content: space-between;
+   align-items: center;
+   gap: 16px;
+-  min-height: 34px;
+-  padding: 4px 0;
++  min-height: 42px;
++  padding: 6px 0;
+   cursor: pointer;
+ }
+ 
+-.toggle-row + .toggle-row {
+-  border-top: 1px solid var(--line);
+-}
+-
+-.mac-disclosure {
+-  border-top: 1px solid var(--line);
+-  padding-top: 8px;
+-  margin-top: 2px;
++.toggle-row + .toggle-row,
++.settings-group:has(#pref-top-bar-pinned:checked) #edge-behavior + label {
++  border-block-start: 1px solid var(--line);
++  margin-block-start: -12px;
++}
++
++.toggle-row:has(+ .tab-sizing),
++.toggle-row:has(+ .inline-actions) {
++  border-block-end: 1px solid var(--line);
++}
++
++#edge-behavior {
++  display: grid;
++  grid-template-columns: minmax(0, 1fr) auto;
++  align-items: center;
++  column-gap: 16px;
++  row-gap: 2px;
++  margin-block: -12px;
++  padding-block: 10px;
++  border-block: 1px solid var(--line);
++}
++
++.settings-group:has(#pref-top-bar-pinned:checked) #edge-behavior {
++  display: none;
++}
++
++#edge-behavior select {
++  grid-column: 2;
++  grid-row: 1 / span 2;
++  max-width: 20em;
++}
++
++#edge-help {
++  grid-column: 1;
++}
++
++.field-grid,
++.toolbar-toggles {
++  display: grid;
++  grid-template-columns: repeat(auto-fit, minmax(min(204px, 100%), 1fr));
++  gap: 10px 26px;
++}
++
++.toolbar-toggles {
++  grid-template-columns: repeat(auto-fit, minmax(min(156px, 100%), 1fr));
++  gap: 4px 12px;
++}
++
++.toggle-chip,
++.color-row {
++  display: flex;
++  gap: 9px;
++  align-items: center;
++  min-height: 32px;
++}
++
++.toggle-chip {
++  cursor: pointer;
++}
++
++.number-field,
++.shortcut-item {
++  display: grid;
++  gap: 6px;
++  min-width: 0;
++  font-size: 13.5px;
++}
++
++.number-field:has(> #pref-theme) {
++  grid-template-columns: minmax(0, 1fr) minmax(0, 38%);
++  align-items: center;
++  font-size: 14px;
++}
++
++.number-slider {
++  display: grid;
++  grid-template-columns: minmax(0, 1fr) 68px;
++  gap: 14px;
++  align-items: center;
++}
++
++.number-slider input[type='number'] {
++  text-align: center;
++  font-weight: 550;
++  padding-inline: 4px;
++}
++
++.number-slider input,
++.wallpaper-range-heading output {
++  font-variant-numeric: tabular-nums;
++}
++
++.inline-actions,
++.shortcut-row,
++.chip-list {
++  display: flex;
++  flex-wrap: wrap;
++  gap: 8px;
++  align-items: center;
++}
++
++.tab-sizing .number-field {
++  grid-template-columns: minmax(0, 1fr) minmax(0, 44%);
++  align-items: center;
++  column-gap: 24px;
++  min-height: 46px;
++  font-size: 14px;
++}
++
++.tab-sizing {
++  margin-block: -10px;
++}
++
++.tab-sizing .number-field + .number-field {
++  border-block-start: 1px solid var(--line);
++}
++
++.memory-options {
++  display: flex;
++  flex-wrap: wrap;
++  gap: 8px;
++  align-items: center;
++  justify-content: space-between;
++  border-block-start: 1px solid var(--line);
++  padding-block-start: 10px;
++}
++
++.memory-options .mac-disclosure {
++  padding: 0;
++  border: 0;
++}
++
++.memory-options .mac-disclosure[open] {
++  width: 100%;
++}
++
++#memory-title {
++  height: 0;
++  margin-block-start: -12px;
++}
++
++.mac-disclosure,
++.shortcut-item + .shortcut-item {
++  border-block-start: 1px solid var(--line);
++  padding-block-start: 10px;
+ }
+ 
+ .mac-disclosure summary {
++  display: flex;
++  align-items: center;
++  gap: 8px;
++  width: fit-content;
++  min-height: 30px;
++  font-size: 13.5px;
++  font-weight: 500;
+   cursor: pointer;
+-  color: var(--accent);
+-  font-size: 12.5px;
+-  font-weight: 600;
++  color: var(--link);
+   user-select: none;
+   list-style: none;
+-}
+-
+-.mac-disclosure[open] summary {
+-  margin-bottom: 10px;
+-}
+-
+-.field-grid {
+-  display: grid;
+-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+-  gap: 10px;
+-}
+-
+-.number-field {
+-  display: grid;
+-  gap: 4px;
+-  font-size: 12.5px;
+-}
+-
+-input[type='number'],
+-input[type='text'],
+-input[type='password'],
+-select {
++  border-radius: 4px;
++}
++
++.mac-disclosure[open] > * + * {
++  margin-block-start: 10px;
++}
++
++.shortcut-row input {
++  flex: 1;
++}
++
++.domain-chip {
++  max-width: 100%;
++  display: inline-flex;
++  align-items: center;
++  gap: 8px;
++  padding: 3px 4px 3px 10px;
++  border-radius: 8px;
++  background: var(--field);
++  font-size: 13px;
++}
++
++.quick-links-grid,
++.system-hub-grid {
++  display: grid;
++  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
++  gap: 8px;
++}
++
++/* Controls */
++input,
++select,
++button,
++.nav-link,
++.system-hub-tile,
++.file-picker-btn {
+   font: inherit;
+   color: inherit;
+-  background: var(--surface-alt);
++  min-width: 0;
++  max-width: 100%;
++}
++
++input:not([type='checkbox'], [type='range'], [type='file']),
++select,
++button,
++.nav-link,
++.system-hub-tile,
++.file-picker-btn {
++  padding: 6px 11px;
++  min-height: 33px;
++  background: var(--field);
+   border: 1px solid var(--line);
+   border-radius: 8px;
+-  padding: 6px 9px;
+-}
+-
+-.toolbar-toggles {
+-  display: grid;
+-  grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+-  gap: 6px 10px;
+-}
+-
+-.toggle-chip {
+-  display: flex;
+-  align-items: center;
+-  gap: 8px;
++}
++
++button,
++.nav-link,
++.system-hub-tile,
++.file-picker-btn {
++  display: inline-flex;
++  align-items: center;
++  justify-content: center;
++  gap: 7px;
++  font-size: 13.5px;
++  font-weight: 500;
++  text-align: center;
+   cursor: pointer;
+ }
+ 
+-.hint {
+-  margin: 0;
+-  font-size: 13px;
+-  color: var(--muted);
+-}
+-
+-.shortcut-item {
+-  display: grid;
+-  gap: 6px;
+-}
+-
+-.shortcut-row {
+-  display: flex;
+-  gap: 8px;
+-}
+-
+-.shortcut-row input {
+-  flex: 1;
+-}
+-
+-button {
+-  font: inherit;
+-  color: inherit;
+-  cursor: pointer;
+-  border: 1px solid var(--line);
+-  background: var(--background);
+-  border-radius: 8px;
+-  padding: 8px 14px;
+-}
+-
+-button.primary {
++.nav-link,
++.system-hub-tile {
++  color: var(--link);
++  background: transparent;
++}
++
++button.primary,
++button[aria-pressed='true'] {
+   background: var(--accent);
+   color: var(--on-accent);
+   border-color: transparent;
+   font-weight: 600;
+ }
+ 
++#save-btn {
++  padding: 7px 14px;
++  border-radius: 9px;
++}
++
++button:disabled,
++input:disabled,
++select:disabled {
++  opacity: .62;
++  cursor: default;
++}
++
++button:enabled:hover,
++.file-picker-btn:hover,
++.nav-link:hover,
++.system-hub-tile:hover {
++  background: var(--hover);
++  border-color: var(--field-edge);
++}
++
++button.primary:enabled:hover,
++button[aria-pressed='true']:enabled:hover {
++  background: color-mix(in srgb, var(--accent), var(--ink) 10%);
++  border-color: transparent;
++}
++
++.domain-chip button {
++  min-height: 26px;
++  padding: 2px 7px;
++  background: transparent;
++  border: 0;
++  font-size: 12px;
++}
++
++:is(button, input, select, a, summary):focus-visible,
++.sr-file-input:focus-visible + .file-picker-btn,
++.returned-setting:focus,
++h2:focus-visible {
++  outline: 2px solid var(--link);
++  outline-offset: 2px;
++}
++
+ #update-download-progress {
+   width: min(100%, 400px);
+-  accent-color: var(--accent);
+-}
+-
+-.shortcut-msg {
++}
++
++input[type='range'] {
++  width: 100%;
++  height: 24px;
+   margin: 0;
+-  font-size: 13px;
+-  min-height: 1.2em;
+-}
+-
+-.shortcut-msg.warn {
+-  color: var(--warn);
+-}
+-
+-.shortcut-msg.err {
+-  color: var(--err);
+-}
+-
+-.shortcut-msg.ok {
+-  color: var(--accent);
+-}
+-
+-.status-banner {
+-  margin: 0;
+-  min-height: 1.4em;
+-  color: var(--accent);
+-  font-weight: 500;
+-}
+-
+-.color-row {
+-  display: flex;
+-  align-items: center;
+-  gap: 10px;
++  cursor: pointer;
+ }
+ 
+ input[type='color'] {
+   width: 48px;
+-  height: 36px;
+-  padding: 2px;
+-  border-radius: 8px;
+-  border: 1px solid var(--line);
+-  background: var(--background);
+-}
+-
+-.inline-actions {
+-  display: flex;
+-  flex-wrap: wrap;
+-  gap: 10px;
+-}
+-
+-.chip-list {
+-  display: flex;
+-  flex-wrap: wrap;
+-  gap: 8px;
+-}
+-
+-.domain-chip {
+-  display: inline-flex;
+-  align-items: center;
+-  gap: 8px;
+-  padding: 5px 10px;
+-  border: 1px solid var(--line);
+-  border-radius: 999px;
+-  background: var(--background);
+-  font-size: 13px;
+-}
+-
+-.domain-chip button {
+-  padding: 2px 7px;
+-  font-size: 12px;
+-}
+-
+-.nav-save-wrap {
+-  margin-top: 8px;
+-  padding-top: 10px;
+-  border-top: 1px solid var(--line);
+-}
+-
+-.nav-save-wrap button {
+-  width: 100%;
+-  padding: 9px 12px;
+-  border-radius: 10px;
+-  font-weight: 600;
+-}
+-
+-.sr-file-input {
+-  position: absolute;
+-  width: 1px;
+-  height: 1px;
+-  opacity: 0;
+-  pointer-events: none;
+-}
+-
+-.file-picker-btn {
+-  display: inline-flex;
+-  align-items: center;
+-  margin: 0;
+-  padding: 7px 13px;
+-  border: 1px solid var(--line);
+-  border-radius: 9px;
+-  background: var(--surface-alt);
+-  color: var(--ink);
+-  font-size: 13px;
+-  font-weight: 550;
+-  cursor: pointer;
+-}
+-
+-.file-picker-btn:hover {
+-  border-color: var(--accent);
+-}
+-
+-.file-picker-name {
+-  font-size: 12.5px;
+-  color: var(--muted);
+-  margin-right: auto;
+-  overflow: hidden;
+-  text-overflow: ellipsis;
+-  white-space: nowrap;
+-  max-width: 220px;
+-}
+-
+-.quick-links-grid {
+-  display: grid;
+-  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+-  gap: 8px;
+-}
+-
+-.quick-links-grid .nav-link {
+-  text-align: center;
+-  border-radius: 12px;
+-  padding: 9px 12px;
+-}
+-
+-.settings-shell {
+-  width: min(1100px, calc(100% - 36px));
+-  margin: 34px auto 56px;
+-  display: grid;
+-  grid-template-columns: var(--hrenovium-rail, 216px) minmax(0, 1fr);
+-  align-items: start;
+-  gap: 28px;
+-}
+-
+-.settings-shell main {
+-  width: auto;
+-  margin: 0;
+-}
+-
+-.settings-nav {
+-  display: grid;
+-  gap: 2px;
+-  position: sticky;
+-  top: 18px;
+-  padding: 10px;
+-  border: 1px solid var(--line);
+-  border-radius: 16px;
+-  background: var(--surface);
+-}
+-
+-.settings-nav a {
+-  color: var(--ink);
+-  font-size: 13px;
+-  padding: 6px 10px;
+-  border-radius: 8px;
+-  text-decoration: none;
+-}
+-
+-.settings-nav a:hover,
+-.settings-nav a:focus-visible {
+-  background: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.08));
+-}
+-
+-.settings-nav a[aria-current='location'] {
+-  background: var(--accent);
+-  color: var(--on-accent);
+-  font-weight: 600;
+-}
+-
+-.toggle-row input[type='checkbox'] {
+-  appearance: none;
+-  flex: none;
+-  width: 36px;
+-  height: 20px;
+-  border: 0;
+-  border-radius: 999px;
+-  background: light-dark(#d1d1d6, #48484a);
+-  transition: background 0.16s ease;
+-}
+-
+-.toggle-row input[type='checkbox']::after {
+-  content: '';
+-  display: block;
+-  width: 16px;
+-  height: 16px;
+-  margin: 2px;
+-  background: white;
+-  border-radius: 50%;
+-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+-}
+-
+-.toggle-row input[type='checkbox']:checked {
+-  background: var(--accent);
+-}
+-
+-.toggle-row input[type='checkbox']:checked::after {
+-  margin-inline-start: auto;
+-  margin-inline-end: 2px;
+-}
+-
+-@media (forced-colors: active) {
+-  .toggle-row input[type='checkbox'] {
+-    appearance: auto;
+-    width: auto;
+-    height: auto;
+-  }
+-
+-  .toggle-row input[type='checkbox']::after {
+-    display: none;
+-  }
+-
+-  .settings-nav a[aria-current='location'] {
+-    outline: 1px solid Highlight;
+-  }
+-}
+-
+-.settings-wordmark {
+-  font-size: 16px;
+-  font-weight: 650;
+-  margin-block-end: 5px;
+-}
+-
+-section h2 {
+-  scroll-margin-top: 28px;
+-}
+-
+-@media (max-width: 700px) {
+-  .settings-shell {
+-    grid-template-columns: minmax(0, 1fr);
+-    gap: 16px;
+-    margin-block-start: 16px;
+-  }
+-
+-  .settings-nav {
+-    position: static;
+-    display: flex;
+-    flex-wrap: wrap;
+-  }
+-}
+-
+-#settings-search-input {
+-  width: 100%;
+-  padding: 6px 10px;
+-  margin-bottom: 6px;
+-  border-radius: 8px;
+-  border: 1px solid var(--line);
+-  background: var(--surface-alt);
+-  color: inherit;
+-  font-size: 12.5px;
+-}
+-
+-.wallpaper-controls {
+-  display: grid;
+-  gap: 12px;
+-  min-width: 0;
+-  margin: 6px 0;
+-  padding: 10px 12px;
+-  border-radius: 12px;
+-  background: var(--surface-alt);
+-  border: 1px solid var(--line);
+-}
+-
+-.wallpaper-controls h3 {
+-  margin: 0;
+-  font-size: 13px;
+-}
+-
+-.theme-gallery {
+-  display: grid;
+-  grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+-  gap: 8px;
+-  margin: 8px 0 4px;
+-}
+-
+-.theme-swatch {
+-  display: flex;
+-  flex-direction: column;
+-  gap: 5px;
+-  padding: 5px;
+-  border: 1.5px solid var(--line);
+-  border-radius: 10px;
+-  background: var(--surface-alt);
+-  color: inherit;
+-  font: inherit;
+-  font-size: 11.5px;
+-  text-align: left;
+-  cursor: pointer;
+-}
+-
+-.theme-swatch:hover {
+-  border-color: var(--accent);
+-}
+-
+-.theme-swatch[aria-selected='true'] {
+-  border-color: var(--accent);
+-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 28%, transparent);
+-  font-weight: 600;
++  height: 34px;
++}
++
++.color-row input[type='color'] {
++  padding: 3px;
+ }
+ 
+ @media (forced-colors: none) {
+-  html:root {
+-    --background: var(--hrenovium-canvas);
+-    --surface: var(--hrenovium-card);
+-    --surface-alt: var(--hrenovium-control);
+-    --ink: var(--hrenovium-ink);
+-    --muted: var(--hrenovium-muted);
+-    --line: var(--hrenovium-line);
+-    --accent: var(--hrenovium-accent);
+-    --on-accent: var(--hrenovium-on-accent);
+-    --glass-rim: var(--hrenovium-line);
+-    --glass-sheen: var(--hrenovium-rim);
+-  }
+-}
+-
+-.theme-swatch-preview {
+-  background-image: var(--theme-preview, var(--theme-art));
+-  background-size: cover;
+-  background-position: center;
+-  display: block;
+-  width: 100%;
+-  height: 28px;
+-  border-radius: 6px;
+-}
+-
+-.system-hub-grid {
+-  display: grid;
+-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+-  gap: 10px;
+-}
+-
+-.system-hub-tile {
+-  display: flex;
+-  align-items: center;
+-  min-height: 44px;
+-  padding: 10px 14px;
+-  border-radius: 12px;
+-  border: 1px solid light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.14));
+-  background: var(--surface-alt);
+-  color: var(--ink);
+-  text-decoration: none;
+-  font-size: 13px;
+-  font-weight: 500;
+-  transition: transform 0.14s ease, border-color 0.14s ease;
+-}
+-
+-.system-hub-tile:hover {
+-  transform: translateY(-1px);
+-  border-color: var(--accent);
+-}
+-
+-.number-slider {
+-  display: grid;
+-  grid-template-columns: minmax(0, 1fr) 5rem;
+-  gap: 12px;
+-  align-items: center;
+-}
+-
+-.number-slider input[type='number'] {
+-  min-width: 0;
+-  width: 100%;
+-  font-variant-numeric: tabular-nums;
+-}
+-
+-.memory-actions {
+-  align-self: end;
+-}
+-
+-
+-.wallpaper-controls .file-picker-row {
+-  display: flex;
+-  flex-wrap: wrap;
+-  gap: 8px 12px;
+-  align-items: center;
+-}
+-
+-.wallpaper-controls .file-picker-name {
+-  flex: 1 1 9rem;
+-  min-width: 0;
+-  overflow: hidden;
+-  text-overflow: ellipsis;
+-  white-space: nowrap;
+-}
+-
+-.wallpaper-controls .toggle-row {
+-  margin: 0;
+-  padding-block-start: 10px;
+-  border-top: 1px solid var(--line);
+-}
+-
+-.wallpaper-controls #wallpaper-status:empty {
+-  display: none;
+-}
+-
+-.wallpaper-range-heading {
+-  display: flex;
+-  flex-wrap: wrap;
+-  justify-content: space-between;
+-  align-items: baseline;
+-  gap: 3px 8px;
+-}
+-
+-.wallpaper-range-heading output {
+-  color: var(--accent);
+-  font-variant-numeric: tabular-nums;
+-}
+-
+-input[type='range'] {
+-  width: 100%;
+-  min-width: 0;
+-  height: 24px;
+-  margin: 0;
+-}
+-
+-@media (forced-colors: none) {
+-  .settings-nav {
+-    background: color-mix(in srgb, var(--surface) 91%, transparent);
+-    backdrop-filter: blur(20px) saturate(1.3);
+-    box-shadow: inset 0 1px var(--glass-rim);
+-  }
+-
+-  button:not(.theme-swatch),
+-  .file-picker-btn,
+-  .nav-link {
+-    background: var(--glass-button);
+-    border-color: var(--glass-rim);
+-    box-shadow: inset 0 1px var(--glass-sheen);
+-  }
+-
+-  button.primary,
+-  .settings-nav a[aria-current='location'] {
+-    color: var(--on-accent);
+-    background: var(--glass-selected);
+-    box-shadow: inset 0 1px #fff5;
+-  }
+-
+-  button:enabled:hover,
+-  .file-picker-btn:hover,
+-  .nav-link:hover {
+-    border-color: var(--accent);
+-  }
+-
+-  button:disabled {
+-    opacity: .56;
+-    cursor: default;
+-  }
+-
+-  :is(button, input, select, a):focus-visible,
+-  .sr-file-input:focus-visible + .file-picker-btn {
+-    outline: 2px solid var(--accent);
+-    outline-offset: 2px;
+-  }
+-
+   input[type='checkbox'] {
+     appearance: none;
+     flex: none;
+@@ -656,19 +589,18 @@
+     width: 17px;
+     height: 17px;
+     margin: 0;
+-    vertical-align: middle;
+     border-radius: 5px;
+-    border: 1px solid var(--glass-rim);
+-    background: var(--glass-button);
+-    box-shadow: inset 0 1px var(--glass-sheen);
+-  }
+-
+-  input[type='checkbox']:not(.toggle-row input):checked {
+-    background: var(--glass-selected);
+-    border-color: var(--accent);
+-  }
+-
+-  input[type='checkbox']:not(.toggle-row input):checked::after {
++    border: 1px solid color-mix(in srgb, var(--ink) 43%, transparent);
++    background: var(--surface);
++    cursor: pointer;
++  }
++
++  input[type='checkbox']:checked {
++    background: var(--accent);
++    border-color: transparent;
++  }
++
++  input[type='checkbox']:checked::after {
+     content: '';
+     width: 8px;
+     height: 4px;
+@@ -678,21 +610,42 @@
+   }
+ 
+   .toggle-row input[type='checkbox'] {
++    display: flex;
++    align-items: center;
++    justify-content: flex-start;
++    width: 36px;
++    height: 20px;
++    border: 0;
++    border-radius: 999px;
++    background: light-dark(#82838b, #686971);
++    transition: background-color 140ms ease;
++  }
++
++  .toggle-row input[type='checkbox']:checked {
++    background: var(--accent);
++  }
++
++  .toggle-row input[type='checkbox']::after {
++    content: '';
+     display: block;
+-    border: 1px solid var(--glass-rim);
+-    background: var(--glass-button);
+-  }
+-
+-  .toggle-row input[type='checkbox']:checked {
+-    background: var(--glass-selected);
+-    border-color: var(--accent);
+-  }
+-
+-  .toggle-row input[type='checkbox']::after {
+-    width: 14px;
+-    height: 14px;
++    width: 16px;
++    height: 16px;
+     margin: 2px;
+-    background: linear-gradient(#fff, #e5ecf8);
++    border-radius: 50%;
++    border: 0;
++    background: white;
++    transform: none;
++    box-shadow: 0 1px 3px #0004, 0 0 0 1px #0001;
++    transition: transform 140ms ease;
++  }
++
++  .toggle-row input[type='checkbox']:checked::after {
++    transform: translateX(16px);
++    background: var(--on-accent);
++  }
++
++  .toggle-row input[type='checkbox']:checked:dir(rtl)::after {
++    transform: translateX(-16px);
+   }
+ 
+   input[type='range'] {
+@@ -701,342 +654,129 @@
+   }
+ 
+   input[type='range']::-webkit-slider-runnable-track {
+-    height: 6px;
++    height: 5px;
+     border-radius: 999px;
+     background: linear-gradient(to right, var(--accent) var(--range-position, 0%),
+-        var(--surface) var(--range-position, 0%));
+-    box-shadow: inset 0 0 0 1px var(--glass-rim);
++        var(--field-edge) var(--range-position, 0%));
++  }
++
++  input[type='range']:dir(rtl)::-webkit-slider-runnable-track {
++    background: linear-gradient(to left, var(--accent) var(--range-position, 0%),
++        var(--field-edge) var(--range-position, 0%));
+   }
+ 
+   input[type='range']::-webkit-slider-thumb {
+     appearance: none;
+     width: 16px;
+     height: 16px;
+-    margin-top: -5px;
++    margin-top: -5.5px;
+     border-radius: 50%;
+-    border: 1px solid var(--glass-rim);
+-    background: linear-gradient(145deg, #fff, var(--accent));
+-    box-shadow: 0 1px 3px #0005;
+-  }
+-}
+-
+-@media (prefers-reduced-transparency: reduce) {
+-  .settings-nav {
+-    background: var(--surface);
+-    backdrop-filter: none;
+-  }
+-}
+-
+-.settings-shell main,
+-.settings-shell .card {
++    border: 1px solid #0002;
++    background: white;
++    box-shadow: 0 1px 3px #0003;
++  }
++}
++
++/* Theme picker. Selection and keyboard focus are independent. */
++.theme-gallery {
++  display: grid;
++  grid-template-columns: repeat(5, minmax(0, 1fr));
++  gap: 8px 10px;
++}
++
++.theme-gallery .theme-swatch {
++  position: relative;
++  display: grid;
+   grid-template-columns: minmax(0, 1fr);
+-  min-width: 0;
+-}
+-
+-@media (max-width: 700px) {
+-  .page-header,
+-  .shortcut-row {
+-    flex-wrap: wrap;
+-  }
+-
+-  .shortcut-row input {
+-    min-width: 0;
+-  }
+-
+-  .field-grid {
+-    grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+-  }
+-
+-  select {
+-    max-width: 100%;
+-  }
+-}
+-
+-:root[embedded-settings] .settings-shell {
++  align-content: start;
++  gap: 4px;
++  padding: 4px;
++  border: 0;
++  border-radius: 10px;
++  background: transparent;
++  font-size: 13px;
++  font-weight: 400;
++  line-height: 18px;
++}
++
++.theme-gallery .theme-swatch:enabled:hover {
++  background: var(--hover);
++}
++
++.theme-swatch-preview {
++  background-image: var(--theme-preview, var(--theme-art));
++  background-size: cover;
++  background-position: center;
+   display: block;
+   width: 100%;
+-  margin: 0;
+-}
+-
+-:root[embedded-settings] .settings-nav,
+-:root[embedded-settings] .page-header,
+-:root[embedded-settings] section[aria-labelledby='system-hub-title'],
+-:root[embedded-settings] section[aria-labelledby='browser-general-title'] {
+-  display: none;
+-}
+-
+-:root[embedded-settings] .nav-save-wrap {
+-  border: 0;
+-  margin: 0;
+-  padding: 0;
+-  justify-self: end;
+-}
+-
+-:root[embedded-settings] .nav-save-wrap button {
+-  width: auto;
+-}
+-
+-:root[embedded-settings] .nav-save-wrap #save-status {
+-  min-height: 0;
+-  text-align: end;
+-}
+-
+-:root[embedded-settings] .nav-save-wrap #save-status:empty {
+-  display: none;
+-}
+-
+-@media (forced-colors: none) {
+-  .nav-link {
+-    max-width: 100%;
+-    white-space: normal;
+-    overflow-wrap: anywhere;
+-  }
+-}
+-
+-@media (prefers-reduced-motion: reduce) {
+-  *,
+-  *::before,
+-  *::after {
+-    animation: none !important;
+-    transition: none !important;
+-    scroll-behavior: auto !important;
+-  }
+-}
+-
+-
+-:root[embedded-settings] {
+-  background: transparent;
+-  overflow: hidden;
+-
+-  .page-header:not([hidden]) {
+-    display: flex;
+-    align-items: center;
+-    gap: 12px;
+-    margin: 0;
+-    padding: 2px 3px 0;
+-  }
+-
+-  .page-header > .nav-link {
+-    display: none;
+-  }
+-
+-  .page-header h1 {
+-    font-size: clamp(22px, 3vw, 26px);
+-    line-height: 1.2;
+-    letter-spacing: -.025em;
+-    font-weight: 640;
+-  }
+-
+-  .page-header .subtitle {
+-    margin-top: 6px;
+-  }
+-
+-  .settings-shell main {
+-    gap: 20px;
+-    padding-block-end: 20px;
+-  }
+-
+-  .theme-gallery {
+-    grid-template-columns: repeat(auto-fill, minmax(min(99px, 100%), 1fr));
+-    gap: 5px 8px;
+-  }
+-
+-  .theme-swatch {
+-    min-width: 0;
+-    padding: 4px;
+-    gap: 3px;
+-    border-radius: 8px;
+-    overflow-wrap: anywhere;
+-  }
+-
+-  .theme-swatch-preview {
+-    height: 24px;
+-    border-radius: 5px;
+-  }
+-
+-  .settings-search-path {
+-    margin: 0;
+-    font-size: 13px;
+-    color: var(--muted);
+-  }
+-
+-  .returned-setting:focus,
+-  h2:focus-visible {
+-    outline: 2px solid Highlight;
+-    outline-offset: 2px;
+-  }
+-}
+-
+-@media (max-width: 480px) {
+-  :root[embedded-settings] .page-header {
+-    align-items: start;
+-  }
+-
+-  :root[embedded-settings] .theme-gallery {
+-    grid-template-columns: repeat(3, minmax(0, 1fr));
+-  }
+-}
+-
+-@media (max-width: 540px) {
+-  .shortcut-item .shortcut-row input {
+-    flex: 1 0 100%;
+-    width: 100%;
+-  }
+-
+-  .shortcut-item .shortcut-row button {
+-    flex: 1 1 auto;
+-  }
+-
+-  .domain-chip {
+-    max-width: 100%;
+-    overflow-wrap: anywhere;
+-  }
+-
+-  .domain-chip span {
+-    min-width: 0;
+-  }
+-}
+-
+-@media (width <= 700px) {
+-  :root:not([embedded-settings]) .settings-nav {
+-    display: grid;
+-    grid-template-columns: repeat(auto-fit, minmax(min(126px, 100%), 1fr));
+-    gap: 4px;
+-    padding: 8px;
+-  }
+-
+-  .settings-nav a {
+-    display: flex;
+-    align-items: center;
+-    min-height: 32px;
+-    padding: 4px 8px;
+-    line-height: 1.2;
+-    overflow-wrap: anywhere;
+-  }
+-
+-  .settings-nav .nav-save-wrap,
+-  #settings-search-input {
+-    grid-column: 1 / -1;
+-  }
+-}
+-
+-
+-/* Keep the section label and any search breadcrumbs above the grouped rows. */
+-html:root main section.card {
+-  padding: 0;
+-  background: transparent !important;
+-  border: none;
+-  box-shadow: none;
+-}
+-
+-.card h2 {
+-  width: fit-content;
+-  max-width: 100%;
+-  border-radius: 4px;
+-  margin: 0;
+-  padding-inline: 3px;
+-  font-size: 18px;
+-  line-height: 1.22;
+-  font-weight: 620;
+-  letter-spacing: -.025em;
+-}
+-
+-.settings-group {
++  height: clamp(42px, 6.5cqi, 58px);
++  border-radius: 7px;
++  box-shadow: inset 0 0 0 1px var(--line);
++}
++
++.theme-gallery .theme-swatch[aria-selected='true'] {
++  background: var(--hover);
++  box-shadow: inset 0 0 0 2px var(--accent);
++  font-weight: 600;
++}
++
++.theme-swatch[aria-selected='true']::before,
++.theme-swatch[aria-selected='true']::after {
++  content: '';
++  position: absolute;
++}
++
++.theme-swatch[aria-selected='true']::before {
++  inset-block-start: 9px;
++  inset-inline-end: 9px;
++  width: 18px;
++  height: 18px;
++  background: var(--accent);
++  border-radius: 50%;
++  box-shadow: 0 0 0 1px #fff9, 0 1px 3px #0003;
++}
++
++.theme-swatch[aria-selected='true']::after {
++  inset-block-start: 14px;
++  inset-inline-end: 13px;
++  width: 8px;
++  height: 4px;
++  border: solid var(--on-accent);
++  border-width: 0 0 2px 2px;
++  transform: rotate(-45deg);
++}
++
++.wallpaper-controls {
+   display: grid;
+   grid-template-columns: minmax(0, 1fr);
+-  padding: 12px 16px;
+-  gap: 10px;
+-  border-radius: 12px;
+-  background: var(--surface);
+-  box-shadow: inset 0 0 0 1px var(--line);
+-  overflow-wrap: anywhere;
+-}
+-
+-.settings-group:has(> .toggle-row:first-child) {
+-  padding-block-start: 2px;
+-}
+-
+-.settings-group:has(> .toggle-row:last-child) {
+-  padding-block-end: 2px;
+-}
+-
+-.settings-group > .toggle-row {
+-  min-height: 40px;
+-  padding: 6px 0;
+-}
+-
+-.settings-group > .toggle-row + .toggle-row {
+-  margin-block-start: -10px;
+-  min-height: 40px;
+-}
+-
+-.settings-group > .toggle-row:has(+ .field-grid) {
+-  border-block-end: 1px solid var(--line);
+-}
+-
+-.settings-group :is(.field-grid, .number-field, input, select, button, .toolbar-toggles) {
++  gap: 12px;
++  border-block-start: 1px solid var(--line);
++  padding-block-start: 12px;
++}
++
++.sr-file-input {
++  position: absolute;
++  width: 1px;
++  height: 1px;
++  opacity: 0;
++  pointer-events: none;
++}
++
++.file-picker-name {
++  flex: 1 1 9rem;
+   min-width: 0;
+-  max-width: 100%;
+-}
+-
+-.settings-group .number-field {
+-  gap: 6px;
+-  font-size: 13px;
+-}
+-
+-.settings-group .field-grid {
+-  column-gap: 22px;
+-}
+-
+-.settings-group .memory-actions {
+-  justify-content: flex-end;
+-}
+-
+-.settings-group .number-slider input[type='number'] {
+-  text-align: center;
+-  font-weight: 600;
+-}
+-
+-.number-field:has(> #pref-theme) {
+-  grid-template-columns: minmax(0, 1fr) minmax(0, 44%);
+-  align-items: center;
+-}
+-
+-.settings-group .wallpaper-controls {
+-  background: transparent;
+-  border: 0;
+-  border-radius: 0;
++}
++
++.wallpaper-range-heading {
++  display: flex;
++  flex-wrap: wrap;
++  justify-content: space-between;
++  align-items: baseline;
++  gap: 3px 8px;
++}
++
++.wallpaper-controls .toggle-row {
+   border-block-start: 1px solid var(--line);
+-  margin: 0;
+-  padding: 12px 0 0;
+-}
+-
+-.settings-group .wallpaper-controls .file-picker-name {
+-  white-space: normal;
+-  overflow-wrap: anywhere;
+-  overflow: visible;
+-}
+-
+-.shortcut-item + .shortcut-item {
+-  border-block-start: 1px solid var(--line);
+-  padding-block-start: 10px;
+-}
+-
+-.shortcut-msg:empty,
+-#save-status:empty {
+-  display: none;
+-}
+-
+-.settings-group .toggle-chip {
+-  min-height: 30px;
+-}
+-
+-.settings-group .mac-disclosure summary {
+-  display: flex;
+-  align-items: center;
+-  gap: 10px;
+-  min-height: 30px;
+-  font-size: 13px;
+ }
+ 
+ .symbol-definitions {
+@@ -1057,188 +797,149 @@
+   stroke-linejoin: round;
+ }
+ 
+-.settings-nav a > .setting-symbol {
+-  width: 20px;
+-  height: 20px;
+-}
+-
+-:is(button, .file-picker-btn, .nav-link):has(> .setting-symbol) {
+-  display: inline-flex;
+-  align-items: center;
+-  justify-content: center;
+-  gap: 7px;
+-}
+-
+-.nav-link .setting-symbol {
+-  width: 14px;
+-  height: 14px;
+-}
+-
++.settings-nav a:not([aria-current]) .setting-symbol {
++  color: var(--link);
++}
++
++.nav-link .setting-symbol,
+ .mac-disclosure summary .setting-symbol {
+-  width: 16px;
+-  height: 16px;
+-  stroke-width: 2;
++  width: 15px;
++  height: 15px;
++  stroke-width: 1.9;
+ }
+ 
+ .mac-disclosure[open] summary .setting-symbol {
+   transform: rotate(90deg);
+ }
+ 
+-.mac-disclosure[open] > * + * {
+-  margin-block-start: 8px;
+-}
+-
+-.settings-search-jump {
+-  justify-self: start;
+-}
+-
+-@media (forced-colors: none) {
+-  html:root {
+-    --settings-highlight: color-mix(in srgb, var(--accent) 20%, #0757be);
+-    --glass-selected: var(--settings-highlight);
+-    --glass-button: var(--hrenovium-field);
+-    --on-accent: white;
+-    --surface: color-mix(in srgb, var(--hrenovium-card) 30%, light-dark(#fff, #25262a));
+-    --surface-alt: var(--hrenovium-field);
+-  }
+-
+-  .settings-nav a[href^='#'] {
+-    display: flex;
++@container (width >= 630px) {
++  .shortcut-item {
++    grid-template-columns: minmax(0, 1fr) minmax(0, 65%);
+     align-items: center;
+-    gap: 8px;
+-    min-height: 32px;
+-    padding: 5px 7px;
+-  }
+-
+-  .toggle-row input[type='checkbox'] {
+-    background: light-dark(#737782, #71747f);
+-    border-color: transparent;
+-  }
+-
+-  .toggle-row input[type='checkbox']:checked {
+-    background: var(--glass-selected);
+-    border-color: transparent;
+-  }
+-
+-  .toggle-row input[type='checkbox']::after {
+-    background: white;
+-    margin-inline: 2px auto;
+-  }
+-
+-  .toggle-row input[type='checkbox']:checked::after {
+-    margin-inline: auto 2px;
+-  }
+-
+-  .nav-link,
+-  .mac-disclosure summary,
+-  .wallpaper-range-heading output,
+-  .status-banner {
+-    color: var(--hrenovium-accent-ink);
+-  }
+-
+-  .inline-actions .nav-link {
+-    display: flex;
+-    align-items: center;
+-    font-weight: 500;
+-    border-radius: 8px;
+-  }
+-
+-  :is(button, input, select, a, summary):focus-visible {
+-    outline: 2px solid var(--hrenovium-accent-ink);
+-    outline-offset: 2px;
+-  }
+-
+-  input[type='range']::-webkit-slider-runnable-track {
+-    background: linear-gradient(to right, var(--settings-highlight) var(--range-position, 0%),
+-        var(--line) var(--range-position, 0%));
+-  }
+-
+-  input[type='range']::-webkit-slider-thumb {
+-    background: white;
+-    border-color: #0003;
+-  }
+-
+-  .settings-group .theme-swatch {
+-    background: transparent;
+-    border: 1px solid transparent;
+-    box-shadow: none;
+-    font-size: 12px;
+-  }
+-
+-  .settings-group .theme-swatch:hover {
+-    background: var(--hrenovium-hover);
+-  }
+-
+-  .settings-group .theme-swatch[aria-selected='true'] {
+-    outline: 2px solid var(--hrenovium-accent-ink);
+-    outline-offset: -2px;
+-  }
+-
+-  html:root .settings-group .theme-swatch-preview {
+-    height: 38px;
+-  }
+-}
+-
+-@media (width <= 480px) {
+-  .settings-group .memory-actions {
+-    justify-content: start;
++    column-gap: 12px;
++  }
++
++  .shortcut-item .shortcut-msg {
++    grid-column: 2;
++  }
++}
++
++@container (width < 560px) {
++  .theme-gallery {
++    grid-template-columns: repeat(4, minmax(0, 1fr));
++    gap: 8px 6px;
++  }
++
++  #edge-behavior select {
++    grid-column: auto;
++    grid-row: auto;
++    max-width: 100%;
++  }
++
++  #edge-help {
++    grid-column: 1 / -1;
++  }
++
++  .shortcut-item .shortcut-row input {
++    flex: 1 0 100%;
++    width: 100%;
++  }
++
++  .shortcut-item .shortcut-row button {
++    flex: 1 1 auto;
++  }
++}
++
++@container (width < 430px) {
++  #edge-behavior,
++  .number-field:has(> #pref-theme) {
++    grid-template-columns: minmax(0, 1fr);
++  }
++
++  .theme-gallery {
++    grid-template-columns: repeat(3, minmax(0, 1fr));
++  }
++
++  .tab-sizing .number-field {
++    grid-template-columns: minmax(0, 1fr);
++    padding-block: 8px;
++  }
++}
++
++@container (width < 288px) {
++  .theme-gallery {
++    grid-template-columns: repeat(2, minmax(0, 1fr));
++  }
++}
++
++@media (width <= 700px) {
++  .settings-shell {
++    grid-template-columns: minmax(0, 1fr);
++    gap: 16px;
++    margin-block-start: 16px;
++  }
++
++  .settings-nav {
++    position: static;
++    grid-template-columns: repeat(auto-fit, minmax(min(126px, 100%), 1fr));
++    max-height: none;
++    padding: 8px;
++  }
++
++  .settings-nav .nav-save-wrap,
++  .settings-nav .settings-wordmark,
++  #settings-search-input {
++    grid-column: 1 / -1;
++  }
++}
++
++@media (width <= 530px) {
++  .page-header {
++    flex-wrap: wrap;
++    align-items: start;
++  }
++
++  :root[embedded-settings] .nav-save-wrap {
++    text-align: start;
+   }
+ 
+   .settings-group {
+     padding-inline: 12px;
+   }
+-
+-  .number-field:has(> #pref-theme) {
+-    grid-template-columns: minmax(0, 1fr);
+-  }
+-}
+-
+-#build-link {
+-  color: var(--hrenovium-accent-ink, LinkText);
+-  text-decoration: none;
+-  white-space: nowrap;
+-}
+-
+-#build-link:hover {
+-  text-decoration: underline;
+-  text-underline-offset: 3px;
+-}
+-
+-#edge-behavior {
+-  display: grid;
+-  grid-template-columns: minmax(0, 1fr) auto;
+-  align-items: center;
+-  column-gap: 12px;
+-  row-gap: 4px;
+-  margin-block: -10px;
+-  padding-block: 9px;
+-  border-block: 1px solid var(--line);
+-}
+-
+-#edge-help {
+-  color: var(--muted);
+-  font-size: 12px;
+-  line-height: 1.4;
+-  grid-column: 1 / -1;
+-}
+-
+-.settings-group:has(#pref-top-bar-pinned:checked) #edge-behavior {
+-  display: none;
+-}
+-
+-.settings-group:has(#pref-top-bar-pinned:checked) #edge-behavior + label {
+-  border-top: 1px solid var(--line);
+-  margin-top: -10px;
+-}
+-
+-@media (max-width: 460px) {
+-  #edge-behavior {
+-    grid-template-columns: minmax(0, 1fr);
+-  }
+-}
+-
+-
+-#update-confirmation[hidden],
+-#install-update-btn[hidden] {
+-  display: none;
+-}
++}
++
++@media (forced-colors: active) {
++  input[type='checkbox'] {
++    flex: none;
++    width: 17px;
++    height: 17px;
++    margin: 0;
++  }
++
++  .settings-group,
++  .settings-nav {
++    border: 1px solid CanvasText;
++  }
++
++  .settings-nav a[aria-current='location'],
++  .theme-gallery .theme-swatch[aria-selected='true'] {
++    border: 2px solid Highlight;
++  }
++
++  :is(button, input, select, a, summary):focus-visible,
++  .sr-file-input:focus-visible + .file-picker-btn,
++  .returned-setting:focus,
++  h2:focus-visible {
++    outline-color: Highlight;
++  }
++}
++
++@media (prefers-reduced-motion: reduce) {
++  *,
++  *::before,
++  *::after {
++    animation: none !important;
++    transition: none !important;
++    scroll-behavior: auto !important;
++  }
++}
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.html b/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
+@@ -106,7 +106,7 @@
+         <span>$i18n{personalAutomaticallyPutInactiveTabsToSleepMemory}</span>
+         <input id="pref-memory-saver" type="checkbox">
+       </label>
+-      <div class="field-grid">
++      <div class="tab-sizing">
+         <div class="number-field">
+           <label for="pref-discard-minutes">$i18n{personalDiscardInactiveTabsAfterMinutes}</label>
+           <div class="number-slider">
+@@ -116,11 +116,6 @@
+             <input id="pref-discard-minutes" type="number" min="1" max="1440">
+           </div>
+         </div>
+-        <div class="inline-actions memory-actions">
+-          <button id="sleep-tabs-btn" type="button"><svg class="setting-symbol" viewBox="0 0 20 20" aria-hidden="true"><use href="#hr-sleep"/></svg>$i18n{personalPutBackgroundTabsToSleepNow}</button>
+-        </div>
+-      </div>
+-      <div class="field-grid">
+         <div class="number-field">
+           <label for="pref-tab-normal-width">$i18n{personalDefaultTabWidth120360Px}</label>
+           <div class="number-slider">
+@@ -140,15 +135,20 @@
+           </div>
+         </div>
+       </div>
+-      <details class="mac-disclosure">
+-        <summary><svg class="setting-symbol" viewBox="0 0 20 20" aria-hidden="true"><use href="#hr-disclose"/></svg>$i18n{personalTabSleepExceptionsAndStatistics}</summary>
+-        <div id="memory-stats" class="hint"></div>
+-        <div class="shortcut-row">
+-          <input id="discard-domain-input" type="text" placeholder="$i18n{personalKeepThisDomainAwakeMusicYoutubeCom}">
+-          <button id="add-discard-domain-btn" type="button"><svg class="setting-symbol" viewBox="0 0 20 20" aria-hidden="true"><use href="#hr-add"/></svg>$i18n{personalAdd}</button>
+-        </div>
+-        <div id="discard-exceptions-list" class="chip-list"></div>
+-      </details>
++      <div class="memory-options">
++        <details class="mac-disclosure">
++          <summary><svg class="setting-symbol" viewBox="0 0 20 20" aria-hidden="true"><use href="#hr-disclose"/></svg>$i18n{personalTabSleepExceptionsAndStatistics}</summary>
++          <div id="memory-stats" class="hint"></div>
++          <div class="shortcut-row">
++            <input id="discard-domain-input" type="text" placeholder="$i18n{personalKeepThisDomainAwakeMusicYoutubeCom}">
++            <button id="add-discard-domain-btn" type="button"><svg class="setting-symbol" viewBox="0 0 20 20" aria-hidden="true"><use href="#hr-add"/></svg>$i18n{personalAdd}</button>
++          </div>
++          <div id="discard-exceptions-list" class="chip-list"></div>
++        </details>
++        <div class="inline-actions memory-actions">
++          <button id="sleep-tabs-btn" type="button"><svg class="setting-symbol" viewBox="0 0 20 20" aria-hidden="true"><use href="#hr-sleep"/></svg>$i18n{personalPutBackgroundTabsToSleepNow}</button>
++        </div>
++      </div>
+       <span id="memory-title"></span>
+       </div>
+     </section>
+diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.css b/chrome/browser/resources/settings/settings_ui/settings_ui.css
+--- a/chrome/browser/resources/settings/settings_ui/settings_ui.css
++++ b/chrome/browser/resources/settings/settings_ui/settings_ui.css
+@@ -223,7 +223,7 @@
+     }
+ 
+     #toolbar::part(search-field) {
+-      height: 29px;
++      height: 31px;
+       margin: 0;
+     }
+ 
+@@ -264,10 +264,10 @@
+   color: var(--cr-primary-text-color);
+   display: flex;
+   align-items: center;
+-  gap: 10px;
+-  min-height: 32px;
++  gap: 8px;
++  min-height: 33px;
+   box-sizing: border-box;
+-  padding: 6px 9px;
++  padding: 6px 10px;
+   font-size: 13px;
+   overflow-wrap: anywhere;
+   text-decoration: none;
+@@ -342,39 +342,68 @@
+ }
+ </if>
+ 
+-
+ @media (forced-colors: none) {
+   :host-context([unified-hrenovium-settings]) {
+-    --settings-sheet: color-mix(in srgb, var(--hrenovium-card) 30%, light-dark(#fff, #25262a));
++    --settings-highlight: var(--hr-accent, light-dark(#1767bb, #90c2ff));
++    --settings-on-highlight: var(--hr-on-accent, light-dark(white, #0d2540));
++    --settings-link: var(--hr-accent-ink, light-dark(#115bab, #94c7ff));
++    --settings-tint: var(--hr-tint, var(--settings-highlight));
++    --settings-canvas: var(--hr-panel-bg, light-dark(#f5f6f8, #1d2025));
++    --settings-sheet: color-mix(in srgb, var(--settings-tint) 1%, light-dark(white, #2b2c30));
++    --settings-rail: color-mix(in srgb, var(--settings-tint) 7%, var(--settings-canvas));
++    --settings-hover: color-mix(in srgb, var(--settings-tint) 9%, transparent);
++    --settings-symbol: color-mix(in srgb, var(--settings-link) 82%, var(--hrenovium-ink));
+     --cr-card-background-color: var(--settings-sheet);
+-    --settings-highlight: color-mix(in srgb, var(--hrenovium-accent) 20%, #0757be);
+-    background: var(--hrenovium-canvas);
++    --hrenovium-accent-ink: var(--settings-link);
++    --hrenovium-accent: var(--settings-highlight);
++    --hrenovium-on-accent: var(--settings-on-highlight);
++    --cr-focus-outline-color: var(--settings-link);
++    --cr-link-color: var(--settings-link);
++    --cr-checked-color: var(--settings-highlight);
++    --cr-checkbox-checked-box-background-color: var(--settings-highlight);
++    --cr-radio-button-checked-color: var(--settings-highlight);
++    --color-link-foreground: var(--settings-link);
++    --color-radio-button-checked: var(--settings-highlight);
++    --color-slider-active: var(--settings-highlight);
++    --color-slider-active-text: var(--settings-on-highlight);
++    --color-slider-active-container: color-mix(in srgb, var(--settings-highlight) 24%, transparent);
++    --color-slider-active-ripple: color-mix(in srgb, var(--settings-highlight) 16%, transparent);
++    --color-checkbox-check: var(--settings-on-highlight);
+     --color-toggle-button-track-on: var(--settings-highlight);
+-    --color-toggle-button-thumb-on: white;
++    --color-toggle-button-track-off: light-dark(#82838b, #686971);
++    --color-toggle-button-thumb-on: var(--settings-on-highlight);
++    --color-toggle-button-thumb-on-hover: var(--settings-on-highlight);
++    --color-button-background-prominent: var(--settings-highlight);
++    --color-button-foreground-prominent: var(--settings-on-highlight);
++    --hrenovium-control-gradient: none;
++    accent-color: var(--settings-highlight);
++    background: var(--settings-canvas);
+   }
+ 
+   #toolbar::part(search-field) {
+-    --cr-toolbar-search-field-background: light-dark(#ebeaf0, #34343b);
++    --cr-toolbar-search-field-background: var(--settings-sheet, var(--hrenovium-field));
+     --cr-toolbar-search-field-prompt-color: light-dark(#484654, #dddbe7);
+     --cr-toolbar-search-field-prompt-opacity: 1;
+     --cr-toolbar-search-field-input-text-color: light-dark(#24232c, #f8f6ff);
+     --cr-toolbar-search-field-icon-color: var(--cr-toolbar-search-field-prompt-color);
+-    --color-toolbar-search-field-background-hover: light-dark(#dddae5, #46454f);
++    --color-toolbar-search-field-background-hover: var(--settings-hover, var(--hrenovium-hover));
++    border-radius: 9px;
++    box-shadow: var(--hrenovium-flat-card);
+   }
+ 
+   #personalLinks a[aria-current='location'] {
+-    color: white;
++    color: var(--settings-on-highlight);
+     background: var(--settings-highlight);
+     font-weight: 600;
+   }
+ 
+   @media (width >= 980px) {
+     #left:has(#personalLinks) {
+-      padding: 82px 0 8px;
+-      background: color-mix(in srgb, var(--hrenovium-sidebar) 60%, var(--hrenovium-control));
++      padding: 91px 0 10px;
++      background: var(--settings-rail);
+       border: 0;
+-      border-radius: 14px;
+-      box-shadow: var(--hrenovium-flat-card);
++      border-radius: 16px;
++      box-shadow: none;
+       overflow: visible;
+     }
+ 
+@@ -390,8 +419,9 @@
+     }
+ 
+     #toolbar:has(~ #container #personalLinks) {
+-      --hrenovium-toolbar-title-size: 18px;
+-      padding-inline: 14px;
++      --hrenovium-toolbar-title-size: 19px;
++      --hrenovium-toolbar-gap: 9px;
++      padding: 14px 14px 0;
+     }
+   }
+ }
+@@ -406,29 +436,47 @@
+ @media (forced-colors: none) {
+   #personalLinks a cr-icon {
+     flex: none;
+-    width: 20px;
+-    height: 20px;
++    width: 18px;
++    height: 18px;
+     pointer-events: none;
+   }
+ 
+   #personalLinks a:not([aria-current]) cr-icon {
+-    color: var(--hrenovium-muted);
++    color: var(--settings-symbol);
+   }
+ 
+   #personalLinks a:focus-visible {
+-    outline: 2px solid var(--hrenovium-accent-ink);
++    outline: 2px solid var(--settings-link);
+     outline-offset: -2px;
+   }
+ 
+   #personalLinks a[aria-current]:focus-visible {
+-    outline-color: white;
++    outline-color: var(--settings-on-highlight);
+     outline-offset: -3px;
+   }
+ 
+-  #toolbar::part(search-field) {
+-    --cr-toolbar-search-field-background: var(--settings-sheet);
+-    border-radius: 8px;
+-    box-shadow: var(--hrenovium-flat-card);
++  #personalLinks a:not([aria-current]):hover {
++    background: var(--settings-hover);
++  }
++
++  #personalJump {
++    background: var(--settings-sheet);
++    border: 1px solid var(--hrenovium-line);
++  }
++
++  #personalJump:focus-visible {
++    outline: 2px solid var(--settings-link);
++    outline-offset: 2px;
++  }
++
++  @media (width < 980px) {
++    #toolbar:has(~ #container #personalLinks) {
++      background: var(--settings-rail);
++      border: 0;
++      border-radius: 12px;
++      box-shadow: none;
++      backdrop-filter: none;
++    }
+   }
+ }
+ 
+diff --git a/chrome/browser/resources/settings/settings_menu/settings_menu.css b/chrome/browser/resources/settings/settings_menu/settings_menu.css
+--- a/chrome/browser/resources/settings/settings_menu/settings_menu.css
++++ b/chrome/browser/resources/settings/settings_menu/settings_menu.css
+@@ -107,14 +107,14 @@
+ 
+   :host-context([unified-hrenovium-settings]) #menu > .cr-nav-menu-item {
+     --cr-nav-menu-item-color: var(--hrenovium-ink);
+-    --cr-nav-menu-item-background-color-hover: var(--hrenovium-hover);
++    --cr-nav-menu-item-background-color-hover: var(--settings-hover);
+     --cr-nav-menu-item-background-color-selected: var(--settings-highlight);
+-    --cr-nav-menu-item-color-selected: white;
+-    gap: 10px;
++    --cr-nav-menu-item-color-selected: var(--settings-on-highlight);
++    gap: 8px;
+     border-radius: 8px;
+     margin: 0;
+-    padding: 6px 9px;
+-    min-height: 32px;
++    padding: 6px 10px;
++    min-height: 33px;
+     font-size: 13px;
+     font-weight: 400;
+     line-height: 18px;
+@@ -129,10 +129,10 @@
+ 
+   :host-context([unified-hrenovium-settings]) #menu > a cr-icon {
+     flex: none;
+-    width: 20px;
+-    height: 20px;
++    width: 18px;
++    height: 18px;
+     margin: 0;
+-    color: var(--symbol-ink, var(--hrenovium-muted));
++    color: var(--symbol-ink, var(--settings-symbol));
+     pointer-events: none;
+   }
+ 
+@@ -152,22 +152,26 @@
+     background: transparent;
+   }
+ 
++  :host([overview-location]) #menu > .cr-nav-menu-item[selected]:not([aria-current]):hover {
++    background: var(--settings-hover);
++  }
++
+   :host([overview-location]) #menu > .cr-nav-menu-item[aria-current='location'],
+   :host(:not([overview-location])) #menu > .cr-nav-menu-item[selected] {
+-    --symbol-ink: white;
+-    color: white;
++    --symbol-ink: var(--settings-on-highlight);
++    color: var(--settings-on-highlight);
+     background: var(--settings-highlight);
+     font-weight: 600;
+   }
+ 
+   #menu > a:focus-visible {
+-    outline: 2px solid var(--hrenovium-accent-ink);
++    outline: 2px solid var(--settings-link);
+     outline-offset: -2px;
+   }
+ 
+   :host([overview-location]) #menu > a[aria-current='location']:focus-visible,
+   :host(:not([overview-location])) #menu > a[selected]:focus-visible {
+-    outline-color: white;
++    outline-color: var(--settings-on-highlight);
+     outline-offset: -3px;
+   }
+ }
+diff --git a/chrome/browser/resources/settings/settings_page/settings_section.css b/chrome/browser/resources/settings/settings_page/settings_section.css
+--- a/chrome/browser/resources/settings/settings_page/settings_section.css
++++ b/chrome/browser/resources/settings/settings_page/settings_section.css
+@@ -104,7 +104,6 @@
+ }
+ </if>
+ 
+-
+ #searchRoot {
+   display: none;
+ }
+@@ -117,16 +116,16 @@
+ 
+ :host-context([unified-hrenovium-settings]) #header .title {
+   margin: 0;
+-  padding: 0 3px 8px;
++  padding: 0 4px 9px;
+   overflow-wrap: anywhere;
+   font-size: 18px;
+-  line-height: 1.22;
+-  font-weight: 620;
+-  letter-spacing: -.025em;
++  line-height: 1.25;
++  font-weight: 610;
++  letter-spacing: -.015em;
+ }
+ 
+ :host-context([unified-hrenovium-settings]) #title:focus-visible {
+-  outline: 2px solid Highlight;
++  outline: 2px solid var(--settings-link, Highlight);
+   outline-offset: -2px;
+ }
+ 
+@@ -135,13 +134,13 @@
+     background: transparent;
+     border: 0;
+     border-radius: 0;
+-    margin-block-end: 20px;
++    margin-block-end: 24px;
+   }
+ 
+   :host-context([unified-hrenovium-settings]) #card {
+     background: var(--settings-sheet);
+-    border-radius: 12px;
+-    box-shadow: var(--hrenovium-flat-card);
++    border-radius: 13px;
++    box-shadow: var(--hrenovium-flat-card), 0 1px 2px light-dark(#16152205, #0002);
+     row-gap: 0;
+   }
+ }
+diff --git a/chrome/browser/resources/settings/settings_shared_lit.css b/chrome/browser/resources/settings/settings_shared_lit.css
+--- a/chrome/browser/resources/settings/settings_shared_lit.css
++++ b/chrome/browser/resources/settings/settings_shared_lit.css
+@@ -459,8 +459,9 @@
+ 
+ @media (forced-colors: none) {
+   :host-context([unified-hrenovium-settings]) {
+-    --cr-section-min-height: 38px;
+-    --cr-card-border-radius: 12px;
++    --cr-section-min-height: 42px;
++    --cr-card-border-radius: 13px;
++    --cr-hover-background-color: var(--settings-hover, var(--hrenovium-hover));
+     --cr-separator-line: 1px solid var(--hrenovium-line);
+ 
+     .cr-row,
+@@ -468,8 +469,9 @@
+     .settings-box,
+     settings-toggle-button {
+       --cr-section-vertical-padding: 9px;
+-      padding-inline: 16px;
+-      min-height: 38px;
++      padding-inline: 17px;
++      min-height: 42px;
++      font-size: 14px;
+     }
+ 
+     .cr-row:has(> select, > settings-dropdown-menu) {

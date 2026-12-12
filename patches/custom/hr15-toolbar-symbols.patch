@@ -1,0 +1,356 @@
+diff --git a/chrome/app/vector_icons/hrenovium_back.icon b/chrome/app/vector_icons/hrenovium_back.icon
+--- a/chrome/app/vector_icons/hrenovium_back.icon
++++ b/chrome/app/vector_icons/hrenovium_back.icon
+@@ -1,6 +1,6 @@
+ CANVAS_DIMENSIONS, 20,
+-STROKE, 1.8f,
+-MOVE_TO, 12.7f, 3.9f,
+-LINE_TO, 7.15f, 9.2f,
+-QUADRATIC_TO, 6.32f, 10, 7.15f, 10.8f,
+-LINE_TO, 12.7f, 16.1f
++STROKE, 1.88f,
++MOVE_TO, 13.25f, 3.15f,
++LINE_TO, 6.96f, 9.33f,
++QUADRATIC_TO, 6.28f, 10, 6.96f, 10.67f,
++LINE_TO, 13.25f, 16.85f
+diff --git a/chrome/app/vector_icons/hrenovium_forward.icon b/chrome/app/vector_icons/hrenovium_forward.icon
+--- a/chrome/app/vector_icons/hrenovium_forward.icon
++++ b/chrome/app/vector_icons/hrenovium_forward.icon
+@@ -1,6 +1,6 @@
+ CANVAS_DIMENSIONS, 20,
+-STROKE, 1.8f,
+-MOVE_TO, 7.3f, 3.9f,
+-LINE_TO, 12.85f, 9.2f,
+-QUADRATIC_TO, 13.68f, 10, 12.85f, 10.8f,
+-LINE_TO, 7.3f, 16.1f
++STROKE, 1.88f,
++MOVE_TO, 6.75f, 3.15f,
++LINE_TO, 13.04f, 9.33f,
++QUADRATIC_TO, 13.72f, 10, 13.04f, 10.67f,
++LINE_TO, 6.75f, 16.85f
+diff --git a/chrome/app/vector_icons/hrenovium_reload.icon b/chrome/app/vector_icons/hrenovium_reload.icon
+--- a/chrome/app/vector_icons/hrenovium_reload.icon
++++ b/chrome/app/vector_icons/hrenovium_reload.icon
+@@ -1,11 +1,11 @@
+ CANVAS_DIMENSIONS, 20,
+-STROKE, 1.65f,
+-MOVE_TO, 16.4f, 7.35f,
+-CUBIC_TO, 15.15f, 4.65f, 13.1f, 3.15f, 10, 3.15f,
+-CUBIC_TO, 6.1f, 3.15f, 3.1f, 6.15f, 3.1f, 10,
+-CUBIC_TO, 3.1f, 13.9f, 6.15f, 16.85f, 10, 16.85f,
+-CUBIC_TO, 13.3f, 16.85f, 16, 14.72f, 16.73f, 11.6f,
+-MOVE_TO, 16.52f, 3.12f,
+-V_LINE_TO, 6.98f,
+-QUADRATIC_TO, 16.52f, 7.6f, 15.9f, 7.6f,
+-H_LINE_TO, 12.08f
++STROKE, 1.62f,
++MOVE_TO, 15.92f, 6.62f,
++CUBIC_TO, 14.72f, 4.65f, 12.52f, 3.55f, 10.04f, 3.55f,
++CUBIC_TO, 6.1f, 3.55f, 2.95f, 6.62f, 2.95f, 10.55f,
++CUBIC_TO, 2.95f, 14.43f, 6.1f, 17.5f, 10, 17.5f,
++CUBIC_TO, 13.89f, 17.5f, 17, 14.5f, 17, 10.56f,
++MOVE_TO, 15.98f, 2.15f,
++V_LINE_TO, 6.46f,
++QUADRATIC_TO, 15.98f, 7.07f, 15.36f, 7.07f,
++H_LINE_TO, 11.07f
+diff --git a/chrome/app/vector_icons/hrenovium_stop.icon b/chrome/app/vector_icons/hrenovium_stop.icon
+--- a/chrome/app/vector_icons/hrenovium_stop.icon
++++ b/chrome/app/vector_icons/hrenovium_stop.icon
+@@ -1,6 +1,6 @@
+ CANVAS_DIMENSIONS, 20,
+-STROKE, 1.75f,
+-MOVE_TO, 4.95f, 4.95f,
+-LINE_TO, 15.05f, 15.05f,
+-MOVE_TO, 4.95f, 15.05f,
+-LINE_TO, 15.05f, 4.95f
++STROKE, 1.85f,
++MOVE_TO, 4.08f, 4.08f,
++LINE_TO, 15.92f, 15.92f,
++MOVE_TO, 15.92f, 4.08f,
++LINE_TO, 4.08f, 15.92f
+diff --git a/chrome/app/vector_icons/hrenovium_home.icon b/chrome/app/vector_icons/hrenovium_home.icon
+--- a/chrome/app/vector_icons/hrenovium_home.icon
++++ b/chrome/app/vector_icons/hrenovium_home.icon
+@@ -1,18 +1,18 @@
+ CANVAS_DIMENSIONS, 20,
+-STROKE, 1.55f,
+-MOVE_TO, 2.3f, 9.42f,
+-LINE_TO, 8.86f, 3.58f,
+-QUADRATIC_TO, 10, 2.56f, 11.14f, 3.58f,
+-LINE_TO, 17.7f, 9.42f,
+-MOVE_TO, 4.12f, 8.1f,
+-V_LINE_TO, 14.96f,
+-QUADRATIC_TO, 4.12f, 16.9f, 6.05f, 16.9f,
+-H_LINE_TO, 8.17f,
+-V_LINE_TO, 12.86f,
+-QUADRATIC_TO, 8.17f, 12.13f, 8.92f, 12.13f,
+-H_LINE_TO, 11.08f,
+-QUADRATIC_TO, 11.83f, 12.13f, 11.83f, 12.86f,
+-V_LINE_TO, 16.9f,
+-H_LINE_TO, 13.95f,
+-QUADRATIC_TO, 15.88f, 16.9f, 15.88f, 14.96f,
+-V_LINE_TO, 8.1f
++STROKE, 1.54f,
++MOVE_TO, 1.92f, 9.02f,
++LINE_TO, 8.82f, 3.05f,
++QUADRATIC_TO, 10, 2.02f, 11.18f, 3.05f,
++LINE_TO, 18.08f, 9.02f,
++MOVE_TO, 3.75f, 7.54f,
++V_LINE_TO, 15.56f,
++QUADRATIC_TO, 3.75f, 17.28f, 5.47f, 17.28f,
++H_LINE_TO, 7.82f,
++V_LINE_TO, 12.92f,
++QUADRATIC_TO, 7.82f, 12, 8.74f, 12,
++H_LINE_TO, 11.26f,
++QUADRATIC_TO, 12.18f, 12, 12.18f, 12.92f,
++V_LINE_TO, 17.28f,
++H_LINE_TO, 14.53f,
++QUADRATIC_TO, 16.25f, 17.28f, 16.25f, 15.56f,
++V_LINE_TO, 7.54f
+diff --git a/chrome/app/vector_icons/hrenovium_split.icon b/chrome/app/vector_icons/hrenovium_split.icon
+--- a/chrome/app/vector_icons/hrenovium_split.icon
++++ b/chrome/app/vector_icons/hrenovium_split.icon
+@@ -1,4 +1,4 @@
+ CANVAS_DIMENSIONS, 20,
+-STROKE, 1.55f,
+-ROUND_RECT, 2, 3.6f, 6.5f, 12.8f, 1.95f,
+-ROUND_RECT, 11.5f, 3.6f, 6.5f, 12.8f, 1.95f
++STROKE, 1.46f,
++ROUND_RECT, 1.9f, 3.02f, 6.43f, 13.96f, 2.1f,
++ROUND_RECT, 11.67f, 3.02f, 6.43f, 13.96f, 2.1f
+diff --git a/chrome/app/vector_icons/hrenovium_shield.icon b/chrome/app/vector_icons/hrenovium_shield.icon
+--- a/chrome/app/vector_icons/hrenovium_shield.icon
++++ b/chrome/app/vector_icons/hrenovium_shield.icon
+@@ -1,17 +1,22 @@
+ CANVAS_DIMENSIONS, 20,
+-STROKE, 1.55f,
+-MOVE_TO, 9.3f, 2.6f,
+-QUADRATIC_TO, 10, 2.33f, 10.7f, 2.6f,
+-LINE_TO, 15.72f, 4.55f,
+-QUADRATIC_TO, 16.58f, 4.87f, 16.53f, 5.81f,
+-LINE_TO, 16.38f, 9.32f,
+-CUBIC_TO, 16.2f, 13.17f, 13.98f, 15.77f, 10.7f, 17.38f,
+-QUADRATIC_TO, 10, 17.73f, 9.3f, 17.38f,
+-CUBIC_TO, 6.02f, 15.77f, 3.8f, 13.17f, 3.62f, 9.32f,
+-LINE_TO, 3.47f, 5.81f,
+-QUADRATIC_TO, 3.42f, 4.87f, 4.28f, 4.55f,
++STROKE, 1.5f,
++MOVE_TO, 9.37f, 2.11f,
++QUADRATIC_TO, 10, 1.83f, 10.63f, 2.11f,
++LINE_TO, 16.29f, 4.37f,
++QUADRATIC_TO, 17, 4.65f, 17, 5.47f,
++V_LINE_TO, 8.87f,
++CUBIC_TO, 17, 13.01f, 14.63f, 16.16f, 10.62f, 17.97f,
++QUADRATIC_TO, 10, 18.25f, 9.38f, 17.97f,
++CUBIC_TO, 5.37f, 16.16f, 3, 13.01f, 3, 8.87f,
++V_LINE_TO, 5.47f,
++QUADRATIC_TO, 3, 4.65f, 3.71f, 4.37f,
+ CLOSE,
+-MOVE_TO, 6.98f, 9.75f,
+-LINE_TO, 8.89f, 11.65f,
+-QUADRATIC_TO, 9.19f, 11.95f, 9.49f, 11.65f,
+-LINE_TO, 13.11f, 7.88f
++NEW_PATH,
++STROKE, 1.4f,
++CIRCLE, 10, 9.5f, 1.52f,
++MOVE_TO, 7.19f, 5.83f,
++CUBIC_TO, 10.16f, 5.18f, 11.62f, 7.34f, 11.54f, 9.00f,
++MOVE_TO, 14.58f, 8.90f,
++CUBIC_TO, 13.66f, 11.80f, 11.06f, 11.98f, 9.66f, 11.08f,
++MOVE_TO, 8.23f, 13.77f,
++CUBIC_TO, 6.18f, 11.52f, 7.32f, 9.18f, 8.80f, 8.42f
+diff --git a/chrome/app/vector_icons/hrenovium_extensions.icon b/chrome/app/vector_icons/hrenovium_extensions.icon
+--- a/chrome/app/vector_icons/hrenovium_extensions.icon
++++ b/chrome/app/vector_icons/hrenovium_extensions.icon
+@@ -1,17 +1,17 @@
+ CANVAS_DIMENSIONS, 20,
+-STROKE, 1.55f,
+-MOVE_TO, 7.4f, 4.91f,
+-CUBIC_TO, 6.95f, 1.03f, 12.55f, 1.03f, 12.1f, 4.91f,
+-H_LINE_TO, 14,
+-QUADRATIC_TO, 15.3f, 4.91f, 15.3f, 6.21f,
+-V_LINE_TO, 8.1f,
+-CUBIC_TO, 19.16f, 7.66f, 19.16f, 13.34f, 15.3f, 12.9f,
+-V_LINE_TO, 15.37f,
+-QUADRATIC_TO, 15.3f, 16.8f, 13.87f, 16.8f,
+-H_LINE_TO, 5,
+-QUADRATIC_TO, 3.45f, 16.8f, 3.45f, 15.25f,
+-V_LINE_TO, 12.8f,
+-CUBIC_TO, 7.22f, 13.2f, 7.22f, 7.8f, 3.45f, 8.2f,
+-V_LINE_TO, 6.46f,
+-QUADRATIC_TO, 3.45f, 4.91f, 5, 4.91f,
++STROKE, 1.5f,
++MOVE_TO, 7.3f, 4.78f,
++CUBIC_TO, 6.92f, 0.72f, 12.73f, 0.72f, 12.35f, 4.78f,
++H_LINE_TO, 14.08f,
++QUADRATIC_TO, 15.36f, 4.78f, 15.36f, 6.06f,
++V_LINE_TO, 7.98f,
++CUBIC_TO, 19.42f, 7.6f, 19.42f, 13.41f, 15.36f, 13.03f,
++V_LINE_TO, 15.79f,
++QUADRATIC_TO, 15.36f, 17.29f, 13.86f, 17.29f,
++H_LINE_TO, 4.28f,
++QUADRATIC_TO, 2.78f, 17.29f, 2.78f, 15.79f,
++V_LINE_TO, 13.3f,
++CUBIC_TO, 6.72f, 13.68f, 6.72f, 8.12f, 2.78f, 8.5f,
++V_LINE_TO, 6.28f,
++QUADRATIC_TO, 2.78f, 4.78f, 4.28f, 4.78f,
+ CLOSE
+diff --git a/chrome/app/vector_icons/hrenovium_downloads.icon b/chrome/app/vector_icons/hrenovium_downloads.icon
+--- a/chrome/app/vector_icons/hrenovium_downloads.icon
++++ b/chrome/app/vector_icons/hrenovium_downloads.icon
+@@ -1,14 +1,13 @@
+ CANVAS_DIMENSIONS, 20,
+-STROKE, 1.6f,
+-MOVE_TO, 10, 2.55f,
+-V_LINE_TO, 12.6f,
+-MOVE_TO, 6.03f, 8.9f,
+-LINE_TO, 9.5f, 12.37f,
+-QUADRATIC_TO, 10, 12.87f, 10.5f, 12.37f,
+-LINE_TO, 13.97f, 8.9f,
+-MOVE_TO, 3.1f, 13.42f,
+-V_LINE_TO, 14.78f,
+-QUADRATIC_TO, 3.1f, 16.95f, 5.3f, 16.95f,
+-H_LINE_TO, 14.7f,
+-QUADRATIC_TO, 16.9f, 16.95f, 16.9f, 14.78f,
+-V_LINE_TO, 13.42f
++STROKE, 1.52f,
++MOVE_TO, 6.46f, 3.4f,
++CUBIC_TO, 4.03f, 4.67f, 2.5f, 7.17f, 2.5f, 10.1f,
++CUBIC_TO, 2.5f, 14.24f, 5.86f, 17.6f, 10, 17.6f,
++CUBIC_TO, 14.14f, 17.6f, 17.5f, 14.24f, 17.5f, 10.1f,
++CUBIC_TO, 17.5f, 7.17f, 15.97f, 4.67f, 13.54f, 3.4f,
++MOVE_TO, 10, 1.86f,
++V_LINE_TO, 12.78f,
++MOVE_TO, 6.82f, 9.97f,
++LINE_TO, 9.56f, 12.82f,
++QUADRATIC_TO, 10, 13.28f, 10.44f, 12.82f,
++LINE_TO, 13.18f, 9.97f
+diff --git a/chrome/app/vector_icons/hrenovium_side_panel.icon b/chrome/app/vector_icons/hrenovium_side_panel.icon
+--- a/chrome/app/vector_icons/hrenovium_side_panel.icon
++++ b/chrome/app/vector_icons/hrenovium_side_panel.icon
+@@ -1,9 +1,11 @@
+ CANVAS_DIMENSIONS, 20,
+-STROKE, 1.55f,
+-ROUND_RECT, 2.32f, 3.7f, 15.36f, 12.6f, 2.56f,
+-MOVE_TO, 11.95f, 4,
+-V_LINE_TO, 16,
++STROKE, 1.48f,
++ROUND_RECT, 1.85f, 3.28f, 16.3f, 13.44f, 2.7f,
++MOVE_TO, 11.22f, 3.54f,
++V_LINE_TO, 16.46f,
+ NEW_PATH,
+-CIRCLE, 14.82f, 7.1f, 0.87f,
+-CIRCLE, 14.82f, 10, 0.87f,
+-CIRCLE, 14.82f, 12.9f, 0.87f
++STROKE, 1.28f,
++MOVE_TO, 13.63f, 7,
++H_LINE_TO, 15.82f,
++MOVE_TO, 13.63f, 10,
++H_LINE_TO, 15.82f
+diff --git a/chrome/app/vector_icons/hrenovium_pin.icon b/chrome/app/vector_icons/hrenovium_pin.icon
+--- a/chrome/app/vector_icons/hrenovium_pin.icon
++++ b/chrome/app/vector_icons/hrenovium_pin.icon
+@@ -1,16 +1,16 @@
+ CANVAS_DIMENSIONS, 20,
+-STROKE, 1.55f,
+-MOVE_TO, 6, 3.35f,
+-H_LINE_TO, 14,
+-MOVE_TO, 7.25f, 3.45f,
+-LINE_TO, 6.79f, 8.4f,
+-QUADRATIC_TO, 6.71f, 9.05f, 6.16f, 9.53f,
+-LINE_TO, 4.54f, 11.1f,
+-QUADRATIC_TO, 4.03f, 11.74f, 4.86f, 11.74f,
+-H_LINE_TO, 15.14f,
+-QUADRATIC_TO, 15.97f, 11.74f, 15.46f, 11.1f,
+-LINE_TO, 13.84f, 9.53f,
+-QUADRATIC_TO, 13.29f, 9.05f, 13.21f, 8.4f,
+-LINE_TO, 12.75f, 3.45f,
+-MOVE_TO, 10, 11.86f,
+-V_LINE_TO, 17.4f
++STROKE, 1.57f,
++MOVE_TO, 8.44f, 1.93f,
++LINE_TO, 16.91f, 5.52f,
++MOVE_TO, 9.58f, 2.43f,
++LINE_TO, 7.24f, 6.85f,
++QUADRATIC_TO, 6.97f, 7.4f, 6.3f, 7.61f,
++LINE_TO, 4.12f, 8.33f,
++QUADRATIC_TO, 3.28f, 8.61f, 4.11f, 8.96f,
++LINE_TO, 14.37f, 13.3f,
++QUADRATIC_TO, 15.18f, 13.64f, 14.81f, 12.85f,
++LINE_TO, 13.83f, 10.77f,
++QUADRATIC_TO, 13.52f, 10.14f, 13.73f, 9.54f,
++LINE_TO, 15.73f, 5.03f,
++MOVE_TO, 9.14f, 11.28f,
++LINE_TO, 6.38f, 17.76f
+diff --git a/chrome/app/vector_icons/hrenovium_pin_off.icon b/chrome/app/vector_icons/hrenovium_pin_off.icon
+--- a/chrome/app/vector_icons/hrenovium_pin_off.icon
++++ b/chrome/app/vector_icons/hrenovium_pin_off.icon
+@@ -1,18 +1,16 @@
+ CANVAS_DIMENSIONS, 20,
+-STROKE, 1.55f,
+-MOVE_TO, 8.25f, 3.35f,
+-H_LINE_TO, 14,
+-MOVE_TO, 12.75f, 3.45f,
+-LINE_TO, 13.22f, 8.45f,
+-QUADRATIC_TO, 13.29f, 9.05f, 13.84f, 9.53f,
+-LINE_TO, 15.6f, 11.28f,
+-MOVE_TO, 6.93f, 7.08f,
+-LINE_TO, 6.79f, 8.4f,
+-QUADRATIC_TO, 6.71f, 9.05f, 6.16f, 9.53f,
+-LINE_TO, 4.54f, 11.1f,
+-QUADRATIC_TO, 4.03f, 11.74f, 4.86f, 11.74f,
+-H_LINE_TO, 11.74f,
+-MOVE_TO, 10, 11.86f,
+-V_LINE_TO, 17.4f,
+-MOVE_TO, 3.05f, 3.05f,
+-LINE_TO, 16.95f, 16.95f
++STROKE, 1.57f,
++MOVE_TO, 8.44f, 1.93f,
++LINE_TO, 16.91f, 5.52f,
++MOVE_TO, 9.58f, 2.43f,
++LINE_TO, 8.46f, 4.73f,
++MOVE_TO, 6.42f, 7.55f,
++LINE_TO, 4.12f, 8.33f,
++QUADRATIC_TO, 3.28f, 8.61f, 4.11f, 8.96f,
++LINE_TO, 11.6f, 12.11f,
++MOVE_TO, 13.73f, 9.54f,
++LINE_TO, 15.73f, 5.03f,
++MOVE_TO, 9.14f, 11.28f,
++LINE_TO, 6.38f, 17.76f,
++MOVE_TO, 2.53f, 2.53f,
++LINE_TO, 17.47f, 17.47f
+diff --git a/chrome/app/vector_icons/hrenovium_update.icon b/chrome/app/vector_icons/hrenovium_update.icon
+--- a/chrome/app/vector_icons/hrenovium_update.icon
++++ b/chrome/app/vector_icons/hrenovium_update.icon
+@@ -1,9 +1,9 @@
+ CANVAS_DIMENSIONS, 20,
+-STROKE, 1.55f,
+-CIRCLE, 10, 10, 7.5f,
+-MOVE_TO, 10, 13.85f,
+-V_LINE_TO, 6.43f,
+-MOVE_TO, 6.85f, 9.25f,
+-LINE_TO, 9.52f, 6.55f,
+-QUADRATIC_TO, 10, 6.07f, 10.48f, 6.55f,
+-LINE_TO, 13.15f, 9.25f
++STROKE, 1.52f,
++CIRCLE, 10, 10, 7.92f,
++MOVE_TO, 10, 14.12f,
++V_LINE_TO, 5.96f,
++MOVE_TO, 6.45f, 9.4f,
++LINE_TO, 9.57f, 6.23f,
++QUADRATIC_TO, 10, 5.8f, 10.43f, 6.23f,
++LINE_TO, 13.55f, 9.4f
+diff --git a/chrome/app/vector_icons/hrenovium_menu.icon b/chrome/app/vector_icons/hrenovium_menu.icon
+--- a/chrome/app/vector_icons/hrenovium_menu.icon
++++ b/chrome/app/vector_icons/hrenovium_menu.icon
+@@ -1,4 +1,7 @@
+ CANVAS_DIMENSIONS, 20,
+-CIRCLE, 4.35f, 10, 1.49f,
+-CIRCLE, 10, 10, 1.49f,
+-CIRCLE, 15.65f, 10, 1.49f
++STROKE, 1.48f,
++CIRCLE, 10, 10, 7.9f,
++NEW_PATH,
++CIRCLE, 6.14f, 10, 1.08f,
++CIRCLE, 10, 10, 1.08f,
++CIRCLE, 13.86f, 10, 1.08f

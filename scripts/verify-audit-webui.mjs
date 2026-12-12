@@ -132,7 +132,12 @@ try {
                 'new-tab grid');
   await evaluate(ntp, `(() => {
     document.querySelector('#welcome[open]')?.close();
-    document.querySelector('[data-collection=pinned]').click();
+    document.querySelector('nav [data-collection=bookmarks]').click();
+    const manage = document.querySelector('#manage-shortcuts');
+    if (!manage.offsetWidth) throw new Error('Missing shortcut editor entry');
+    manage.click();
+    if (!document.querySelector('#grid').offsetWidth ||
+        manage.getAttribute('aria-pressed') !== 'true') throw new Error('Editor unavailable');
     for (const index of [3, 4]) {
       document.querySelector('[data-cell="' + index + '"] .add').click();
       document.querySelector('#pin-url').value = ${JSON.stringify(url)} + '/' + index;
@@ -159,7 +164,16 @@ try {
   assert.deepEqual(glass, ['none', 'none', 'none']);
   await delay(500);
   assert.equal(requests, 0, 'displaying a new tile must not contact the site for favicons');
-  console.log('PASS pinned grid, reduced transparency and local-only icons');
+  assert(await evaluate(ntp, `(() => {
+    const manage = document.querySelector('#manage-shortcuts');
+    manage.click();
+    return manage.getAttribute('aria-pressed') === 'false' &&
+        document.querySelector('#grid').hidden && !document.querySelector('#collection-list').hidden;
+  })()`));
+  await waitFor(() => evaluate(ntp, 'document.querySelectorAll("#collection-list a.site-card-link").length === 2'),
+                'both shortcuts are in Bookmarks');
+  assert.equal(requests, 0, 'return to Bookmarks is local only');
+  console.log('PASS bookmark editor, reduced transparency and local-only icons');
 } finally {
   await closeNativeTestBrowser(child, browser, connections);
   if (site.listening) {

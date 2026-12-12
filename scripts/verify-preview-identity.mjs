@@ -8,7 +8,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 import {connect, evaluate, waitFor} from './chromium-test-cdp.mjs';
 import {closeNativeTestBrowser, removeNativeTestProfile} from './native-browser-uia.mjs';
 
-const [exe,out,revision='14',language='ru']=process.argv.slice(2);
+const [exe,out,revision='15',language='ru']=process.argv.slice(2);
 const staged=process.argv.includes('--identity-only');
 assert(exe && out && /^\d+$/.test(revision));
 await mkdir(out,{recursive:true});
@@ -52,7 +52,9 @@ try {
     assert(ratio>=4.5,selector+' contrast '+ratio.toFixed(2)+' '+ink+' '+background);
     console.log('Contrast',selector,ratio.toFixed(2));
   };
-  const label='HrenOvium r'+revision;
+  const preview=/[\\/]HrenOvium[\\/]Preview[\\/]builds[\\/]/i.test(resolve(exe));
+  const label=Number(revision)<15 ? 'HrenOvium r'+revision :
+      'HrenOvium '+(preview?'Preview':'Stable')+' 1.'+revision;
   await go('chrome://version/');
   assert(await read('document.body.innerText.includes('+JSON.stringify(label)+')'),'chrome://version label');
   await go('chrome://certificate-manager/');
@@ -88,6 +90,14 @@ try {
     (e.shadowRoot && walk(e.shadowRoot)));return walk(document)})()`),'incorrect product in credits');
   await snap('about',1280,820);
   await snap('about-dark',1440,900,'dark');
+  if(Number(revision)>=15){
+    await waitFor(()=>find('#productLogo','e.complete && e.naturalWidth >= 128 && e.currentSrc.endsWith("/hrenovium.svg")'),'vector product logo');
+    assert(await find('#engineDetails','!e.open && !e.querySelector(".secondary").checkVisibility() && !/[0-9]+[.][0-9]+[.][0-9]+/.test(e.innerText)'),'engine details hidden until requested');
+    await find('#engineDetails summary','e.click()');
+    assert(await find('#engineDetails','e.open && e.querySelector(".secondary").checkVisibility() && /[0-9]+[.][0-9]+[.][0-9]+/.test(e.innerText)'));
+    await snap('engine-details',1280,820);
+    await find('#engineDetails summary','e.click()');
+  }
   await find('#openUpdates','e.click()');
   await waitFor(()=>find('settings-ui','location.hash==="#updates-title" && e.shadowRoot?.querySelector("#container")?.scrollTop>100'),'updates in view');
   await snap('updates',1280,820);

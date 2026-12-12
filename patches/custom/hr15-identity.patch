@@ -1,0 +1,233 @@
+diff --git a/chrome/browser/ui/webui/hrenovium_build_version.h b/chrome/browser/ui/webui/hrenovium_build_version.h
+--- a/chrome/browser/ui/webui/hrenovium_build_version.h
++++ b/chrome/browser/ui/webui/hrenovium_build_version.h
+@@ -1,7 +1,33 @@
+ #ifndef CHROME_BROWSER_UI_WEBUI_HRENOVIUM_BUILD_VERSION_H_
+ #define CHROME_BROWSER_UI_WEBUI_HRENOVIUM_BUILD_VERSION_H_
+ 
++#include <string>
++
++#include "base/command_line.h"
++#include "base/files/file_path.h"
++#include "base/strings/string_number_conversions.h"
++
+ // One revision for About, Settings, chrome://version and the updater.
+-inline constexpr int kCurrentHrenoviumBuildRevision = 14;
++inline constexpr int kCurrentHrenoviumBuildRevision = 15;
++
++inline std::string HrenoviumReleaseLabel(int revision) {
++  return "HrenOvium Stable 1." + base::NumberToString(revision);
++}
++
++inline std::string HrenoviumBuildLabel() {
++  const auto* command = base::CommandLine::ForCurrentProcess();
++  // Preview and the public ZIP have identical binaries. Recognize an
++  // existing Preview launch path as well as the new shortcut switch.
++  const auto builds = command->GetProgram().DirName().DirName().DirName();
++  const bool preview = command->HasSwitch("hrenovium-preview") ||
++      (builds.BaseName().value() == FILE_PATH_LITERAL("builds") &&
++       builds.DirName().BaseName().value() == FILE_PATH_LITERAL("Preview") &&
++       builds.DirName().DirName().BaseName().value() ==
++           FILE_PATH_LITERAL("HrenOvium"));
++  return preview
++             ? "HrenOvium Preview 1." +
++                   base::NumberToString(kCurrentHrenoviumBuildRevision)
++             : HrenoviumReleaseLabel(kCurrentHrenoviumBuildRevision);
++}
+ 
+ #endif  // CHROME_BROWSER_UI_WEBUI_HRENOVIUM_BUILD_VERSION_H_
+diff --git a/chrome/browser/ui/webui/personal_ui_strings.cc b/chrome/browser/ui/webui/personal_ui_strings.cc
+--- a/chrome/browser/ui/webui/personal_ui_strings.cc
++++ b/chrome/browser/ui/webui/personal_ui_strings.cc
+@@ -34,10 +34,9 @@
+ }  // namespace
+ 
+ void AddPersonalShellStrings(content::WebUIDataSource* source) {
+-  source->AddString("personalBuildLabel",
+-                    "HrenOvium r" +
+-                        base::NumberToString(kCurrentHrenoviumBuildRevision));
++  source->AddString("personalBuildLabel", HrenoviumBuildLabel());
+   static constexpr PersonalUiString kStrings[] = {
++      {"personalTechnicalInfo", "Технические сведения", "Technical details"},
+       {"personalHelpLink", "Как пользоваться браузером", "Browser guide"},
+       {"personalWindow", "Окно", "Window"},
+       {"personalTabsAndMemory", "Вкладки и память", "Tabs and memory"},
+@@ -65,6 +64,8 @@
+                         ? locale
+                         : "en");
+   static constexpr PersonalUiString kStrings[] = {
++      {"personalUpdatePrompt", "После установки откроем ваши вкладки снова.", "Your tabs will reopen after installation."},
++      {"personalUpdateNow", "Обновить", "Update"},
+       {"personalBrowserUpdate", "Обновление браузера", "Browser update"},
+       {"personalDownloadingTheHrenOviumUpdate",
+        "Скачивание обновления HrenOvium",
+diff --git a/chrome/browser/ui/webui/version/version_ui.cc b/chrome/browser/ui/webui/version/version_ui.cc
+--- a/chrome/browser/ui/webui/version/version_ui.cc
++++ b/chrome/browser/ui/webui/version/version_ui.cc
+@@ -258,7 +258,7 @@
+   if (!modifier.empty()) {
+     modifier += " · ";
+   }
+-  modifier += "HrenOvium r" + std::to_string(kCurrentHrenoviumBuildRevision);
++  modifier += HrenoviumBuildLabel();
+   html_source->AddString(version_ui::kVersionModifier, modifier);
+ 
+   html_source->AddString(version_ui::kJSEngine, "V8");
+diff --git a/chrome/browser/resources/settings/BUILD.gn b/chrome/browser/resources/settings/BUILD.gn
+--- a/chrome/browser/resources/settings/BUILD.gn
++++ b/chrome/browser/resources/settings/BUILD.gn
+@@ -16,6 +16,7 @@
+     "images/cvc_amex.svg",
+     "images/gemini_spark.svg",
+     "images/googleg_standard_clr_32px.svg",
++    "images/hrenovium.svg",
+     "images/iban.svg",
+     "images/iban_old.svg",
+     "images/password_check_neutral.svg",
+diff --git a/chrome/browser/resources/settings/images/hrenovium.svg b/chrome/browser/resources/settings/images/hrenovium.svg
+new file mode 100644
+--- /dev/null
++++ b/chrome/browser/resources/settings/images/hrenovium.svg
+@@ -0,0 +1,29 @@
++<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="title">
++  <title id="title">hrenovium</title>
++  <defs>
++    <path id="blade" d="M128 22a106 106 0 0 1 91.79869 159c-23.45448 2.62436-39.77451-9.10770-50.22947-29a48 48 0 0 0-41.56922-72c12-19 14-39 0-58Z"/>
++    <linearGradient id="espresso" x1="26" y1="31" x2="230" y2="230" gradientUnits="userSpaceOnUse">
++      <stop offset="0" stop-color="#94604c"/>
++      <stop offset="1" stop-color="#60372c"/>
++    </linearGradient>
++    <linearGradient id="chestnut" x1="26" y1="31" x2="230" y2="230" gradientUnits="userSpaceOnUse">
++      <stop offset="0" stop-color="#a8684a"/>
++      <stop offset="1" stop-color="#794233"/>
++    </linearGradient>
++    <linearGradient id="caramel" x1="26" y1="31" x2="230" y2="230" gradientUnits="userSpaceOnUse">
++      <stop offset="0" stop-color="#d39b6f"/>
++      <stop offset="1" stop-color="#ad704e"/>
++    </linearGradient>
++    <linearGradient id="pink" x1="99" y1="92" x2="154" y2="165" gradientUnits="userSpaceOnUse">
++      <stop offset="0" stop-color="#ffbccb"/>
++      <stop offset="1" stop-color="#e87097"/>
++    </linearGradient>
++  </defs>
++  <circle cx="128" cy="128" r="106" fill="#60392e"/>
++  <use href="#blade" fill="url(#espresso)"/>
++  <use href="#blade" fill="url(#chestnut)" transform="rotate(120 128 128)"/>
++  <use href="#blade" fill="url(#caramel)" transform="rotate(240 128 128)"/>
++  <circle cx="128" cy="128" r="105.5" fill="none" stroke="#512e24" stroke-opacity=".42"/>
++  <circle cx="128" cy="128" r="48.5" fill="#512e29"/>
++  <circle cx="128" cy="128" r="40" fill="url(#pink)" stroke="#ffd2da" stroke-opacity=".72" stroke-width="1.25"/>
++</svg>
+diff --git a/chrome/browser/resources/settings/about_page/about_page.html.ts b/chrome/browser/resources/settings/about_page/about_page.html.ts
+--- a/chrome/browser/resources/settings/about_page/about_page.html.ts
++++ b/chrome/browser/resources/settings/about_page/about_page.html.ts
+@@ -14,13 +14,15 @@
+ <settings-section page-title="$i18n{aboutPageTitle}">
+   <div class="first" id="releaseHeading">
+     <img id="productLogo" @click="${this.onProductLogoClick_}"
+-        srcset="chrome://theme/current-channel-logo@1x 1x,
+-                chrome://theme/current-channel-logo@2x 2x"
++        src="images/hrenovium.svg"
+         alt="$i18n{aboutProductLogoAlt}"
+         role="presentation">
+     <div id="releaseText">
+       <div class="product-title" id="hrenoviumBuild">$i18n{personalBuildLabel}</div>
+-      <div class="secondary">$i18n{aboutBrowserVersion}</div>
++      <details id="engineDetails">
++        <summary>$i18n{personalTechnicalInfo}</summary>
++        <div class="secondary">$i18n{aboutBrowserVersion}</div>
++      </details>
+     </div>
+     <a id="openUpdates" href="chrome://settings/#updates-title">
+       $i18n{personalUpdates}
+diff --git a/chrome/browser/resources/settings/about_page/about_page.css b/chrome/browser/resources/settings/about_page/about_page.css
+--- a/chrome/browser/resources/settings/about_page/about_page.css
++++ b/chrome/browser/resources/settings/about_page/about_page.css
+@@ -35,9 +35,10 @@
+ }
+ 
+ #productLogo {
+-  height: 56px;
++  flex: none;
++  height: 64px;
+   margin-inline-end: 14px;
+-  width: 56px;
++  width: 64px;
+ }
+ 
+ .icon-container {
+@@ -75,6 +76,22 @@
+   overflow-wrap: anywhere;
+ }
+ 
++#engineDetails {
++  color: var(--cr-secondary-text-color);
++  font-size: 13px;
++  margin-top: 6px;
++}
++
++#engineDetails summary {
++  border-radius: 4px;
++  cursor: pointer;
++  inline-size: fit-content;
++}
++
++#engineDetails summary:is(:hover, :focus-visible) {
++  color: var(--hr-accent-ink, var(--hrenovium-accent-ink, LinkText));
++}
++
+ #releaseText .secondary {
+   font-size: 13px;
+   margin-top: 5px;
+@@ -83,7 +100,7 @@
+ #browserGuide,
+ #openUpdates {
+   align-items: center;
+-  color: var(--hrenovium-accent-ink, LinkText);
++  color: var(--hr-accent-ink, var(--hrenovium-accent-ink, LinkText));
+   display: flex;
+   font-weight: 500;
+   gap: 12px;
+@@ -126,7 +143,7 @@
+ }
+ @media (forced-colors: none) {
+   #openUpdates {
+-    background: light-dark(#eff0f3,#424348);
++    background: color-mix(in srgb, var(--hr-tint, currentColor) 10%, transparent);
+   }
+   #openUpdates:hover {
+     background: light-dark(#e2e4e9,#515258);
+diff --git a/chrome/browser/ui/webui/ungoogled_first_run.h b/chrome/browser/ui/webui/ungoogled_first_run.h
+--- a/chrome/browser/ui/webui/ungoogled_first_run.h
++++ b/chrome/browser/ui/webui/ungoogled_first_run.h
+@@ -57,9 +57,20 @@
+ <details open><summary>Как вернуть адресную строку?</summary>
+ <p>Нажмите <kbd>Ctrl + L</kbd>, чтобы сразу ввести адрес или запрос. Если панель скрыта, подведите мышь к самой верхней границе окна и ненадолго задержите. Чтобы панель оставалась на месте, закрепите её кнопкой с булавкой.</p></details>
+ <details><summary>Как добавить сайт на главную?</summary>
+-<p>Откройте новую вкладку клавишами <kbd>Ctrl + T</kbd>. В разделе «Закреплённое» нажмите плюс в свободной ячейке и введите адрес. Для быстрого доступа к закладкам сохраните страницу через <kbd>Ctrl + D</kbd>.</p></details>
++<p>Сохраните страницу через <kbd>Ctrl + D</kbd>. На новой вкладке она появится в колонке «Закладки». Часто посещаемые и недавние страницы соберутся рядом. Если сайтов много, листайте колонку стрелками возле её названия. Ранее сохранённые ярлыки можно изменить в разделе «Закладки» → «Мои сайты».</p></details>
+ <details><summary>Где поменять фон и сочетания клавиш?</summary>
+ <p>Откройте <a href="chrome://settings/#layout-title">настройки браузера</a>. Там можно выбрать тему и расположение панелей. В разделе <a href="chrome://settings/#shortcuts-title">сочетаний клавиш</a> можно назначить удобные команды.</p></details>
++</section>
++<h2>Инструменты</h2>
++<section>
++<details><summary>Как сохранить цитату с адресом страницы?</summary>
++<p>Выделите текст на сайте и нажмите правую кнопку мыши. Выберите «Добавить цитату в Блокнот». Проверьте источник, добавьте комментарий и нажмите <kbd>Ctrl + S</kbd>. Заметки хранятся в профиле. Экспорт сохранит их в Markdown.</p></details>
++<details><summary>Как скрыть личные данные на снимке?</summary>
++<p>На открытом сайте нажмите на щит у адреса и выберите «Снимок». Отметьте область, которую нужно закрыть. Проверьте результат перед сохранением. Редактор видит только показанную часть страницы в обычной вкладке.</p></details>
++<details><summary>Как записать видео?</summary>
++<p>Откройте «Запись» через щит и выберите вкладку, окно или экран в системном окне. Запись начнётся только после вашего выбора. Остановите её, просмотрите и сохраните файл WebM. Перед началом закройте всё, что не хотите показывать.</p></details>
++<details><summary>Как проверить версию?</summary>
++<p>Откройте раздел <a href="chrome://settings/help">«О браузере»</a>. Stable означает обычную версию, Preview — отдельную тестовую. Нажмите «Обновления» для проверки. При подтверждении установки браузер перезапустится.</p></details>
+ </section>
+ <h2>Видео</h2>
+ <section>
+@@ -74,7 +85,7 @@
+ <p>Проверьте <a href="chrome://settings/languages">настройки языков</a>. Для ручной установки откройте <a href="https://chromium.googlesource.com/chromium/deps/hunspell_dictionaries/+/main">словари Chromium</a>, выберите файл .bdic для нужного языка и сохраните его по ссылке txt. Выберите текстовый файл ниже, чтобы преобразовать его из Base64. Поместите результат в папку Dictionaries браузера и перезапустите его.</p>
+ <input id="bdic" aria-label="Словарь в формате Base64" type="file" accept=".txt,text/plain">
+ </details>
+-<details><summary>Расширения и справка Chromium</summary>
++<details><summary>Расширения и документация</summary>
+ <p><a href="chrome://extensions/">Управление расширениями</a> · <a href="https://ungoogled-software.github.io/ungoogled-chromium-wiki/faq">Установка расширений и частые вопросы</a> · <a href="https://github.com/ungoogled-software/ungoogled-chromium/blob/master/docs/flags.md">Экспериментальные функции</a> · <a href="https://github.com/ungoogled-software/ungoogled-chromium/blob/master/SUPPORT.md">Поддержка проекта</a></p></details>
+ </section>
+ </main>

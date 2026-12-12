@@ -12,6 +12,7 @@ import {voiceProbe} from './studio-voice-probe.mjs';
 const [exe,file,arg]=process.argv.slice(2);
 const capture=arg?.startsWith('--')?undefined:arg;
 const saveTest = process.argv.includes('--save');
+const checkNotes = process.argv.includes('--notes');
 const sample='hr12-test-'+Date.now()+'.webm';
 if (saveTest) console.log('fixture',sample);
 const video=await readFile(file);
@@ -188,6 +189,34 @@ try{
         await click('#save-file');
         await waitFor(async()=>/^Сохранено.*\.webm$/i.test(await status()),'native download',45000);
         console.log('PASS',await status());
+      }
+      if(path==='/text' && checkNotes) {
+        if (await controlPoint('#back-files')) await click('#back-files');
+        if (await controlPoint('#back-dub')) await click('#back-dub');
+        if (await readControl('#details','function(){return this.hidden}'))await click('#toggle');
+        await readControl('#video-note','function(){this.scrollIntoView({block:"center"});}');
+        await click('#video-note');
+        const target = await waitFor(async () =>
+          (await (await fetch(endpoint + '/json/list')).json()).find(tab =>
+              tab.type === 'page' && tab.url.startsWith(
+                  'chrome-extension://ndhjhjmpgogamhnpmmbofookpjppfdln/notebook.html')), 'notebook');
+        const note=await connect(target.webSocketDebuggerUrl);
+        try {
+          await waitFor(()=>evaluate(note,'!location.search && document.querySelector("#editor")?.hidden === false'),
+              'video note persisted');
+          const [original,translated,time]=await evaluate(note,
+              '[document.querySelector("#quote").value,document.querySelector("#translation").value,document.querySelector("#jump-video").innerText]');
+          assert.match(original,/The green chair is empty/);
+          assert.equal(translated,result);
+          assert.match(time,/\d+:\d\d/);
+          if(capture){
+            const {data}=await note.send('Page.captureScreenshot');
+            await writeFile(join(capture,'translated-notebook.png'), Buffer.from(data,'base64'));
+          }
+          console.log('PASS translated notebook, original and timestamp',time,translated);
+          await browser.send('Target.closeTarget',{targetId:target.id});
+        } finally { note.close(); }
+        await page.send('Page.bringToFront');
       }
     }finally{
       console.log('Last status',path,await status());

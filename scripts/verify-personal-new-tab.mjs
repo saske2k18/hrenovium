@@ -95,7 +95,9 @@ async function shutdown(session) {
 
 async function point(page, selector) {
   const coordinates = await evaluate(page, `(() => {
-    const rect = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();
+    const target = document.querySelector(${JSON.stringify(selector)});
+    target.scrollIntoView({block: 'nearest', inline: 'nearest', behavior: 'instant'});
+    const rect = target.getBoundingClientRect();
     return {x: rect.left + rect.width / 2, y: rect.top + rect.height / 2};
   })()`);
   assert(coordinates.x >= 0 && coordinates.y >= 0, selector);
@@ -156,9 +158,27 @@ async function drag(page, from, to) {
 const readCells = page => evaluate(page, `Array.from(document.querySelectorAll('#grid > li'),
     slot => slot.querySelector('.site-name')?.textContent || null)`);
 
+async function openSiteEditor(page) {
+  await evaluate(page, `(() => {
+    document.querySelector('nav [data-collection="bookmarks"]').click();
+    const manage = document.querySelector('#manage-shortcuts');
+    if (!manage?.getClientRects().length || manage.getAttribute('aria-pressed') !== 'false') {
+      throw new Error('Missing shortcut editor entry');
+    }
+    manage.click();
+  })()`);
+  await waitFor(() => evaluate(page, `!!document.querySelector(
+      'nav [data-collection="bookmarks"][aria-pressed="true"]') &&
+      document.querySelector('#manage-shortcuts').getAttribute('aria-pressed') === 'true' &&
+      document.querySelector('#grid').offsetWidth > 0 &&
+      document.querySelectorAll('#grid > li').length === 12 &&
+      !document.querySelector('#home-three-cols').getClientRects().length`),
+  'visible 12-cell bookmark editor');
+}
+
 async function waitForGrid(page) {
   await waitFor(async () => (await readCells(page)).length === 12, '12-cell new tab');
-  await evaluate(page, "document.querySelector('[data-collection=\"pinned\"]')?.click()");
+  await openSiteEditor(page);
 }
 
 async function settingsCall(page, message, args = []) {
@@ -251,7 +271,8 @@ try {
   }
   const first = await launch(windowed ? undefined : ntp);
   const page = first.page;
-  await waitForGrid(page);
+  // Inspect the wizard before interacting with the page behind it.
+  await waitFor(async () => (await readCells(page)).length === 12, 'initial new tab');
   const welcome = await evaluate(page, `(() => {
     const dialog = document.querySelector('#welcome');
     return dialog && {
@@ -281,6 +302,7 @@ try {
     }
     console.log('PASS: optional first-launch import and default browser controls');
   }
+  await openSiteEditor(page);
   const expected = Array(12).fill(null);
   assert.deepEqual(await readCells(page), expected);
   if (verifyRelease) {

@@ -1,0 +1,139 @@
+diff --git a/chrome/browser/ui/views/frame/personal_command_palette.cc b/chrome/browser/ui/views/frame/personal_command_palette.cc
+--- a/chrome/browser/ui/views/frame/personal_command_palette.cc
++++ b/chrome/browser/ui/views/frame/personal_command_palette.cc
+@@ -45,6 +45,7 @@
+ #include "components/tabs/public/split_tab_data.h"
+ #include "content/public/browser/navigation_controller.h"
+ #include "content/public/browser/web_contents.h"
++#include "components/sessions/content/session_tab_helper.h"
+ #include "extensions/browser/api/storage/session_storage_manager.h"
+ #include "ui/base/accelerators/accelerator.h"
+ #include "components/vector_icons/vector_icons.h"
+@@ -121,10 +122,12 @@
+   }
+   // Focus the existing editor, including a draft with a query string.
+   // Never reload a document while a note or recording is in progress.
++  const bool projects = url.path() == "/projects.html";
+   bool activated = false;
+   GlobalBrowserCollection::GetInstance()->ForEach(
+       [&](BrowserWindowInterface* window) {
+-        if (window->GetProfile() != browser->GetProfile() ||
++        if ((projects && window != browser) ||
++            window->GetProfile() != browser->GetProfile() ||
+             !window->GetWindow() || !window->GetTabStripModel()) {
+           return true;
+         }
+@@ -132,7 +135,8 @@
+         for (int i = 0; i < model->count(); ++i) {
+           const GURL& current = model->GetWebContentsAt(i)->GetLastCommittedURL();
+           if (current.scheme() == url.scheme() && current.host() == url.host() &&
+-              current.path() == url.path()) {
++              current.path() == url.path() &&
++              (url.ref() != "ocr" || current.ref() == "ocr")) {
+             activated = true;
+             model->ActivateTabAt(i);
+             window->GetWindow()->Activate();
+@@ -142,6 +146,16 @@
+         return true;
+       });
+   if (!activated) {
++    if (projects && browser->GetTabStripModel()) {
++      if (auto* content = browser->GetTabStripModel()->GetActiveWebContents()) {
++        const auto id = sessions::SessionTabHelper::IdForTab(content);
++        if (id.is_valid()) {
++          chrome::AddTabAt(browser, GURL(url.spec() + "#active=" +
++                                       base::NumberToString(id.id())), -1, true);
++          return;
++        }
++      }
++    }
+     chrome::AddTabAt(browser, url, -1, true);
+   }
+ }
+@@ -765,10 +779,14 @@
+              title, description, base::BindOnce(&OpenPersonalTool, browser, url),
+              {}, &symbol});
+       };
+-      add_tool(u"Блокнот", u"Заметки и цитаты со страниц", "notebook.html",
++      add_tool(u"Блокнот", u"Заметки, цитаты и конспект видео", "notebook.html",
+                kNotesIcon);
+-      add_tool(u"Запись экрана", u"Вкладка, окно или экран", "record.html",
++      add_tool(u"Запись экрана", u"Видео, обрезка и сжатие файла", "record.html",
+                kNewWindowIcon);
++      add_tool(u"Текст с изображения", u"Распознать текст со снимка (OCR)",
++               "shot.html#ocr", kManageSearchIcon);
++      add_tool(u"Проекты", u"Рабочие окна, группы вкладок и заметки",
++               "projects.html", kGridViewIcon);
+     }
+     add_cmd(l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_COPY_URL), l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_STRIP_HINT),
+             IDC_PERSONAL_COPY_CLEAN_URL);
+diff --git a/chrome/browser/ui/views/side_panel/side_panel_header_controller.cc b/chrome/browser/ui/views/side_panel/side_panel_header_controller.cc
+--- a/chrome/browser/ui/views/side_panel/side_panel_header_controller.cc
++++ b/chrome/browser/ui/views/side_panel/side_panel_header_controller.cc
+@@ -21,6 +21,7 @@
+ #include "base/memory/weak_ptr.h"
+ #include "base/metrics/field_trial_params.h"
+ #include "base/time/time.h"
++#include "base/i18n/rtl.h"
+ #include "chrome/app/vector_icons/vector_icons.h"
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/ui/browser_element_identifiers.h"
+@@ -423,11 +424,12 @@
+     std::u16string_view label;
+     const gfx::VectorIcon& symbol;
+   };
+-  static constexpr std::array<TabSpec, 4> kTabs = {{
+-      {SidePanelEntryId::kBookmarks, u"Закладки", kBookmarkManagerIcon},
+-      {SidePanelEntryId::kHistory, u"История", kHistoryIcon},
+-      {SidePanelEntryId::kDownloads, u"Загрузки", kHrenoviumDownloadsIcon},
+-      {SidePanelEntryId::kSavedGroups, u"Группы", kGroupsIcon},
++  const bool ru = base::i18n::GetConfiguredLocale().starts_with("ru");
++  const std::array<TabSpec, 4> kTabs = {{
++      {SidePanelEntryId::kBookmarks, ru ? u"Закладки" : u"Bookmarks", kBookmarkManagerIcon},
++      {SidePanelEntryId::kHistory, ru ? u"История" : u"History", kHistoryIcon},
++      {SidePanelEntryId::kDownloads, ru ? u"Загрузки" : u"Downloads", kHrenoviumDownloadsIcon},
++      {SidePanelEntryId::kSavedGroups, ru ? u"Группы" : u"Groups", kGroupsIcon},
+   }};
+ 
+   auto* registry = SidePanelRegistry::From(&browser_.get());
+@@ -543,7 +545,20 @@
+ 
+ std::u16string_view SidePanelHeaderController::GetTitleText() {
+   CHECK(side_panel_entry_);
+-  return SidePanelUtil::GetTitleText(side_panel_entry_.get(), &*browser_);
++  // The tabs identify the current section. Avoid repeating that label in
++  // the window title and leave custom extension headers untouched.
++  switch (side_panel_entry_->key().id()) {
++    case SidePanelEntryId::kBookmarks:
++    case SidePanelEntryId::kHistory:
++    case SidePanelEntryId::kHistoryClusters:
++    case SidePanelEntryId::kDownloads:
++    case SidePanelEntryId::kSavedGroups:
++      return base::i18n::GetConfiguredLocale().starts_with("ru")
++                 ? u"Библиотека"
++                 : u"Library";
++    default:
++      return SidePanelUtil::GetTitleText(side_panel_entry_.get(), &*browser_);
++  }
+ }
+ 
+ void SidePanelHeaderController::UpdatePinState() {
+diff --git a/chrome/browser/resources/hrenovium_sites/manifest.json b/chrome/browser/resources/hrenovium_sites/manifest.json
+--- a/chrome/browser/resources/hrenovium_sites/manifest.json
++++ b/chrome/browser/resources/hrenovium_sites/manifest.json
+@@ -1,6 +1,6 @@
+ {
+   "manifest_version": 3,
+-  "version": "1.3",
++  "version": "1.4",
+   "icons": {
+     "16": "brand16.png",
+     "32": "brand32.png",
+@@ -17,6 +17,7 @@
+     "scripting",
+     "contentSettings",
+     "tabs",
++    "tabGroups",
+     "activeTab",
+     "browsingData",
+     "downloads",

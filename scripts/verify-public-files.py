@@ -4,6 +4,7 @@ import hashlib
 import json
 import re
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.request import Request, urlopen
 
@@ -31,6 +32,8 @@ def verify():
     parser.add_argument("dist", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--archived", action="store_true", help="Check a previous public tag")
+    parser.add_argument("--jobs", type=int, choices=(1, 2, 3), default=1,
+                        help="Parallel downloads after checking the signed manifest")
     args = parser.parse_args()
     dist, output = args.dist.resolve(), args.output.resolve()
     require(dist != output, "Use a separate verification folder")
@@ -43,6 +46,11 @@ def verify():
     release = read(api+"/releases/tags/"+tag)
     require(release["tag_name"] == tag and not release["draft"] and not release["prerelease"],
             "Expected a public stable release")
+    if manifest["build_revision"] >= 15:
+        require(release["name"] == f"HrenOvium Stable 1.{manifest['build_revision']} · Windows x64",
+                "Unexpected Stable release name")
+        require(manifest.get("install_test_passed") is True and manifest.get("installed") is False,
+                "Expected a tested public package, not local installation state")
     if not args.archived:
         require(read(api+"/releases/latest")["id"] == release["id"], "Latest release differs")
     commit = read(api+"/commits/"+tag)["sha"]
@@ -52,7 +60,7 @@ def verify():
                 "HrenOvium-windows-x64.zip", "HrenOvium-Media-Module-x64.zip"]
     files = {a["name"]:a for a in release["assets"]}
     require(set(files) == set(expected), "Unexpected assets")
-    for name in expected:
+    def download(name):
         local = dist/name
         remote = output/name
         info = files[name]
@@ -71,6 +79,11 @@ def verify():
                             str(remote), tag], check=True)
             print()
         print("PASS", name, info["size"], sha, flush=True)
+
+    download(expected[0])
+    download(expected[1])
+    with ThreadPoolExecutor(max_workers=args.jobs) as executor:
+        list(executor.map(download, expected[2:]))
 
 
 if __name__ == "__main__":

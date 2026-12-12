@@ -1,0 +1,759 @@
+diff --git a/chrome/browser/themes/hrenovium_palette.h b/chrome/browser/themes/hrenovium_palette.h
+new file mode 100644
+--- /dev/null
++++ b/chrome/browser/themes/hrenovium_palette.h
+@@ -0,0 +1,211 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef CHROME_BROWSER_THEMES_HRENOVIUM_PALETTE_H_
++#define CHROME_BROWSER_THEMES_HRENOVIUM_PALETTE_H_
++
++#include <optional>
++#include <string_view>
++
++#include "third_party/skia/include/core/SkColor.h"
++#include "ui/gfx/color_utils.h"
++
++namespace hrenovium {
++
++// Use a single pair of palettes for the Windows frame, native popovers and
++// WebUI. The ink for links is independent of the fill used on controls.
++struct Controls {
++  SkColor accent;
++  SkColor on_accent;
++  SkColor link;
++  SkColor tint;
++  SkColor panel;
++};
++
++struct PersonalChromeColors {
++  SkColor frame;
++  SkColor tab_active;
++  SkColor tab_inactive;
++};
++
++struct PersonalThemePreset {
++  std::string_view id;
++  PersonalChromeColors light;
++  PersonalChromeColors dark;
++  Controls light_ui;
++  Controls dark_ui;
++};
++
++inline constexpr PersonalThemePreset kPersonalThemePresets[] = {
++    {"dusk",
++     {0xffe5e8ed, 0xffffffff, 0xffe5e8ed},
++     {0xff242529, 0xff494a50, 0xff242529},
++     {0xff265fbc, 0xffffffff, 0xff2254a6, 0xff5582ca, 0xfff0f3f7},
++     {0xff98bfff, 0xff0d1b34, 0xffa0c4ff, 0xff6796e2, 0xff242830}},
++    {"tide",
++     {0xffd1e8ef, 0xffedf8f9, 0xffbfdce5},
++     {0xff193b4a, 0xff355769, 0xff244153},
++     {0xff006876, 0xffffffff, 0xff015c69, 0xff378993, 0xffeef3f4},
++     {0xff70dccc, 0xff051d24, 0xff7bdfd0, 0xff40aaa7, 0xff222a2c}},
++    {"apricot",
++     {0xfff3d9d8, 0xfffff7f6, 0xffefcecd},
++     {0xff412c34, 0xff654250, 0xff4d323c},
++     {0xffbb3263, 0xffffffff, 0xffa62854, 0xffe85882, 0xfffcf4f6},
++     {0xffffa1bc, 0xff32101c, 0xffffabc3, 0xffeb5884, 0xff2a2428}},
++    {"graphite",
++     {0xffd9dde5, 0xfff1f2f6, 0xffcbd0db},
++     {0xff303540, 0xff454d5b, 0xff333946},
++     {0xff4c5c71, 0xffffffff, 0xff435164, 0xff737f90, 0xfff2f3f4},
++     {0xffb4c7e5, 0xff161b23, 0xffbacbe7, 0xff8799b3, 0xff26282e}},
++    {"aurora",
++     {0xffcdebe3, 0xffecfaf6, 0xffb8e0d6},
++     {0xff183836, 0xff295652, 0xff1e4340},
++     {0xff006954, 0xffffffff, 0xff015d4b, 0xff378979, 0xffeef3f2},
++     {0xff7ae3bb, 0xff051e1d, 0xff85e5c0, 0xff46af8f, 0xff222a2b}},
++    {"midnight",
++     {0xffccd6eb, 0xffeaf0fb, 0xffb8c6e0},
++     {0xff161f36, 0xff263459, 0xff1c2742},
++     {0xff3654ac, 0xffffffff, 0xff304a98, 0xff6279be, 0xfff1f2f6},
++     {0xffa8baff, 0xff111931, 0xffafc0ff, 0xff778edb, 0xff252830}},
++    {"sakura",
++     {0xfff5d7e3, 0xfffff0f6, 0xffecc3d4},
++     {0xff472838, 0xff63394e, 0xff522e40},
++     {0xffa22a71, 0xffffffff, 0xff8e2664, 0xffb65890, 0xfff6f0f4},
++     {0xffffa8dc, 0xff2a0f23, 0xffffafdf, 0xffd772ae, 0xff2b262e}},
++    {"emerald",
++     {0xffcce7d6, 0xffeaf8ef, 0xffb6dbc4},
++     {0xff193626, 0xff28543c, 0xff1e402d},
++     {0xff14723f, 0xffffffff, 0xff126439, 0xff479069, 0xffeff4f1},
++     {0xff89e6ae, 0xff092018, 0xff92e8b4, 0xff57b47e, 0xff232a2a}},
++    {"amber",
++     {0xfff3dfc2, 0xfffff5e6, 0xffe8cfa9},
++     {0xff47361c, 0xff634c29, 0xff523e21},
++     {0xff94520e, 0xffffffff, 0xff81490e, 0xffab7742, 0xfff5f2ef},
++     {0xffffd175, 0xff27180c, 0xffffd580, 0xffd19a49, 0xff2b2927}},
++    {"ocean",
++     {0xffc9dff2, 0xffeaf4fc, 0xffb2d1eb},
++     {0xff142c47, 0xff22456b, 0xff193454},
++     {0xff0369a4, 0xffffffff, 0xff035d91, 0xff3a89b7, 0xffeef3f6},
++     {0xff83d2ff, 0xff051e2f, 0xff8dd6ff, 0xff4ca5d8, 0xff232930}},
++    {"lavender",
++     {0xffe2d9f3, 0xfff4f0fc, 0xffd1c4eb},
++     {0xff32274a, 0xff483869, 0xff3a2e54},
++     {0xff7741b0, 0xffffffff, 0xff683a9b, 0xff946ac1, 0xfff4f1f7},
++     {0xffdcb7ff, 0xff201432, 0xffdfbdff, 0xffb184dd, 0xff292730}},
++    {"crimson",
++     {0xfff2d0d4, 0xfffceef0, 0xffe6b8bd},
++     {0xff4a1f26, 0xff692e38, 0xff54242c},
++     {0xffb52a39, 0xffffffff, 0xff9e2634, 0xffc55864, 0xfff7f0f1},
++     {0xffff9ca4, 0xff2e0f16, 0xffffa4ab, 0xffdf6b76, 0xff2b262a}},
++    {"nordic",
++     {0xffd7e1ea, 0xffeff4f8, 0xffc4d2df},
++     {0xff222d38, 0xff344352, 0xff293542},
++     {0xff226486, 0xffffffff, 0xff1e5877, 0xff5285a0, 0xfff0f3f5},
++     {0xff99d1f0, 0xff0c1c28, 0xffa1d5f1, 0xff66a2c2, 0xff24292f}},
++    {"sunset",
++     {0xfff4d4cc, 0xfffff0ec, 0xffe8bfb5},
++     {0xff4a272a, 0xff69383c, 0xff542d30},
++     {0xffba4327, 0xffffffff, 0xffa23b24, 0xffc96c56, 0xfff7f1f0},
++     {0xffffb285, 0xff2f1512, 0xffffb88f, 0xffe1825d, 0xff2b2728}},
++    {"forest",
++     {0xffd2e3d0, 0xffeff7ee, 0xffbfd6bc},
++     {0xff1f3322, 0xff304d34, 0xff253b28},
++     {0xff3f692d, 0xffffffff, 0xff375d29, 0xff69895b, 0xfff1f3f0},
++     {0xffb9df9e, 0xff131e14, 0xffbfe2a6, 0xff85ac6d, 0xff272a29}},
++    {"cyber",
++     {0xffd4d6f4, 0xffeeeffe, 0xffc0c3eb},
++     {0xff1d1d3d, 0xff2e2e5e, 0xff23234a},
++     {0xff5146c7, 0xffffffff, 0xff473eaf, 0xff776ed3, 0xfff2f2f8},
++     {0xffbdb7ff, 0xff171537, 0xffc2bdff, 0xff8f86e7, 0xff272730}},
++    {"sand",
++     {0xffede3d5, 0xfffaf6f0, 0xffe0d3c1},
++     {0xff3d342a, 0xff574a3c, 0xff473d31},
++     {0xff835a32, 0xffffffff, 0xff734f2e, 0xff9e7e5e, 0xfff4f2f1},
++     {0xffeed2aa, 0xff231a15, 0xffefd6b1, 0xffc09e76, 0xff2a292a}},
++    {"plum",
++     {0xffe6d2e8, 0xfff7eef8, 0xffd6bdd9},
++     {0xff3a223d, 0xff543259, 0xff442847},
++     {0xff8b379a, 0xffffffff, 0xff7a3188, 0xffa462b0, 0xfff5f1f5},
++     {0xffeeb4ec, 0xff25122d, 0xffefbaee, 0xffc37ec9, 0xff2a272f}},
++    {"ice",
++     {0xffd6ebf5, 0xffeff9fd, 0xffc0dfed},
++     {0xff1b3340, 0xff2b4e61, 0xff213d4d},
++     {0xff166d8b, 0xffffffff, 0xff14607b, 0xff498ca4, 0xffeff3f5},
++     {0xffa9e6ff, 0xff0a1e29, 0xffb0e8ff, 0xff6ab2cd, 0xff252a30}},
++    {"mint",
++     {0xffd0ede6, 0xffedfaf7, 0xffbae2d8},
++     {0xff183831, 0xff28574c, 0xff1e423a},
++     {0xff08705b, 0xffffffff, 0xff086351, 0xff3e8f7e, 0xffeff4f3},
++     {0xff99dcc7, 0xff061f1e, 0xffa1dfcb, 0xff5bae99, 0xff242a2c}},
++    {"chemistry",
++     {0xffefe1f3, 0xfffaf0fe, 0xffdcbce8},
++     {0xff30203e, 0xff533561, 0xff3e294d},
++     {0xff7537a3, 0xffffffff, 0xff663190, 0xff9362b7, 0xfff4f1f6},
++     {0xffe1b9ff, 0xff20122f, 0xffe3bfff, 0xffb381d7, 0xff292730}},
++    {"physics",
++     {0xffd9e8f5, 0xfff1f8fe, 0xffbfd8ed},
++     {0xff1a2c3c, 0xff2e4d67, 0xff223b52},
++     {0xff205d9a, 0xffffffff, 0xff1c5288, 0xff5080b0, 0xfff0f3f5},
++     {0xffaed7ff, 0xff0c1b2d, 0xffb4daff, 0xff71a3d4, 0xff262930}},
++    {"neuro",
++     {0xffd4efea, 0xfff0fbf8, 0xffb6ded8},
++     {0xff163638, 0xff286364, 0xff1c474a},
++     {0xff046d68, 0xffffffff, 0xff04605d, 0xff3b8c89, 0xffeef3f3},
++     {0xff90e5d6, 0xff061e21, 0xff99e7d9, 0xff54b1a7, 0xff242a2d}},
++    {"mathematics",
++     {0xfff1e0e9, 0xfffff1f7, 0xffe6c6d8},
++     {0xff352833, 0xff5a3d54, 0xff433345},
++     {0xff8d3e6e, 0xffffffff, 0xff7b3762, 0xffa5688d, 0xfff5f1f3},
++     {0xfff5bede, 0xff251423, 0xfff6c3e1, 0xffc887ae, 0xff2b282e}},
++};
++
++inline const PersonalThemePreset* FindPersonalThemePreset(std::string_view id) {
++  for (const auto& preset : kPersonalThemePresets) {
++    if (preset.id == id) {
++      return &preset;
++    }
++  }
++  return nullptr;
++}
++
++inline Controls ColorsFor(std::string_view id,
++                          bool dark,
++                          std::optional<SkColor> wallpaper = std::nullopt) {
++  if (const auto* preset = FindPersonalThemePreset(id)) {
++    return dark ? preset->dark_ui : preset->light_ui;
++  }
++  Controls colors = dark ? kPersonalThemePresets[0].dark_ui
++                         : kPersonalThemePresets[0].light_ui;
++  if (id == "wallpaper" && wallpaper) {
++    colors.panel = color_utils::AlphaBlend(*wallpaper, colors.panel, 0.06f);
++    colors.tint = *wallpaper;
++    colors.accent = color_utils::BlendForMinContrast(
++        *wallpaper, colors.panel, dark ? SK_ColorWHITE : SK_ColorBLACK,
++        4.6f).color;
++    colors.link = colors.accent;
++    colors.on_accent = color_utils::PickContrastingColor(
++        SK_ColorWHITE, SK_ColorBLACK, colors.accent);
++  }
++  return colors;
++}
++
++// Recover the hue of a site even from the low-saturation window tint. A
++// neutral page inherits the selected theme. Check against the actual fill.
++inline SkColor SymbolOn(SkColor background, SkColor fallback, bool site) {
++  const bool dark = color_utils::IsDark(background);
++  color_utils::HSL hue;
++  color_utils::SkColorToHSL(background, &hue);
++  if (!site || hue.s < .045) {
++    color_utils::SkColorToHSL(fallback, &hue);
++  }
++  hue.s = site ? .62 : .52;
++  hue.l = dark ? .80 : .365;
++  const SkColor icon = color_utils::HSLToSkColor(hue, SK_AlphaOPAQUE);
++  return color_utils::BlendForMinContrast(
++      icon, background, dark ? SK_ColorWHITE : SK_ColorBLACK, 4.5f).color;
++}
++
++}  // namespace hrenovium
++
++#endif  // CHROME_BROWSER_THEMES_HRENOVIUM_PALETTE_H_
+diff --git a/chrome/browser/themes/theme_service.cc b/chrome/browser/themes/theme_service.cc
+--- a/chrome/browser/themes/theme_service.cc
++++ b/chrome/browser/themes/theme_service.cc
+@@ -3,6 +3,8 @@
+ // found in the LICENSE file.
+ 
+ #include "chrome/browser/themes/theme_service.h"
++
++#include "chrome/browser/themes/hrenovium_palette.h"
+ 
+ #include <stddef.h>
+ 
+@@ -121,127 +123,9 @@
+   return SkColorSetRGB((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF);
+ }
+ 
+-struct PersonalChromeColors {
+-  SkColor frame;
+-  SkColor tab_active;
+-  SkColor tab_inactive;
+-};
+-
+-struct PersonalThemePreset {
+-  std::string_view id;
+-  PersonalChromeColors light;
+-  PersonalChromeColors dark;
+-  SkColor light_accent;
+-  SkColor dark_accent;
+-};
+-
+-constexpr PersonalThemePreset kPersonalThemePresets[] = {
+-    {"dusk",
+-     {0xffe5e8ed, 0xffffffff, 0xffe5e8ed},
+-     {0xff242529, 0xff494a50, 0xff242529},
+-     0xff0066d6, 0xff80bbff},
+-    {"tide",
+-     {0xffd1e8ef, 0xffedf8f9, 0xffbfdce5},
+-     {0xff193b4a, 0xff355769, 0xff244153},
+-     0xff092c43, 0xff7fe4cf},
+-    {"apricot",
+-     {0xfff1d3b8, 0xfffff3e9, 0xffeec5aa},
+-     {0xff573732, 0xff73483c, 0xff4f342e},
+-     0xff562c32, 0xffffbc87},
+-    {"graphite",
+-     {0xffd9dde5, 0xfff1f2f6, 0xffcbd0db},
+-     {0xff303540, 0xff454d5b, 0xff333946},
+-     0xff1a1e27, 0xffa8bdd9},
+-    {"aurora",
+-     {0xffcdebe3, 0xffecfaf6, 0xffb8e0d6},
+-     {0xff183836, 0xff295652, 0xff1e4340},
+-     0xff182340, 0xff87fad1},
+-    {"midnight",
+-     {0xffccd6eb, 0xffeaf0fb, 0xffb8c6e0},
+-     {0xff161f36, 0xff263459, 0xff1c2742},
+-     0xff0b1536, 0xff93b5ff},
+-    {"sakura",
+-     {0xfff5d7e3, 0xfffff0f6, 0xffecc3d4},
+-     {0xff472838, 0xff63394e, 0xff522e40},
+-     0xff471d3b, 0xffffafd0},
+-    {"emerald",
+-     {0xffcce7d6, 0xffeaf8ef, 0xffb6dbc4},
+-     {0xff193626, 0xff28543c, 0xff1e402d},
+-     0xff102c22, 0xff94edb1},
+-    {"amber",
+-     {0xfff3dfc2, 0xfffff5e6, 0xffe8cfa9},
+-     {0xff47361c, 0xff634c29, 0xff523e21},
+-     0xff3b261a, 0xffffd17c},
+-    {"ocean",
+-     {0xffc9dff2, 0xffeaf4fc, 0xffb2d1eb},
+-     {0xff142c47, 0xff22456b, 0xff193454},
+-     0xff0c2543, 0xff82d9ff},
+-    {"lavender",
+-     {0xffe2d9f3, 0xfff4f0fc, 0xffd1c4eb},
+-     {0xff32274a, 0xff483869, 0xff3a2e54},
+-     0xff342050, 0xffdbb9ff},
+-    {"crimson",
+-     {0xfff2d0d4, 0xfffceef0, 0xffe6b8bd},
+-     {0xff4a1f26, 0xff692e38, 0xff54242c},
+-     0xff391622, 0xffffa2ac},
+-    {"nordic",
+-     {0xffd7e1ea, 0xffeff4f8, 0xffc4d2df},
+-     {0xff222d38, 0xff344352, 0xff293542},
+-     0xff273747, 0xffc4e6eb},
+-    {"sunset",
+-     {0xfff4d4cc, 0xfffff0ec, 0xffe8bfb5},
+-     {0xff4a272a, 0xff69383c, 0xff542d30},
+-     0xff422031, 0xffffc79e},
+-    {"forest",
+-     {0xffd2e3d0, 0xffeff7ee, 0xffbfd6bc},
+-     {0xff1f3322, 0xff304d34, 0xff253b28},
+-     0xff172922, 0xffb0d79a},
+-    {"cyber",
+-     {0xffd4d6f4, 0xffeeeffe, 0xffc0c3eb},
+-     {0xff1d1d3d, 0xff2e2e5e, 0xff23234a},
+-     0xff211b45, 0xffa4abff},
+-    {"sand",
+-     {0xffede3d5, 0xfffaf6f0, 0xffe0d3c1},
+-     {0xff3d342a, 0xff574a3c, 0xff473d31},
+-     0xff48352a, 0xfff3d9aa},
+-    {"plum",
+-     {0xffe6d2e8, 0xfff7eef8, 0xffd6bdd9},
+-     {0xff3a223d, 0xff543259, 0xff442847},
+-     0xff371c42, 0xffecb0ed},
+-    {"ice",
+-     {0xffd6ebf5, 0xffeff9fd, 0xffc0dfed},
+-     {0xff1b3340, 0xff2b4e61, 0xff213d4d},
+-     0xff173b4d, 0xffbceaff},
+-    {"mint",
+-     {0xffd0ede6, 0xffedfaf7, 0xffbae2d8},
+-     {0xff183831, 0xff28574c, 0xff1e423a},
+-     0xff164139, 0xffabdac2},
+-    {"chemistry",
+-     {0xffefe1f3, 0xfffaf0fe, 0xffdcbce8},
+-     {0xff30203e, 0xff533561, 0xff3e294d},
+-     0xff251531, 0xffebc8fb},
+-    {"physics",
+-     {0xffd9e8f5, 0xfff1f8fe, 0xffbfd8ed},
+-     {0xff1a2c3c, 0xff2e4d67, 0xff223b52},
+-     0xff112034, 0xffc4e6ff},
+-    {"neuro",
+-     {0xffd4efea, 0xfff0fbf8, 0xffb6ded8},
+-     {0xff163638, 0xff286364, 0xff1c474a},
+-     0xff0a292d, 0xff9bf0d9},
+-    {"mathematics",
+-     {0xfff1e0e9, 0xfffff1f7, 0xffe6c6d8},
+-     {0xff352833, 0xff5a3d54, 0xff433345},
+-     0xff263037, 0xffffc9e1},
+-};
+-
+-const PersonalThemePreset* FindPersonalThemePreset(std::string_view id) {
+-  for (const auto& preset : kPersonalThemePresets) {
+-    if (preset.id == id) {
+-      return &preset;
+-    }
+-  }
+-  return nullptr;
+-}
++using hrenovium::FindPersonalThemePreset;
++using hrenovium::PersonalChromeColors;
++using hrenovium::PersonalThemePreset;
+ 
+ PersonalChromeColors SynthesizeWallpaperColors(
+     SkColor primary,
+@@ -320,6 +204,8 @@
+     }
+     const bool dark_mode =
+         key.color_mode == ui::ColorProviderKey::ColorMode::kDark;
++    const auto controls = hrenovium::ColorsFor(
++        preset_ ? preset_->id : "wallpaper", dark_mode, wallpaper_accent_);
+     std::optional<PersonalChromeColors> synthesized;
+     if (preset_) {
+       synthesized = dark_mode ? preset_->dark : preset_->light;
+@@ -332,7 +218,7 @@
+     const auto tab_active = adaptive_top_bar_
+         ? std::optional(color_utils::AlphaBlend(
+               SK_ColorWHITE, *adaptive_top_bar_,
+-              color_utils::IsDark(*adaptive_top_bar_) ? 0.16f : 0.68f))
++              color_utils::IsDark(*adaptive_top_bar_) ? 0.19f : 0.78f))
+         : tab_active_ ? tab_active_
+                       : (synthesized ? std::optional(synthesized->tab_active)
+                                      : std::nullopt);
+@@ -367,9 +253,19 @@
+       mixer[kColorTabBackgroundInactiveFrameInactive] = {SK_ColorTRANSPARENT};
+       mixer[kColorTabForegroundInactiveFrameActive] = {ui::SetAlpha(fg, 0xCC)};
+       mixer[kColorTabForegroundInactiveFrameInactive] = {ui::SetAlpha(fg, 0x99)};
+-      mixer[kColorToolbarButtonIcon] = {ui::SetAlpha(fg, 0xe0)};
++      const SkColor symbol = hrenovium::SymbolOn(
++          toolbar, controls.accent, adaptive_top_bar_.has_value());
++      const SkColor field_symbol = hrenovium::SymbolOn(
++          omnibox_bg, symbol, false);
++      mixer[kColorToolbarButtonIcon] = {symbol};
++      mixer[kColorToolbarButtonIconInactive] = {ui::SetAlpha(symbol, 0xcb)};
++      mixer[kColorBookmarkButtonIcon] = {symbol};
++      mixer[kColorBookmarkFolderIcon] = {symbol};
++      mixer[kColorOmniboxActionIcon] = {field_symbol};
++      mixer[kColorOmniboxActionIconHover] = {omnibox_fg};
++      mixer[kColorOmniboxIconForeground] = {field_symbol};
+       mixer[kColorLocationBarBorder] = {ui::SetAlpha(fg, 0x28)};
+-      mixer[kColorToolbarButtonIconDefault] = {fg};
++      mixer[kColorToolbarButtonIconDefault] = {symbol};
+       mixer[kColorToolbarButtonIconHovered] = {fg};
+       mixer[kColorToolbarButtonIconPressed] = {fg};
+       mixer[kColorToolbarText] = {fg};
+@@ -382,8 +278,8 @@
+       mixer[kColorOmniboxResultsBackground] = {omnibox_bg};
+       mixer[kColorOmniboxText] = {omnibox_fg};
+       mixer[kColorTabStripControlButtonInkDrop] = {ui::SetAlpha(fg, 0x22)};
+-      mixer[kColorNewTabButtonCRForegroundFrameActive] = {fg};
+-      mixer[kColorNewTabButtonCRForegroundFrameInactive] = {fg};
++      mixer[kColorNewTabButtonCRForegroundFrameActive] = {symbol};
++      mixer[kColorNewTabButtonCRForegroundFrameInactive] = {symbol};
+       mixer[kColorNewTabButtonCRBackgroundFrameActive] =
+           {ui::SetAlpha(fg, 0x18)};
+       mixer[kColorNewTabButtonCRBackgroundFrameInactive] =
+@@ -409,28 +305,15 @@
+     }
+ #if BUILDFLAG(IS_WIN)
+     if (!base_supplier_ && !key.app_controller) {
+-      const SkColor fallback_accent =
+-          dark_mode ? SkColorSetRGB(0x80, 0xbb, 0xff)
+-                    : SkColorSetRGB(0x00, 0x66, 0xd6);
+-      const SkColor tone = top_bar.value_or(fallback_accent);
+-      const SkColor preset_accent =
+-          preset_ ? (dark_mode ? preset_->dark_accent : preset_->light_accent)
+-                  : fallback_accent;
+-      const SkColor accent = wallpaper_accent_.value_or(preset_accent);
+-      if (synthesized || preset_ || top_bar_.has_value()) {
+-        const SkColor on_accent = color_utils::IsDark(accent)
+-                                      ? SK_ColorWHITE
+-                                      : SkColorSetRGB(0x16, 0x16, 0x1c);
+-        mixer[ui::kColorSysPrimary] = {accent};
+-        mixer[ui::kColorSysOnPrimary] = {on_accent};
+-        mixer[ui::kColorButtonBackgroundProminent] = {accent};
+-        mixer[ui::kColorButtonForegroundProminent] = {on_accent};
+-      }
+       const SkColor surface = color_utils::AlphaBlend(
+-          tone, dark_mode ? SkColorSetRGB(0x28, 0x28, 0x30)
+-                          : SkColorSetRGB(0xf4, 0xf4, 0xf8),
+-          synthesized ? 0.60f : (dark_mode ? 0.34f : 0.22f));
+-      AddHrenOviumPopupColors(mixer, surface, accent, dark_mode);
++          top_bar.value_or(controls.panel), controls.panel, .16f);
++      AddHrenOviumPopupColors(mixer, surface, controls.accent, dark_mode);
++      mixer[ui::kColorSysPrimary] = {controls.accent};
++      mixer[ui::kColorSysOnPrimary] = {controls.on_accent};
++      mixer[ui::kColorButtonBackgroundProminent] = {controls.accent};
++      mixer[ui::kColorButtonForegroundProminent] = {controls.on_accent};
++      mixer[ui::kColorLinkForeground] = {controls.link};
++      mixer[ui::kColorFocusableBorderFocused] = {controls.accent};
+     }
+ #endif
+     if (tab_active.has_value()) {
+diff --git a/chrome/browser/ui/color/hrenovium_popup_colors.cc b/chrome/browser/ui/color/hrenovium_popup_colors.cc
+--- a/chrome/browser/ui/color/hrenovium_popup_colors.cc
++++ b/chrome/browser/ui/color/hrenovium_popup_colors.cc
+@@ -40,7 +40,7 @@
+   mixer[ui::kColorMenuItemForeground] = {ink};
+   mixer[ui::kColorMenuItemForegroundSelected] = {ink};
+   mixer[ui::kColorMenuItemForegroundSecondary] = {secondary};
+-  mixer[ui::kColorMenuIcon] = {secondary};
++  mixer[ui::kColorMenuIcon] = {emphasis};
+   mixer[ui::kColorDialogBackground] = {surface};
+   mixer[ui::kColorDialogForeground] = {ink};
+   mixer[ui::kColorBubbleBackground] = {surface};
+@@ -73,6 +73,16 @@
+   mixer[kColorDownloadBubbleInfoBackground] = {footer};
+   mixer[kColorDownloadBubbleRowHover] = {selection};
+   mixer[kColorSidePanelBackground] = {surface};
++  mixer[kColorSidePanelEntryTitle] = {ink};
++  mixer[kColorSidePanelHeaderButtonIcon] = {emphasis};
++  mixer[kColorSidePanelHeaderButtonIconDisabled] =
++      {ui::SetAlpha(secondary, 0x80)};
++  mixer[kColorSidePanelFilterChipBackgroundSelected] = {accent};
++  mixer[kColorSidePanelFilterChipForegroundSelected] = {ui::kColorSysOnPrimary};
++  mixer[kColorSidePanelFilterChipIconSelected] = {ui::kColorSysOnPrimary};
++  mixer[kColorSidePanelFilterChipForeground] = {ink};
++  mixer[kColorSidePanelFilterChipIcon] = {emphasis};
++  mixer[kColorSidePanelFilterChipBackgroundHover] = {selection};
+   mixer[kColorSidePanelSearchFieldBackground] = {footer};
+   mixer[kColorSidePanelContentAreaSeparator] = {separator};
+   mixer[kColorSidePanelCardPrimaryForeground] = {ink};
+diff --git a/chrome/browser/ui/webui/theme_source.cc b/chrome/browser/ui/webui/theme_source.cc
+--- a/chrome/browser/ui/webui/theme_source.cc
++++ b/chrome/browser/ui/webui/theme_source.cc
+@@ -3,6 +3,8 @@
+ // found in the LICENSE file.
+ 
+ #include "chrome/browser/ui/webui/theme_source.h"
++
++#include "chrome/browser/themes/hrenovium_palette.h"
+ 
+ #include <algorithm>
+ #include <string_view>
+@@ -509,6 +511,35 @@
+   return css_string;
+ }
+ 
++#if BUILDFLAG(IS_WIN)
++namespace {
++// Emit real colors in each scheme so a WebUI responds to a light/dark
++// change even before its next ColorProvider notification. Never override
++// system contrast settings or expose user-provided CSS values.
++void AppendHrenOviumColors(std::string* css,
++                           const ThemeService& service,
++                           const ui::ColorProvider& provider) {
++  const auto id = service.GetPersonalTheme();
++  for (bool dark : {false, true}) {
++    const auto palette = hrenovium::ColorsFor(
++        id, dark, provider.GetColor(ui::kColorSysPrimary));
++    base::StringAppendF(
++        css,
++        "@media (forced-colors:none) and (prefers-color-scheme:%s){"
++        "html:root{--hr-accent:#%06x;--hr-on-accent:#%06x;"
++        "--hr-accent-ink:#%06x;--hr-tint:#%06x;--hr-panel-bg:#%06x;"
++        "--color-sys-primary:var(--hr-accent);"
++        "--color-sys-on-primary:var(--hr-on-accent);"
++        "--color-link-foreground:var(--hr-accent-ink);"
++        "--color-focusable-border-focused:var(--hr-accent);}}",
++        dark ? "dark" : "light", palette.accent & 0xffffff,
++        palette.on_accent & 0xffffff, palette.link & 0xffffff,
++        palette.tint & 0xffffff, palette.panel & 0xffffff);
++  }
++}
++}  // namespace
++#endif
++
+ void ThemeSource::SendColorsCss(
+     const GURL& url,
+     const content::WebContents::Getter& wc_getter,
+@@ -540,6 +571,14 @@
+     return;
+   }
+ 
++#if BUILDFLAG(IS_WIN)
++  if (Profile* profile = GetProfileForRequest(wc_getter)) {
++    if (const auto* service =
++            ThemeServiceFactory::GetForProfile(profile->GetOriginalProfile())) {
++      AppendHrenOviumColors(&*css_content, *service, color_provider);
++    }
++  }
++#endif
+   std::move(callback).Run(
+       base::MakeRefCounted<base::RefCountedString>(std::move(*css_content)));
+ 
+diff --git a/ui/webui/resources/css/hrenovium_surfaces.css b/ui/webui/resources/css/hrenovium_surfaces.css
+--- a/ui/webui/resources/css/hrenovium_surfaces.css
++++ b/ui/webui/resources/css/hrenovium_surfaces.css
+@@ -25,21 +25,22 @@
+         var(--hrenovium-frame-tone));
+     /* Keep a quiet hint of the window tint on chrome. Use a predictable
+        text pair for selections, including under light custom themes. */
+-    --hrenovium-accent: var(--color-sys-primary, light-dark(#0665cc, #0d69cf));
+-    --hrenovium-accent-ink: light-dark(#0759ae, #8ec6ff);
++    --hrenovium-accent: var(--hr-accent, var(--color-sys-primary, light-dark(#0665cc, #0d69cf)));
++    --hrenovium-accent-ink: var(--hr-accent-ink, light-dark(#0759ae, #8ec6ff));
+     --hrenovium-field: light-dark(#fff, #343941);
+     --hrenovium-field-text: var(--hrenovium-ink);
+     --hrenovium-field-hint: var(--hrenovium-muted);
+     --hrenovium-field-edge: light-dark(#192d452f, #f0f7ff38);
+-    --hrenovium-canvas: color-mix(in oklab, var(--hrenovium-frame-tone) 3%,
+-        light-dark(#f8f9fb, #191b1e));
++    --hrenovium-canvas: var(--hr-panel-bg, color-mix(in oklab,
++        var(--hrenovium-frame-tone) 3%, light-dark(#f8f9fb, #191b1e)));
+     --hrenovium-card: light-dark(#fff, #25282d);
+     --hrenovium-glass: color-mix(in srgb, var(--hrenovium-card) 89%, transparent);
+-    --hrenovium-sidebar: color-mix(in oklab, var(--hrenovium-tab-tone) 7%,
+-        light-dark(#e9eff6, #222730));
++    --hrenovium-sidebar: color-mix(in oklab,
++        var(--hr-tint, var(--hrenovium-tab-tone)) 6%, var(--hrenovium-canvas));
+     --hrenovium-control: light-dark(#e9edf3, #363b43);
+     --hrenovium-hover: light-dark(#142b480d, #ffffff14);
+-    --hrenovium-selection: light-dark(#dcecff, #203e62);
++    --hrenovium-selection: color-mix(in srgb, var(--hrenovium-accent) 15%,
++        var(--hrenovium-canvas));
+     --hrenovium-line: light-dark(#182f4b1c, #e1edff21);
+     --hrenovium-shadow: light-dark(#192e4b12, #00000042);
+     --hrenovium-rim: light-dark(#fffb, #ffffff14);
+@@ -62,7 +63,7 @@
+     --hrenovium-card-shadow: var(--hrenovium-flat-card),
+         0 1px 3px var(--hrenovium-shadow);
+     --hrenovium-backdrop: blur(18px) saturate(1.12);
+-    --hrenovium-on-accent: var(--color-sys-on-primary, light-dark(#fff, #101b32));
++    --hrenovium-on-accent: var(--hr-on-accent, var(--color-sys-on-primary, light-dark(#fff, #101b32)));
+     --hrenovium-control-gradient: linear-gradient(#ffffff0d, #00000004);
+     --cr-checkbox-checked-box-background-color: var(--hrenovium-control-gradient),
+         var(--hrenovium-accent);
+diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.ts b/chrome/browser/resources/settings/settings_ui/settings_ui.ts
+--- a/chrome/browser/resources/settings/settings_ui/settings_ui.ts
++++ b/chrome/browser/resources/settings/settings_ui/settings_ui.ts
+@@ -168,6 +168,10 @@
+     const frame = this.getPersonalFrame_();
+     if (event.origin !== 'chrome://personal-settings' ||
+         !frame || event.source !== frame.contentWindow) {
++      return;
++    }
++    if (event.data?.type === 'settings-colors') {
++      void ColorChangeUpdater.forDocument().refreshColorsCss();
+       return;
+     }
+     if (event.data?.type === 'settings-follow') {
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.html b/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
+@@ -6,6 +6,7 @@
+   <title>$i18n{personalPersonalBrowserSettings}</title>
+   <link rel="stylesheet" href="personal_settings.css">
+   <link rel="stylesheet" href="personal_theme_art.css">
++  <link rel="stylesheet" id="hr-theme" href="chrome://theme/colors.css?sets=ui,chrome">
+   <link rel="stylesheet" href="chrome://resources/css/hrenovium_surfaces.css">
+   <script type="module" src="personal_settings.js"></script>
+ </head>
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+@@ -1254,8 +1254,18 @@
+   themeStyle.setProperty('--color-toolbar', theme.frameTone);
+   themeStyle.setProperty('--color-tab-background-active-frame-active',
+                          theme.activeTabTone);
+-  themeStyle.setProperty('--color-sys-primary', theme.accent);
+-  themeStyle.setProperty('--color-sys-on-primary', theme.onAccent);
++  // The host and embedded document have different origins and do not
++  // inherit CSS variables. Resolve the same palette for both documents.
++  const link = document.querySelector<HTMLLinkElement>('#hr-theme')!;
++  const version = theme.personalTheme + '-' + theme.wallpaperVersion;
++  if (link.dataset['version'] !== version) {
++    link.dataset['version'] = version;
++    link.href = 'chrome://theme/colors.css?sets=ui,chrome&version=' +
++        encodeURIComponent(version);
++    if (window.parent !== window) {
++      window.parent.postMessage({type: 'settings-colors'}, 'chrome://settings');
++    }
++  }
+   if (elTheme.value !== theme.personalTheme) {
+     void refreshSettings().catch(() => {});
+   }
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
+@@ -6,6 +6,7 @@
+   <title>$i18n{title}</title>
+   <link rel="stylesheet" href="personal_new_tab.css">
+   <link rel="stylesheet" href="personal_theme_art.css">
++  <link rel="stylesheet" id="hr-theme" href="chrome://theme/colors.css?sets=ui,chrome">
+   <link rel="stylesheet" href="chrome://resources/css/hrenovium_surfaces.css">
+   <script type="module" src="personal_new_tab.js"></script>
+ </head>
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+@@ -252,8 +252,15 @@
+   themeStyle.setProperty('--color-toolbar', theme.frameTone);
+   themeStyle.setProperty('--color-tab-background-active-frame-active',
+                          theme.activeTabTone);
+-  themeStyle.setProperty('--color-sys-primary', theme.accent);
+-  themeStyle.setProperty('--color-sys-on-primary', theme.onAccent);
++  // The host and embedded document have different origins and do not
++  // inherit CSS variables. Resolve the same palette for both documents.
++  const link = document.querySelector<HTMLLinkElement>('#hr-theme')!;
++  const version = theme.personalTheme + '-' + theme.wallpaperVersion;
++  if (link.dataset['version'] !== version) {
++    link.dataset['version'] = version;
++    link.href = 'chrome://theme/colors.css?sets=ui,chrome&version=' +
++        encodeURIComponent(version);
++  }
+   document.documentElement.dataset['personalTheme'] = theme.personalTheme;
+   const rootStyle = document.documentElement.style;
+   if (theme.personalTheme === 'wallpaper' &&
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+@@ -1815,10 +1815,10 @@
+ }
+ @media (forced-colors: none) {
+   :root {
+-    --paper: light-dark(#f8f9fb, #282a30);
++    --paper: var(--hr-panel-bg, light-dark(#f8f9fb, #282a30));
+     --type: light-dark(#202227, #f8f9fc);
+     --secondary: light-dark(#555b65, #c0c4ca);
+-    --blue: light-dark(#0063ce, #73b9ff);
++    --home-ink: var(--hr-accent-ink, var(--accent));
+     --edge: light-dark(#141c291a, #ffffff24);
+     --pane: var(--paper);
+   }
+@@ -1846,7 +1846,7 @@
+     color: var(--secondary);
+   }
+   #search:focus-within {
+-    outline: 3px solid light-dark(#007aff, #87bfff);
++    outline: 3px solid var(--home-ink);
+     outline-offset: 2px;
+   }
+   nav.collections #personal-settings-link {
+@@ -1863,7 +1863,7 @@
+   nav.collections button[aria-pressed='true'] {
+     background: light-dark(#fff, #484c54);
+     box-shadow: 0 1px 4px #07193426;
+-    color: var(--blue);
++    color: var(--home-ink);
+   }
+   #pin-dialog,
+   dialog#welcome {
+@@ -1894,7 +1894,7 @@
+     display: none;
+   }
+   #welcome .welcome-link-btn {
+-    color: var(--blue);
++    color: var(--home-ink);
+   }
+   #welcome .welcome-section + .welcome-section {
+     border-top: 1px solid var(--edge);
+@@ -1926,7 +1926,7 @@
+   }
+   #grid-heading .heading-controls :is([aria-pressed='true'], [aria-checked='true']),
+   #home-three-cols .home-start button {
+-    color: var(--blue);
++    color: var(--home-ink);
+     background: var(--paper);
+   }
+   #grid .slot.empty {
+@@ -1939,12 +1939,12 @@
+   #grid-heading .heading-controls button:hover,
+   #home-three-cols .home-start :is(button, a):hover,
+   #grid .slot.empty:hover {
+-    background: light-dark(#dceaff, #414d64);
++    background: color-mix(in srgb, var(--home-ink) 14%, var(--paper));
+   }
+ }
+ @media (prefers-reduced-transparency: no-preference) and (forced-colors: none) {
+   :root {
+-    --pane: light-dark(#f8faffd9, #23272ee3);
++    --pane: color-mix(in srgb, var(--paper) 89%, transparent);
+   }
+   #grid .slot.empty {
+     background: light-dark(#ffffff9c, #23272eac);
+@@ -1957,7 +1957,7 @@
+ 
+ 
+ nav.collections :is(button, a):focus-visible {
+-  outline: 2px solid var(--blue, Highlight);
++  outline: 2px solid var(--home-ink, Highlight);
+   outline-offset: -3px;
+ }
+ 
+@@ -2337,7 +2337,7 @@
+ }
+ 
+ #manage-shortcuts[aria-pressed='true'] {
+-  color: var(--blue);
++  color: var(--home-ink);
+ }
+ @container (width < 280px) {
+   .home-column header { flex-wrap: wrap;
+diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.cc b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+--- a/chrome/browser/ui/views/toolbar/toolbar_view.cc
++++ b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+@@ -2450,7 +2450,7 @@
+     install->SetStyle(ui::ButtonStyle::kProminent);
+     install_ = install;
+     install->GetViewAccessibility().SetName(
+-        l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_UPDATE_INSTALL));
++        PersonalText(u"Обновить и перезапустить", u"Update and restart"));
+     SetContentsView(std::move(content));
+   }
+ 

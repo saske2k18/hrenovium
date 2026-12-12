@@ -1,0 +1,169 @@
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.h b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.h
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.h
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.h
+@@ -40,6 +40,7 @@
+ 
+ void LaunchVerifiedLocalUpdateAndRestart(
+     Profile* profile,
++    std::string expected_sha256,
+     base::OnceClosure attempt_exit_cb,
+     base::OnceCallback<void(bool started, const std::string& message)> callback,
+     PersonalUpdateProgress progress = {});
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
+@@ -1137,6 +1137,7 @@
+ 
+ void LaunchVerifiedLocalUpdateAndRestart(
+     Profile* profile,
++    std::string expected_sha256,
+     base::OnceClosure attempt_exit_cb,
+     base::OnceCallback<void(bool started, const std::string& message)> callback,
+     PersonalUpdateProgress progress) {
+@@ -1163,13 +1164,23 @@
+       profile,
+       base::BindOnce(
+           [](base::WeakPtr<Profile> weak_profile, base::FilePath path,
+-             bool dry_run_flag, base::OnceClosure exit_cb,
++             std::string confirmed_sha256, bool dry_run_flag,
++             base::OnceClosure exit_cb,
+              base::OnceCallback<void(bool, const std::string&)> cb,
+              base::OnceClosure reset_cb, PersonalUpdateProgress report,
+              PersonalUpdateInfo info) {
+             if (!info.available) {
+               std::move(reset_cb).Run();
+               std::move(cb).Run(false, info.message);
++              return;
++            }
++            // The refreshed manifest must still describe the package the user
++            // confirmed, even when the new manifest is also correctly signed.
++            if (confirmed_sha256.size() != 64 || confirmed_sha256 != info.sha256) {
++              std::move(reset_cb).Run();
++              std::move(cb).Run(false, PersonalText(
++                  "Пакет обновления изменился. Подтвердите установку ещё раз.",
++                  "The update package changed. Please confirm again."));
+               return;
+             }
+             if (info.installer_path.empty() && !info.installer_url.empty()) {
+@@ -1230,7 +1241,8 @@
+                     },
+                     std::move(exit_cb), std::move(cb), std::move(reset_cb)));
+           },
+-          profile ? profile->GetWeakPtr() : nullptr, profile_path, dry_run,
+-          std::move(attempt_exit_cb), std::move(callback),
++          profile ? profile->GetWeakPtr() : nullptr, profile_path,
++          std::move(expected_sha256), dry_run, std::move(attempt_exit_cb),
++          std::move(callback),
+           std::move(reset_flag), std::move(progress)));
+ }
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
+@@ -299,7 +299,7 @@
+                          string optional_path)
+       => (BackupResult result);
+   CheckLocalUpdate() => (LocalUpdateStatus status);
+-  InstallLocalUpdate() => (bool started, string message);
++  InstallLocalUpdate(string expected_sha256) => (bool started, string message);
+ };
+ 
+ // WebUI-side handler for requests from the browser.
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+@@ -1495,9 +1495,11 @@
+ }
+ 
+ void NewTabPageThirdPartyHandler::InstallLocalUpdate(
++    const std::string& expected_sha256,
+     InstallLocalUpdateCallback callback) {
+   LaunchVerifiedLocalUpdateAndRestart(
+-      profile_, base::BindOnce(&chrome::AttemptExit), std::move(callback),
++      profile_, expected_sha256, base::BindOnce(&chrome::AttemptExit),
++      std::move(callback),
+       base::BindRepeating(
+           [](base::WeakPtr<NewTabPageThirdPartyHandler> handler,
+              const std::string& message, int percent) {
+@@ -1687,6 +1689,7 @@
+ }
+ 
+ void NewTabPageThirdPartyHandler::InstallLocalUpdate(
++    const std::string& expected_sha256,
+     InstallLocalUpdateCallback callback) {
+   std::move(callback).Run(false, "");
+ }
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+@@ -201,7 +201,7 @@
+   updateNoticeProgress.hidden = false;
+   let started = false;
+   try {
+-    const result = await handler.installLocalUpdate();
++    const result = await handler.installLocalUpdate(verifiedNoticeSha);
+     started = result.started;
+     updateNoticeMessage.textContent = result.message;
+   } catch {
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+@@ -1164,7 +1164,7 @@
+   updateDownloadProgress.hidden = false;
+   let started = false;
+   try {
+-    const response = await handler.installLocalUpdate();
++    const response = await handler.installLocalUpdate(lastOffer);
+     started = response.started;
+     const redundant = !started && !verifiedUpdateReady &&
+         updateSummary.textContent?.includes(response.message);
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
+@@ -160,6 +160,7 @@
+       RestoreEncryptedBackupCallback callback) override;
+   void CheckLocalUpdate(CheckLocalUpdateCallback callback) override;
+   void InstallLocalUpdate(
++      const std::string& expected_sha256,
+       InstallLocalUpdateCallback callback) override;
+ 
+  private:
+diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.cc b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+--- a/chrome/browser/ui/views/toolbar/toolbar_view.cc
++++ b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+@@ -2405,12 +2405,18 @@
+                                            ui::kColorSysPrimary, 22));
+     set_fixed_width(352);
+ #if BUILDFLAG(IS_WIN)
++    PersonalUpdateInfo initial;
++    if (GetLatestPersonalUpdate(profile, &initial) && initial.available &&
++        initial.release_label == tag) {
++      confirmed_sha256_ = initial.sha256;
++    }
+     subscription_ = ObservePersonalUpdates(
+         profile, base::BindRepeating(
+                      [](base::WeakPtr<PersonalUpdateConfirmBubble> bubble,
+                         const std::string& label, const PersonalUpdateInfo& info) {
+                        if (bubble && (!info.available ||
+-                                      info.release_label != label)) {
++                                      info.release_label != label ||
++                                      info.sha256 != bubble->confirmed_sha256_)) {
+                          bubble->OnLater();
+                        }
+                      },
+@@ -2470,6 +2476,7 @@
+   raw_ptr<views::ProgressBar> progress_;
+   raw_ptr<views::MdTextButton> later_;
+   raw_ptr<views::MdTextButton> install_;
++  std::string confirmed_sha256_;
+   base::CallbackListSubscription subscription_;
+   base::WeakPtrFactory<PersonalUpdateConfirmBubble> weak_factory_{this};
+ 
+@@ -2484,7 +2491,7 @@
+     later_->SetEnabled(false);
+     install_->SetEnabled(false);
+     LaunchVerifiedLocalUpdateAndRestart(
+-        profile, base::BindOnce(&chrome::AttemptExit),
++        profile, confirmed_sha256_, base::BindOnce(&chrome::AttemptExit),
+         base::BindOnce(&PersonalUpdateConfirmBubble::OnUpdateReady,
+                        weak_factory_.GetWeakPtr()),
+         base::BindRepeating(&PersonalUpdateConfirmBubble::OnUpdateProgress,

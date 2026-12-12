@@ -1,0 +1,604 @@
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
+@@ -21,8 +21,11 @@
+ #include "base/files/file_enumerator.h"
+ #include "base/files/file_path.h"
+ #include "base/files/file_util.h"
++#include "base/files/scoped_temp_dir.h"
+ #include "base/functional/bind.h"
+ #include "base/json/json_reader.h"
++#include "base/memory/ref_counted.h"
++#include "base/memory/weak_ptr.h"
+ #include "base/path_service.h"
+ #include "base/process/launch.h"
+ #include "base/process/process_handle.h"
+@@ -30,8 +33,11 @@
+ #include "base/strings/string_split.h"
+ #include "base/strings/string_util.h"
+ #include "base/strings/utf_string_conversions.h"
++#include "base/task/bind_post_task.h"
++#include "base/task/sequenced_task_runner.h"
+ #include "base/task/thread_pool.h"
+ #include "base/time/time.h"
++#include "base/timer/timer.h"
+ #include "base/values.h"
+ #include "base/version.h"
+ #include "base/version_info/version_info.h"
+@@ -42,10 +48,15 @@
+ #include "components/prefs/pref_service.h"
+ #include "content/public/browser/storage_partition.h"
+ #include "crypto/hash.h"
++#include "net/base/load_flags.h"
+ #include "net/base/net_errors.h"
++#include "net/http/http_request_headers.h"
++#include "net/http/http_response_headers.h"
+ #include "net/traffic_annotation/network_traffic_annotation.h"
+ #include "services/network/public/cpp/resource_request.h"
++#include "services/network/public/cpp/shared_url_loader_factory.h"
+ #include "services/network/public/cpp/simple_url_loader.h"
++#include "services/network/public/cpp/simple_url_loader_stream_consumer.h"
+ #include "services/network/public/mojom/url_loader_factory.mojom.h"
+ #include "services/network/public/mojom/url_response_head.mojom.h"
+ #include "third_party/boringssl/src/include/openssl/curve25519.h"
+@@ -587,40 +598,94 @@
+   return feed.starts_with("https://") || feed.starts_with("http://");
+ }
+ 
+-void StartRemoteManifestFetch(
+-    Profile* profile,
+-    const std::string& feed_url_str,
++constexpr int kMaxUpdateRetries = 2;
++
++bool CanRetryUpdate(int error, int status) {
++  if (status >= 400) {
++    return status == 408 || status == 429 || status / 100 == 5;
++  }
++  switch (error) {
++    case net::ERR_TIMED_OUT:
++    case net::ERR_CONNECTION_TIMED_OUT:
++    case net::ERR_CONNECTION_FAILED:
++    case net::ERR_CONNECTION_CLOSED:
++    case net::ERR_CONNECTION_ABORTED:
++    case net::ERR_CONNECTION_RESET:
++    case net::ERR_CONNECTION_REFUSED:
++    case net::ERR_NETWORK_CHANGED:
++    case net::ERR_INTERNET_DISCONNECTED:
++    case net::ERR_NAME_NOT_RESOLVED:
++    case net::ERR_DNS_TIMED_OUT:
++    // SimpleURLLoader can report a truncated Mojo pipe as ERR_FAILED.
++    case net::ERR_FAILED:
++    case net::ERR_EMPTY_RESPONSE:
++    case net::ERR_INCOMPLETE_CHUNKED_ENCODING:
++    case net::ERR_CONTENT_LENGTH_MISMATCH:
++    case net::ERR_HTTP2_SERVER_REFUSED_STREAM:
++    case net::ERR_HTTP2_STREAM_CLOSED:
++    case net::ERR_HTTP2_PROTOCOL_ERROR:
++    case net::ERR_QUIC_PROTOCOL_ERROR:
++      return true;
++    default:
++      return false;
++  }
++}
++
++std::unique_ptr<network::ResourceRequest> NewUpdateRequest(const GURL& url) {
++  auto request = std::make_unique<network::ResourceRequest>();
++  request->url = url;
++  request->credentials_mode = network::mojom::CredentialsMode::kOmit;
++  request->load_flags = net::LOAD_DISABLE_CACHE;
++  request->headers.SetHeader(net::HttpRequestHeaders::kCacheControl,
++                             "no-cache");
++  return request;
++}
++
++void FetchManifestAttempt(
++    base::WeakPtr<Profile> profile,
++    GURL url,
++    int retry,
+     base::OnceCallback<void(PersonalUpdateInfo)> callback) {
+-  GURL feed_url(feed_url_str);
+-  if (!profile || !IsAllowedRemoteUrl(feed_url)) {
++  if (!profile || !IsAllowedRemoteUrl(url)) {
+     PersonalUpdateInfo info;
+     info.current_version = CurrentBuildLabel();
+     info.message =
+-        PersonalText("Недопустимый URL публичного канала обновлений.",
+-                     "Invalid public update channel URL.");
++        profile ? PersonalText("Недопустимый URL публичного канала обновлений.",
++                               "Invalid public update channel URL.")
++                : PersonalText("Профиль закрыт.", "The profile is closed.");
+     std::move(callback).Run(std::move(info));
+     return;
+   }
+-  auto request = std::make_unique<network::ResourceRequest>();
+-  request->url = feed_url;
+-  request->credentials_mode = network::mojom::CredentialsMode::kOmit;
+-  auto loader = network::SimpleURLLoader::Create(std::move(request),
++  auto loader = network::SimpleURLLoader::Create(NewUpdateRequest(url),
+                                                  kUpdaterTrafficAnnotation);
+-  loader->SetTimeoutDuration(base::Seconds(15));
+-  auto* loader_raw = loader.get();
+-  auto* url_loader_factory =
+-      profile->GetDefaultStoragePartition()
+-          ->GetURLLoaderFactoryForBrowserProcess()
+-          .get();
+-  loader_raw->DownloadToString(
+-      url_loader_factory,
++  loader->SetTimeoutDuration(base::Seconds(20));
++  auto* raw = loader.get();
++  auto factory = profile->GetDefaultStoragePartition()
++                     ->GetURLLoaderFactoryForBrowserProcess();
++  raw->DownloadToString(
++      factory.get(),
+       base::BindOnce(
+-          [](std::unique_ptr<network::SimpleURLLoader> owned_loader,
++          [](std::unique_ptr<network::SimpleURLLoader> owner,
++             base::WeakPtr<Profile> profile, GURL url, int retry,
+              base::OnceCallback<void(PersonalUpdateInfo)> cb,
+              std::optional<std::string> body) {
++            const auto* response = owner->ResponseInfo();
++            const int status = response && response->headers
++                                   ? response->headers->response_code()
++                                   : 0;
++            if (profile && retry < kMaxUpdateRetries &&
++                CanRetryUpdate(owner->NetError(), status)) {
++              base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
++                  FROM_HERE,
++                  base::BindOnce(&FetchManifestAttempt, std::move(profile),
++                                 std::move(url), retry + 1, std::move(cb)),
++                  base::Milliseconds(500 * (retry + 1)));
++              return;
++            }
+             PersonalUpdateInfo result;
+             result.current_version = CurrentBuildLabel();
+-            if (!body) {
++            if (!profile || !body || status != 200 ||
++                !IsAllowedRemoteUrl(owner->GetFinalURL())) {
+               result.message = PersonalText(
+                   "Не удалось получить манифест с публичного канала "
+                   "обновлений.",
+@@ -642,9 +707,296 @@
+             }
+             std::move(cb).Run(std::move(parsed));
+           },
+-          std::move(loader), std::move(callback)),
++          std::move(loader), std::move(profile), std::move(url), retry,
++          std::move(callback)),
+       2 * 1024 * 1024);
+ }
++
++void StartRemoteManifestFetch(
++    Profile* profile,
++    const std::string& feed_url_str,
++    base::OnceCallback<void(PersonalUpdateInfo)> callback) {
++  FetchManifestAttempt(profile ? profile->GetWeakPtr() : nullptr,
++                       GURL(feed_url_str), 0, std::move(callback));
++}
++
++// Each transfer lives on one blocking sequence. The idle timer owns a reference
++// while streaming, replaced by a delayed task on retry. Only the UI sequence
++// dereferences the Profile. All file operations stay on the worker.
++class PackageTransfer final : public network::SimpleURLLoaderStreamConsumer,
++                              public base::RefCounted<PackageTransfer> {
++ public:
++  using Done = base::OnceCallback<void(LaunchWorkerResult)>;
++
++  PackageTransfer(
++      std::unique_ptr<network::PendingSharedURLLoaderFactory> pending,
++      scoped_refptr<base::SequencedTaskRunner> ui,
++      base::WeakPtr<Profile> profile,
++      PersonalUpdateInfo info,
++      base::FilePath path,
++      bool dry_run,
++      PersonalUpdateProgress progress,
++      Done done)
++      : factory_(network::SharedURLLoaderFactory::Create(std::move(pending))),
++        ui_(std::move(ui)),
++        profile_(std::move(profile)),
++        info_(std::move(info)),
++        path_(std::move(path)),
++        dry_run_(dry_run),
++        progress_(std::move(progress)),
++        done_(std::move(done)) {}
++
++  void Start() {
++    if (!profile_.MaybeValid() || !info_.available ||
++        info_.sha256.size() != 64 ||
++        !IsAllowedRemoteUrl(GURL(info_.installer_url)) ||
++        !temp_.emplace().CreateUniqueTempDir(
++            FILE_PATH_LITERAL("HrenOviumUpdate-"))) {
++      Fail();
++      return;
++    }
++    const auto file = temp_->GetPath().Append(
++        base::FilePath::FromUTF8Unsafe(info_.installer_name));
++    // Windows also discards a partial executable on abrupt browser exit.
++    file_.Initialize(file, base::File::FLAG_CREATE | base::File::FLAG_WRITE |
++                               base::File::FLAG_WIN_EXCLUSIVE_WRITE |
++                               base::File::FLAG_CAN_DELETE_ON_CLOSE);
++    if (!file_.IsValid() || !file_.DeleteOnClose(true)) {
++      Fail();
++      return;
++    }
++    info_.installer_path = file.AsUTF8Unsafe();
++    Request();
++  }
++
++ private:
++  friend class base::RefCounted<PackageTransfer>;
++  ~PackageTransfer() override = default;
++  static constexpr int64_t kMaxBytes = 2LL * 1024 * 1024 * 1024;
++
++  void Request() {
++    if (!profile_.MaybeValid()) {
++      Fail();
++      return;
++    }
++    auto request = NewUpdateRequest(GURL(info_.installer_url));
++    request->headers.SetHeader(net::HttpRequestHeaders::kAcceptEncoding,
++                               "identity");
++    if (written_ > 0) {
++      request->headers.SetHeader(
++          net::HttpRequestHeaders::kRange,
++          "bytes=" + base::NumberToString(written_) + "-");
++      if (!etag_.empty()) {
++        request->headers.SetHeader(net::HttpRequestHeaders::kIfRange, etag_);
++      }
++    }
++    accepted_ = false;
++    loader_ = network::SimpleURLLoader::Create(std::move(request),
++                                               kUpdaterTrafficAnnotation);
++    loader_->SetOnResponseStartedCallback(
++        base::BindOnce(&PackageTransfer::OnHeaders, this));
++    idle_.Start(FROM_HERE, base::Seconds(75),
++                base::BindOnce(&PackageTransfer::Retry, this));
++    loader_->DownloadAsStream(factory_.get(), this);
++  }
++
++  void Retry() {
++    scoped_refptr<PackageTransfer> keep_alive(this);
++    idle_.Stop();
++    loader_.reset();
++    if (retries_ >= kMaxUpdateRetries || !profile_.MaybeValid()) {
++      Fail();
++      return;
++    }
++    Report();
++    // A failed HTTP transaction is never treated as complete.
++    if (written_ == total_ || written_ == kMaxBytes) {
++      written_ = 0;
++    }
++    base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
++        FROM_HERE, base::BindOnce(&PackageTransfer::Request, this),
++        base::Milliseconds(500 * ++retries_));
++  }
++
++  void OnHeaders(const GURL& final_url,
++                 const network::mojom::URLResponseHead& head) {
++    if (!profile_.MaybeValid() || !head.headers ||
++        !IsAllowedRemoteUrl(final_url)) {
++      Fail();
++      return;
++    }
++    const auto& headers = *head.headers;
++    const int status = headers.response_code();
++    if (CanRetryUpdate(net::OK, status)) {
++      Retry();
++      return;
++    }
++    auto encoding = headers.GetNormalizedHeader("Content-Encoding");
++    size_t length_iter = 0;
++    const auto length = headers.EnumerateHeader(&length_iter, "Content-Length");
++    if ((length && (headers.EnumerateHeader(&length_iter, "Content-Length") ||
++                    headers.GetInt64HeaderValue("Content-Length") !=
++                        head.content_length)) ||
++        (encoding &&
++         !base::EqualsCaseInsensitiveASCII(*encoding, "identity")) ||
++        head.content_length < -1 || head.content_length == 0 ||
++        head.content_length > kMaxBytes) {
++      Fail();
++      return;
++    }
++    const auto etag = headers.GetNormalizedHeader("ETag");
++    if (status == 200) {
++      // A server can ignore Range. Replace the partial file, never append.
++      if (headers.HasHeader("Content-Range") || !file_.SetLength(0) ||
++          file_.Seek(base::File::FROM_BEGIN, 0) != 0) {
++        Fail();
++        return;
++      }
++      written_ = 0;
++      total_ = head.content_length;
++      etag_ = etag && etag->starts_with('"') && etag->ends_with('"')
++                  ? *etag
++                  : std::string();
++    } else if (status == 206 && written_ > 0) {
++      int64_t first, last, size;
++      size_t iter = 0;
++      if (!headers.EnumerateHeader(&iter, "Content-Range") ||
++          headers.EnumerateHeader(&iter, "Content-Range") ||
++          !headers.GetContentRangeFor206(&first, &last, &size) ||
++          size <= written_ || size > kMaxBytes || first != written_ ||
++          last != size - 1 || (total_ >= 0 && total_ != size) ||
++          head.content_length != size - written_ ||
++          (!etag_.empty() && etag && etag_ != *etag)) {
++        Fail();
++        return;
++      }
++      total_ = size;
++    } else {
++      Fail();
++      return;
++    }
++    accepted_ = true;
++    idle_.Reset();
++    Report();
++  }
++
++  void OnDataReceived(std::string_view chunk,
++                      base::OnceClosure resume) override {
++    const int64_t limit = total_ < 0 ? kMaxBytes : total_;
++    if (!accepted_ || !profile_.MaybeValid() || written_ > limit ||
++        chunk.size() > static_cast<size_t>(limit - written_) ||
++        !file_.WriteAtCurrentPosAndCheck(base::as_byte_span(chunk))) {
++      Fail();
++      return;
++    }
++    written_ += static_cast<int64_t>(chunk.size());
++    idle_.Reset();
++    if (base::TimeTicks::Now() - last_report_ >= base::Milliseconds(150)) {
++      Report();
++    }
++    std::move(resume).Run();
++  }
++
++  void Report() {
++    if (!progress_) {
++      return;
++    }
++    last_report_ = base::TimeTicks::Now();
++    constexpr int64_t kMiB = 1024 * 1024;
++    int percent = -1;
++    std::string message =
++        PersonalText("Скачано ", "Downloaded ") +
++        base::NumberToString((written_ + (written_ == total_ ? kMiB - 1 : 0)) /
++                             kMiB);
++    if (total_ > 0) {
++      percent = static_cast<int>(written_ * 100 / total_);
++      message += PersonalText(" из ", " of ") +
++                 base::NumberToString((total_ + kMiB - 1) / kMiB);
++    }
++    progress_.Run(message + PersonalText(" МиБ", " MiB"), percent);
++  }
++
++  void OnRetry(base::OnceClosure) override {
++    // Retries must go through Request() to set the actual file offset.
++    Fail();
++  }
++
++  void OnComplete(bool success) override {
++    if (!success) {
++      if (CanRetryUpdate(loader_->NetError(), 0)) {
++        Retry();
++      } else {
++        Fail();
++      }
++      return;
++    }
++    if (!accepted_ || written_ <= 0 || (total_ >= 0 && written_ != total_) ||
++        file_.GetLength() != written_) {
++      Fail();
++      return;
++    }
++    scoped_refptr<PackageTransfer> keep_alive(this);
++    idle_.Stop();
++    loader_.reset();
++    Report();
++    ui_->PostTaskAndReplyWithResult(
++        FROM_HERE,
++        base::BindOnce([](base::WeakPtr<Profile> p) { return !!p; }, profile_),
++        base::BindOnce(&PackageTransfer::Verify, this));
++  }
++
++  void Verify(bool alive) {
++    if (!alive || !profile_.MaybeValid() || !file_.DeleteOnClose(false)) {
++      Fail();
++      return;
++    }
++    file_.Close();
++    if (progress_) {
++      progress_.Run(PersonalText("Проверяем контрольную сумму установщика…",
++                                 "Checking the installer checksum…"),
++                    -1);
++    }
++    LaunchWorkerResult result = VerifyAndLaunchOnWorker(info_, path_, dry_run_);
++    if (result.ok && !dry_run_) {
++      // The external helper reopens the verified file after browser shutdown.
++      temp_->Take();
++    }
++    Finish(std::move(result));
++  }
++
++  void Fail() {
++    Finish({false, PersonalText("Не удалось скачать пакет обновления.",
++                                "Could not download the update package.")});
++  }
++
++  void Finish(LaunchWorkerResult result) {
++    scoped_refptr<PackageTransfer> keep_alive(this);
++    idle_.Stop();
++    loader_.reset();
++    file_.Close();
++    temp_.reset();
++    std::move(done_).Run(std::move(result));
++  }
++
++  scoped_refptr<network::SharedURLLoaderFactory> factory_;
++  scoped_refptr<base::SequencedTaskRunner> ui_;
++  base::WeakPtr<Profile> profile_;
++  PersonalUpdateInfo info_;
++  base::FilePath path_;
++  bool dry_run_;
++  PersonalUpdateProgress progress_;
++  Done done_;
++  std::optional<base::ScopedTempDir> temp_;
++  base::File file_;
++  std::unique_ptr<network::SimpleURLLoader> loader_;
++  base::OneShotTimer idle_;
++  base::TimeTicks last_report_;
++  std::string etag_;
++  int retries_ = 0;
++  bool accepted_ = false;
++  int64_t written_ = 0;
++  int64_t total_ = -1;
++};
+ 
+ void DownloadAndVerifyRemoteInstaller(
+     Profile* profile,
+@@ -655,109 +1007,52 @@
+     base::OnceCallback<void(bool started, const std::string& message)> callback,
+     base::OnceClosure reset_in_progress,
+     PersonalUpdateProgress progress) {
+-  base::FilePath temp_dir;
+-  if (!profile || !base::GetTempDir(&temp_dir)) {
++  if (!profile) {
+     std::move(reset_in_progress).Run();
+     std::move(callback).Run(
+-        false, PersonalText("Не удалось определить каталог загрузки.",
+-                            "Could not locate the download folder."));
++        false, PersonalText("Профиль закрыт.", "The profile is closed."));
+     return;
+   }
+-  const base::FilePath target_dir =
+-      temp_dir.Append(FILE_PATH_LITERAL("HrenOviumUpdate"))
+-          .AppendASCII(info.tag);
+-  base::CreateDirectory(target_dir);
+-  const base::FilePath target_file =
+-      target_dir.Append(base::FilePath::FromUTF8Unsafe(info.installer_name));
+-
+-  auto request = std::make_unique<network::ResourceRequest>();
+-  request->url = GURL(info.installer_url);
+-  request->credentials_mode = network::mojom::CredentialsMode::kOmit;
+-  auto loader = network::SimpleURLLoader::Create(std::move(request),
+-                                                 kUpdaterTrafficAnnotation);
+-  loader->SetTimeoutDuration(base::Minutes(5));
+-  auto* loader_raw = loader.get();
+-  auto* url_loader_factory =
+-      profile->GetDefaultStoragePartition()
+-          ->GetURLLoaderFactoryForBrowserProcess()
+-          .get();
++  auto weak = profile->GetWeakPtr();
++  auto pending = profile->GetDefaultStoragePartition()
++                     ->GetURLLoaderFactoryForBrowserProcess()
++                     ->Clone();
++  auto done = base::BindPostTaskToCurrentDefault(base::BindOnce(
++      [](base::WeakPtr<Profile> weak, base::OnceClosure on_exit,
++         base::OnceCallback<void(bool, const std::string&)> cb,
++         base::OnceClosure reset, LaunchWorkerResult result) {
++        std::move(reset).Run();
++        std::move(cb).Run(result.ok, result.message);
++        if (result.ok && weak && on_exit) {
++          std::move(on_exit).Run();
++        }
++      },
++      weak, std::move(attempt_exit_cb), std::move(callback),
++      std::move(reset_in_progress)));
+   if (progress) {
+-    auto total = std::make_shared<int64_t>(-1);
+-    loader_raw->SetOnResponseStartedCallback(base::BindOnce(
+-        [](std::shared_ptr<int64_t> size, const GURL&,
+-           const network::mojom::URLResponseHead& head) {
+-          *size = head.content_length;
+-        },
+-        total));
+-    loader_raw->SetOnDownloadProgressCallback(base::BindRepeating(
+-        [](PersonalUpdateProgress report, std::shared_ptr<int64_t> size,
+-           uint64_t current) {
+-          constexpr uint64_t kMiB = 1024 * 1024;
+-          const int percent =
+-              *size > 0 ? static_cast<int>(std::min(
+-                              100.0, 100.0 * current / *size)) : -1;
+-          std::string message = PersonalText("Скачано ", "Downloaded ") +
+-                                base::NumberToString(current / kMiB);
+-          if (*size > 0) {
+-            message += PersonalText(" из ", " of ") +
+-                       base::NumberToString(
+-                           (static_cast<uint64_t>(*size) + kMiB - 1) / kMiB);
+-          }
+-          report.Run(message + PersonalText(" МиБ", " MiB"), percent);
+-        },
+-        progress, total));
+     progress.Run(
+         PersonalText("Скачиваем обновление…", "Downloading the update…"), -1);
+-  }
+-  loader_raw->DownloadToFile(
+-      url_loader_factory,
++    progress = base::BindPostTaskToCurrentDefault(std::move(progress));
++  }
++  auto worker = base::ThreadPool::CreateSequencedTaskRunner(
++      {base::MayBlock(), base::TaskPriority::USER_VISIBLE});
++  worker->PostTask(
++      FROM_HERE,
+       base::BindOnce(
+-          [](std::unique_ptr<network::SimpleURLLoader> owned_loader,
+-             PersonalUpdateInfo info_copy,
+-             base::FilePath path,
+-             bool dry_run_flag,
+-             base::OnceClosure exit_cb,
+-             base::OnceCallback<void(bool, const std::string&)> cb,
+-             base::OnceClosure reset_cb,
+-             PersonalUpdateProgress report,
+-             base::FilePath downloaded_path) {
+-            if (downloaded_path.empty()) {
+-              std::move(reset_cb).Run();
+-              std::move(cb).Run(
+-                  false,
+-                  PersonalText("Не удалось скачать пакет обновления.",
+-                               "Could not download the update package."));
+-              return;
+-            }
+-            if (report) {
+-              report.Run(
+-                  PersonalText("Проверяем контрольную сумму установщика…",
+-                               "Checking the installer checksum…"),
+-                  -1);
+-            }
+-            info_copy.installer_path = downloaded_path.AsUTF8Unsafe();
+-            base::ThreadPool::PostTaskAndReplyWithResult(
+-                FROM_HERE,
+-                {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
+-                base::BindOnce(&VerifyAndLaunchOnWorker, std::move(info_copy),
+-                               std::move(path), dry_run_flag),
+-                base::BindOnce(
+-                    [](base::OnceClosure on_exit,
+-                       base::OnceCallback<void(bool, const std::string&)> done_cb,
+-                       base::OnceClosure reset_cb2,
+-                       LaunchWorkerResult result) {
+-                      std::move(reset_cb2).Run();
+-                      std::move(done_cb).Run(result.ok, result.message);
+-                      if (result.ok && on_exit) {
+-                        std::move(on_exit).Run();
+-                      }
+-                    },
+-                    std::move(exit_cb), std::move(cb), std::move(reset_cb)));
++          [](std::unique_ptr<network::PendingSharedURLLoaderFactory> pending,
++             scoped_refptr<base::SequencedTaskRunner> ui,
++             base::WeakPtr<Profile> weak, PersonalUpdateInfo info,
++             base::FilePath path, bool dry_run, PersonalUpdateProgress progress,
++             PackageTransfer::Done done) {
++            base::MakeRefCounted<PackageTransfer>(
++                std::move(pending), std::move(ui), std::move(weak),
++                std::move(info), std::move(path), dry_run, std::move(progress),
++                std::move(done))
++                ->Start();
+           },
+-          std::move(loader), std::move(info), std::move(profile_path), dry_run,
+-          std::move(attempt_exit_cb), std::move(callback),
+-          std::move(reset_in_progress), std::move(progress)),
+-      target_file);
++          std::move(pending), base::SequencedTaskRunner::GetCurrentDefault(),
++          std::move(weak), std::move(info), std::move(profile_path), dry_run,
++          std::move(progress), std::move(done)));
+ }
+ 
+ }  // namespace

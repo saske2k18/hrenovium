@@ -1,0 +1,2275 @@
+diff --git a/components/webui/chrome_urls/resources/app.ts b/components/webui/chrome_urls/resources/app.ts
+--- a/components/webui/chrome_urls/resources/app.ts
++++ b/components/webui/chrome_urls/resources/app.ts
+@@ -63,6 +63,13 @@
+ 
+   // <if expr="is_win">
+   protected accessor query_: string = '';
++
++  protected readonly isRussian_ = document.documentElement.lang.startsWith('ru');
++
++  protected get visiblePages_(): WebuiUrlInfo[] {
++    return this.webuiUrlInfos_.filter(
++        info => info.url.toLowerCase().includes(this.query_));
++  }
+ 
+   protected onFilterInput_(event: Event) {
+     this.query_ = (event.target as HTMLInputElement).value.trim().toLowerCase();
+diff --git a/components/webui/chrome_urls/resources/app.html.ts b/components/webui/chrome_urls/resources/app.html.ts
+--- a/components/webui/chrome_urls/resources/app.html.ts
++++ b/components/webui/chrome_urls/resources/app.html.ts
+@@ -7,30 +7,25 @@
+ import type {ChromeUrlsAppElement} from './app.js';
+ 
+ export function getHtml(this: ChromeUrlsAppElement) {
+-  // <if expr="is_win">
+-  const visible = this.webuiUrlInfos_.filter(
+-      info => info.url.toLowerCase().includes(this.query_));
+-  const ru = document.documentElement.lang.startsWith('ru');
+-  // </if>
+   // clang-format off
+   return html`
+ <if expr="is_win">
+ <header>
+-  <h1><svg class="hr-symbol" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M4.6 2.8h10.8a2.1 2.1 0 0 1 2.1 2.1v10.2a2.1 2.1 0 0 1-2.1 2.1H4.6a2.1 2.1 0 0 1-2.1-2.1V4.9a2.1 2.1 0 0 1 2.1-2.1ZM2.8 7.2h14.4M6.7 7.6v9.2M10.2 10.6h4m-4 3.2h2"/></svg>${ru ? 'Страницы HrenOvium' : 'HrenOvium pages'}</h1>
++  <h1><svg class="hr-symbol" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M4.6 2.8h10.8a2.1 2.1 0 0 1 2.1 2.1v10.2a2.1 2.1 0 0 1-2.1 2.1H4.6a2.1 2.1 0 0 1-2.1-2.1V4.9a2.1 2.1 0 0 1 2.1-2.1ZM2.8 7.2h14.4M6.7 7.6v9.2M10.2 10.6h4m-4 3.2h2"/></svg>${this.isRussian_ ? 'Страницы HrenOvium' : 'HrenOvium pages'}</h1>
+   <label>
+     <svg class="hr-symbol" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M2.4 8.5a6.1 6.1 0 1 1 12.2 0 6.1 6.1 0 1 1-12.2 0Zm10.6 4.4 4.6 4.6"/></svg>
+     <input id="filter" type="search" autocomplete="off" spellcheck="false"
+-        placeholder="${ru ? 'Поиск по адресам' : 'Filter page URLs'}"
+-        aria-label="${ru ? 'Поиск по адресам' : 'Filter page URLs'}"
++        placeholder="${this.isRussian_ ? 'Поиск по адресам' : 'Filter page URLs'}"
++        aria-label="${this.isRussian_ ? 'Поиск по адресам' : 'Filter page URLs'}"
+         aria-controls="directory" @input="${this.onFilterInput_}">
+-    <output for="filter">${visible.length} / ${this.webuiUrlInfos_.length}</output>
++    <output for="filter">${this.visiblePages_.length} / ${this.webuiUrlInfos_.length}</output>
+   </label>
+ </header>
+-<p id="empty" ?hidden="${!this.query_ || visible.length > 0}">
+-  ${ru ? 'Совпадений нет' : 'No matching pages'}
++<p id="empty" ?hidden="${!this.query_ || this.visiblePages_.length > 0}">
++  ${this.isRussian_ ? 'Совпадений нет' : 'No matching pages'}
+ </p>
+-<ul id="directory" ?hidden="${visible.length === 0}">
+-  ${visible.map(info => html`
++<ul id="directory" ?hidden="${this.visiblePages_.length === 0}">
++  ${this.visiblePages_.map(info => html`
+ </if>
+ <if expr="not is_win">
+ <h2>List of Chrome URLs</h2>
+diff --git a/chrome/browser/resources/downloads/toolbar.ts b/chrome/browser/resources/downloads/toolbar.ts
+--- a/chrome/browser/resources/downloads/toolbar.ts
++++ b/chrome/browser/resources/downloads/toolbar.ts
+@@ -55,6 +55,8 @@
+   accessor hasClearableDownloads: boolean = false;
+   accessor spinnerActive: boolean = false;
+   accessor items: MojomData[] = [];
++  protected readonly inSidePanel_ =
++      new URLSearchParams(location.search).get('sidepanel') === '1';
+ 
+   override updated(changedProperties: PropertyValues<this>) {
+     super.updated(changedProperties);
+diff --git a/chrome/browser/resources/downloads/toolbar.html.ts b/chrome/browser/resources/downloads/toolbar.html.ts
+--- a/chrome/browser/resources/downloads/toolbar.html.ts
++++ b/chrome/browser/resources/downloads/toolbar.html.ts
+@@ -8,11 +8,10 @@
+ import type {DownloadsToolbarElement} from './toolbar.js';
+ 
+ export function getHtml(this: DownloadsToolbarElement) {
+-  const panel = new URLSearchParams(location.search).get('sidepanel') === '1';
+   return html`<!--_html_template_start_-->
+-<cr-toolbar id="toolbar" page-name="${panel ? '' : loadTimeData.getString('title')}"
+-    ?autofocus="${!panel}" ?always-show-logo="${!panel}"
+-    .narrowThreshold="${panel ? 0 : 900}"
++<cr-toolbar id="toolbar" page-name="${this.inSidePanel_ ? '' : loadTimeData.getString('title')}"
++    ?autofocus="${!this.inSidePanel_}" ?always-show-logo="${!this.inSidePanel_}"
++    .narrowThreshold="${this.inSidePanel_ ? 0 : 900}"
+     search-prompt="${this.matches(':lang(ru)') ?
+         'Искать в загрузках' : loadTimeData.getString('search')}" clear-label="$i18n{clearSearch}"
+     .spinnerActive="${this.spinnerActive}"
+diff --git a/chrome/browser/resources/extensions/keyboard_shortcuts.ts b/chrome/browser/resources/extensions/keyboard_shortcuts.ts
+--- a/chrome/browser/resources/extensions/keyboard_shortcuts.ts
++++ b/chrome/browser/resources/extensions/keyboard_shortcuts.ts
+@@ -3,6 +3,7 @@
+ // found in the LICENSE file.
+ 
+ import 'chrome://resources/cr_components/cr_shortcut_input/cr_shortcut_input.js';
++import 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
+ 
+ import {I18nMixinLit} from 'chrome://resources/cr_elements/i18n_mixin_lit.js';
+ import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
+diff --git a/chrome/browser/resources/extensions/toolbar.ts b/chrome/browser/resources/extensions/toolbar.ts
+--- a/chrome/browser/resources/extensions/toolbar.ts
++++ b/chrome/browser/resources/extensions/toolbar.ts
+@@ -3,6 +3,7 @@
+ // found in the LICENSE file.
+ 
+ import 'chrome://resources/cr_elements/cr_button/cr_button.js';
++import 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
+ import 'chrome://resources/cr_elements/cr_toggle/cr_toggle.js';
+ import 'chrome://resources/cr_elements/cr_toolbar/cr_toolbar.js';
+ import 'chrome://resources/cr_elements/policy/cr_tooltip_icon.js';
+diff --git a/chrome/browser/resources/extensions/manager.css b/chrome/browser/resources/extensions/manager.css
+--- a/chrome/browser/resources/extensions/manager.css
++++ b/chrome/browser/resources/extensions/manager.css
+@@ -88,167 +88,169 @@
+ }
+ 
+ <if expr="is_win">
+-:host {
+-  --extensions-highlight: color-mix(in srgb, var(--hrenovium-accent) 20%, #0757be);
+-  --color-toggle-button-track-on: var(--extensions-highlight);
+-  --color-toggle-button-thumb-on: white;
+-  --color-toggle-button-track-off: light-dark(#767e89, #646d79);
+-  --color-toggle-button-thumb-off: white;
+-  --cr-card-background-color: color-mix(in srgb, var(--hrenovium-card) 30%,
+-      light-dark(#fff, #25262a));
+-  --hrenovium-control-gradient: none;
+-  --warning-text-color: light-dark(#885100, #ffca79);
+-  --error-color: light-dark(#b32925, #ff9994);
+-  --color-textfield-filled-background: var(--hrenovium-control);
+-  --color-textfield-foreground-placeholder: var(--hrenovium-muted);
+-  --color-textfield-foreground-icon: var(--hrenovium-muted);
+-  --color-textfield-foreground-disabled: var(--hrenovium-muted);
+-  --color-combobox-background-disabled: var(--hrenovium-control);
+-  --cr-input-color: var(--hrenovium-ink);
+-  --cr-section-padding: 16px;
+-  --cr-section-min-height: 44px;
+-}
+-
+-cr-toast-manager {
+-  --cr-toast-max-width: min(568px, 100vw - 48px);
+-  --cr-toast-white-space: normal;
+-  place-self: start;
+-}
+-
+-#scrollableShadow {
+-  box-shadow: none;
+-}
+-
+-#viewManager {
+-  flex: 1 1 auto;
+-  min-width: 0;
+-}
+-
+-#right {
+-  display: none;
+-}
+-
+-#left {
+-  box-sizing: border-box;
+-  min-width: 0;
+-  position: static;
+-}
+-
+-#left extensions-sidebar {
+-  background: transparent;
+-  box-sizing: border-box;
+-  height: auto;
+-  max-height: none;
+-  overflow: visible;
+-  width: 100%;
+-}
+-
+-@media (width >= 1000px) {
++@media screen {
+   :host {
++    --extensions-highlight: var(--hr-accent, var(--hrenovium-accent));
++    --color-toggle-button-track-on: var(--extensions-highlight);
++    --color-toggle-button-thumb-on: var(--hr-on-accent, var(--hrenovium-on-accent));
++    --color-toggle-button-track-off: light-dark(#767e89, #646d79);
++    --color-toggle-button-thumb-off: white;
++    --cr-card-background-color: color-mix(in srgb, var(--hrenovium-card) 30%,
++        light-dark(#fff, #25262a));
++    --hrenovium-control-gradient: none;
++    --warning-text-color: light-dark(#885100, #ffca79);
++    --error-color: light-dark(#b32925, #ff9994);
++    --color-textfield-filled-background: var(--hrenovium-control);
++    --color-textfield-foreground-placeholder: var(--hrenovium-muted);
++    --color-textfield-foreground-icon: var(--hrenovium-muted);
++    --color-textfield-foreground-disabled: var(--hrenovium-muted);
++    --color-combobox-background-disabled: var(--hrenovium-control);
++    --cr-input-color: var(--hrenovium-ink);
++    --cr-section-padding: 16px;
++    --cr-section-min-height: 44px;
++  }
++
++  cr-toast-manager {
++    --cr-toast-max-width: min(568px, 100vw - 48px);
++    --cr-toast-white-space: normal;
++    place-self: start;
++  }
++
++  #scrollableShadow {
++    box-shadow: none;
++  }
++
++  #viewManager {
++    flex: 1 1 auto;
++    min-width: 0;
++  }
++
++  #right {
++    display: none;
++  }
++
++  #left {
+     box-sizing: border-box;
+-    display: grid;
+-    column-gap: var(--hrenovium-gap, 28px);
+-    grid-template-columns: var(--hrenovium-rail, 236px) minmax(0, 1fr);
+-    grid-template-rows: minmax(0, 1fr);
+-    margin-inline: auto;
+-    max-width: var(--hrenovium-shell, 1100px);
+-    padding-block: 34px 18px;
+-    width: calc(100% - 36px);
+-  }
+-
+-  :host > * {
+-    grid-area: 1 / 1;
+-  }
+-
+-  #container {
+-    grid-column: 2;
+-    height: 100%;
+     min-width: 0;
+-  }
+-
+-  /* Keep the toolbar in normal flow. Unpacked actions, localized labels
+-     and policy badges can all change the number of rows. */
+-  #left {
+-    align-self: start;
+-    background: var(--hrenovium-sidebar, Canvas);
+-    border: 1px solid var(--hrenovium-line, CanvasText);
+-    border-radius: 16px;
+-    box-shadow: var(--hrenovium-rail-edge);
++    position: static;
++  }
++
++  #left extensions-sidebar {
++    background: transparent;
++    box-sizing: border-box;
+     height: auto;
+-    max-height: 100%;
+-    overflow: auto;
+-    overscroll-behavior: contain;
+-    padding: 11px 7px 8px;
+-  }
+-
+-  #toolbar {
+-    --hrenovium-toolbar-align: stretch;
+-    --hrenovium-toolbar-flow: column;
+-    --hrenovium-toolbar-gap: 7px;
+-    --hrenovium-toolbar-flex: none;
+-    --hrenovium-toolbar-title-size: 18px;
+-    --hrenovium-title-end: 0px;
+-    --hrenovium-toolbar-title-margin: 0;
+-    --hrenovium-toolbar-title-width: 100%;
+-    --hrenovium-toolbar-title-inset: 0;
+-    --hrenovium-toolbar-logo: none;
+-    --hrenovium-toolbar-actions-align: start;
+-    --hrenovium-toolbar-right-padding: 0;
+-    --hrenovium-search-radius: 8px;
+-    --cr-toolbar-field-width: 100%;
+-    --cr-toolbar-field-max-width: 100%;
+-    display: block;
+-    margin-inline: 5px;
+-  }
+-}
+-
+-@media (width < 1000px) {
+-  #left {
+-    display: contents;
+-  }
+-
+-  #toolbar {
+-    background: var(--hrenovium-sidebar, Canvas);
+-    border: 1px solid var(--hrenovium-line, CanvasText);
+-    border-radius: 13px;
+-    display: block;
+-    flex: none;
+-    margin: 10px 12px 4px;
+-    max-height: 58vh;
+-    overflow: auto;
+-  }
+-
+-  #drawer extensions-sidebar {
+-    box-sizing: border-box;
+-    padding: 0 8px;
+-  }
+-}
+-
+-@media (forced-colors: active) and (width >= 1000px) {
+-  /* The platform toolbar stays horizontal in Windows contrast themes. */
+-  :host {
+-    grid-template-rows: auto minmax(0, 1fr);
+-    padding-block: 8px;
+-    row-gap: 12px;
+-  }
+-
+-  #left {
+-    display: contents;
+-  }
+-
+-  #toolbar {
+-    grid-area: 1 / 1 / 2 / -1;
+-    margin: 0;
+-  }
+-
+-  #left extensions-sidebar {
+-    grid-area: 2 / 1;
+-    max-height: 100%;
+-    overflow: auto;
+-  }
+-
+-  #container {
+-    grid-area: 2 / 2;
++    max-height: none;
++    overflow: visible;
++    width: 100%;
++  }
++
++  @media (width >= 1000px) {
++    :host {
++      box-sizing: border-box;
++      display: grid;
++      column-gap: var(--hrenovium-gap, 28px);
++      grid-template-columns: var(--hrenovium-rail, 236px) minmax(0, 1fr);
++      grid-template-rows: minmax(0, 1fr);
++      margin-inline: auto;
++      max-width: var(--hrenovium-shell, 1100px);
++      padding-block: 34px 18px;
++      width: calc(100% - 36px);
++    }
++
++    :host > * {
++      grid-area: 1 / 1;
++    }
++
++    #container {
++      grid-column: 2;
++      height: 100%;
++      min-width: 0;
++    }
++
++    /* Keep the toolbar in normal flow. Unpacked actions, localized labels
++       and policy badges can all change the number of rows. */
++    #left {
++      align-self: start;
++      background: var(--hrenovium-sidebar, Canvas);
++      border: 1px solid var(--hrenovium-line, CanvasText);
++      border-radius: 16px;
++      box-shadow: var(--hrenovium-rail-edge);
++      height: auto;
++      max-height: 100%;
++      overflow: auto;
++      overscroll-behavior: contain;
++      padding: 11px 7px 8px;
++    }
++
++    #toolbar {
++      --hrenovium-toolbar-align: stretch;
++      --hrenovium-toolbar-flow: column;
++      --hrenovium-toolbar-gap: 7px;
++      --hrenovium-toolbar-flex: none;
++      --hrenovium-toolbar-title-size: 18px;
++      --hrenovium-title-end: 0px;
++      --hrenovium-toolbar-title-margin: 0;
++      --hrenovium-toolbar-title-width: 100%;
++      --hrenovium-toolbar-title-inset: 0;
++      --hrenovium-toolbar-logo: none;
++      --hrenovium-toolbar-actions-align: start;
++      --hrenovium-toolbar-right-padding: 0;
++      --hrenovium-search-radius: 8px;
++      --cr-toolbar-field-width: 100%;
++      --cr-toolbar-field-max-width: 100%;
++      display: block;
++      margin-inline: 5px;
++    }
++  }
++
++  @media (width < 1000px) {
++    #left {
++      display: contents;
++    }
++
++    #toolbar {
++      background: var(--hrenovium-sidebar, Canvas);
++      border: 1px solid var(--hrenovium-line, CanvasText);
++      border-radius: 13px;
++      display: block;
++      flex: none;
++      margin: 10px 12px 4px;
++      max-height: 58vh;
++      overflow: auto;
++    }
++
++    #drawer extensions-sidebar {
++      box-sizing: border-box;
++      padding: 0 8px;
++    }
++  }
++
++  @media (forced-colors: active) and (width >= 1000px) {
++    /* The platform toolbar stays horizontal in Windows contrast themes. */
++    :host {
++      grid-template-rows: auto minmax(0, 1fr);
++      padding-block: 8px;
++      row-gap: 12px;
++    }
++
++    #left {
++      display: contents;
++    }
++
++    #toolbar {
++      grid-area: 1 / 1 / 2 / -1;
++      margin: 0;
++    }
++
++    #left extensions-sidebar {
++      grid-area: 2 / 1;
++      max-height: 100%;
++      overflow: auto;
++    }
++
++    #container {
++      grid-area: 2 / 2;
++    }
+   }
+ }
+ </if>
+diff --git a/chrome/browser/resources/extensions/sidebar.css b/chrome/browser/resources/extensions/sidebar.css
+--- a/chrome/browser/resources/extensions/sidebar.css
++++ b/chrome/browser/resources/extensions/sidebar.css
+@@ -76,54 +76,56 @@
+ }
+ 
+ <if expr="is_win">
+-#sectionMenu {
+-  padding-top: 6px;
+-}
++@media screen {
++  #sectionMenu {
++    padding-top: 6px;
++  }
+ 
+-#sectionMenu .cr-nav-menu-item {
+-  --cr-nav-menu-item-background-color-selected: var(--extensions-highlight);
+-  --cr-nav-menu-item-color: var(--hrenovium-ink);
+-  --cr-nav-menu-item-background-color-hover: var(--hrenovium-hover);
+-  --cr-nav-menu-item-icon-color: var(--hrenovium-muted);
+-  --cr-nav-menu-item-color-selected: white;
+-  --cr-nav-menu-item-icon-color-selected: white;
+-  box-sizing: border-box;
+-  border-radius: 8px;
+-  font-size: 13px;
+-  font-weight: 400;
+-  line-height: 18px;
+-  min-height: 32px;
+-  margin: 0;
+-  padding: 6px 9px;
+-  white-space: normal;
+-  overflow-wrap: anywhere;
+-}
++  #sectionMenu .cr-nav-menu-item {
++    --cr-nav-menu-item-background-color-selected: var(--extensions-highlight);
++    --cr-nav-menu-item-color: var(--hrenovium-ink);
++    --cr-nav-menu-item-background-color-hover: var(--hrenovium-hover);
++    --cr-nav-menu-item-icon-color: var(--hrenovium-muted);
++    --cr-nav-menu-item-color-selected: var(--hr-on-accent, var(--hrenovium-on-accent));
++    --cr-nav-menu-item-icon-color-selected: var(--hr-on-accent, var(--hrenovium-on-accent));
++    box-sizing: border-box;
++    border-radius: 8px;
++    font-size: 13px;
++    font-weight: 400;
++    line-height: 18px;
++    min-height: 32px;
++    margin: 0;
++    padding: 6px 9px;
++    white-space: normal;
++    overflow-wrap: anywhere;
++  }
+ 
+-#sectionMenu .cr-nav-menu-item[selected] {
+-  background: var(--extensions-highlight, Highlight);
+-  color: white;
+-  font-weight: 600;
+-}
++  #sectionMenu .cr-nav-menu-item[selected] {
++    background: var(--extensions-highlight, Highlight);
++    color: var(--hr-on-accent, var(--hrenovium-on-accent));
++    font-weight: 600;
++  }
+ 
+-#sectionMenu .cr-nav-menu-item cr-icon {
+-  color: var(--hrenovium-muted);
+-  flex: none;
+-  height: 20px;
+-  margin-inline-end: 10px;
+-  width: 20px;
+-}
++  #sectionMenu .cr-nav-menu-item cr-icon {
++    color: var(--hrenovium-muted);
++    flex: none;
++    height: 20px;
++    margin-inline-end: 10px;
++    width: 20px;
++  }
+ 
+-#sectionMenu .cr-nav-menu-item[selected] cr-icon {
+-  color: inherit;
+-}
++  #sectionMenu .cr-nav-menu-item[selected] cr-icon {
++    color: inherit;
++  }
+ 
+-#sectionMenu a:focus-visible {
+-  outline: 2px solid var(--cr-focus-outline-color);
+-  outline-offset: -2px;
+-}
++  #sectionMenu a:focus-visible {
++    outline: 2px solid var(--cr-focus-outline-color);
++    outline-offset: -2px;
++  }
+ 
+-#sectionMenu a[selected]:focus-visible {
+-  outline-color: white;
+-  outline-offset: -3px;
++  #sectionMenu a[selected]:focus-visible {
++    outline-color: white;
++    outline-offset: -3px;
++  }
+ }
+ </if>
+diff --git a/chrome/browser/resources/extensions/toolbar.css b/chrome/browser/resources/extensions/toolbar.css
+--- a/chrome/browser/resources/extensions/toolbar.css
++++ b/chrome/browser/resources/extensions/toolbar.css
+@@ -98,109 +98,111 @@
+ }
+ 
+ <if expr="is_win">
+-#devDrawer {
+-  background: transparent;
+-  border: none;
+-  transition: opacity 60ms;
+-  opacity: 1;
+-}
+-
+-#devDrawer:not([expanded]) {
+-  opacity: 0;
+-  visibility: hidden;
+-}
+-
+-#devDrawer[expanded] {
+-  height: auto;
+-}
+-
+-#devDrawer[expanded] #buttonStrip {
+-  box-sizing: border-box;
+-  display: flex;
+-  flex-wrap: wrap;
+-  gap: 5px;
+-  margin: 0;
+-  padding: 5px 0;
+-  position: static;
+-}
+-
+-#buttonStrip cr-button {
+-  --cr-button-background-color: var(--hrenovium-field);
+-  --cr-button-border: 1px solid var(--hrenovium-line);
+-  --cr-button-text-color: var(--hrenovium-ink);
+-  height: auto;
+-  justify-content: flex-start;
+-  line-height: 17px;
+-  margin: 0;
+-  max-width: 100%;
+-  min-height: 32px;
+-  padding: 5px 9px;
+-  text-align: start;
+-  white-space: normal;
+-}
+-
+-#buttonStrip cr-icon {
+-  color: var(--hrenovium-muted);
+-  flex: none;
+-  min-width: 17px;
+-  height: 17px;
+-  width: 17px;
+-}
+-
+-.more-actions span {
+-  margin-inline-end: 6px;
+-  white-space: normal;
+-}
+-
+-@media (width >= 1000px) {
+-  cr-toolbar {
++@media screen {
++  #devDrawer {
++    background: transparent;
++    border: none;
++    transition: opacity 60ms;
++    opacity: 1;
++  }
++
++  #devDrawer:not([expanded]) {
++    opacity: 0;
++    visibility: hidden;
++  }
++
++  #devDrawer[expanded] {
+     height: auto;
+   }
+ 
+-  .more-actions {
+-    justify-content: space-between;
+-    padding: 4px 2px;
+-  }
+-
+-  cr-tooltip-icon {
++  #devDrawer[expanded] #buttonStrip {
++    box-sizing: border-box;
++    display: flex;
++    flex-wrap: wrap;
++    gap: 5px;
++    margin: 0;
++    padding: 5px 0;
++    position: static;
++  }
++
++  #buttonStrip cr-button {
++    --cr-button-background-color: var(--hrenovium-field);
++    --cr-button-border: 1px solid var(--hrenovium-line);
++    --cr-button-text-color: var(--hrenovium-ink);
++    height: auto;
++    justify-content: flex-start;
++    line-height: 17px;
++    margin: 0;
++    max-width: 100%;
++    min-height: 32px;
++    padding: 5px 9px;
++    text-align: start;
++    white-space: normal;
++  }
++
++  #buttonStrip cr-icon {
++    color: var(--hrenovium-muted);
++    flex: none;
++    min-width: 17px;
++    height: 17px;
++    width: 17px;
++  }
++
++  .more-actions span {
+     margin-inline-end: 6px;
+-  }
+-
+-  #buttonStrip cr-button {
+-    width: 100%;
+-  }
+-}
+-
+-@media (width < 1000px) {
+-  #devDrawer[expanded] #buttonStrip {
+-    padding: 2px 12px 12px;
+-  }
+-
+-  .more-actions span {
+-    font-size: 12px;
+-    line-height: 1.15;
+-    max-width: 100px;
+-  }
+-}
+-
+-@media (forced-colors: active) {
+-  #buttonStrip cr-button {
+-    background: ButtonFace;
+-    border: 1px solid ButtonText;
+-    color: ButtonText;
+-    forced-color-adjust: auto;
+-  }
+-}
+-
+-@media (forced-colors: active) and (width >= 1000px) {
+-  #buttonStrip cr-button {
+-    width: auto;
+-  }
+-}
+-
+-@media (prefers-reduced-motion: reduce) {
+-  #devDrawer {
+-    transition-duration: 1ms;
++    white-space: normal;
++  }
++
++  @media (width >= 1000px) {
++    cr-toolbar {
++      height: auto;
++    }
++
++    .more-actions {
++      justify-content: space-between;
++      padding: 4px 2px;
++    }
++
++    cr-tooltip-icon {
++      margin-inline-end: 6px;
++    }
++
++    #buttonStrip cr-button {
++      width: 100%;
++    }
++  }
++
++  @media (width < 1000px) {
++    #devDrawer[expanded] #buttonStrip {
++      padding: 2px 12px 12px;
++    }
++
++    .more-actions span {
++      font-size: 12px;
++      line-height: 1.15;
++      max-width: 100px;
++    }
++  }
++
++  @media (forced-colors: active) {
++    #buttonStrip cr-button {
++      background: ButtonFace;
++      border: 1px solid ButtonText;
++      color: ButtonText;
++      forced-color-adjust: auto;
++    }
++  }
++
++  @media (forced-colors: active) and (width >= 1000px) {
++    #buttonStrip cr-button {
++      width: auto;
++    }
++  }
++
++  @media (prefers-reduced-motion: reduce) {
++    #devDrawer {
++      transition-duration: 1ms;
++    }
+   }
+ }
+ </if>
+diff --git a/chrome/browser/resources/extensions/item.css b/chrome/browser/resources/extensions/item.css
+--- a/chrome/browser/resources/extensions/item.css
++++ b/chrome/browser/resources/extensions/item.css
+@@ -257,184 +257,186 @@
+ }
+ 
+ <if expr="is_win">
+-:host {
+-  display: block;
+-  min-width: 0;
+-}
+-
+-#card,
+-#card.dev-mode,
+-#card.review-prompting-enabled,
+-#card.dev-mode.review-prompting-enabled {
+-  border: 1px solid var(--hrenovium-line, CanvasText);
+-  border-radius: 12px;
+-  box-shadow: none;
+-  box-sizing: border-box;
+-  height: auto;
+-  min-height: 100%;
+-  transition: none;
+-}
+-
+-#card #main {
+-  flex: 1 0 auto;
+-  min-height: 60px;
+-  padding: 14px 14px 12px;
+-}
+-
+-#content {
+-  margin-inline-start: 14px;
+-  min-width: 0;
+-  overflow: visible;
+-  overflow-wrap: anywhere;
+-}
+-
+-#icon-wrapper {
+-  padding: 1px;
+-}
+-
+-#icon {
+-  border-radius: 7px;
+-}
+-
+-#source-indicator {
+-  margin-inline-start: 21px;
+-  margin-top: 21px;
+-}
+-
+-.source-icon-wrapper {
+-  background: var(--cr-card-background-color);
+-  border-radius: 7px;
+-  box-shadow: 0 0 0 1px var(--hrenovium-line);
+-  height: 20px;
+-  width: 20px;
+-}
+-
+-#source-indicator cr-icon {
+-  color: var(--hrenovium-accent-ink);
+-}
+-
+-#name-and-version {
+-  align-items: baseline;
+-  flex-wrap: wrap;
+-  margin-bottom: 3px;
+-}
+-
+-#name {
+-  font-size: 15px;
+-  font-weight: 600;
+-  line-height: 20px;
+-  white-space: normal;
+-}
+-
+-#version {
+-  font-variant-numeric: tabular-nums;
+-}
+-
+-#card #description {
+-  color: var(--cr-secondary-text-color);
+-  flex: none;
+-  line-height: 1.45;
+-  max-height: none;
+-  white-space: normal;
+-}
+-
+-#card.dev-mode.review-prompting-enabled #description {
+-  min-height: 0;
+-}
+-
+-#extension-id {
+-  color: var(--cr-secondary-text-color);
+-  font-size: 12px;
+-  margin-top: 7px;
+-  user-select: text;
+-  white-space: normal;
+-}
+-
+-#inspect-views {
+-  flex-wrap: wrap;
+-  white-space: normal;
+-}
+-
+-#warnings,
+-#allowlist-warning {
+-  align-items: start;
+-  display: grid;
+-  gap: 4px 6px;
+-  grid-template-columns: 18px minmax(0, 1fr);
+-  margin: 4px 0;
+-}
+-
+-#warnings > span,
+-#allowlist-warning > span {
+-  color: var(--cr-primary-text-color);
+-  grid-column: 2;
+-}
+-
+-#allowlist-warning .message-icon {
+-  color: var(--warning-text-color);
+-}
+-
+-#button-strip {
+-  border-top: 1px solid var(--hrenovium-line, CanvasText);
+-  flex-wrap: wrap;
+-  gap: 6px;
+-  height: auto;
+-  min-height: 44px;
+-  padding: 7px 12px;
+-}
+-
+-#button-strip > .flex {
+-  flex-wrap: wrap;
+-  gap: 6px;
+-}
+-
+-#button-strip cr-button {
+-  --cr-button-background-color: var(--hrenovium-control);
+-  --cr-button-border: 0;
+-  --cr-button-text-color: var(--cr-primary-text-color);
+-  height: auto;
+-  margin: 0;
+-  max-width: 100%;
+-  min-height: 30px;
+-  padding: 4px 11px;
+-  white-space: normal;
+-}
+-
+-#button-strip #removeButton {
+-  --cr-button-background-color: transparent;
+-  --cr-button-text-color: var(--cr-secondary-text-color);
+-}
+-
+-#button-strip #removeButton:is(:hover, :focus-visible) {
+-  --cr-button-text-color: var(--error-color);
+-}
+-
+-#button-strip #errors-button {
+-  --cr-button-background-color: color-mix(in srgb, currentColor 8%, transparent);
+-}
+-
+-#button-strip #errors-button.warning {
+-  --cr-button-text-color: var(--warning-text-color);
+-}
+-
+-#button-strip #errors-button.error {
+-  --cr-button-text-color: var(--error-color);
+-}
+-
+-#enableToggle {
+-  margin-inline-start: 3px;
+-}
+-
+-#button-strip cr-icon-button {
+-  flex: none;
+-}
+-
+-@media (forced-colors: active) {
++@media screen {
++  :host {
++    display: block;
++    min-width: 0;
++  }
++
++  #card,
++  #card.dev-mode,
++  #card.review-prompting-enabled,
++  #card.dev-mode.review-prompting-enabled {
++    border: 1px solid var(--hrenovium-line, CanvasText);
++    border-radius: 12px;
++    box-shadow: none;
++    box-sizing: border-box;
++    height: auto;
++    min-height: 100%;
++    transition: none;
++  }
++
++  #card #main {
++    flex: 1 0 auto;
++    min-height: 60px;
++    padding: 14px 14px 12px;
++  }
++
++  #content {
++    margin-inline-start: 14px;
++    min-width: 0;
++    overflow: visible;
++    overflow-wrap: anywhere;
++  }
++
++  #icon-wrapper {
++    padding: 1px;
++  }
++
++  #icon {
++    border-radius: 7px;
++  }
++
++  #source-indicator {
++    margin-inline-start: 21px;
++    margin-top: 21px;
++  }
++
++  .source-icon-wrapper {
++    background: var(--cr-card-background-color);
++    border-radius: 7px;
++    box-shadow: 0 0 0 1px var(--hrenovium-line);
++    height: 20px;
++    width: 20px;
++  }
++
++  #source-indicator cr-icon {
++    color: var(--hrenovium-accent-ink);
++  }
++
++  #name-and-version {
++    align-items: baseline;
++    flex-wrap: wrap;
++    margin-bottom: 3px;
++  }
++
++  #name {
++    font-size: 15px;
++    font-weight: 600;
++    line-height: 20px;
++    white-space: normal;
++  }
++
++  #version {
++    font-variant-numeric: tabular-nums;
++  }
++
++  #card #description {
++    color: var(--cr-secondary-text-color);
++    flex: none;
++    line-height: 1.45;
++    max-height: none;
++    white-space: normal;
++  }
++
++  #card.dev-mode.review-prompting-enabled #description {
++    min-height: 0;
++  }
++
++  #extension-id {
++    color: var(--cr-secondary-text-color);
++    font-size: 12px;
++    margin-top: 7px;
++    user-select: text;
++    white-space: normal;
++  }
++
++  #inspect-views {
++    flex-wrap: wrap;
++    white-space: normal;
++  }
++
++  #warnings,
++  #allowlist-warning {
++    align-items: start;
++    display: grid;
++    gap: 4px 6px;
++    grid-template-columns: 18px minmax(0, 1fr);
++    margin: 4px 0;
++  }
++
++  #warnings > span,
++  #allowlist-warning > span {
++    color: var(--cr-primary-text-color);
++    grid-column: 2;
++  }
++
++  #allowlist-warning .message-icon {
++    color: var(--warning-text-color);
++  }
++
++  #button-strip {
++    border-top: 1px solid var(--hrenovium-line, CanvasText);
++    flex-wrap: wrap;
++    gap: 6px;
++    height: auto;
++    min-height: 44px;
++    padding: 7px 12px;
++  }
++
++  #button-strip > .flex {
++    flex-wrap: wrap;
++    gap: 6px;
++  }
++
+   #button-strip cr-button {
+-    background: ButtonFace;
+-    border: 1px solid ButtonText;
+-    color: ButtonText;
+-    forced-color-adjust: auto;
++    --cr-button-background-color: var(--hrenovium-control);
++    --cr-button-border: 0;
++    --cr-button-text-color: var(--cr-primary-text-color);
++    height: auto;
++    margin: 0;
++    max-width: 100%;
++    min-height: 30px;
++    padding: 4px 11px;
++    white-space: normal;
++  }
++
++  #button-strip #removeButton {
++    --cr-button-background-color: transparent;
++    --cr-button-text-color: var(--cr-secondary-text-color);
++  }
++
++  #button-strip #removeButton:is(:hover, :focus-visible) {
++    --cr-button-text-color: var(--error-color);
++  }
++
++  #button-strip #errors-button {
++    --cr-button-background-color: color-mix(in srgb, currentColor 8%, transparent);
++  }
++
++  #button-strip #errors-button.warning {
++    --cr-button-text-color: var(--warning-text-color);
++  }
++
++  #button-strip #errors-button.error {
++    --cr-button-text-color: var(--error-color);
++  }
++
++  #enableToggle {
++    margin-inline-start: 3px;
++  }
++
++  #button-strip cr-icon-button {
++    flex: none;
++  }
++
++  @media (forced-colors: active) {
++    #button-strip cr-button {
++      background: ButtonFace;
++      border: 1px solid ButtonText;
++      color: ButtonText;
++      forced-color-adjust: auto;
++    }
+   }
+ }
+ </if>
+diff --git a/chrome/browser/resources/extensions/item_list.css b/chrome/browser/resources/extensions/item_list.css
+--- a/chrome/browser/resources/extensions/item_list.css
++++ b/chrome/browser/resources/extensions/item_list.css
+@@ -124,74 +124,76 @@
+ }
+ 
+ <if expr="is_win">
+-#content-wrapper {
+-  box-sizing: border-box;
+-  min-width: 0;
+-  padding: 0 2px 24px;
+-}
++@media screen {
++  #content-wrapper {
++    box-sizing: border-box;
++    min-width: 0;
++    padding: 0 2px 24px;
++  }
+ 
+-.items-container {
+-  grid-template-columns: repeat(auto-fit, minmax(min(345px, 100%), 1fr));
+-  justify-content: stretch;
+-  max-width: none;
+-}
++  .items-container {
++    grid-template-columns: repeat(auto-fit, minmax(min(345px, 100%), 1fr));
++    justify-content: stretch;
++    max-width: none;
++  }
+ 
+-.items-container > * {
+-  min-width: 0;
+-  overflow-wrap: anywhere;
+-}
++  .items-container > * {
++    min-width: 0;
++    overflow-wrap: anywhere;
++  }
+ 
+-.section-header {
+-  color: var(--cr-primary-text-color);
+-  font-size: 18px;
+-  font-weight: 600;
+-  letter-spacing: -.015em;
+-  line-height: 22px;
+-  margin: 0 0 10px;
+-  padding: 1px 2px;
+-}
++  .section-header {
++    color: var(--cr-primary-text-color);
++    font-size: 18px;
++    font-weight: 600;
++    letter-spacing: -.015em;
++    line-height: 22px;
++    margin: 0 0 10px;
++    padding: 1px 2px;
++  }
+ 
+-.section-header-contents {
+-  flex-wrap: wrap;
+-  gap: 8px;
+-}
++  .section-header-contents {
++    flex-wrap: wrap;
++    gap: 8px;
++  }
+ 
+-#pinned-toggle-container {
+-  min-width: 0;
+-}
++  #pinned-toggle-container {
++    min-width: 0;
++  }
+ 
+-.empty-list-message {
+-  align-items: center;
+-  background: var(--cr-card-background-color);
+-  border: var(--hrenovium-outline);
+-  border-radius: 12px;
+-  box-sizing: border-box;
+-  color: var(--cr-secondary-text-color);
+-  display: flex;
+-  font-size: 14px;
+-  font-weight: 400;
+-  gap: 12px;
+-  margin: 0;
+-  min-height: 60px;
+-  overflow-wrap: anywhere;
+-  padding: 14px 16px;
+-  text-align: start;
+-}
++  .empty-list-message {
++    align-items: center;
++    background: var(--cr-card-background-color);
++    border: var(--hrenovium-outline);
++    border-radius: 12px;
++    box-sizing: border-box;
++    color: var(--cr-secondary-text-color);
++    display: flex;
++    font-size: 14px;
++    font-weight: 400;
++    gap: 12px;
++    margin: 0;
++    min-height: 60px;
++    overflow-wrap: anywhere;
++    padding: 14px 16px;
++    text-align: start;
++  }
+ 
+-.empty-list-message cr-icon {
+-  color: var(--hrenovium-accent-ink);
+-  flex: none;
+-  height: 20px;
+-  width: 20px;
+-}
++  .empty-list-message cr-icon {
++    color: var(--hrenovium-accent-ink);
++    flex: none;
++    height: 20px;
++    width: 20px;
++  }
+ 
+-#chrome-apps-section {
+-  margin-top: 20px;
+-}
++  #chrome-apps-section {
++    margin-top: 20px;
++  }
+ 
+-@media (width < 1000px) {
+-  #content-wrapper {
+-    padding: 12px;
++  @media (width < 1000px) {
++    #content-wrapper {
++      padding: 12px;
++    }
+   }
+ }
+ </if>
+diff --git a/chrome/browser/resources/extensions/code_section.css b/chrome/browser/resources/extensions/code_section.css
+--- a/chrome/browser/resources/extensions/code_section.css
++++ b/chrome/browser/resources/extensions/code_section.css
+@@ -98,43 +98,45 @@
+ }
+ 
+ <if expr="is_win">
+-:host {
+-  --container-bg: var(--hrenovium-field, Canvas);
+-  --line-bg: var(--hrenovium-control, Canvas);
+-  --main-color: var(--cr-primary-text-color);
+-}
++@media screen {
++  :host {
++    --container-bg: var(--hrenovium-field, Canvas);
++    --line-bg: var(--hrenovium-control, Canvas);
++    --main-color: var(--cr-primary-text-color);
++  }
+ 
+-#scrollContainer {
+-  border: 1px solid var(--hrenovium-field-edge, CanvasText);
+-  border-radius: 8px;
+-  box-sizing: border-box;
+-}
++  #scrollContainer {
++    border: 1px solid var(--hrenovium-field-edge, CanvasText);
++    border-radius: 8px;
++    box-sizing: border-box;
++  }
+ 
+-#main {
+-  font-family: Consolas, monospace;
+-  font-size: 13px;
+-  line-height: 20px;
+-}
++  #main {
++    font-family: Consolas, monospace;
++    font-size: 13px;
++    line-height: 20px;
++  }
+ 
+-#line-numbers {
+-  border-inline-end: var(--cr-separator-line);
+-  color: var(--cr-secondary-text-color);
+-  inset-inline-start: 0;
+-  position: sticky;
+-}
++  #line-numbers {
++    border-inline-end: var(--cr-separator-line);
++    color: var(--cr-secondary-text-color);
++    inset-inline-start: 0;
++    position: sticky;
++  }
+ 
+-#source,
+-#line-numbers {
+-  padding-block: 8px;
+-}
++  #source,
++  #line-numbers {
++    padding-block: 8px;
++  }
+ 
+-#source {
+-  margin-inline: 10px;
+-}
++  #source {
++    margin-inline: 10px;
++  }
+ 
+-mark {
+-  background: light-dark(#ffe09a, #855500);
+-  border-radius: 3px;
+-  color: light-dark(#3a2900, #fff);
++  mark {
++    background: light-dark(#ffe09a, #855500);
++    border-radius: 3px;
++    color: light-dark(#3a2900, #fff);
++  }
+ }
+ </if>
+diff --git a/chrome/browser/resources/extensions/keyboard_shortcuts.css b/chrome/browser/resources/extensions/keyboard_shortcuts.css
+--- a/chrome/browser/resources/extensions/keyboard_shortcuts.css
++++ b/chrome/browser/resources/extensions/keyboard_shortcuts.css
+@@ -112,143 +112,145 @@
+ }
+ 
+ <if expr="is_win">
+-#container {
+-  padding: 0 2px 24px;
+-}
+-
+-#container h2 {
+-  color: var(--cr-primary-text-color);
+-  font-size: 18px;
+-  font-weight: 600;
+-  letter-spacing: -.015em;
+-  line-height: 22px;
+-  margin: 0 0 10px;
+-  padding: 1px 2px;
+-}
+-
+-#noShortcuts {
+-  align-items: center;
+-  background: var(--cr-card-background-color);
+-  border: var(--hrenovium-outline);
+-  border-radius: 12px;
+-  color: var(--cr-secondary-text-color);
+-  display: flex;
+-  gap: 12px;
+-  padding: 14px 16px;
+-}
+-
+-#noShortcuts cr-icon {
+-  color: var(--hrenovium-accent-ink);
+-  flex: none;
+-  height: 20px;
+-  width: 20px;
+-}
+-
+-.shortcut-card {
+-  border: 1px solid var(--hrenovium-line, CanvasText);
+-  border-radius: 12px;
+-  box-shadow: none;
+-  box-sizing: border-box;
+-  container-type: inline-size;
+-  margin-bottom: 12px;
+-  max-width: none;
+-  padding-bottom: 0;
+-}
+-
+-.card-title {
+-  color: var(--cr-primary-text-color);
+-  font-size: 15px;
+-  font-weight: 600;
+-  line-height: 20px;
+-  margin-bottom: 0;
+-  overflow-wrap: anywhere;
+-  padding: 13px 16px;
+-}
+-
+-.icon {
+-  border-radius: 5px;
+-  flex: none;
+-  height: 24px;
+-  margin-inline-end: 10px;
+-  width: 24px;
+-}
+-
+-.card-controls {
+-  margin-inline: 16px;
+-}
+-
+-.command-entry {
+-  align-items: center;
+-  display: grid;
+-  gap: 12px;
+-  grid-template-columns: minmax(0, 1fr) 260px 182px;
+-  padding-block: 10px;
+-}
+-
+-.command-entry + .command-entry {
+-  border-top: var(--cr-separator-line);
+-}
+-
+-.command-name {
+-  line-height: 19px;
+-  overflow-wrap: anywhere;
+-}
+-
+-.shortcut-input-container,
+-.command-name {
+-  margin-inline-end: 0;
+-}
+-
+-.shortcut-input-label,
+-.shortcut-scope-label {
+-  font-size: 12px;
+-  line-height: 16px;
+-}
+-
+-cr-shortcut-input {
+-  --cr-shortcut-input-width: min(260px, 100%);
+-}
+-
+-.command-entry .md-select {
+-  --md-select-bg-color: var(--hrenovium-field);
+-  --md-select-text-color: var(--cr-primary-text-color);
+-  --md-select-option-bg-color: var(--cr-card-background-color);
+-  --color-combobox-container-outline: var(--hrenovium-field-edge);
+-  --color-comboxbox-ink-drop-hovered: var(--hrenovium-hover);
+-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%237b8798' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.6'/%3E%3C/svg%3E");
+-  background-size: 16px;
+-  border-radius: 8px;
+-  font-size: 13px;
+-  height: 36px;
+-}
+-
+-@container (width < 684px) {
++@media screen {
++  #container {
++    padding: 0 2px 24px;
++  }
++
++  #container h2 {
++    color: var(--cr-primary-text-color);
++    font-size: 18px;
++    font-weight: 600;
++    letter-spacing: -.015em;
++    line-height: 22px;
++    margin: 0 0 10px;
++    padding: 1px 2px;
++  }
++
++  #noShortcuts {
++    align-items: center;
++    background: var(--cr-card-background-color);
++    border: var(--hrenovium-outline);
++    border-radius: 12px;
++    color: var(--cr-secondary-text-color);
++    display: flex;
++    gap: 12px;
++    padding: 14px 16px;
++  }
++
++  #noShortcuts cr-icon {
++    color: var(--hrenovium-accent-ink);
++    flex: none;
++    height: 20px;
++    width: 20px;
++  }
++
++  .shortcut-card {
++    border: 1px solid var(--hrenovium-line, CanvasText);
++    border-radius: 12px;
++    box-shadow: none;
++    box-sizing: border-box;
++    container-type: inline-size;
++    margin-bottom: 12px;
++    max-width: none;
++    padding-bottom: 0;
++  }
++
++  .card-title {
++    color: var(--cr-primary-text-color);
++    font-size: 15px;
++    font-weight: 600;
++    line-height: 20px;
++    margin-bottom: 0;
++    overflow-wrap: anywhere;
++    padding: 13px 16px;
++  }
++
++  .icon {
++    border-radius: 5px;
++    flex: none;
++    height: 24px;
++    margin-inline-end: 10px;
++    width: 24px;
++  }
++
++  .card-controls {
++    margin-inline: 16px;
++  }
++
+   .command-entry {
+-    grid-template-columns: 260px minmax(160px, 182px);
+-    gap: 8px 18px;
++    align-items: center;
++    display: grid;
++    gap: 12px;
++    grid-template-columns: minmax(0, 1fr) 260px 182px;
++    padding-block: 10px;
++  }
++
++  .command-entry + .command-entry {
++    border-top: var(--cr-separator-line);
+   }
+ 
+   .command-name {
+-    grid-column: 1 / -1;
+-  }
+-}
+-
+-@container (width < 482px) {
+-  .command-entry {
+-    grid-template-columns: minmax(0, 1fr);
+-  }
+-}
+-
+-@media (width < 1000px) {
+-  #container {
+-    padding: 12px;
+-  }
+-}
+-
+-@media (forced-colors: active) {
++    line-height: 19px;
++    overflow-wrap: anywhere;
++  }
++
++  .shortcut-input-container,
++  .command-name {
++    margin-inline-end: 0;
++  }
++
++  .shortcut-input-label,
++  .shortcut-scope-label {
++    font-size: 12px;
++    line-height: 16px;
++  }
++
++  cr-shortcut-input {
++    --cr-shortcut-input-width: min(260px, 100%);
++  }
++
+   .command-entry .md-select {
+-    appearance: auto;
+-    background-image: none;
++    --md-select-bg-color: var(--hrenovium-field);
++    --md-select-text-color: var(--cr-primary-text-color);
++    --md-select-option-bg-color: var(--cr-card-background-color);
++    --color-combobox-container-outline: var(--hrenovium-field-edge);
++    --color-comboxbox-ink-drop-hovered: var(--hrenovium-hover);
++    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%237b8798' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.6'/%3E%3C/svg%3E");
++    background-size: 16px;
++    border-radius: 8px;
++    font-size: 13px;
++    height: 36px;
++  }
++
++  @container (width < 684px) {
++    .command-entry {
++      grid-template-columns: 260px minmax(160px, 182px);
++      gap: 8px 18px;
++    }
++
++    .command-name {
++      grid-column: 1 / -1;
++    }
++  }
++
++  @container (width < 482px) {
++    .command-entry {
++      grid-template-columns: minmax(0, 1fr);
++    }
++  }
++
++  @media (width < 1000px) {
++    #container {
++      padding: 12px;
++    }
++  }
++
++  @media (forced-colors: active) {
++    .command-entry .md-select {
++      appearance: auto;
++      background-image: none;
++    }
+   }
+ }
+ </if>
+diff --git a/chrome/browser/resources/extensions/shared_style.css b/chrome/browser/resources/extensions/shared_style.css
+--- a/chrome/browser/resources/extensions/shared_style.css
++++ b/chrome/browser/resources/extensions/shared_style.css
+@@ -175,75 +175,77 @@
+ }
+ 
+ <if expr="is_win">
+-.page-content {
+-  border: var(--hrenovium-outline);
+-  border-radius: 12px;
+-  box-shadow: none;
+-  min-height: 0;
+-  overflow-wrap: anywhere;
+-  padding-bottom: 6px;
+-  width: 100%;
+-}
+-
+-.page-header {
+-  box-sizing: border-box;
+-  height: auto;
+-  margin: 0;
+-  min-height: 54px;
+-  padding: 10px 12px;
+-}
+-
+-.panel-background {
+-  border: 1px solid var(--hrenovium-line, CanvasText);
+-  box-shadow: none;
+-  overflow-wrap: anywhere;
+-}
+-
+-.panel-title,
+-.panel-header-text h3 {
+-  color: var(--cr-primary-text-color);
+-  font-size: 15px;
+-  font-weight: 600;
+-  line-height: 20px;
+-}
+-
+-.panel-extension-info {
+-  white-space: normal;
+-  overflow: visible;
+-  overflow-wrap: anywhere;
+-  padding-inline-start: 4px;
+-}
+-
+-.panel-header-icon {
+-  color: var(--warning-text-color);
+-}
+-
+-.panel-header-text {
+-  min-width: 0;
+-  padding-inline-start: 12px;
+-}
+-
+-.panel-header,
+-.panel-extension-row {
+-  flex-wrap: wrap;
+-  row-gap: 8px;
+-}
+-
+-.panel-extension-row .cr-padded-text {
+-  min-width: 0;
+-}
+-
+-a:focus-visible,
+-[actionable]:focus-visible {
+-  border-radius: 5px;
+-  outline: 2px solid var(--cr-focus-outline-color);
+-  outline-offset: 2px;
+-}
+-
+-@media (width < 1000px) {
+-  .page-container {
++@media screen {
++  .page-content {
++    border: var(--hrenovium-outline);
++    border-radius: 12px;
++    box-shadow: none;
++    min-height: 0;
++    overflow-wrap: anywhere;
++    padding-bottom: 6px;
++    width: 100%;
++  }
++
++  .page-header {
+     box-sizing: border-box;
+-    padding: 12px;
++    height: auto;
++    margin: 0;
++    min-height: 54px;
++    padding: 10px 12px;
++  }
++
++  .panel-background {
++    border: 1px solid var(--hrenovium-line, CanvasText);
++    box-shadow: none;
++    overflow-wrap: anywhere;
++  }
++
++  .panel-title,
++  .panel-header-text h3 {
++    color: var(--cr-primary-text-color);
++    font-size: 15px;
++    font-weight: 600;
++    line-height: 20px;
++  }
++
++  .panel-extension-info {
++    white-space: normal;
++    overflow: visible;
++    overflow-wrap: anywhere;
++    padding-inline-start: 4px;
++  }
++
++  .panel-header-icon {
++    color: var(--warning-text-color);
++  }
++
++  .panel-header-text {
++    min-width: 0;
++    padding-inline-start: 12px;
++  }
++
++  .panel-header,
++  .panel-extension-row {
++    flex-wrap: wrap;
++    row-gap: 8px;
++  }
++
++  .panel-extension-row .cr-padded-text {
++    min-width: 0;
++  }
++
++  a:focus-visible,
++  [actionable]:focus-visible {
++    border-radius: 5px;
++    outline: 2px solid var(--cr-focus-outline-color);
++    outline-offset: 2px;
++  }
++
++  @media (width < 1000px) {
++    .page-container {
++      box-sizing: border-box;
++      padding: 12px;
++    }
+   }
+ }
+ </if>
+diff --git a/chrome/browser/resources/extensions/detail_view.css b/chrome/browser/resources/extensions/detail_view.css
+--- a/chrome/browser/resources/extensions/detail_view.css
++++ b/chrome/browser/resources/extensions/detail_view.css
+@@ -224,103 +224,105 @@
+ }
+ 
+ <if expr="is_win">
+-.page-header {
+-  border-bottom: var(--cr-separator-line);
+-}
+-
+-#name {
+-  color: var(--cr-primary-text-color);
+-  font-size: 17px;
+-  font-weight: 600;
+-  line-height: 22px;
+-  min-width: 0;
+-  overflow-wrap: anywhere;
+-  white-space: normal;
+-}
+-
+-#icon {
+-  border-radius: 6px;
+-  height: 28px;
+-  margin-inline: 8px 10px;
+-  width: 28px;
+-}
+-
+-#enable-section {
+-  border-bottom: var(--cr-separator-line);
+-  margin: 0;
+-}
+-
+-#enable-section .enabled-text {
+-  color: var(--hrenovium-accent-ink);
+-}
+-
+-.section {
+-  line-height: 19px;
+-  overflow-wrap: anywhere;
+-  padding-block: 11px;
+-}
+-
+-.section-title {
+-  color: var(--cr-primary-text-color);
+-  font-weight: 500;
+-}
+-
+-.section-content {
+-  min-width: 0;
+-}
+-
+-#id-section .section-content,
+-#load-path {
+-  user-select: text;
+-}
+-
+-.message-container {
+-  background: color-mix(in srgb, var(--warning-text-color) 7%, transparent);
+-  flex-wrap: wrap;
+-  gap: 8px;
+-  margin-top: 0;
+-  padding: 12px 16px;
+-}
+-
+-.message-text {
+-  margin-inline-start: 0;
+-  min-width: min(100%, 210px);
+-}
+-
+-.message-icon,
+-#allowlist-warning .warning-icon {
+-  color: var(--warning-text-color);
+-}
+-
+-.warning-icon {
+-  color: var(--error-color);
+-}
+-
+-#remove-extension {
+-  --cr-primary-text-color: var(--error-color);
+-}
+-
+-@media (width > 650px) {
+-  .section:has(> .section-title + .section-content:last-child):not([hidden]) {
+-    align-items: baseline;
+-    display: grid;
+-    gap: 2px 18px;
+-    grid-template-columns: minmax(140px, 24%) minmax(0, 1fr);
+-  }
+-}
+-
+-@media (width <= 650px) {
++@media screen {
++  .page-header {
++    border-bottom: var(--cr-separator-line);
++  }
++
++  #name {
++    color: var(--cr-primary-text-color);
++    font-size: 17px;
++    font-weight: 600;
++    line-height: 22px;
++    min-width: 0;
++    overflow-wrap: anywhere;
++    white-space: normal;
++  }
++
++  #icon {
++    border-radius: 6px;
++    height: 28px;
++    margin-inline: 8px 10px;
++    width: 28px;
++  }
++
++  #enable-section {
++    border-bottom: var(--cr-separator-line);
++    margin: 0;
++  }
++
++  #enable-section .enabled-text {
++    color: var(--hrenovium-accent-ink);
++  }
++
++  .section {
++    line-height: 19px;
++    overflow-wrap: anywhere;
++    padding-block: 11px;
++  }
++
+   .section-title {
+-    margin-bottom: 4px;
+-  }
+-
+-  .keep-button {
+-    margin-inline: 0;
+-  }
+-
+-  .layout-horizontal.warning {
++    color: var(--cr-primary-text-color);
++    font-weight: 500;
++  }
++
++  .section-content {
++    min-width: 0;
++  }
++
++  #id-section .section-content,
++  #load-path {
++    user-select: text;
++  }
++
++  .message-container {
++    background: color-mix(in srgb, var(--warning-text-color) 7%, transparent);
+     flex-wrap: wrap;
+-    row-gap: 8px;
++    gap: 8px;
++    margin-top: 0;
++    padding: 12px 16px;
++  }
++
++  .message-text {
++    margin-inline-start: 0;
++    min-width: min(100%, 210px);
++  }
++
++  .message-icon,
++  #allowlist-warning .warning-icon {
++    color: var(--warning-text-color);
++  }
++
++  .warning-icon {
++    color: var(--error-color);
++  }
++
++  #remove-extension {
++    --cr-primary-text-color: var(--error-color);
++  }
++
++  @media (width > 650px) {
++    .section:has(> .section-title + .section-content:last-child):not([hidden]) {
++      align-items: baseline;
++      display: grid;
++      gap: 2px 18px;
++      grid-template-columns: minmax(140px, 24%) minmax(0, 1fr);
++    }
++  }
++
++  @media (width <= 650px) {
++    .section-title {
++      margin-bottom: 4px;
++    }
++
++    .keep-button {
++      margin-inline: 0;
++    }
++
++    .layout-horizontal.warning {
++      flex-wrap: wrap;
++      row-gap: 8px;
++    }
+   }
+ }
+ </if>
+diff --git a/chrome/browser/resources/extensions/error_page.css b/chrome/browser/resources/extensions/error_page.css
+--- a/chrome/browser/resources/extensions/error_page.css
++++ b/chrome/browser/resources/extensions/error_page.css
+@@ -132,85 +132,87 @@
+ }
+ 
+ <if expr="is_win">
+-.page-content {
+-  background: var(--cr-card-background-color);
+-  border: 1px solid var(--hrenovium-line, CanvasText);
+-  border-radius: 12px;
+-  overflow-wrap: anywhere;
+-}
+-
+-#heading {
+-  box-sizing: border-box;
+-  color: var(--cr-primary-text-color);
+-  flex-wrap: wrap;
+-  font-size: 17px;
+-  font-weight: 600;
+-  height: auto;
+-  margin-bottom: 0;
+-  min-height: 54px;
+-  padding: 10px 12px;
+-  row-gap: 6px;
+-}
+-
+-.section {
+-  padding: 0 12px 12px;
+-}
+-
+-.error-item {
+-  border-radius: 8px;
+-  padding-block: 6px;
+-  padding-inline-end: 6px;
+-}
+-
+-.error-item .start {
+-  border-radius: 8px;
+-  min-width: 0;
+-  padding-inline: 10px 6px;
+-}
+-
+-.error-item .start:focus-visible {
+-  outline: 2px solid var(--cr-focus-outline-color);
+-  outline-offset: -2px;
+-}
+-
+-.error-item.selected {
+-  background: color-mix(in srgb, var(--warning-text-color) 8%, transparent);
+-}
+-
+-.error-item cr-icon {
+-  color: var(--cr-secondary-text-color);
+-  height: 19px;
+-  width: 19px;
+-}
+-
+-.error-item cr-icon[icon$='warning-filled'] {
+-  color: var(--warning-text-color);
+-}
+-
+-.error-item cr-icon[icon$='error-filled'] {
+-  color: var(--error-color);
+-}
+-
+-.error-message {
+-  min-width: 0;
+-  overflow-wrap: anywhere;
+-  padding-block: 6px;
+-}
+-
+-.devtools-controls {
+-  min-width: 0;
+-  padding-inline: 0;
+-}
+-
+-extensions-code-section {
+-  height: clamp(180px, 32vh, 360px);
+-  margin: 8px 0;
+-}
+-
+-@media (width < 1000px) {
+-  .page-container {
++@media screen {
++  .page-content {
++    background: var(--cr-card-background-color);
++    border: 1px solid var(--hrenovium-line, CanvasText);
++    border-radius: 12px;
++    overflow-wrap: anywhere;
++  }
++
++  #heading {
+     box-sizing: border-box;
+-    padding: 12px;
++    color: var(--cr-primary-text-color);
++    flex-wrap: wrap;
++    font-size: 17px;
++    font-weight: 600;
++    height: auto;
++    margin-bottom: 0;
++    min-height: 54px;
++    padding: 10px 12px;
++    row-gap: 6px;
++  }
++
++  .section {
++    padding: 0 12px 12px;
++  }
++
++  .error-item {
++    border-radius: 8px;
++    padding-block: 6px;
++    padding-inline-end: 6px;
++  }
++
++  .error-item .start {
++    border-radius: 8px;
++    min-width: 0;
++    padding-inline: 10px 6px;
++  }
++
++  .error-item .start:focus-visible {
++    outline: 2px solid var(--cr-focus-outline-color);
++    outline-offset: -2px;
++  }
++
++  .error-item.selected {
++    background: color-mix(in srgb, var(--warning-text-color) 8%, transparent);
++  }
++
++  .error-item cr-icon {
++    color: var(--cr-secondary-text-color);
++    height: 19px;
++    width: 19px;
++  }
++
++  .error-item cr-icon[icon$='warning-filled'] {
++    color: var(--warning-text-color);
++  }
++
++  .error-item cr-icon[icon$='error-filled'] {
++    color: var(--error-color);
++  }
++
++  .error-message {
++    min-width: 0;
++    overflow-wrap: anywhere;
++    padding-block: 6px;
++  }
++
++  .devtools-controls {
++    min-width: 0;
++    padding-inline: 0;
++  }
++
++  extensions-code-section {
++    height: clamp(180px, 32vh, 360px);
++    margin: 8px 0;
++  }
++
++  @media (width < 1000px) {
++    .page-container {
++      box-sizing: border-box;
++      padding: 12px;
++    }
+   }
+ }
+ </if>
+diff --git a/chrome/browser/resources/extensions/install_warnings_dialog.css b/chrome/browser/resources/extensions/install_warnings_dialog.css
+--- a/chrome/browser/resources/extensions/install_warnings_dialog.css
++++ b/chrome/browser/resources/extensions/install_warnings_dialog.css
+@@ -25,18 +25,20 @@
+ }
+ 
+ <if expr="is_win">
+-div[slot='body'] ul {
+-  background: color-mix(in srgb, var(--warning-text-color) 8%, transparent);
+-  border-inline-start: 3px solid var(--warning-text-color);
+-  border-radius: 6px;
+-  color: var(--cr-primary-text-color);
+-  line-height: 20px;
+-  overflow-wrap: anywhere;
+-  padding: 10px 12px;
+-  padding-inline-start: 28px;
+-}
++@media screen {
++  div[slot='body'] ul {
++    background: color-mix(in srgb, var(--warning-text-color) 8%, transparent);
++    border-inline-start: 3px solid var(--warning-text-color);
++    border-radius: 6px;
++    color: var(--cr-primary-text-color);
++    line-height: 20px;
++    overflow-wrap: anywhere;
++    padding: 10px 12px;
++    padding-inline-start: 28px;
++  }
+ 
+-li + li {
+-  margin-top: 8px;
++  li + li {
++    margin-top: 8px;
++  }
+ }
+ </if>
+diff --git a/chrome/browser/resources/hrenovium_sites/record.js b/chrome/browser/resources/hrenovium_sites/record.js
+--- a/chrome/browser/resources/hrenovium_sites/record.js
++++ b/chrome/browser/resources/hrenovium_sites/record.js
+@@ -176,6 +176,7 @@
+   }
+ 
+   function releasePreview() {
++    player.onresize = player.onloadedmetadata = null;
+     player.pause();
+     player.removeAttribute('src');
+     player.load();
+@@ -209,8 +210,16 @@
+     $('draft').textContent = (meta.done ? 'Запись от ' : 'Восстановленная запись · ') +
+         new Date(meta.created).toLocaleString('ru', {day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit'});
+     const audio = [meta.sound && 'звук вкладки', meta.mic && 'микрофон'].filter(Boolean).join(' и ');
+-    $('summary').textContent = [source(meta), clock(meta.ms), fileSize(blob.size),
+-        audio || 'без звука'].join(' · ');
++    // A browser capture track initially reports its requested maximum.
++    // The WebM can be smaller and can even resize while playing back.
++    const describe = () => {
++      if (meta !== clip) return;
++      const frame = {surface: meta.surface, width: player.videoWidth, height: player.videoHeight};
++      $('summary').textContent = [source(frame), clock(meta.ms), fileSize(blob.size),
++          audio || 'без звука'].join(' · ');
++    };
++    player.onresize = player.onloadedmetadata = describe;
++    describe();
+     if (!meta.done) {
+       warning(error || 'Запись прервалась. Последние секунды могли не сохраниться.');
+     } else {
+@@ -350,7 +359,7 @@
+     $('live').classList.toggle('paused', paused);
+     $('state').textContent = paused ? 'Пауза' : 'Идёт запись';
+     $('source').textContent = paused ? 'Показ продолжается. Видео и звук не записываются.' :
+-        source(session.meta) + ' · до 05:00';
++        (surfaces[session.meta.surface] || 'Видео') + ' · до 05:00';
+     $('pause').querySelector('span').textContent = paused ? 'Продолжить' : 'Пауза';
+     updateSound(session);
+     tick(session);
+diff --git a/chrome/browser/ui/browser_actions.cc b/chrome/browser/ui/browser_actions.cc
+--- a/chrome/browser/ui/browser_actions.cc
++++ b/chrome/browser/ui/browser_actions.cc
+@@ -545,7 +545,7 @@
+           .SetActionId(kActionSidePanelShowDownloads)
+           .SetText(u"Загрузки")
+           .SetTooltipText(u"Загрузки")
+-          .SetImage(ui::ImageModel::FromVectorIcon(kDownloadIcon, ui::kColorIcon))
++          .SetImage(ui::ImageModel::FromVectorIcon(kHrenoviumDownloadsIcon, ui::kColorIcon))
+           .SetProperty(actions::kActionItemPinnableKey,
+                        std::underlying_type_t<actions::ActionPinnableState>(
+                            actions::ActionPinnableState::kNotPinnable))
+@@ -2125,9 +2125,7 @@
+               },
+               bwi),
+           kActionShowDownloads, IDS_SHOW_DOWNLOADS, IDS_TOOLTIP_DOWNLOAD_ICON,
+-          features::IsRoundedIconsEnabled()
+-              ? kDownloadIcon
+-              : kDownloadToolbarButtonChromeRefreshOldIcon)
++          kHrenoviumDownloadsIcon)
+           .Build());
+ 
+   if (tab_groups::SavedTabGroupUtils::SupportsSharedTabGroups()) {
+@@ -4781,9 +4779,7 @@
+           .SetTooltipText(GetCleanTooltipText(
+               l10n_util::GetStringUTF16(IDS_SHOW_DOWNLOADS)))
+           .SetImage(ui::ImageModel::FromVectorIcon(
+-              features::IsRoundedIconsEnabled()
+-                  ? kDownloadIcon
+-                  : kDownloadToolbarButtonChromeRefreshOldIcon,
++              kHrenoviumDownloadsIcon,
+               ui::kColorIcon))
+           .SetAccelerator(GetAcceleratorForCommandId(IDC_SHOW_DOWNLOADS))
+           .Build());
+diff --git a/chrome/browser/ui/views/download/bubble/download_toolbar_ui_controller.cc b/chrome/browser/ui/views/download/bubble/download_toolbar_ui_controller.cc
+--- a/chrome/browser/ui/views/download/bubble/download_toolbar_ui_controller.cc
++++ b/chrome/browser/ui/views/download/bubble/download_toolbar_ui_controller.cc
+@@ -367,13 +367,7 @@
+                                      ? kArrowDownwardAltIcon
+                                      : kDownloadInProgressChromeRefreshOldIcon);
+   } else {
+-    new_icon = is_touch_mode
+-                   ? &(features::IsRoundedIconsEnabled()
+-                           ? kDownloadIcon
+-                           : kDownloadToolbarButtonTouchOldIcon)
+-                   : &(features::IsRoundedIconsEnabled()
+-                           ? kDownloadIcon
+-                           : kDownloadToolbarButtonChromeRefreshOldIcon);
++    new_icon = &kHrenoviumDownloadsIcon;
+   }
+   action_item_->SetProperty(kActionItemUnderlineIndicatorKey, is_icon_active);
+ 

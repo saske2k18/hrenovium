@@ -524,6 +524,14 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
       if (-not [Stage2Win32]::MatchesProcess($hwnd, [uint32]$inputPid)) {
         throw 'Test browser is not foreground'
       }
+      if ($req.fixtureFrame) {
+        $main = Get-MainWindow ([int]$req.pid)
+        if (-not $main) { throw 'Fixture window missing' }
+        $hwnd = [IntPtr][int64]$main.Current.NativeWindowHandle
+        if (-not [Stage2Win32]::MatchesProcess($hwnd,[uint32]$inputPid)) {
+          throw 'The main window does not belong to the fixture'
+        }
+      }
       $rect = New-Object Stage2Win32+RECT
       if (-not [Stage2Win32]::GetWindowRect($hwnd, [ref]$rect)) {
         throw 'Unable to locate the test window'
@@ -543,6 +551,15 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
       try {
         $graphics = [Drawing.Graphics]::FromImage($bitmap)
         try {
+          if ($req.fixtureFrame) {
+            for ($x = $rect.Left + 18; $x -lt $rect.Right - 14; $x += 60) {
+              for ($y = $rect.Top + 18; $y -lt $rect.Bottom - 14; $y += 60) {
+                if (-not [Stage2Win32]::OwnsPoint($x, $y, [uint32]$inputPid)) {
+                  throw 'The test frame is obscured'
+                }
+              }
+            }
+          }
           $graphics.CopyFromScreen($rect.Left, $rect.Top, 0, 0, $bitmap.Size)
         } finally {
           $graphics.Dispose()

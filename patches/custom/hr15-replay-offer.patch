@@ -1,0 +1,115 @@
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.h b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.h
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.h
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.h
+@@ -27,6 +27,9 @@
+     Profile* profile,
+     base::RepeatingCallback<void(const PersonalUpdateInfo&)> observer);
+ 
++// A newly opened page may have missed checks while it had no receiver.
++bool GetLatestPersonalUpdate(Profile* profile, PersonalUpdateInfo* result);
++
+ void CheckForVerifiedLocalUpdate(
+     Profile* profile,
+     base::OnceCallback<void(PersonalUpdateInfo)> callback);
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
+@@ -1078,6 +1078,15 @@
+     Profile* profile,
+     base::RepeatingCallback<void(const PersonalUpdateInfo&)> observer) {
+   return UpdatesFor(profile).observers.Add(std::move(observer));
++}
++
++bool GetLatestPersonalUpdate(Profile* profile, PersonalUpdateInfo* result) {
++  const auto& state = UpdatesFor(profile);
++  if (!state.delivered) {
++    return false;
++  }
++  *result = state.latest;
++  return true;
+ }
+ 
+ void CheckForVerifiedLocalUpdate(
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
+@@ -312,6 +312,6 @@
+   OnNtpStateRestored();
+ 
+   // Includes checks triggered from settings or another window.
+-  OnUpdateStatusChanged(LocalUpdateStatus status);
++  OnUpdateStatusChanged(LocalUpdateStatus status, bool replay);
+   OnUpdateProgress(string message, int32 percent);
+ };
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+@@ -206,10 +206,14 @@
+                          const PersonalUpdateInfo& info) {
+                         if (handler && handler->page_.is_connected()) {
+                           handler->page_->OnUpdateStatusChanged(
+-                              MakeUpdateStatus(info));
++                              MakeUpdateStatus(info), false);
+                         }
+                       },
+                       weak_ptr_factory_.GetWeakPtr()));
++    PersonalUpdateInfo latest;
++    if (GetLatestPersonalUpdate(profile_, &latest)) {
++      page_->OnUpdateStatusChanged(MakeUpdateStatus(latest), true);
++    }
+     pref_change_registrar_.Init(profile_->GetPrefs());
+     auto notify_cb = base::BindRepeating(
+         &NewTabPageThirdPartyHandler::NotifyAboutTheme,
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+@@ -106,12 +106,15 @@
+   localStorage.setItem(updateSessionKey, updateSession);
+ }
+ 
++// Storage is shared across documents and can outlive every new tab.
++// Only this page's native receiver may authorize a visible offer.
++let verifiedNoticeSha = '';
+ function showUpdateNotice(): void {
+   const sha = localStorage.getItem(updateAvailableKey);
+   const label = localStorage.getItem(updateLabelKey);
+   const snoozed = sha === localStorage.getItem(updateSnoozedShaKey) &&
+       Number(localStorage.getItem(updateSnoozeKey)) > Date.now();
+-  if (!sha || !label || snoozed ||
++  if (!sha || sha !== verifiedNoticeSha || !label || snoozed ||
+       localStorage.getItem(updateSessionKey) !== updateSession) {
+     updateNotice.hidden = true;
+     return;
+@@ -124,16 +127,23 @@
+   updateNotice.hidden = false;
+ }
+ 
+-function applyUpdateStatus(status?: LocalUpdateStatus): void {
+-  const now = String(Date.now());
+-  localStorage.setItem(updateAttemptKey, now);
+-  if (status?.checkCompleted) {
+-    localStorage.setItem(updateCheckKey, now);
+-  } else {
+-    localStorage.removeItem(updateCheckKey);
+-  }
+-  if (status?.checkCompleted && status.available && status.sha256 &&
++function applyUpdateStatus(status?: LocalUpdateStatus, replay = false): void {
++  // Reopening tabs must not extend the six-hour check interval.
++  if (!replay) {
++    const now = String(Date.now());
++    localStorage.setItem(updateAttemptKey, now);
++    if (status?.checkCompleted) {
++      localStorage.setItem(updateCheckKey, now);
++    } else {
++      localStorage.removeItem(updateCheckKey);
++    }
++  }
++  verifiedNoticeSha = '';
++  const expired = replay &&
++      Date.now() - Number(localStorage.getItem(updateCheckKey)) >= updateCheckInterval;
++  if (!expired && status?.checkCompleted && status.available && status.sha256 &&
+       status.releaseLabel) {
++    verifiedNoticeSha = status.sha256;
+     localStorage.setItem(updateLabelKey, status.releaseLabel);
+     localStorage.setItem(updateAvailableKey, status.sha256);
+   } else {

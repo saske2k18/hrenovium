@@ -1,0 +1,156 @@
+diff --git a/chrome/browser/resources/hrenovium_sites/manifest.json b/chrome/browser/resources/hrenovium_sites/manifest.json
+--- a/chrome/browser/resources/hrenovium_sites/manifest.json
++++ b/chrome/browser/resources/hrenovium_sites/manifest.json
+@@ -1,6 +1,12 @@
+ {
+   "manifest_version": 3,
+-  "version": "1.2",
++  "version": "1.3",
++  "icons": {
++    "16": "brand16.png",
++    "32": "brand32.png",
++    "64": "brand64.png",
++    "128": "brand128.png"
++  },
+   "name": "HrenOvium · Сайты и видео",
+   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvKXH/jipAdpcBnmi2wYQWQWohdRG8973ofXP1OA04kXN7qUshDqkn+FHvsRmBnB2DRrDJ7o1LQdRwqWOSQmtZa7WZrpdUi31pNZPLm9Bqxsw5NL51vyeEFQk5+P26fjMroeFXYFpx7XdrAqOdG4zKgvyz9vI5uYPZRm/iHb7JH7XduGzWdL3t/CXYyt1SMSrN8EIakYcPpqrCcTaJ5NSj3g6/wz3LEXt/prOPqR3KCi0UnGX1H6m5y7rF5sEOfws3TAwVwBUb6gOLaJPFEhObpQ+pl9v3yARVuJNAmNnC1Eka8x5M+TufYUbugbXLtsVmyBEmXRmlA+bo5yo1UnJ5QIDAQAB",
+   "permissions": [
+@@ -17,6 +23,11 @@
+     "webRequest"
+   ],
+   "action": {
++    "default_icon": {
++      "16": "brand16.png",
++      "32": "brand32.png",
++      "64": "brand64.png"
++    },
+     "default_popup": "popup.html",
+     "default_title": "Щит приватности сайта · HrenOvium"
+   },
+diff --git a/chrome/browser/extensions/chrome_component_extension_resource_manager.cc b/chrome/browser/extensions/chrome_component_extension_resource_manager.cc
+--- a/chrome/browser/extensions/chrome_component_extension_resource_manager.cc
++++ b/chrome/browser/extensions/chrome_component_extension_resource_manager.cc
+@@ -109,6 +109,12 @@
+ 
+ ChromeComponentExtensionResourceManager::Data::Data() {
+   static const webui::ResourcePath kExtraComponentExtensionResources[] = {
++#if BUILDFLAG(IS_WIN)
++    {"hrenovium_sites/brand16.png", IDR_PRODUCT_LOGO_16},
++    {"hrenovium_sites/brand32.png", IDR_PRODUCT_LOGO_32},
++    {"hrenovium_sites/brand64.png", IDR_PRODUCT_LOGO_64},
++    {"hrenovium_sites/brand128.png", IDR_PRODUCT_LOGO_128},
++#endif
+ #if BUILDFLAG(IS_CHROMEOS)
+     {"web_store/webstore_icon_128.png", IDR_WEBSTORE_APP_ICON_128},
+     {"web_store/webstore_icon_16.png", IDR_WEBSTORE_APP_ICON_16},
+diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.cc b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+--- a/chrome/browser/ui/views/toolbar/toolbar_view.cc
++++ b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+@@ -94,6 +94,7 @@
+ #include "ui/views/layout/box_layout.h"
+ #include "components/vector_icons/vector_icons.h"
+ #include "extensions/browser/extension_registry.h"
++#include "extensions/browser/permissions/active_tab_permission_granter.h"
+ #include "extensions/common/extension.h"
+ #include "url/origin.h"
+ #include "chrome/browser/ui/views/extensions/extensions_container_views.h"
+@@ -2360,6 +2361,15 @@
+     if (url.SchemeIsHTTPOrHTTPS()) {
+       host = std::string(url.GetHost());
+       origin = url::Origin::Create(url).Serialize();
++      // This native entry point bypasses ExtensionActionRunner. Treat only
++      // the explicit shield gesture on the committed page as action access.
++      if (browser_->GetProfile()->IsRegularProfile() &&
++          url == wc->GetLastCommittedURL()) {
++        if (auto* granter =
++                extensions::ActiveTabPermissionGranter::FromWebContents(wc)) {
++          granter->GrantIfRequested(ext);
++        }
++      }
+     }
+   }
+   GURL popup_url = ext->ResolveExtensionURL(
+diff --git a/chrome/browser/ui/views/frame/personal_command_palette.cc b/chrome/browser/ui/views/frame/personal_command_palette.cc
+--- a/chrome/browser/ui/views/frame/personal_command_palette.cc
++++ b/chrome/browser/ui/views/frame/personal_command_palette.cc
+@@ -27,6 +27,7 @@
+ #include "chrome/browser/ui/browser_tabstrip.h"
+ #include "chrome/browser/ui/browser_ui_prefs.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
++#include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
+ #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_utils.h"
+ #include "chrome/browser/ui/tabs/split_tab_metrics.h"
+ #include "chrome/browser/ui/tabs/tab_strip_model.h"
+@@ -70,6 +71,7 @@
+ #include "ui/views/view.h"
+ #include "ui/views/view_class_properties.h"
+ #include "ui/views/view_utils.h"
++#include "ui/base/base_window.h"
+ #include "url/gurl.h"
+ 
+ 
+@@ -112,6 +114,37 @@
+ constexpr int kMaxPaletteHeight = 430;
+ constexpr size_t kMaxSavedLayouts = 24;
+ constexpr size_t kMaxResultsPerCategory = 8;
++
++void OpenPersonalTool(BrowserWindowInterface* browser, const GURL& url) {
++  if (!browser || !browser->GetProfile()->IsRegularProfile()) {
++    return;
++  }
++  // Focus the existing editor, including a draft with a query string.
++  // Never reload a document while a note or recording is in progress.
++  bool activated = false;
++  GlobalBrowserCollection::GetInstance()->ForEach(
++      [&](BrowserWindowInterface* window) {
++        if (window->GetProfile() != browser->GetProfile() ||
++            !window->GetWindow() || !window->GetTabStripModel()) {
++          return true;
++        }
++        auto* model = window->GetTabStripModel();
++        for (int i = 0; i < model->count(); ++i) {
++          const GURL& current = model->GetWebContentsAt(i)->GetLastCommittedURL();
++          if (current.scheme() == url.scheme() && current.host() == url.host() &&
++              current.path() == url.path()) {
++            activated = true;
++            model->ActivateTabAt(i);
++            window->GetWindow()->Activate();
++            return false;
++          }
++        }
++        return true;
++      });
++  if (!activated) {
++    chrome::AddTabAt(browser, url, -1, true);
++  }
++}
+ 
+ void OpenTabTextSearch(BrowserWindowInterface* browser, std::u16string query) {
+   constexpr char kResearchExtension[] = "ndhjhjmpgogamhnpmmbofookpjppfdln";
+@@ -717,6 +750,26 @@
+     }
+ 
+     // 2. Quick browser actions.
++    if (profile && profile->IsRegularProfile()) {
++      const auto add_tool = [&](const std::u16string& title,
++                                const std::u16string& description,
++                                const char* file,
++                                const gfx::VectorIcon& symbol) {
++        if (!MatchesQuery(query, title, description)) {
++          return;
++        }
++        const GURL url(std::string("chrome-extension://"
++                                  "ndhjhjmpgogamhnpmmbofookpjppfdln/") + file);
++        items_.push_back(
++            {l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_ACTION),
++             title, description, base::BindOnce(&OpenPersonalTool, browser, url),
++             {}, &symbol});
++      };
++      add_tool(u"Блокнот", u"Заметки и цитаты со страниц", "notebook.html",
++               kNotesIcon);
++      add_tool(u"Запись экрана", u"Вкладка, окно или экран", "record.html",
++               kNewWindowIcon);
++    }
+     add_cmd(l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_COPY_URL), l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_STRIP_HINT),
+             IDC_PERSONAL_COPY_CLEAN_URL);
+     add_cmd(l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_DISCARD), l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_DISCARD_HINT),

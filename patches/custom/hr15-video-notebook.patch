@@ -1,0 +1,413 @@
+diff --git a/chrome/browser/resources/hrenovium_sites/notebook.html b/chrome/browser/resources/hrenovium_sites/notebook.html
+--- a/chrome/browser/resources/hrenovium_sites/notebook.html
++++ b/chrome/browser/resources/hrenovium_sites/notebook.html
+@@ -33,6 +33,8 @@
+         <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+         <input id="search" type="search" placeholder="Поиск по заметкам" aria-label="Поиск по заметкам" autocomplete="off" spellcheck="false">
+       </label>
++      <select id="scope" aria-label="Заметки проекта" hidden></select>
++      <button id="whole-notebook" hidden><span>Отметки одной записи</span><svg aria-hidden="true"><use href="#close"/></svg></button>
+       <div id="list">
+         <ul id="notes"></ul>
+         <p id="no-results" role="status" hidden></p>
+@@ -67,9 +69,14 @@
+           <article>
+             <textarea rows="1" id="title" aria-label="Заголовок" placeholder="Заголовок"></textarea>
+             <div class="reference">
++              <button id="jump-video" title="Открыть этот момент видео" hidden>
++                <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M10 8v8l6-4Z"/></svg><span></span>
++              </button>
+               <a id="open-source" hidden target="_blank" rel="noopener noreferrer">
+                 <svg aria-hidden="true"><use href="#arrow"/></svg><span></span>
+               </a>
++              <button id="filter-video" hidden>Все отметки записи</button>
++              <select id="projectId" title="Проект" aria-label="Проект заметки" hidden></select>
+               <button id="toggle-source" aria-expanded="false" aria-controls="source-fields">
+                 <svg aria-hidden="true"><use href="#link"/></svg><span>Добавить источник</span>
+               </button>
+@@ -81,6 +88,7 @@
+             </div>
+             <div id="citation" hidden>
+               <textarea rows="1" id="quote" aria-label="Цитата" placeholder="Цитата"></textarea>
++              <textarea rows="1" id="translation" aria-label="Перевод реплики" placeholder="Перевод реплики" hidden></textarea>
+             </div>
+             <textarea rows="4" id="thought" aria-label="Текст заметки" placeholder="Запишите мысль…"></textarea>
+           </article>
+diff --git a/chrome/browser/resources/hrenovium_sites/notebook.js b/chrome/browser/resources/hrenovium_sites/notebook.js
+--- a/chrome/browser/resources/hrenovium_sites/notebook.js
++++ b/chrome/browser/resources/hrenovium_sites/notebook.js
+@@ -2,7 +2,7 @@
+ 
+ (() => {
+   const ui = id => document.getElementById(id);
+-  const fields = ['title', 'source', 'url', 'quote', 'thought'];
++  const fields = ['title', 'source', 'url', 'quote', 'translation', 'thought', 'projectId'];
+   const date = new Intl.DateTimeFormat('ru-RU', {day:'numeric', month:'long', year:'numeric',
+     hour:'2-digit', minute:'2-digit'});
+   const shortDate = new Intl.DateTimeFormat('ru-RU', {day:'numeric', month:'short'});
+@@ -66,6 +66,109 @@
+     return null;
+   }
+ 
++  let videoFilter = '', projects = [];
++  function stamp(info) {
++    if (!Number.isFinite(info?.seconds) || info.seconds < 0 || info.seconds > 604800) return '';
++    const n = Math.floor(info.seconds);
++    const pad = x => String(x).padStart(2, '0');
++    return (n>=3600 ? Math.floor(n/3600)+':' : '') + pad(Math.floor(n/60)%60) + ':' + pad(n%60);
++  }
++
++  function projectName(id) {
++    return projects.find(project => project.id === id)?.name || '';
++  }
++
++  function loadProjects(index, initial) {
++    const selection = initial ? new URLSearchParams(location.hash.slice(1)).get('project') : ui('scope').value;
++    const project = ui('projectId').value;
++    projects = (Array.isArray(index) ? index : []).filter(p =>
++        typeof p?.name === 'string' && typeof p.id === 'string' && /^[a-f\d-]{36}$/.test(p.id));
++    const fill = (el, empty, selected) => {
++      el.replaceChildren(new Option(empty, ''));
++      for (const p of projects) el.add(new Option(p.name, p.id));
++      el.value = projectName(selected) ? selected : '';
++      el.hidden = !projects.length;
++    };
++    fill(ui('scope'), 'Все заметки', selection);
++    fill(ui('projectId'), 'Без проекта', project);
++    if (!initial && selection !== ui('scope').value) updateScopeUrl();
++    if (!initial) renderList();
++  }
++
++  function updateScopeUrl() {
++    const scope = ui('scope').value;
++    history.replaceState(null, '', location.pathname + (scope ? '#project=' + scope : ''));
++  }
++
++  function momentLink(link, video) {
++    const url = new URL(link.href);
++    if (!stamp(video)) return url.href;
++    const seconds = Math.floor(video.seconds);
++    if (/^(?:www\.|m\.)?(?:youtube\.com|youtu\.be)$/i.test(url.hostname)) {
++      url.searchParams.set('t', seconds+'s');
++    } else if (!url.hash || url.hash.startsWith('#t=')) {
++      url.hash = 't='+seconds;
++    }
++    return url.href;
++  }
++
++  // Runs in the isolated world on the explicitly chosen page. No page
++  // scripts, editor contents or credentials are passed across the boundary.
++  async function seekPlayer(point) {
++    if ((self === top) !== point.top || location.origin !== point.origin ||
++        location.pathname !== point.path) return false;
++    const video = document.querySelectorAll('video')[point.player];
++    if (!video || video.readyState < 1 || video.mediaKeys || video.srcObject ||
++        !Number.isFinite(video.duration) || point.seconds > video.duration ||
++        Math.abs(video.duration - point.duration) > Math.max(3, point.duration * 0.02)) return false;
++    try {
++      video.currentTime = point.seconds;
++      for (let n=0; n<25; n++) {
++        await new Promise(resolve => setTimeout(resolve, 70));
++        if (!video.isConnected) return false;
++        if (!video.seeking && Math.abs(video.currentTime-point.seconds) < 1.75) {
++          video.scrollIntoView({block:'nearest'});
++          return true;
++        }
++      }
++    } catch {}
++    return false;
++  }
++
++  async function jumpToMoment() {
++    if (!current || ui('jump-video').disabled || !await persist()) return;
++    const {video, url} = current;
++    const source = sourceURL(url);
++    if (!source || !stamp(video)) return;
++    const button = ui('jump-video');
++    button.disabled = true;
++    try {
++      const me = await chrome.tabs.getCurrent();
++      if (!me || me.incognito) throw Error();
++      const withTime = momentLink(source, video);
++      const candidates = await chrome.tabs.query({windowId:me.windowId});
++      const existing = candidates.find(t=>!t.incognito && !t.pendingUrl && !t.discarded &&
++          (t.url===source.href || t.url===withTime));
++      const target = existing ? await chrome.tabs.update(existing.id, {active:true}) :
++          await chrome.tabs.create({windowId:me.windowId, url:withTime, active:true});
++      const start = Date.now();
++      while (Date.now()-start < 15000) {
++        const tab = await chrome.tabs.get(target.id);
++        if (!tab.active || tab.incognito) break;
++        if (!tab.pendingUrl && sourceURL(tab.url || '')?.origin === source.origin) {
++          const frames = await chrome.scripting.executeScript({
++            target:{tabId:target.id, allFrames:!video.top}, func:seekPlayer, args:[video],
++          }).catch(() => []);
++          if (frames.some(frame => frame.result === true)) return;
++        }
++        await new Promise(resolve=>setTimeout(resolve, 350));
++      }
++      show('Плеер не подтвердил переход. Нужная отметка '+stamp(video)+'.');
++    } catch {
++      show('Не удалось открыть запись. Проверьте ссылку и доступ к видео.');
++    } finally { button.disabled = false; }
++  }
++
+   function heading(note) {
+     return clean(note.title) || clean(note.quote || note.thought).slice(0, 100) ||
+         clean(note.source) || sourceURL(note.url)?.hostname || 'Без названия';
+@@ -103,15 +206,27 @@
+     const cited = ui('quote').value.trim() || ui('source').value.trim() || link;
+     ui('toggle-source').querySelector('span').textContent = editing ? 'Свернуть' :
+         (cited ? 'Изменить источник' : 'Добавить цитату или ссылку');
+-    ui('citation').hidden = !editing && !ui('quote').value.trim();
++    const moment = stamp(current?.video);
++    ui('jump-video').hidden = ui('filter-video').hidden = !moment || !link;
++    ui('jump-video').querySelector('span').textContent = moment;
++    ui('jump-video').title = 'Открыть видео на отметке ' + moment;
++    ui('translation').hidden = !ui('translation').value.trim() && !(moment && editing);
++    ui('citation').hidden = !editing && !ui('quote').value.trim() && ui('translation').hidden;
++    ui('quote').placeholder = moment ? 'Исходная реплика' : 'Цитата';
+   }
+ 
+   function matches() {
+     const terms = fold(ui('search').value).split(/\s+/u).filter(Boolean);
+-    return !terms.length ? notes : notes.filter(note => {
+-      const all = fold(fields.map(key => note[key]).join('\n'));
++    const project = ui('scope').value;
++    const rows = notes.filter(note => {
++      if (project && note.projectId !== project) return false;
++      if (videoFilter && (!stamp(note.video) || note.url !== videoFilter)) return false;
++      const all = fold([...fields.map(key => note[key]), projectName(note.projectId),
++          stamp(note.video)].join('\n'));
+       return terms.every(term => all.includes(term));
+     });
++    if (videoFilter) rows.sort((a,b)=>a.video.seconds-b.video.seconds);
++    return rows;
+   }
+ 
+   function renderList() {
+@@ -129,8 +244,12 @@
+       const preview = document.createElement('span');
+       const time = document.createElement('time');
+       time.dateTime = new Date(note.updated).toISOString();
+-      time.textContent = readableDate(note.updated);
+-      const detail = [note.thought, note.quote, note.source, sourceURL(note.url)?.hostname]
++      time.textContent = stamp(note.video) || readableDate(note.updated);
++      if (stamp(note.video)) {
++        button.setAttribute('data-video','');
++        time.removeAttribute('datetime');
++      }
++      const detail = [note.thought, note.translation, note.quote, note.source, sourceURL(note.url)?.hostname]
+         .find(text => text?.trim() && clean(text) !== title.textContent);
+       preview.append(time, clean(detail || '').slice(0, 180));
+       button.title = [title.textContent, date.format(note.updated)].join('\n');
+@@ -140,7 +259,8 @@
+     }
+     list.replaceChildren(fragment);
+     if (focused) list.querySelector('[data-id="' + CSS.escape(focused) + '"]')?.focus({preventScroll:true});
+-    const filtering = !!ui('search').value.trim();
++    const filtering = !!(ui('search').value.trim() || videoFilter || ui('scope').value);
++    ui('whole-notebook').hidden = !videoFilter;
+     ui('no-results').hidden = !!rows.length;
+     ui('no-results').textContent = filtering ? 'Ничего не найдено' : 'Пока нет заметок';
+     ui('count').textContent = filtering ? 'Найдено: ' + rows.length : 'Заметок: ' + rows.length;
+@@ -169,6 +289,7 @@
+     ui('url-error').hidden = true;
+     ui('url').removeAttribute('aria-invalid');
+     for (const key of fields) ui(key).value = note?.[key] || '';
++    if (!ui('projectId').value) ui('projectId').value = '';
+     if (note) {
+       renderSource(!!note.source && !note.url);
+       updateHeader();
+@@ -193,7 +314,7 @@
+     if (ui('editor').contains(document.activeElement)) {
+       show('Заметка изменилась в другой вкладке. Ваши правки сохранятся отдельной копией.');
+     } else {
+-      select(remote || notes[0]);
++      select(remote || matches()[0]);
+       if (!current) ui('notebook').classList.remove('show-editor');
+     }
+   }
+@@ -203,7 +324,7 @@
+   }
+ 
+   function isEmpty(item) {
+-    return !fields.some(key => item[key].trim());
++    return !fields.some(key => key !== 'projectId' && item[key]?.trim());
+   }
+ 
+   function changed() {
+@@ -247,7 +368,7 @@
+       if (draftKey) {
+         const key = draftKey;
+         draftKey = '';
+-        history.replaceState(null, '', location.pathname);
++        updateScopeUrl();
+         await chrome.storage.session.remove(key).catch(() => {
+           show('Заметка сохранена. Не удалось очистить временную цитату.');
+         });
+@@ -274,11 +395,13 @@
+       if (!emptyRemoval && !await persist()) return;
+       clearTimeout(debounce);
+       for (const key of fields) ui(key).readOnly = true;
++      ui('projectId').disabled = true;
+       await action();
+     } catch {
+       show('Не удалось выполнить действие. Повторите попытку.');
+     } finally {
+       for (const key of fields) ui(key).readOnly = false;
++      ui('projectId').disabled = false;
+       navigating = false;
+     }
+   }
+@@ -290,7 +413,7 @@
+   }
+ 
+   function blank() {
+-    return {id:crypto.randomUUID(), created:Date.now(), title:'', quote:'', thought:'', source:'', url:''};
++    return {id:crypto.randomUUID(), created:Date.now(), title:'', quote:'', thought:'', source:'', url:'', translation:'', projectId:ui('scope').value};
+   }
+ 
+   async function remove() {
+@@ -298,7 +421,7 @@
+     const removed = await access('remove', current);
+     if (!removed) {
+       await refresh();
+-      select(notes.find(note => note.id === current.id) || notes[0]);
++      select(notes.find(note => note.id === current.id) || matches()[0]);
+       if (!current) ui('notebook').classList.remove('show-editor');
+       show('Заметка изменилась в другой вкладке. Удаление отменено.');
+       return;
+@@ -306,7 +429,7 @@
+     undoStack.push(removed);
+     channel.postMessage(removed.id);
+     await refresh();
+-    select(matches()[0] || notes[0]);
++    select(matches()[0]);
+     ui('notebook').classList.remove('show-editor');
+     show('Заметка удалена');
+     ui('undo').focus();
+@@ -334,13 +457,18 @@
+   function markdown(note) {
+     const lines = ['## ' + literal(heading(note)), '', date.format(note.updated), ''];
+     const link = sourceURL(note.url);
++    const group = projectName(note.projectId);
++    if (group) lines.push('Проект «'+literal(clean(group))+'»', '');
+     if (link) {
+       const label = literal(clean(note.source) || link.hostname);
+-      lines.push('[' + label + '](<' + link.href + '>)', '');
++      const moment = stamp(note.video);
++      lines.push('[' + (moment ? moment + ' · ' : '') + label + '](<' +
++          momentLink(link, note.video) + '>)', '');
+     } else if (note.source.trim()) lines.push(literal(clean(note.source)), '');
+     if (note.quote.trim()) {
+       lines.push(literal(note.quote).replace(/^/gm, '> '), '');
+     }
++    if (note.translation?.trim()) lines.push('**Перевод**', '', literal(note.translation).replace(/^/gm, '> '), '');
+     if (note.thought.trim()) lines.push(literal(note.thought), '');
+     return lines.join('\n');
+   }
+@@ -359,12 +487,41 @@
+   function bind() {
+     ui('first').onclick = ui('create').onclick = () => navigate(() => {
+       ui('search').value = '';
++      videoFilter = '';
+       open(blank(), 'title');
+     });
+     ui('back').onclick = () => navigate(() => {
+       ui('notebook').classList.remove('show-editor');
+       (ui('notes').querySelector('[aria-current]') || ui('search')).focus();
+     });
++    ui('scope').onchange = () => {
++      const previous = new URLSearchParams(location.hash.slice(1)).get('project') || '';
++      const next = ui('scope').value;
++      ui('scope').value = previous;
++      void navigate(() => {
++        ui('scope').value = next;
++        videoFilter = '';
++        ui('search').value = '';
++        updateScopeUrl();
++        select(matches()[0]);
++      });
++    };
++    chrome.storage.onChanged.addListener((changes, area) => {
++      if (area === 'local' && changes.projectIndex) loadProjects(changes.projectIndex.newValue, false);
++    });
++    ui('jump-video').onclick = () => void jumpToMoment();
++    ui('filter-video').onclick = () => navigate(() => {
++      videoFilter = current.url;
++      ui('search').value = '';
++      renderList();
++      if (compact.matches) ui('notebook').classList.remove('show-editor');
++      ui('whole-notebook').focus();
++    });
++    ui('whole-notebook').onclick = () => {
++      videoFilter = '';
++      renderList();
++      ui('search').focus();
++    };
+     ui('search').oninput = renderList;
+     ui('search').onkeydown = event => {
+       if (event.key === 'Enter') ui('notes').querySelector('button')?.click();
+@@ -449,12 +606,14 @@
+         block('Цитаты из приватного окна не сохраняются.');
+         return;
+       }
+-      if (!draft || typeof draft.quote !== 'string' || !draft.quote.trim() ||
++      if (!draft || typeof draft.quote !== 'string' || (!draft.quote.trim() && !stamp(draft.video)) ||
+           typeof draft.url !== 'string' || !sourceURL(draft.url)) {
+         draftKey = '';
+         draft = null;
+       }
+     }
++    const {projectIndex} = await chrome.storage.local.get('projectIndex');
++    loadProjects(projectIndex, true);
+     db = await openDatabase();
+     channel = new BroadcastChannel('hrenovium-notebook');
+     await refresh();
+@@ -462,11 +621,14 @@
+     ui('notebook').hidden = false;
+     if (draft) {
+       const title = typeof draft.title === 'string' ? draft.title : '';
+-      open({...blank(), title, source:title, url:draft.url, quote:draft.quote}, 'thought');
++      const moment = stamp(draft.video);
++      const translation = typeof draft.translation === 'string' ? draft.translation : '';
++      open({...blank(), title, source:title, url:draft.url, quote:draft.quote,
++        ...(moment ? {video: draft.video, translation} : {})}, 'thought');
+       changed();
+       await persist();
+     } else {
+-      select(notes[0]);
++      select(matches()[0]);
+       if (location.search === '?draft') show('Цитата недоступна. Выделите текст на странице ещё раз.');
+     }
+   }
+diff --git a/chrome/browser/resources/hrenovium_sites/notebook.css b/chrome/browser/resources/hrenovium_sites/notebook.css
+--- a/chrome/browser/resources/hrenovium_sites/notebook.css
++++ b/chrome/browser/resources/hrenovium_sites/notebook.css
+@@ -225,3 +225,25 @@
+   #notes button[aria-current] { border: 2px solid Highlight; }
+   #notice { background: Canvas; color: CanvasText; }
+ }
++
++#scope, #projectId {
++  font: inherit;
++  font-size: 13px;
++  max-width: 100%;
++  border: 0;
++  border-radius: 7px;
++  padding: 6px;
++  color: var(--link);
++  background: transparent;
++  cursor: pointer;
++}
++#scope option, #projectId option { background:var(--paper); color:var(--ink); }
++#scope:hover, #projectId:hover { background-color: var(--hover); }
++#scope { margin: 0 14px 6px; }
++#projectId { max-width: min(224px, 100%); text-overflow: ellipsis; }
++#whole-notebook { margin-inline: 14px; justify-content: space-between; font-size: 13px; }
++#whole-notebook svg { width: 15px; height: 15px; }
++#jump-video { font-weight: 650; font-variant-numeric: tabular-nums; background: var(--selection); }
++#jump-video:hover { background: var(--hover); }
++#translation { margin-top: 6px; font-size: 15px; color: var(--muted); line-height: 1.52; }
++#notes button[data-video] time { color: var(--link); font-variant-numeric: tabular-nums; font-weight: 600; }

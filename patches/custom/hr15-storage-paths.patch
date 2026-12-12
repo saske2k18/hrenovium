@@ -1,0 +1,149 @@
+diff --git a/content/browser/resources/indexed_db/indexeddb_list.html.ts b/content/browser/resources/indexed_db/indexeddb_list.html.ts
+--- a/content/browser/resources/indexed_db/indexeddb_list.html.ts
++++ b/content/browser/resources/indexed_db/indexeddb_list.html.ts
+@@ -7,6 +7,15 @@
+ import type {IdbPartitionMetadata} from './indexed_db_internals.mojom-webui.js';
+ import {origin as mojoOriginToString, schemefulSite, time} from './mojo_utils.js';
+ 
++// On Windows Mojo transports FilePath as UTF-16 code units. Passing
++// the array directly to Lit renders a run of decimal numbers.
++function displayPath(path: string|number[]): string {
++  if (typeof path === 'string') {
++    return path;
++  }
++  return path.map(unit => String.fromCharCode(unit)).join('');
++}
++
+ export function getHtml(
+     partitions: IdbPartitionMetadata[], originFilter: string) {
+   // clang-format off
+@@ -14,10 +23,10 @@
+     ${partitions.map(partition => html`
+       <div id="indexeddb-partition">
+         <div class="indexeddb-summary">
+-          ${partition.partitionPath.path ? html`
++          ${partition.partitionPath.path.length ? html`
+             <span>
+               <span>Instances in: </span>
+-              <span>${partition.partitionPath.path}</span>
++              <span>${displayPath(partition.partitionPath.path)}</span>
+             </span>
+           ` : html`
+             <span>
+@@ -74,7 +83,7 @@
+                         <span>Paths:</span>
+                         ${bucket.paths.map(path => html`
+                           <span class="indexeddb-path">
+-                            <span>${path.path}</span>
++                            <span>${displayPath(path.path)}</span>
+                           </span>
+                         `)}
+                       </div>
+diff --git a/content/browser/resources/indexed_db/indexeddb_internals.css b/content/browser/resources/indexed_db/indexeddb_internals.css
+--- a/content/browser/resources/indexed_db/indexeddb_internals.css
++++ b/content/browser/resources/indexed_db/indexeddb_internals.css
+@@ -4,22 +4,64 @@
+ 
+ @import url('common.css');
+ 
++html {
++  color-scheme: light dark;
++  --accent: var(--hr-accent-ink, LinkText);
++  --line: color-mix(in srgb, CanvasText 18%, transparent);
++}
++
++body {
++  background: var(--hr-panel-bg, Canvas);
++  color: CanvasText;
++  font: 14px/1.5 'Segoe UI Variable', 'Segoe UI', sans-serif;
++  margin: 32px auto;
++  max-width: 1040px;
++  overflow-wrap: anywhere;
++  padding-inline: 24px;
++}
++
++h1 {
++  font-size: 24px;
++  font-weight: 600;
++  margin: 0 0 16px;
++}
++
++#origin-filter {
++  background: Field;
++  border: 1px solid var(--line);
++  border-radius: 9px;
++  box-sizing: border-box;
++  color: FieldText;
++  font: inherit;
++  max-width: 100%;
++  padding: 6px 12px;
++  width: 360px;
++}
++
+ .indexeddb-summary {
+-  background-color: rgb(235, 239, 249);
+-  border-top: 1px solid rgb(156, 194, 239);
+-  margin-bottom: 6px;
+-  margin-top: 12px;
+-  padding: 3px;
+-  font-weight: bold;
++  border-block-end: 1px solid var(--line);
++  font-weight: 600;
++  margin-block: 20px 12px;
++  padding-block-end: 10px;
++}
++
++.metadata-list-item {
++  border-inline-start-color: var(--line);
++  margin-block: 8px;
++  margin-inline-start: 10px;
++  padding-inline-start: 14px;
++}
++
++.controls .control,
++.indexeddb-url {
++  color: var(--accent);
+ }
+ 
+ .indexeddb-url {
+-  color: rgb(85, 102, 221);
+   display: inline-block;
+-  max-width: 500px;
++  max-width: min(100%, 500px);
+   overflow: hidden;
+-  padding-bottom: 1px;
+-  padding-top: 4px;
++  padding-block: 4px 1px;
+   text-decoration: none;
+   text-overflow: ellipsis;
+   vertical-align: text-bottom;
+@@ -27,8 +69,11 @@
+ }
+ 
+ .indexeddb-path {
++  color: color-mix(in srgb, CanvasText 80%, Canvas);
+   display: block;
++  font: 13px/1.55 Consolas, monospace;
+   margin-inline-start: 1em;
++  user-select: text;
+ }
+ 
+ .series-scrubber {
+diff --git a/content/browser/resources/indexed_db/indexeddb_internals.html b/content/browser/resources/indexed_db/indexeddb_internals.html
+--- a/content/browser/resources/indexed_db/indexeddb_internals.html
++++ b/content/browser/resources/indexed_db/indexeddb_internals.html
+@@ -5,12 +5,13 @@
+   <meta charset="utf-8">
+   <title>IndexedDB</title>
+   <link rel="stylesheet" href="chrome://resources/css/text_defaults.css">
++  <link rel="stylesheet" href="chrome://theme/colors.css?sets=ui,chrome">
+   <link rel="stylesheet" href="indexeddb_internals.css">
+ </head>
+ 
+ <body>
+   <h1>IndexedDB</h1>
+-  <input type="text" placeholder="Filter origins..." id="origin-filter">
++  <input type="search" aria-label="Filter origins" placeholder="Filter origins…" id="origin-filter">
+   <div class="content">
+     <div id="indexeddb-list"></div>
+   </div>

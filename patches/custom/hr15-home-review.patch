@@ -1,0 +1,326 @@
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+@@ -408,7 +408,21 @@
+   renderGrid();
+   void mirrorNtpStateToBrowser();
+   if (activeCollection === 'home') {
+-    void refreshHomeThreeCols();
++    const saved = cells[focusIndex];
++    void refreshHomeThreeCols().then(() => {
++      // The former Add button has disappeared, and the editor grid is hidden.
++      // Leave focus alone if the user has already moved on.
++      if (activeCollection !== 'home' || pinDialog.open ||
++          document.activeElement !== document.body) {
++        return;
++      }
++      const section = homeSections.get(PersonalSiteSource.kBookmarks);
++      const link = section && saved && 'url' in saved ?
++          [...section.list.querySelectorAll('a')].find(a => a.href === saved.url) :
++          null;
++      (link || document.querySelector<HTMLElement>('#home-bookmarks button'))
++          ?.focus({preventScroll: true});
++    });
+   } else {
+     grid.children[focusIndex]?.querySelector<HTMLElement>('a, button')?.focus();
+   }
+@@ -772,12 +786,14 @@
+       renderGroupCollection();
+     }
+     // Keep the focused tile and drag source stable if the data did not change.
+-    for (const slot of grid.querySelectorAll<HTMLElement>('.slot')) {
++    const groupSlots = grid.querySelectorAll<HTMLElement>('.slot:has(.group-link)');
++    const cells = groupSlots.length ? readGrid() : [];
++    for (const slot of groupSlots) {
+       const tile = slot.querySelector<HTMLButtonElement>('.group-link');
+       if (!tile) {
+         continue;
+       }
+-      const cell = readGrid()[Number(slot.dataset['cell'])];
++      const cell = cells[Number(slot.dataset['cell'])];
+       if (!cell || !('groupId' in cell)) {
+         continue;
+       }
+@@ -888,7 +904,10 @@
+   pinDialog.close();
+ });
+ pinDialog.addEventListener('close', () => {
+-  addingTo = null;
++  // A queued close from Escape can arrive after the next showModal().
++  if (!pinDialog.open) {
++    addingTo = null;
++  }
+ });
+ pinForm.addEventListener('submit', event => {
+   event.preventDefault();
+@@ -978,6 +997,7 @@
+     const localVer = Number(localStorage.getItem(syncVersionKey) || '0');
+     const applySavedGrid = state.syncVersion > localVer ||
+         (!localStorage.getItem(storageKey) && state.gridJson);
++    let presentationChanged = false;
+     if (state.presentationJson && (applySavedGrid ||
+         (!localStorage.getItem(compactDensityKey) &&
+          !localStorage.getItem(hiddenHomeKey)))) {
+@@ -989,7 +1009,7 @@
+             presentation.hiddenHomeUrls.filter((url: unknown) =>
+                 typeof url === 'string')));
+         syncGridDensity();
+-        void refreshHomeThreeCols();
++        presentationChanged = true;
+       }
+     }
+     if (applySavedGrid) {
+@@ -998,6 +1018,8 @@
+       localStorage.setItem(syncVersionKey, String(state.syncVersion));
+       syncGroupSwitch();
+       renderGrid();
++    }
++    if (applySavedGrid || presentationChanged) {
+       void refreshHomeThreeCols();
+     }
+     if (mirrorLocal && (!applySavedGrid || !state.presentationJson)) {
+@@ -1220,11 +1242,14 @@
+   start: number;
+   count: number;
+   columns: number;
++  width: number;
++  height: number;
+ }
+ 
+ const homeSections = new Map<PersonalSiteSource, HomeSection>();
+ const homeStarts = new Map<PersonalSiteSource, number>();
+ let homeRequest = 0;
++let homeLoad: Promise<HomeSite[][]>|null = null;
+ 
+ function mergeSavedLinks(sites: HomeSite[], hidden = new Set<string>()): HomeSite[] {
+   // Preserve shortcuts from previous versions without changing the bookmark
+@@ -1282,15 +1307,16 @@
+   page.textContent = (index + 1) + ' / ' + (last + 1);
+ }
+ 
+-function sizeHomeSection(section: HomeSection): void {
++function sizeHomeSection(section: HomeSection, w: number, h: number): void {
+   const {list, sites} = section;
+-  const w = list.clientWidth;
+-  const h = list.clientHeight;
+-  if (!w || !h || !sites.length) {
+-    return;
+-  }
++  if (!w || !h || !sites.length ||
++      (w === section.width && h === section.height)) {
++    return;
++  }
++  section.width = w;
++  section.height = h;
+   const short = h < 205;
+-  const minCell = short || w < 220 ? 72 : 80;
++  const minCell = short || w < 160 ? 72 : 80;
+   const minRow = short ? 58 : 78;
+   const maxCols = Math.max(1, Math.floor(w / minCell));
+   const maxRows = Math.max(1, Math.floor(h / minRow));
+@@ -1328,7 +1354,8 @@
+   for (const entry of changes) {
+     for (const section of homeSections.values()) {
+       if (section.list === entry.target) {
+-        sizeHomeSection(section);
++        sizeHomeSection(section, Math.round(entry.contentRect.width),
++                        Math.round(entry.contentRect.height));
+       }
+     }
+   }
+@@ -1385,17 +1412,16 @@
+   previous.hidden = next.hidden = page.hidden = true;
+   head.append(heading, previous, page, next);
+   box.append(head);
+-  homeThreeColsEl.append(box);
+   if (!sites.length) {
+     box.append(homeEmpty(source));
+-    return;
++    return box;
+   }
+   const list = document.createElement('ol');
+   list.className = 'home-sites';
+   box.append(list);
+   const section: HomeSection = {
+     label, source, sites, list, previous, next, page,
+-    count: 0, columns: 0, start: homeStarts.get(source) || 0,
++    count: 0, columns: 0, width: 0, height: 0, start: homeStarts.get(source) || 0,
+   };
+   homeSections.set(source, section);
+   const turn = (step: number) => {
+@@ -1427,6 +1453,7 @@
+     list.children[to - section.start]?.querySelector('a')?.focus({preventScroll:true});
+   });
+   homeResize.observe(list);
++  return box;
+ }
+ 
+ async function refreshHomeThreeCols() {
+@@ -1438,23 +1465,55 @@
+       [loadTimeData.getString('personalFrequentlyVisited'), PersonalSiteSource.kFrequent],
+       [loadTimeData.getString('personalRecent'), PersonalSiteSource.kRecent],
+     ];
++    // Profile restoration may finish while the initial three reads are pending.
++    // Share only that in-flight request. Always fetch again on the next visit.
++    homeLoad ??= Promise.all(defs.map(async ([, source]) => {
++      const {sites} = await handler.getPersonalSitesPage(source, 0);
++      return sites;
++    })).finally(() => {
++      homeLoad = null;
++    });
++    const pages = await homeLoad;
++    if (activeCollection !== 'home' || request !== homeRequest) return;
+     const hidden = readHiddenHomeUrls();
+-    const pages = await Promise.all(defs.map(async ([label, source]) => {
+-      const {sites} = await handler.getPersonalSitesPage(source, 0);
+-      return {label, source, sites: source === PersonalSiteSource.kBookmarks ?
+-          mergeSavedLinks(sites, hidden) : sites.filter(s => !hidden.has(s.url))};
+-    }));
+-    if (activeCollection !== 'home' || request !== homeRequest) return;
+     homeTools.hidden = !hidden.size;
+-    restoreHidden.textContent =
+-        loadTimeData.getStringF('personalHomeRestore', hidden.size);
+-    homeResize.disconnect();
+-    homeSections.clear();
+-    homeThreeColsEl.replaceChildren();
+-    for (const {source, label, sites} of pages) {
+-      addHomeSection(source, label, sites);
+-    }
+-    for (const section of homeSections.values()) sizeHomeSection(section);
++    const restoreLabel = loadTimeData.getStringF('personalHomeRestore', hidden.size);
++    if (restoreHidden.textContent !== restoreLabel) {
++      restoreHidden.textContent = restoreLabel;
++    }
++
++    // Keep the focused link, current page and decoded icons of unchanged columns.
++    const changed: HomeSection[] = [];
++    for (const [i, [label, source]] of defs.entries()) {
++      const items = pages[i]!;
++      const sites = source === PersonalSiteSource.kBookmarks ?
++          mergeSavedLinks(items, hidden) : items.filter(s => !hidden.has(s.url));
++      const column = homeThreeColsEl.children[i];
++      const previous = homeSections.get(source);
++      if (previous) {
++        if (previous.sites.length === sites.length && sites.every((site, j) =>
++            site.url === previous.sites[j]!.url &&
++            site.title === previous.sites[j]!.title)) {
++          continue;
++        }
++        homeResize.unobserve(previous.list);
++        homeSections.delete(source);
++      } else if (!sites.length && column?.querySelector('.home-quiet')) {
++        continue;
++      }
++      const next = addHomeSection(source, label, sites);
++      if (column) {
++        column.replaceWith(next);
++      } else {
++        homeThreeColsEl.append(next);
++      }
++      const section = homeSections.get(source);
++      if (section) changed.push(section);
++    }
++
++    // Read every size before writing CSS or creating favicon elements.
++    const sizes = changed.map(s => [s.list.clientWidth, s.list.clientHeight] as const);
++    changed.forEach((section, i) => sizeHomeSection(section, ...sizes[i]!));
+   } catch {
+     if (request === homeRequest && activeCollection === 'home') {
+       collectionStatus.textContent = loadTimeData.getString('personalCouldNotOpenTheCollection');
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+@@ -2082,10 +2082,11 @@
+ }
+ 
+ #home-three-cols:not([hidden]) {
++  --column-gap: clamp(22px, 2.8vw, 60px);
+   align-items: stretch;
+   grid-template-rows: minmax(0, 1fr);
+   flex: 1 1 0;
+-  gap: 0;
++  gap: 0 var(--column-gap);
+   grid-template-columns: repeat(3, minmax(0, 1fr));
+   min-height: 0;
+   margin: 0;
+@@ -2100,20 +2101,18 @@
+   flex-direction: column;
+   min-width: 0;
+   min-height: 0;
+-  padding-inline: clamp(12px, 2vw, 42px);
++  position: relative;
+   container-type: inline-size;
+ }
+ 
+-.home-column:first-child {
+-  padding-inline-start: 0;
+-}
+-
+-.home-column:last-child {
+-  padding-inline-end: 0;
+-}
+-
+-.home-column + .home-column {
++/* Keep dividers out of the three measured grid tracks. */
++.home-column + .home-column::before {
++  content: '';
++  position: absolute;
++  inset-block: 0;
++  inset-inline-start: calc(var(--column-gap) / -2);
+   border-inline-start: 1px solid #fff4;
++  pointer-events: none;
+ }
+ 
+ .home-column header {
+@@ -2165,6 +2164,7 @@
+ }
+ 
+ .home-column header span {
++  color: inherit;
+   font-size: 13px;
+   font-variant-numeric: tabular-nums;
+   white-space: nowrap;
+@@ -2358,8 +2358,8 @@
+   main:has(#home-three-cols:not([hidden])) {
+     padding-inline: 10px;
+   }
+-  .home-column {
+-    padding-inline: 7px;
++  #home-three-cols:not([hidden]) {
++    --column-gap: 16px;
+   }
+ }
+ @media (width <= 560px) {
+@@ -2376,7 +2376,14 @@
+     display: none;
+   }
+   .home-column header { margin-bottom: 4px; }
+-  .home-quiet p { display: none; }
++  .home-quiet p {
++    margin-bottom: 4px;
++  }
++}
++@media (height < 420px) and (width < 560px) {
++  .home-quiet:has(button) p {
++    display: none;
++  }
+ }
+ @media (forced-colors: active) {
+   #home-three-cols:not([hidden]) {
+@@ -2384,7 +2391,15 @@
+     color: CanvasText;
+     text-shadow: none;
+   }
+-  .home-column + .home-column { border-color: GrayText; }
++  .home-column + .home-column::before {
++    border-color: GrayText;
++  }
++  /* A transparent white favicon needs an edge on a white system canvas. */
++  .home-sites .site-icon,
++  #collection-list .site-icon,
++  #grid .site-icon {
++    filter: drop-shadow(0 0 1px CanvasText) drop-shadow(0 0 1px CanvasText);
++  }
+   .home-sites .site-initial[data-tone] {
+     color: CanvasText;
+     background: transparent;

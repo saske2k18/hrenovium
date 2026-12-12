@@ -1,0 +1,160 @@
+diff --git a/chrome/browser/resources/hrenovium_sites/worker.js b/chrome/browser/resources/hrenovium_sites/worker.js
+--- a/chrome/browser/resources/hrenovium_sites/worker.js
++++ b/chrome/browser/resources/hrenovium_sites/worker.js
+@@ -445,6 +445,61 @@
+     // The source may have navigated while its context menu was open.
+   }
+   const bookmarkUrl = fragmentUrl(url, excerpt, context);
++  return prepareFragment(tab, destination, {
++    quote, url: bookmarkUrl, title: tab.title || url.hostname,
++  });
++}
++
++// A timestamp belongs to the page the user is watching. Signed streaming
++// URLs, subtitle tracks and any decoded audio never leave the media tab.
++function notebookPage(value) {
++  const page = mediaHttpUrl(value);
++  if (!page || page.href.length > 4096) return null;
++  for (const [key, val] of [...page.searchParams]) {
++    if (/^(utm_.+|fbclid|gclid|_ga|yclid|si|feature|t|start)$/i.test(key)) {
++      page.searchParams.delete(key);
++    } else if (/(?:token|auth|code|session|signature|secret|password|credential|^key$|^sig$|^access$|^expires?$)/i.test(key) ||
++               val.length > 180) {
++      return null;
++    }
++  }
++  if (/^#t=/i.test(page.hash)) page.hash = '';
++  if (/(?:token|auth|secret|password|session)=/i.test(page.hash)) return null;
++  return page;
++}
++
++async function noteVideoMoment(msg, sender) {
++  const tab = sender.tab;
++  const frame = notebookPage(sender.url);
++  const page = notebookPage(tab?.url);
++  const valid = tab?.active && tab.incognito === false &&
++      !chrome.extension.inIncognitoContext && frame && page && !tab.pendingUrl &&
++      Number.isFinite(msg.seconds) && msg.seconds >= 0 && msg.seconds <= 604800 &&
++      Number.isInteger(msg.player) && msg.player >= 0 && msg.player < 1024;
++  if (!valid) return false;
++  const live = await chrome.tabs.get(tab.id);
++  if (!live.active || live.pendingUrl || live.url !== tab.url || live.incognito) return false;
++  const text = s => typeof s === 'string' ? s.slice(0, 4000).trim() : '';
++  const position = {
++    seconds: Math.floor(msg.seconds * 1000) / 1000, player: msg.player,
++    top: sender.frameId === 0, origin: frame.origin, path: frame.pathname,
++    duration: Number.isFinite(msg.duration) ? msg.duration : 0,
++  };
++  await prepareFragment(tab, notebookUrl, {
++    url: page.href, title: text(tab.title).slice(0, 320) || page.hostname,
++    video: position, quote: text(msg.quote), translation: text(msg.translation),
++  });
++  return true;
++}
++
++chrome.runtime.onMessage.addListener((message, sender, reply) => {
++  if (message?.type !== 'videoMoment' || sender.id !== chrome.runtime.id) return;
++  noteVideoMoment(message, sender).then(reply, () => reply(false));
++  return true;
++});
++
++
++async function prepareFragment(tab, destination, draft) {
+   const editor = await chrome.tabs.create({windowId: tab.windowId, active: false, url: pendingUrl});
+   const key = fragmentKey(editor.id);
+   const preparing = current => current && !current.incognito &&
+@@ -456,7 +511,7 @@
+     // Only the bookmark title is shortened, in research.js. Both editors
+     // receive the entire selection through the session of this specific tab.
+     await chrome.storage.session.set({[key]: {
+-      quote, url: bookmarkUrl, title: tab.title || url.hostname, incognito: false,
++      ...draft, incognito: false,
+     }});
+     if (!keys.has(key) || !preparing(await chrome.tabs.get(editor.id))) {
+       throw new Error('Editor changed');
+diff --git a/chrome/browser/resources/hrenovium_sites/content.js b/chrome/browser/resources/hrenovium_sites/content.js
+--- a/chrome/browser/resources/hrenovium_sites/content.js
++++ b/chrome/browser/resources/hrenovium_sites/content.js
+@@ -504,6 +504,7 @@
+     #details .pair button {justify-content:center; background-color:#353944; font-weight:550}
+     #details .pair button:hover {background:#494e5c}
+     #quick {margin-block:0 5px}
++    #note-time {margin-inline-start:auto; color:var(--muted); font-variant-numeric:tabular-nums; font-size:12px}
+     #studio-main #translate {border-radius:0; border-top:1px solid var(--line); margin-top:4px; padding-block:9px}
+     #translate svg, #details[data-live] #back-dub + strong {color:var(--accent)}
+     #details label {display:flex;align-items:center;justify-content:space-between;gap:6px;overflow-wrap:anywhere}
+@@ -856,6 +857,7 @@
+     }
+     if (expanded) {
+       openControl = control;
++      control.updateStamp?.();
+       positionPanel(control);
+     } else if (openControl === control) {
+       openControl = null;
+@@ -1024,6 +1026,7 @@
+       caption:'M2 5h20v14H2zM5 11h6M14 11h5M5 15h3M11 15h8',
+       save:'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',
+       quality:'M3 5h18v13H3zM7 21h10M7 9h3v5H7zM14 9h3v5h-3z',
++      notes:'M6 3H17Q20 3 20 6V18Q20 21 17 21H6Q4 21 4 19V5Q4 3 6 3Z M8 3V21M12 9H16M12 13H15',
+       close:'m6 6 12 12M6 18 18 6',
+     };
+     function icon(key){
+@@ -1078,6 +1081,58 @@
+     }
+     entry(main,'Качество и дорожки','formats','quality',()=>show('files'),true);
+     const openDub=entry(main,'Перевести видео','translate','language',()=>show('dub'),true);
++    async function takeMoment(button) {
++      const seconds=m.currentTime;
++      const player=[...document.querySelectorAll('video')].indexOf(m);
++      if (player<0 || !Number.isFinite(seconds) || !Number.isFinite(m.duration) ||
++          m.duration<=0 || m.seekable.length===0) {
++        note('Отметки доступны в записи, которую можно перематывать.');
++        return;
++      }
++      // A late voice may still be playing. Only pair a translation with its
++      // own spoken line, never with an unrelated subtitle at this moment.
++      const here=item=>item && item.start<=seconds && seconds<item.end;
++      const item=here(current)?current:saved.findLast(here);
++      let quote=item?.text||'';
++      if(!quote){
++        for(const lane of m.textTracks){
++          if(!['captions','subtitles'].includes(lane.kind) || lane.mode==='disabled')continue;
++          quote=[...(lane.activeCues||[])].map(cue=>cue.getCueAsHTML?.().textContent||
++              String(cue.text||'').replace(/<[^>]*>/g,'')).join('\n').trim();
++          if(quote)break;
++        }
++      }
++      button.disabled=true;
++      const resume=!m.paused;
++      m.pause();
++      try{
++        const ok=await chrome.runtime.sendMessage({type:'videoMoment',seconds,
++          player,duration:m.duration,quote:quote.slice(0,4000),
++          translation:(item?.translation||'').slice(0,4000)});
++        if(!ok)throw Error();
++        setExpanded(control,false);
++      }catch{
++        note('Не удалось сделать заметку. Проверьте адрес и откройте запись в обычном окне.');
++        if(resume && !m.ended && m.isConnected && Math.abs(m.currentTime-seconds)<.1){
++          void m.play().catch(()=>{});
++        }
++      }finally{button.disabled=false;}
++    }
++    const moment=entry(main,'В конспект','video-note','notes',takeMoment);
++    const stamp=add(moment,'span','','note-time');
++    const capture=tool(dub.firstElementChild,'В конспект','dub-note','notes',takeMoment);
++    const refreshStamp=()=>{
++      if(box.hidden)return;
++      const t=Math.floor(m.currentTime);
++      const pad=n=>String(n).padStart(2,'0');
++      stamp.textContent=!Number.isFinite(t)?'':(t>=3600?Math.floor(t/3600)+':':'')+
++          pad(Math.floor(t/60)%60)+':'+pad(t%60);
++      moment.title=capture.title='Отметить момент '+stamp.textContent+' в Блокноте';
++    };
++    moment.hidden=capture.hidden=!!chrome.extension?.inIncognitoContext;
++    m.addEventListener('timeupdate',refreshStamp,{signal:control.life.signal});
++    control.updateStamp=refreshStamp;
++
+     entry(main,'Картинка в картинке','pop-out','pip',async()=>{
+       await m.requestPictureInPicture();setExpanded(control,false);
+     }).hidden=!document.pictureInPictureEnabled || m.disablePictureInPicture;

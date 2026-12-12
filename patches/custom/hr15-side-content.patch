@@ -1,0 +1,1053 @@
+diff --git a/chrome/browser/resources/side_panel/bookmarks/power_bookmarks_app.css b/chrome/browser/resources/side_panel/bookmarks/power_bookmarks_app.css
+--- a/chrome/browser/resources/side_panel/bookmarks/power_bookmarks_app.css
++++ b/chrome/browser/resources/side_panel/bookmarks/power_bookmarks_app.css
+@@ -138,3 +138,106 @@
+     border-radius: 10px;
+   }
+ }
++
++@media (forced-colors: none) {
++  :host {
++    --panel-accent: var(--hr-accent, color-mix(in srgb, var(--hrenovium-accent) 20%, #0757be));
++    --panel-on-accent: var(--hr-on-accent, white);
++    --panel-hover: color-mix(in srgb, var(--panel-accent) 11%, transparent);
++    --panel-selected: color-mix(in srgb, var(--panel-accent) 21%, transparent);
++    --panel-symbol: var(--hrenovium-accent-ink);
++    --cr-primary-text-color: var(--hrenovium-ink);
++    --cr-secondary-text-color: var(--hrenovium-muted);
++    --cr-icon-button-fill-color: var(--hrenovium-muted);
++    --cr-hover-background-color: var(--panel-hover);
++    --cr-active-background-color: var(--panel-selected);
++    --cr-focus-outline-color: var(--panel-symbol);
++    --hrenovium-control-gradient: none;
++    --hrenovium-search-radius: 9px;
++    --cr-toolbar-search-field-background: var(--hrenovium-field);
++    --cr-toolbar-search-field-input-text-color: var(--hrenovium-ink);
++    --cr-toolbar-search-field-prompt-color: var(--hrenovium-muted);
++    background: var(--hr-panel-bg, light-dark(#f7f8fb, #1f2024));
++    color: var(--hrenovium-ink);
++  }
++
++  .column {
++    background: var(--hr-panel-bg, light-dark(#f7f8fb, #1f2024));
++  }
++
++  cr-toolbar-search-field {
++    margin: 10px 10px 6px;
++  }
++
++  sp-footer {
++    border-top: 1px solid var(--hrenovium-line);
++    padding: 8px 10px;
++  }
++
++  sp-footer cr-button.floating-button {
++    --cr-button-background-color: var(--panel-accent);
++    --cr-button-text-color: var(--panel-on-accent);
++    --cr-button-disabled-background-color: var(--hrenovium-control);
++    --cr-button-disabled-text-color: var(--hrenovium-muted);
++    --cr-button-border: 0;
++    --cr-button-height: 34px;
++    border-radius: 9px;
++    box-shadow: none;
++    height: 34px;
++    min-height: 34px;
++    font-size: 13px;
++    font-weight: 600;
++  }
++
++  sp-footer cr-button cr-icon {
++    color: inherit;
++    height: 18px;
++    width: 18px;
++  }
++
++  sp-footer cr-button:focus-visible {
++    outline: 2px solid var(--panel-symbol);
++    outline-offset: 2px;
++  }
++
++  #addCurrentTabButton {
++    border-radius: 9px;
++  }
++
++  sp-footer:has(cr-toolbar-selection-overlay[show]) {
++    background: var(--panel-hover);
++  }
++
++  cr-toolbar-selection-overlay {
++    --cr-toolbar-selection-overlay-padding: 10px;
++    color: var(--hrenovium-ink);
++  }
++
++  #footer {
++    --color-side-panel-edit-footer-border: var(--hrenovium-line);
++  }
++
++  #footer cr-icon-button {
++    --cr-icon-button-size: 28px;
++    --cr-icon-button-icon-size: 17px;
++    --cr-icon-button-fill-color: var(--hrenovium-ink);
++  }
++
++  #footer .sp-icon-buttons-row {
++    gap: 6px;
++    grid-auto-columns: 28px;
++  }
++}
++
++@media (forced-colors: active) {
++  #addCurrentTabButton {
++    background: ButtonFace;
++    border: 1px solid ButtonText;
++    color: ButtonText;
++    forced-color-adjust: auto;
++  }
++
++  #addCurrentTabButton[disabled] {
++    color: GrayText;
++  }
++}
+diff --git a/chrome/browser/resources/side_panel/bookmarks/power_bookmarks_list.css b/chrome/browser/resources/side_panel/bookmarks/power_bookmarks_list.css
+--- a/chrome/browser/resources/side_panel/bookmarks/power_bookmarks_list.css
++++ b/chrome/browser/resources/side_panel/bookmarks/power_bookmarks_list.css
+@@ -203,3 +203,16 @@
+     animation-duration: 1ms;
+   }
+ }
++
++@media (forced-colors: none) {
++  .sp-scroller {
++    scrollbar-gutter: auto;
++  }
++
++  .sp-scroller .sp-card {
++    background: none;
++    border-radius: 0;
++    margin: 0;
++    padding: 0 6px 6px;
++  }
++}
+diff --git a/chrome/browser/resources/side_panel/bookmarks/power_bookmarks_list_header.css b/chrome/browser/resources/side_panel/bookmarks/power_bookmarks_list_header.css
+--- a/chrome/browser/resources/side_panel/bookmarks/power_bookmarks_list_header.css
++++ b/chrome/browser/resources/side_panel/bookmarks/power_bookmarks_list_header.css
+@@ -267,3 +267,45 @@
+     --cr-icon-button-fill-color: var(--hrenovium-accent-ink);
+   }
+ }
++
++@media (forced-colors: none) {
++  #header-container {
++    border-bottom: 1px solid var(--hrenovium-line);
++    gap: 4px;
++    margin: 0 3px 4px;
++    padding: 1px 0 4px;
++  }
++
++  #navigation-container {
++    grid-template-columns: minmax(0, 1fr);
++  }
++
++  #root-header h1 {
++    font-size: 14px;
++    padding-inline-start: 5px;
++  }
++
++  #actions-container {
++    gap: 1px;
++  }
++
++  #actions-container cr-icon-button {
++    --cr-icon-button-fill-color: var(--hrenovium-muted);
++    border-radius: 7px;
++  }
++
++  #actions-container cr-icon-button:is(:hover, :focus-visible),
++  #actions-container #editButton[aria-pressed='true'] {
++    --cr-icon-button-fill-color: var(--panel-symbol);
++    background-color: var(--panel-hover);
++  }
++
++  #actions-container #editButton[aria-pressed='true'] {
++    background-color: var(--panel-selected);
++  }
++
++  #actions-container cr-icon-button:focus-visible {
++    outline: 2px solid var(--panel-symbol);
++    outline-offset: -2px;
++  }
++}
+diff --git a/chrome/browser/resources/side_panel/bookmarks/power_bookmarks_add_folder_button.css b/chrome/browser/resources/side_panel/bookmarks/power_bookmarks_add_folder_button.css
+--- a/chrome/browser/resources/side_panel/bookmarks/power_bookmarks_add_folder_button.css
++++ b/chrome/browser/resources/side_panel/bookmarks/power_bookmarks_add_folder_button.css
+@@ -78,3 +78,36 @@
+     outline: var(--cr-focus-outline-hcm);
+   }
+ }
++
++@media (forced-colors: none) {
++  .new-folder-row,
++  .new-folder-row[compact] {
++    border-radius: 8px;
++    cursor: pointer;
++    font-size: 13px;
++    font-weight: 500;
++    gap: 8px;
++    padding-inline: 8px;
++  }
++
++  .new-folder-row[disabled] {
++    color: var(--hrenovium-muted);
++    cursor: default;
++    opacity: .7;
++  }
++
++  .new-folder-row:not([disabled]) .new-folder-icon-container {
++    background: transparent;
++    color: var(--panel-symbol);
++  }
++
++  .new-folder-icon-container cr-icon {
++    height: 19px;
++    width: 19px;
++  }
++
++  .new-folder-row:not([disabled]):focus-visible {
++    outline: 2px solid var(--panel-symbol);
++    outline-offset: -2px;
++  }
++}
+diff --git a/chrome/browser/resources/side_panel/bookmarks/power_bookmark_row_item.css b/chrome/browser/resources/side_panel/bookmarks/power_bookmark_row_item.css
+--- a/chrome/browser/resources/side_panel/bookmarks/power_bookmark_row_item.css
++++ b/chrome/browser/resources/side_panel/bookmarks/power_bookmark_row_item.css
+@@ -66,3 +66,66 @@
+   padding-inline-start: calc(var(--depth) * var(--margin-per-depth) +
+       var(--base-margin));
+ }
++
++@media (forced-colors: none) {
++  cr-url-list-item {
++    --color-list-item-url-favicon-background: transparent;
++    --color-list-item-folder-icon-background: transparent;
++    --color-list-item-folder-icon-foreground: var(--panel-symbol);
++    --cr-url-list-item-container-width: 24px;
++    --cr-url-list-item-container-height: 24px;
++    --cr-url-list-item-icon-margin-end: 8px;
++    --cr-url-list-item-metadata-gap: 2px;
++    --cr-url-list-item-padding: 4px 8px;
++    border-radius: 8px;
++    box-sizing: border-box;
++  }
++
++  cr-url-list-item:is(:hover, [force-hover]) {
++    background-color: var(--panel-hover);
++  }
++
++  cr-url-list-item:has(cr-checkbox[checked]),
++  cr-url-list-item:active {
++    background-color: var(--panel-selected);
++  }
++
++  :host-context(.focus-outline-visible) cr-url-list-item:focus-within {
++    outline: 2px solid var(--panel-symbol);
++    outline-offset: -2px;
++  }
++
++  cr-icon-button {
++    --cr-icon-button-icon-size: 17px;
++    --cr-icon-button-size: 28px;
++    --cr-icon-button-fill-color: var(--hrenovium-muted);
++  }
++
++  cr-icon-button:is(:hover, :focus-visible) {
++    --cr-icon-button-fill-color: var(--panel-symbol);
++  }
++
++  cr-url-list-item[size=compact] {
++    --cr-url-list-item-padding: 6px 7px;
++  }
++
++  cr-expand-button {
++    --cr-icon-button-fill-color: var(--hrenovium-muted);
++    margin-inline: 0 3px;
++  }
++
++  cr-url-list-item[size=large] {
++    --color-list-item-folder-icon-background: var(--panel-hover);
++    --color-list-item-folder-icon-foreground: var(--panel-symbol);
++  }
++
++  cr-icon[slot='folder-icon'] {
++    color: var(--panel-symbol);
++  }
++
++  cr-checkbox {
++    margin-inline-end: 8px;
++    --cr-checkbox-checked-box-background-color: var(--panel-accent);
++    --color-checkbox-check: var(--panel-on-accent);
++  }
++}
+diff --git a/chrome/browser/resources/side_panel/reading_list/reading_list_app.css b/chrome/browser/resources/side_panel/reading_list/reading_list_app.css
+--- a/chrome/browser/resources/side_panel/reading_list/reading_list_app.css
++++ b/chrome/browser/resources/side_panel/reading_list/reading_list_app.css
+@@ -70,3 +70,112 @@
+     transition: none;
+   }
+ }
++
++@media (forced-colors: none) {
++  :host {
++    --panel-accent: var(--hr-accent, color-mix(in srgb, var(--hrenovium-accent) 20%, #0757be));
++    --panel-on-accent: var(--hr-on-accent, white);
++    --panel-hover: color-mix(in srgb, var(--panel-accent) 11%, transparent);
++    --panel-selected: color-mix(in srgb, var(--panel-accent) 21%, transparent);
++    --panel-symbol: var(--hrenovium-accent-ink);
++    --cr-primary-text-color: var(--hrenovium-ink);
++    --cr-secondary-text-color: var(--hrenovium-muted);
++    --cr-icon-button-fill-color: var(--hrenovium-muted);
++    --cr-hover-background-color: var(--panel-hover);
++    --cr-active-background-color: var(--panel-selected);
++    --cr-focus-outline-color: var(--panel-symbol);
++    --hrenovium-control-gradient: none;
++    --hrenovium-search-radius: 9px;
++    --cr-toolbar-search-field-background: var(--hrenovium-field);
++    --cr-toolbar-search-field-input-text-color: var(--hrenovium-ink);
++    --cr-toolbar-search-field-prompt-color: var(--hrenovium-muted);
++    background: var(--hr-panel-bg, light-dark(#f7f8fb, #1f2024));
++    color: var(--hrenovium-ink);
++  }
++
++  .sp-scroller {
++    scrollbar-gutter: auto;
++  }
++
++  .sp-scroller .sp-card {
++    background: none;
++    border-radius: 0;
++    margin: 0;
++    padding: 0 6px 6px;
++  }
++
++  #content {
++    background: var(--hr-panel-bg, light-dark(#f7f8fb, #1f2024));
++  }
++
++  #readingListList {
++    margin-top: 4px;
++  }
++
++  .sp-card sp-heading {
++    margin: 6px 4px 4px;
++    padding-inline: 4px;
++  }
++
++  .sp-card sp-heading:not(:first-child) {
++    border-top: 1px solid var(--hrenovium-line);
++    padding-top: 6px;
++  }
++
++  sp-heading h2 {
++    color: var(--hrenovium-ink);
++    font-size: 14px;
++    font-weight: 600;
++    letter-spacing: -.012em;
++  }
++
++  sp-heading cr-icon-button {
++    --cr-icon-button-fill-color: var(--hrenovium-muted);
++    --cr-icon-button-icon-size: 18px;
++    --cr-icon-button-size: 28px;
++  }
++
++  sp-footer {
++    border-top: 1px solid var(--hrenovium-line);
++    padding: 8px 10px;
++  }
++
++  sp-footer cr-button.floating-button {
++    --cr-button-background-color: var(--panel-accent);
++    --cr-button-text-color: var(--panel-on-accent);
++    --cr-button-disabled-background-color: var(--hrenovium-control);
++    --cr-button-disabled-text-color: var(--hrenovium-muted);
++    --cr-button-border: 0;
++    --cr-button-height: 34px;
++    border-radius: 9px;
++    box-shadow: none;
++    height: 34px;
++    min-height: 34px;
++    font-size: 13px;
++    font-weight: 600;
++  }
++
++  sp-footer cr-button cr-icon {
++    color: inherit;
++    height: 18px;
++    width: 18px;
++  }
++
++  sp-footer cr-button:focus-visible {
++    outline: 2px solid var(--panel-symbol);
++    outline-offset: 2px;
++  }
++}
++
++@media (forced-colors: active) {
++  #currentPageActionButton {
++    background: ButtonFace;
++    border: 1px solid ButtonText;
++    color: ButtonText;
++    forced-color-adjust: auto;
++  }
++
++  #currentPageActionButton[disabled] {
++    color: GrayText;
++  }
++}
+diff --git a/chrome/browser/resources/side_panel/reading_list/reading_list_item.css b/chrome/browser/resources/side_panel/reading_list/reading_list_item.css
+--- a/chrome/browser/resources/side_panel/reading_list/reading_list_item.css
++++ b/chrome/browser/resources/side_panel/reading_list/reading_list_item.css
+@@ -11,3 +11,42 @@
+   /* Prevent checkmark from flipping in RTL. */
+   transform: none;
+ }
++
++@media (forced-colors: none) {
++  cr-url-list-item {
++    --color-list-item-url-favicon-background: transparent;
++    --color-list-item-folder-icon-background: transparent;
++    --color-list-item-folder-icon-foreground: var(--panel-symbol);
++    --cr-url-list-item-container-width: 24px;
++    --cr-url-list-item-container-height: 24px;
++    --cr-url-list-item-icon-margin-end: 8px;
++    --cr-url-list-item-metadata-gap: 2px;
++    --cr-url-list-item-padding: 4px 8px;
++    border-radius: 8px;
++    box-sizing: border-box;
++  }
++
++  cr-url-list-item:is(:hover, [force-hover]) {
++    background-color: var(--panel-hover);
++  }
++
++  cr-url-list-item:has(cr-checkbox[checked]),
++  cr-url-list-item:active {
++    background-color: var(--panel-selected);
++  }
++
++  :host-context(.focus-outline-visible) cr-url-list-item:focus-within {
++    outline: 2px solid var(--panel-symbol);
++    outline-offset: -2px;
++  }
++
++  cr-icon-button {
++    --cr-icon-button-icon-size: 17px;
++    --cr-icon-button-size: 28px;
++    --cr-icon-button-fill-color: var(--hrenovium-muted);
++  }
++
++  cr-icon-button:is(:hover, :focus-visible) {
++    --cr-icon-button-fill-color: var(--panel-symbol);
++  }
++}
+diff --git a/chrome/browser/resources/side_panel/history/app.css b/chrome/browser/resources/side_panel/history/app.css
+--- a/chrome/browser/resources/side_panel/history/app.css
++++ b/chrome/browser/resources/side_panel/history/app.css
+@@ -88,3 +88,159 @@
+   margin: 8px 12px 12px;
+   color: var(--color-sys-primary);
+ }
++
++@media (forced-colors: none) {
++  :host {
++    --panel-accent: var(--hr-accent, color-mix(in srgb, var(--hrenovium-accent) 20%, #0757be));
++    --panel-on-accent: var(--hr-on-accent, white);
++    --panel-hover: color-mix(in srgb, var(--panel-accent) 11%, transparent);
++    --panel-selected: color-mix(in srgb, var(--panel-accent) 21%, transparent);
++    --panel-symbol: var(--hrenovium-accent-ink);
++    --cr-primary-text-color: var(--hrenovium-ink);
++    --cr-secondary-text-color: var(--hrenovium-muted);
++    --cr-icon-button-fill-color: var(--hrenovium-muted);
++    --cr-hover-background-color: var(--panel-hover);
++    --cr-active-background-color: var(--panel-selected);
++    --cr-focus-outline-color: var(--panel-symbol);
++    --hrenovium-control-gradient: none;
++    --hrenovium-search-radius: 9px;
++    --cr-toolbar-search-field-background: var(--hrenovium-field);
++    --cr-toolbar-search-field-input-text-color: var(--hrenovium-ink);
++    --cr-toolbar-search-field-prompt-color: var(--hrenovium-muted);
++    background: var(--hr-panel-bg, light-dark(#f7f8fb, #1f2024));
++    color: var(--hrenovium-ink);
++  }
++
++  form {
++    align-items: center;
++    gap: 6px;
++    padding: 10px;
++    position: relative;
++  }
++
++  form::before {
++    background: var(--hrenovium-muted);
++    content: '';
++    height: 17px;
++    inset-inline-start: 20px;
++    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M2 8.4a6.4 6.4 0 1 1 12.8 0 6.4 6.4 0 1 1-12.8 0Zm11 4.5 4.75 4.75' stroke='black' fill='none' stroke-linecap='round' stroke-width='1.65'/%3E%3C/svg%3E") center/contain no-repeat;
++    pointer-events: none;
++    position: absolute;
++    width: 17px;
++  }
++
++  input,
++  button {
++    background: var(--hrenovium-field);
++    border: 1px solid var(--hrenovium-field-edge);
++    border-radius: 9px;
++    box-sizing: border-box;
++    color: var(--hrenovium-ink);
++    font-size: 13px;
++    height: 36px;
++  }
++
++  input {
++    padding-inline-start: 34px;
++  }
++
++  input::placeholder {
++    color: var(--hrenovium-muted);
++  }
++
++  button {
++    background: var(--panel-accent);
++    border-color: transparent;
++    color: var(--panel-on-accent);
++    font-weight: 600;
++    padding-inline: 13px;
++  }
++
++  button:hover {
++    filter: brightness(1.09);
++  }
++
++  [role='status'] {
++    color: var(--hrenovium-muted);
++    font-size: 13px;
++    line-height: 19px;
++    margin: 10px 16px;
++  }
++
++  ul {
++    margin-inline: 6px;
++    padding: 0;
++  }
++
++  li a {
++    border-radius: 8px;
++    gap: 10px;
++    padding: 7px 8px;
++  }
++
++  li a:hover,
++  li a:focus-visible,
++  .full:hover {
++    background: var(--panel-hover);
++  }
++
++  li a:active {
++    background: var(--panel-selected);
++  }
++
++  li img {
++    flex: none;
++    height: 20px;
++    width: 20px;
++  }
++
++  strong {
++    font-size: 13px;
++    font-weight: 500;
++    line-height: 18px;
++  }
++
++  small {
++    color: var(--hrenovium-muted);
++    font-size: 12px;
++    line-height: 17px;
++  }
++
++  .full {
++    align-items: center;
++    border-top: 1px solid var(--hrenovium-line);
++    color: var(--panel-symbol);
++    display: flex;
++    font-size: 13px;
++    font-weight: 600;
++    gap: 9px;
++    justify-content: center;
++    margin: 0 10px;
++    min-height: 48px;
++    text-decoration: none;
++  }
++
++  .full::after {
++    border-inline-end: 1.6px solid;
++    border-top: 1.6px solid;
++    content: '';
++    height: 6px;
++    transform: rotate(45deg);
++    width: 6px;
++  }
++
++  .full:dir(rtl)::after {
++    transform: rotate(-45deg);
++  }
++
++  a:focus-visible,
++  button:focus-visible,
++  input:focus-visible {
++    outline: 2px solid var(--panel-symbol);
++    outline-offset: 2px;
++  }
++
++  a:focus-visible {
++    outline-offset: -2px;
++  }
++}
+diff --git a/chrome/browser/resources/downloads/manager.css b/chrome/browser/resources/downloads/manager.css
+--- a/chrome/browser/resources/downloads/manager.css
++++ b/chrome/browser/resources/downloads/manager.css
+@@ -226,3 +226,77 @@
+   margin-inline-end: 10px;
+   color: inherit;
+ }
++
++@media (forced-colors: none) {
++  :host-context([hr-sidepanel]) {
++    --panel-accent: var(--hr-accent, color-mix(in srgb, var(--hrenovium-accent) 20%, #0757be));
++    --panel-on-accent: var(--hr-on-accent, white);
++    --panel-hover: color-mix(in srgb, var(--panel-accent) 11%, transparent);
++    --panel-selected: color-mix(in srgb, var(--panel-accent) 21%, transparent);
++    --panel-symbol: var(--hrenovium-accent-ink);
++    --cr-primary-text-color: var(--hrenovium-ink);
++    --cr-secondary-text-color: var(--hrenovium-muted);
++    --cr-icon-button-fill-color: var(--hrenovium-muted);
++    --cr-hover-background-color: var(--panel-hover);
++    --cr-active-background-color: var(--panel-selected);
++    --cr-focus-outline-color: var(--panel-symbol);
++    --hrenovium-control-gradient: none;
++    --hrenovium-search-radius: 9px;
++    --cr-toolbar-search-field-background: var(--hrenovium-field);
++    --cr-toolbar-search-field-input-text-color: var(--hrenovium-ink);
++    --cr-toolbar-search-field-prompt-color: var(--hrenovium-muted);
++    background: var(--hr-panel-bg, light-dark(#f7f8fb, #1f2024));
++    color: var(--hrenovium-ink);
++    align-items: stretch;
++    flex-direction: column;
++    gap: 0;
++    padding: 0;
++  }
++
++  :host-context([hr-sidepanel]) #toolbar {
++    --hrenovium-toolbar-title-inset: 0;
++    --hrenovium-title-end: 0;
++    --hrenovium-toolbar-title-margin: 0;
++    --hrenovium-toolbar-logo: none;
++    --hrenovium-toolbar-title-width: 0;
++    --hrenovium-toolbar-flow: row;
++    --hrenovium-toolbar-gap: 0px;
++    --hrenovium-toolbar-flex: 0 1 auto;
++    --hrenovium-toolbar-right-padding: 0;
++    --cr-toolbar-field-width: 100%;
++    --cr-toolbar-field-max-width: 100%;
++    --cr-toolbar-center-basis: 100%;
++    backdrop-filter: none;
++    background: transparent;
++    border: none;
++    border-radius: 0;
++    box-shadow: none;
++    flex: none;
++    margin: 0;
++    min-height: 0;
++    padding: 10px 10px 6px;
++    width: auto;
++  }
++
++  :host-context([hr-sidepanel]) :is(#downloadsList, downloads-item) {
++    --downloads-card-width: calc(100% - 12px);
++    --downloads-card-margin: 6px;
++  }
++
++  :host-context([hr-sidepanel]) #no-downloads {
++    background: none;
++    border: none;
++    color: var(--hrenovium-muted);
++    font-size: 13px;
++    font-weight: 400;
++    margin: 0;
++    min-height: 0;
++    padding: 16px;
++    width: auto;
++  }
++
++  :host-context([hr-sidepanel]) cr-toast-manager {
++    --cr-toast-max-width: min(568px, 100vw - 48px);
++    --cr-toast-white-space: normal;
++  }
++}
+diff --git a/chrome/browser/resources/downloads/toolbar.css b/chrome/browser/resources/downloads/toolbar.css
+--- a/chrome/browser/resources/downloads/toolbar.css
++++ b/chrome/browser/resources/downloads/toolbar.css
+@@ -44,3 +44,46 @@
+     min-width: 0;
+   }
+ }
++
++@media (forced-colors: none) {
++  :host-context([hr-sidepanel]) cr-toolbar {
++    height: 36px;
++  }
++
++  :host-context([hr-sidepanel]) #clearAll {
++    --cr-button-background-color: transparent;
++    --cr-button-border: 0;
++    --cr-button-text-color: var(--panel-symbol);
++    font-size: 12px;
++    min-height: 32px;
++    padding-inline: 6px;
++    margin-inline-start: 6px;
++  }
++
++  :host-context([hr-sidepanel]) #clearAll:focus-visible {
++    outline: 2px solid var(--panel-symbol);
++    outline-offset: -2px;
++  }
++
++  :host-context([hr-sidepanel]) cr-toolbar::part(search-field) {
++    max-width: none;
++    width: calc(100vw - 110px);
++  }
++
++  :host-context([hr-sidepanel]) cr-toolbar:has(#clearAll[hidden])::part(search-field) {
++    width: calc(100vw - 20px);
++  }
++}
++
++@media (forced-colors: active) {
++  :host-context([hr-sidepanel]) #clearAll {
++    background: ButtonFace;
++    border: 1px solid ButtonText;
++    color: ButtonText;
++    forced-color-adjust: auto;
++  }
++
++  :host-context([hr-sidepanel]) #clearAll[disabled] {
++    color: GrayText;
++  }
++}
+diff --git a/chrome/browser/resources/downloads/item.css b/chrome/browser/resources/downloads/item.css
+--- a/chrome/browser/resources/downloads/item.css
++++ b/chrome/browser/resources/downloads/item.css
+@@ -466,3 +466,72 @@
+     margin-top: 0;
+   }
+ }
++
++@media (forced-colors: none) {
++  :host-context([hr-sidepanel]) #date {
++    box-sizing: border-box;
++    color: var(--hrenovium-ink);
++    font-size: 14px;
++    font-weight: 600;
++    margin: 0 auto;
++    padding: 9px 8px 7px;
++  }
++
++  :host-context([hr-sidepanel]) #content {
++    border-radius: 8px;
++    box-shadow: none;
++    margin: 1px auto;
++  }
++
++  :host-context([hr-sidepanel]) #content.is-active {
++    background: transparent;
++  }
++
++  :host-context([hr-sidepanel]) #content.is-active:is(:hover, :focus-within) {
++    background: var(--panel-hover);
++  }
++
++  :host-context([hr-sidepanel]) #content:not(.is-active) {
++    background: var(--hrenovium-hover);
++  }
++
++  :host-context([hr-sidepanel]) .icon-wrapper {
++    margin: 11px 8px;
++  }
++
++  :host-context([hr-sidepanel]) .icon,
++  :host-context([hr-sidepanel]) #file-icon-wrapper {
++    height: 24px;
++    width: 24px;
++  }
++
++  :host-context([hr-sidepanel]) #details {
++    padding: 9px 3px;
++  }
++
++  :host-context([hr-sidepanel]) #action-icon-buttons {
++    gap: 0;
++    margin: 7px 4px 0 0;
++  }
++
++  :host-context([hr-sidepanel]) #action-icon-buttons cr-icon-button {
++    --cr-icon-button-icon-size: 17px;
++    --cr-icon-button-size: 28px;
++  }
++
++  :host-context([hr-sidepanel]) #content.is-active #fileLink {
++    color: var(--panel-symbol);
++    font-size: 13px;
++    font-weight: 600;
++  }
++
++  :host-context([hr-sidepanel]) #initiator-origin {
++    font-size: 12px;
++    overflow-wrap: anywhere;
++  }
++
++  :host-context([hr-sidepanel]) #content.is-active #fileLink:focus-visible {
++    outline: 2px solid var(--panel-symbol);
++    outline-offset: 1px;
++  }
++}
+diff --git a/chrome/browser/ui/views/side_panel/personal/personal_side_panel_coordinators.cc b/chrome/browser/ui/views/side_panel/personal/personal_side_panel_coordinators.cc
+--- a/chrome/browser/ui/views/side_panel/personal/personal_side_panel_coordinators.cc
++++ b/chrome/browser/ui/views/side_panel/personal/personal_side_panel_coordinators.cc
+@@ -321,7 +321,8 @@
+     SidePanelEntryScope& scope) {
+   auto web_view =
+       std::make_unique<views::WebView>(browser_->GetProfile());
+-  web_view->LoadInitialURL(GURL(chrome::kChromeUIDownloadsURL));
++  web_view->LoadInitialURL(
++      GURL(chrome::kChromeUIDownloadsURL).Resolve("?sidepanel=1"));
+   web_view->SetAcceleratorHandling(
+       views::WebContentsAcceleratorHandling::kEnabled);
+   return web_view;
+diff --git a/chrome/browser/resources/downloads/downloads.ts b/chrome/browser/resources/downloads/downloads.ts
+--- a/chrome/browser/resources/downloads/downloads.ts
++++ b/chrome/browser/resources/downloads/downloads.ts
+@@ -16,3 +16,7 @@
+ export {DownloadsManagerElement} from './manager.js';
+ export {SearchService} from './search_service.js';
+ export {DownloadsToolbarElement} from './toolbar.js';
++
++if (new URLSearchParams(location.search).get('sidepanel') === '1') {
++  document.documentElement.setAttribute('hr-sidepanel', '');
++}
+diff --git a/chrome/browser/resources/downloads/toolbar.html.ts b/chrome/browser/resources/downloads/toolbar.html.ts
+--- a/chrome/browser/resources/downloads/toolbar.html.ts
++++ b/chrome/browser/resources/downloads/toolbar.html.ts
+@@ -8,8 +8,11 @@
+ import type {DownloadsToolbarElement} from './toolbar.js';
+ 
+ export function getHtml(this: DownloadsToolbarElement) {
++  const panel = new URLSearchParams(location.search).get('sidepanel') === '1';
+   return html`<!--_html_template_start_-->
+-<cr-toolbar id="toolbar" page-name="$i18n{title}" autofocus always-show-logo
++<cr-toolbar id="toolbar" page-name="${panel ? '' : loadTimeData.getString('title')}"
++    ?autofocus="${!panel}" ?always-show-logo="${!panel}"
++    .narrowThreshold="${panel ? 0 : 900}"
+     search-prompt="${this.matches(':lang(ru)') ?
+         'Искать в загрузках' : loadTimeData.getString('search')}" clear-label="$i18n{clearSearch}"
+     .spinnerActive="${this.spinnerActive}"
+diff --git a/chrome/browser/resources/side_panel/bookmarks/icons.html b/chrome/browser/resources/side_panel/bookmarks/icons.html
+--- a/chrome/browser/resources/side_panel/bookmarks/icons.html
++++ b/chrome/browser/resources/side_panel/bookmarks/icons.html
+@@ -1,22 +1,82 @@
+-<cr-iconset name="bookmarks" size="24">
++<cr-iconset name="bookmarks" size="20">
+   <svg>
+     <defs>
+-      <g id="bookmarks-bar-old" viewBox="0 0 20 20"><path d="M4.25 4.28L4.25 2.72 15.75 2.72 16.91 2.9 17.87 3.48 18.45 4.44 18.62 5.6 18.62 14.4 18.45 15.56 17.87 16.52 16.91 17.1 15.75 17.27 4.25 17.27 3.09 17.1 2.13 16.52 1.55 15.56 1.38 14.4 1.38 5.6 1.55 4.44 2.13 3.48 3.09 2.9 4.25 2.72 4.25 4.28 3.58 4.37 3.22 4.57 3.02 4.93 2.93 5.6 2.93 14.4 3.02 15.07 3.22 15.43 3.58 15.63 4.25 15.73 15.75 15.73 16.42 15.63 16.78 15.43 16.98 15.07 17.08 14.4 17.08 5.6 16.98 4.93 16.78 4.57 16.42 4.37 15.75 4.28 4.25 4.28zM2.5 8.47C2.07 8.47 1.73 8.13 1.73 7.7 1.73 7.27 2.07 6.92 2.5 6.92L17.5 6.92C17.93 6.92 18.27 7.27 18.27 7.7 18.27 8.13 17.93 8.47 17.5 8.47L2.5 8.47zM5.22 4C5.22 3.57 5.57 3.22 6 3.22 6.43 3.22 6.78 3.57 6.78 4L6.78 7.5C6.78 7.93 6.43 8.27 6 8.27 5.57 8.27 5.22 7.93 5.22 7.5L5.22 4z"/></g>
+-      <g id="toolbar" viewBox="0 0 20 20"><path d="M4.25 4.28L4.25 2.72 15.75 2.72 16.91 2.9 17.87 3.48 18.45 4.44 18.62 5.6 18.62 14.4 18.45 15.56 17.87 16.52 16.91 17.1 15.75 17.27 4.25 17.27 3.09 17.1 2.13 16.52 1.55 15.56 1.38 14.4 1.38 5.6 1.55 4.44 2.13 3.48 3.09 2.9 4.25 2.72 4.25 4.28 3.58 4.37 3.22 4.57 3.02 4.93 2.93 5.6 2.93 14.4 3.02 15.07 3.22 15.43 3.58 15.63 4.25 15.73 15.75 15.73 16.42 15.63 16.78 15.43 16.98 15.07 17.08 14.4 17.08 5.6 16.98 4.93 16.78 4.57 16.42 4.37 15.75 4.28 4.25 4.28zM2.5 8.47C2.07 8.47 1.73 8.13 1.73 7.7 1.73 7.27 2.07 6.92 2.5 6.92L17.5 6.92C17.93 6.92 18.27 7.27 18.27 7.7 18.27 8.13 17.93 8.47 17.5 8.47L2.5 8.47zM5.22 4C5.22 3.57 5.57 3.22 6 3.22 6.43 3.22 6.78 3.57 6.78 4L6.78 7.5C6.78 7.93 6.43 8.27 6 8.27 5.57 8.27 5.22 7.93 5.22 7.5L5.22 4z"/></g>
+-      <g id="check-old" viewBox="0 0 20 20"><path d="M2.92 11.09C2.56 10.74 2.56 10.17 2.91 9.82 3.26 9.46 3.83 9.46 4.18 9.81L8.43 14.01 7.8 14.65 7.15 14.03 15.9 4.88C16.24 4.52 16.81 4.51 17.17 4.85 17.53 5.19 17.54 5.76 17.2 6.12L8.45 15.27C8.28 15.45 8.05 15.55 7.81 15.55 7.57 15.55 7.34 15.46 7.17 15.29L2.92 11.09z"/></g>
+-      <g id="check" viewBox="0 0 20 20"><path d="M2.92 11.09C2.56 10.74 2.56 10.17 2.91 9.82 3.26 9.46 3.83 9.46 4.18 9.81L8.43 14.01 7.8 14.65 7.15 14.03 15.9 4.88C16.24 4.52 16.81 4.51 17.17 4.85 17.53 5.19 17.54 5.76 17.2 6.12L8.45 15.27C8.28 15.45 8.05 15.55 7.81 15.55 7.57 15.55 7.34 15.46 7.17 15.29L2.92 11.09z"/></g>
+-      <g id="delete-old" viewBox="0 0 20 20"><path d="M3 5.93C2.57 5.93 2.22 5.58 2.22 5.15 2.22 4.72 2.57 4.38 3 4.38L17 4.38C17.43 4.38 17.77 4.72 17.77 5.15 17.77 5.58 17.43 5.93 17 5.93L3 5.93zM8.12 5.1C8.12 5.53 7.78 5.88 7.35 5.88 6.92 5.88 6.57 5.53 6.57 5.1L6.57 3.9 6.71 3 7.18 2.23 7.95 1.76 8.85 1.63 11.15 1.63 12.05 1.76 12.82 2.23 13.29 3 13.42 3.9 13.42 5.1C13.42 5.53 13.08 5.88 12.65 5.88 12.22 5.88 11.88 5.53 11.88 5.1L11.88 3.9 11.82 3.49 11.73 3.32 11.56 3.23 11.15 3.18 8.85 3.18 8.44 3.23 8.27 3.32 8.18 3.49 8.12 3.9 8.12 5.1zM3.83 5.35C3.8 4.93 4.12 4.56 4.55 4.53 4.97 4.5 5.34 4.82 5.37 5.25L6.07 15.5 6.07 15.5 6.2 16.14 6.42 16.49 6.77 16.69 7.4 16.77 12.6 16.77 13.23 16.69 13.58 16.49 13.8 16.14 13.93 15.5 13.93 15.5 14.63 5.25C14.66 4.82 15.03 4.5 15.45 4.53 15.88 4.56 16.2 4.93 16.17 5.35L15.47 15.6 14.7 15.55 15.47 15.6 15.24 16.71 14.64 17.61 13.71 18.16 12.6 18.32 7.4 18.32 6.29 18.16 5.36 17.61 4.76 16.71 4.53 15.6 5.3 15.55 4.53 15.6 3.83 5.35zM7.48 8.57C7.46 8.14 7.8 7.79 8.23 7.78 8.66 7.76 9.01 8.1 9.02 8.53L9.17 13.98C9.19 14.41 8.85 14.76 8.42 14.77 7.99 14.79 7.64 14.45 7.63 14.02L7.48 8.57zM10.98 8.53C10.99 8.1 11.34 7.76 11.77 7.78 12.2 7.79 12.54 8.14 12.52 8.57L12.37 14.02C12.36 14.45 12.01 14.79 11.58 14.77 11.15 14.76 10.81 14.41 10.83 13.98L10.98 8.53z"/></g>
+-      <g id="delete" viewBox="0 0 20 20"><path d="M3 5.93C2.57 5.93 2.22 5.58 2.22 5.15 2.22 4.72 2.57 4.38 3 4.38L17 4.38C17.43 4.38 17.77 4.72 17.77 5.15 17.77 5.58 17.43 5.93 17 5.93L3 5.93zM8.12 5.1C8.12 5.53 7.78 5.88 7.35 5.88 6.92 5.88 6.57 5.53 6.57 5.1L6.57 3.9 6.71 3 7.18 2.23 7.95 1.76 8.85 1.63 11.15 1.63 12.05 1.76 12.82 2.23 13.29 3 13.42 3.9 13.42 5.1C13.42 5.53 13.08 5.88 12.65 5.88 12.22 5.88 11.88 5.53 11.88 5.1L11.88 3.9 11.82 3.49 11.73 3.32 11.56 3.23 11.15 3.18 8.85 3.18 8.44 3.23 8.27 3.32 8.18 3.49 8.12 3.9 8.12 5.1zM3.83 5.35C3.8 4.93 4.12 4.56 4.55 4.53 4.97 4.5 5.34 4.82 5.37 5.25L6.07 15.5 6.07 15.5 6.2 16.14 6.42 16.49 6.77 16.69 7.4 16.77 12.6 16.77 13.23 16.69 13.58 16.49 13.8 16.14 13.93 15.5 13.93 15.5 14.63 5.25C14.66 4.82 15.03 4.5 15.45 4.53 15.88 4.56 16.2 4.93 16.17 5.35L15.47 15.6 14.7 15.55 15.47 15.6 15.24 16.71 14.64 17.61 13.71 18.16 12.6 18.32 7.4 18.32 6.29 18.16 5.36 17.61 4.76 16.71 4.53 15.6 5.3 15.55 4.53 15.6 3.83 5.35zM7.48 8.57C7.46 8.14 7.8 7.79 8.23 7.78 8.66 7.76 9.01 8.1 9.02 8.53L9.17 13.98C9.19 14.41 8.85 14.76 8.42 14.77 7.99 14.79 7.64 14.45 7.63 14.02L7.48 8.57zM10.98 8.53C10.99 8.1 11.34 7.76 11.77 7.78 12.2 7.79 12.54 8.14 12.52 8.57L12.37 14.02C12.36 14.45 12.01 14.79 11.58 14.77 11.15 14.76 10.81 14.41 10.83 13.98L10.98 8.53z"/></g>
+-      <g id="move-old" viewBox="0 0 20 20"><path d="M2.88 5.65L1.32 5.65 1.49 4.53 2.05 3.6 2.98 3.04 4.1 2.88 7.2 2.88 8.05 3 8.74 3.32 9.25 3.75 9.64 4.16 9.96 4.49 10.25 4.73 10.56 4.87 11 4.92 15.9 4.92 17.02 5.09 17.95 5.65 18.51 6.58 18.67 7.7 18.67 14.35 18.51 15.47 17.95 16.4 17.02 16.96 15.9 17.12 4.1 17.12 2.98 16.96 2.05 16.4 1.49 15.47 1.32 14.35 1.32 5.65 2.88 5.65 2.88 14.35 2.96 14.98 3.15 15.3 3.47 15.49 4.1 15.58 15.9 15.58 16.53 15.49 16.85 15.3 17.04 14.98 17.12 14.35 17.12 7.7 17.04 7.07 16.85 6.75 16.53 6.56 15.9 6.47 11 6.47 10.12 6.36 9.41 6.03 8.88 5.61 8.49 5.19 8.17 4.85 7.88 4.62 7.6 4.48 7.2 4.43 4.1 4.43 3.47 4.51 3.15 4.7 2.96 5.02 2.88 5.65zM6.9 11.82C6.47 11.82 6.12 11.48 6.12 11.05 6.12 10.62 6.47 10.28 6.9 10.28L13.1 10.28C13.53 10.28 13.88 10.62 13.88 11.05 13.88 11.48 13.53 11.82 13.1 11.82L6.9 11.82zM10.31 9.4C10 9.1 10 8.61 10.3 8.31 10.6 8 11.09 8 11.39 8.3L13.64 10.5C13.79 10.64 13.88 10.84 13.88 11.05 13.88 11.26 13.79 11.46 13.64 11.6L11.39 13.8C11.09 14.1 10.6 14.1 10.3 13.79 10 13.49 10 13 10.31 12.7L12.56 10.5 13.1 11.05 12.56 11.6 10.31 9.4z"/></g>
+-      <g id="drive-file-move" viewBox="0 0 20 20"><path d="M2.88 5.65L1.32 5.65 1.49 4.53 2.05 3.6 2.98 3.04 4.1 2.88 7.2 2.88 8.05 3 8.74 3.32 9.25 3.75 9.64 4.16 9.96 4.49 10.25 4.73 10.56 4.87 11 4.92 15.9 4.92 17.02 5.09 17.95 5.65 18.51 6.58 18.67 7.7 18.67 14.35 18.51 15.47 17.95 16.4 17.02 16.96 15.9 17.12 4.1 17.12 2.98 16.96 2.05 16.4 1.49 15.47 1.32 14.35 1.32 5.65 2.88 5.65 2.88 14.35 2.96 14.98 3.15 15.3 3.47 15.49 4.1 15.58 15.9 15.58 16.53 15.49 16.85 15.3 17.04 14.98 17.12 14.35 17.12 7.7 17.04 7.07 16.85 6.75 16.53 6.56 15.9 6.47 11 6.47 10.12 6.36 9.41 6.03 8.88 5.61 8.49 5.19 8.17 4.85 7.88 4.62 7.6 4.48 7.2 4.43 4.1 4.43 3.47 4.51 3.15 4.7 2.96 5.02 2.88 5.65zM6.9 11.82C6.47 11.82 6.12 11.48 6.12 11.05 6.12 10.62 6.47 10.28 6.9 10.28L13.1 10.28C13.53 10.28 13.88 10.62 13.88 11.05 13.88 11.48 13.53 11.82 13.1 11.82L6.9 11.82zM10.31 9.4C10 9.1 10 8.61 10.3 8.31 10.6 8 11.09 8 11.39 8.3L13.64 10.5C13.79 10.64 13.88 10.84 13.88 11.05 13.88 11.26 13.79 11.46 13.64 11.6L11.39 13.8C11.09 14.1 10.6 14.1 10.3 13.79 10 13.49 10 13 10.31 12.7L12.56 10.5 13.1 11.05 12.56 11.6 10.31 9.4z"/></g>
+-      <g id="price-tracking-old" viewBox="0 0 20 20"><path d="M5.62 8.45L4.07 8.45 4.2 7.26 4.54 6.14 5.09 5.14 5.81 4.26 6.69 3.54 7.69 2.99 8.81 2.65 10 2.53 11.19 2.65 12.31 2.99 13.31 3.54 14.19 4.26 14.91 5.14 15.46 6.14 15.8 7.26 15.92 8.45 15.92 8.45 16.01 9.61 16.23 10.49 16.53 11.16 16.86 11.72 17.21 12.25 17.52 12.85 17.66 13.62 17.46 14.46 17.46 14.47 16.94 15.1 16.26 15.39 15.61 15.47 14.95 15.47 5.05 15.47 4.39 15.47 3.74 15.39 3.06 15.1 2.54 14.47 2.54 14.46 2.34 13.62 2.48 12.85 2.79 12.25 3.14 11.72 3.47 11.16 3.77 10.49 3.99 9.61 4.07 8.45 4.07 8.45 5.62 8.45 4.85 8.45 5.62 8.45 5.52 9.86 5.23 10.99 4.84 11.89 4.44 12.57 4.11 13.07 3.93 13.4 3.89 13.58 3.96 13.84 3.25 14.15 3.96 13.83 3.96 13.83 4.08 13.88 4.46 13.92 5.05 13.93 14.95 13.93 15.54 13.92 15.92 13.88 16.04 13.83 16.04 13.83 16.75 14.15 16.04 13.84 16.11 13.58 16.07 13.4 15.89 13.07 15.56 12.57 15.16 11.89 14.77 10.99 14.48 9.86 14.38 8.45 15.15 8.45 14.38 8.45 14.29 7.57 14.03 6.75 13.63 6.01 13.09 5.36 12.44 4.82 11.7 4.42 10.88 4.17 10 4.08 9.12 4.17 8.3 4.42 7.56 4.82 6.91 5.36 6.37 6.01 5.97 6.75 5.71 7.57 5.62 8.45zM7.62 17.71C7.28 17.44 7.23 16.96 7.49 16.62 7.76 16.28 8.24 16.23 8.58 16.49L8.97 16.76 9.33 16.94 9.68 17.04 10 17.08 10.32 17.04 10.67 16.94 11.03 16.76 11.42 16.49C11.76 16.23 12.24 16.28 12.51 16.62 12.77 16.96 12.72 17.44 12.38 17.71L11.82 18.09 11.23 18.38 10.63 18.56 10 18.62 9.37 18.56 8.77 18.38 8.18 18.09 7.62 17.71zM9.23 2C9.23 1.57 9.57 1.23 10 1.23 10.43 1.23 10.77 1.57 10.77 2L10.77 3.15C10.77 3.58 10.43 3.93 10 3.93 9.57 3.93 9.23 3.58 9.23 3.15L9.23 2z"/></g>
+-      <g id="notifications-active" viewBox="0 0 20 20"><path d="M5.62 8.45L4.07 8.45 4.2 7.26 4.54 6.14 5.09 5.14 5.81 4.26 6.69 3.54 7.69 2.99 8.81 2.65 10 2.53 11.19 2.65 12.31 2.99 13.31 3.54 14.19 4.26 14.91 5.14 15.46 6.14 15.8 7.26 15.92 8.45 15.92 8.45 16.01 9.61 16.23 10.49 16.53 11.16 16.86 11.72 17.21 12.25 17.52 12.85 17.66 13.62 17.46 14.46 17.46 14.47 16.94 15.1 16.26 15.39 15.61 15.47 14.95 15.47 5.05 15.47 4.39 15.47 3.74 15.39 3.06 15.1 2.54 14.47 2.54 14.46 2.34 13.62 2.48 12.85 2.79 12.25 3.14 11.72 3.47 11.16 3.77 10.49 3.99 9.61 4.07 8.45 4.07 8.45 5.62 8.45 4.85 8.45 5.62 8.45 5.52 9.86 5.23 10.99 4.84 11.89 4.44 12.57 4.11 13.07 3.93 13.4 3.89 13.58 3.96 13.84 3.25 14.15 3.96 13.83 3.96 13.83 4.08 13.88 4.46 13.92 5.05 13.93 14.95 13.93 15.54 13.92 15.92 13.88 16.04 13.83 16.04 13.83 16.75 14.15 16.04 13.84 16.11 13.58 16.07 13.4 15.89 13.07 15.56 12.57 15.16 11.89 14.77 10.99 14.48 9.86 14.38 8.45 15.15 8.45 14.38 8.45 14.29 7.57 14.03 6.75 13.63 6.01 13.09 5.36 12.44 4.82 11.7 4.42 10.88 4.17 10 4.08 9.12 4.17 8.3 4.42 7.56 4.82 6.91 5.36 6.37 6.01 5.97 6.75 5.71 7.57 5.62 8.45zM7.62 17.71C7.28 17.44 7.23 16.96 7.49 16.62 7.76 16.28 8.24 16.23 8.58 16.49L8.97 16.76 9.33 16.94 9.68 17.04 10 17.08 10.32 17.04 10.67 16.94 11.03 16.76 11.42 16.49C11.76 16.23 12.24 16.28 12.51 16.62 12.77 16.96 12.72 17.44 12.38 17.71L11.82 18.09 11.23 18.38 10.63 18.56 10 18.62 9.37 18.56 8.77 18.38 8.18 18.09 7.62 17.71zM9.23 2C9.23 1.57 9.57 1.23 10 1.23 10.43 1.23 10.77 1.57 10.77 2L10.77 3.15C10.77 3.58 10.43 3.93 10 3.93 9.57 3.93 9.23 3.58 9.23 3.15L9.23 2z"/></g>
+-      <g id="compact-view-old" viewBox="0 0 20 20"><path d="M3 6.12C2.57 6.12 2.22 5.78 2.22 5.35 2.22 4.92 2.57 4.57 3 4.57L3.25 4.57C3.68 4.57 4.03 4.92 4.03 5.35 4.03 5.78 3.68 6.12 3.25 6.12L3 6.12zM3 10.77C2.57 10.77 2.22 10.43 2.22 10 2.22 9.57 2.57 9.23 3 9.23L3.25 9.23C3.68 9.23 4.03 9.57 4.03 10 4.03 10.43 3.68 10.77 3.25 10.77L3 10.77zM3 15.42C2.57 15.42 2.22 15.08 2.22 14.65 2.22 14.22 2.57 13.88 3 13.88L3.25 13.88C3.68 13.88 4.03 14.22 4.03 14.65 4.03 15.08 3.68 15.42 3.25 15.42L3 15.42zM7 6.12C6.57 6.12 6.22 5.78 6.22 5.35 6.22 4.92 6.57 4.57 7 4.57L17 4.57C17.43 4.57 17.77 4.92 17.77 5.35 17.77 5.78 17.43 6.12 17 6.12L7 6.12zM7 10.77C6.57 10.77 6.22 10.43 6.22 10 6.22 9.57 6.57 9.23 7 9.23L17 9.23C17.43 9.23 17.77 9.57 17.77 10 17.77 10.43 17.43 10.77 17 10.77L7 10.77zM7 15.42C6.57 15.42 6.22 15.08 6.22 14.65 6.22 14.22 6.57 13.88 7 13.88L17 13.88C17.43 13.88 17.77 14.22 17.77 14.65 17.77 15.08 17.43 15.42 17 15.42L7 15.42z"/></g>
+-      <g id="view-list" viewBox="0 0 20 20"><path d="M3 6.12C2.57 6.12 2.22 5.78 2.22 5.35 2.22 4.92 2.57 4.57 3 4.57L3.25 4.57C3.68 4.57 4.03 4.92 4.03 5.35 4.03 5.78 3.68 6.12 3.25 6.12L3 6.12zM3 10.77C2.57 10.77 2.22 10.43 2.22 10 2.22 9.57 2.57 9.23 3 9.23L3.25 9.23C3.68 9.23 4.03 9.57 4.03 10 4.03 10.43 3.68 10.77 3.25 10.77L3 10.77zM3 15.42C2.57 15.42 2.22 15.08 2.22 14.65 2.22 14.22 2.57 13.88 3 13.88L3.25 13.88C3.68 13.88 4.03 14.22 4.03 14.65 4.03 15.08 3.68 15.42 3.25 15.42L3 15.42zM7 6.12C6.57 6.12 6.22 5.78 6.22 5.35 6.22 4.92 6.57 4.57 7 4.57L17 4.57C17.43 4.57 17.77 4.92 17.77 5.35 17.77 5.78 17.43 6.12 17 6.12L7 6.12zM7 10.77C6.57 10.77 6.22 10.43 6.22 10 6.22 9.57 6.57 9.23 7 9.23L17 9.23C17.43 9.23 17.77 9.57 17.77 10 17.77 10.43 17.43 10.77 17 10.77L7 10.77zM7 15.42C6.57 15.42 6.22 15.08 6.22 14.65 6.22 14.22 6.57 13.88 7 13.88L17 13.88C17.43 13.88 17.77 14.22 17.77 14.65 17.77 15.08 17.43 15.42 17 15.42L7 15.42z"/></g>
+-      <g id="visual-view-old" viewBox="0 0 20 20"><path d="M3.5 4.62L3.5 3.07 5.5 3.07 6.2 3.18 6.84 3.56 7.22 4.2 7.33 4.9 7.33 6.9 7.22 7.6 6.84 8.24 6.2 8.62 5.5 8.72 3.5 8.72 2.8 8.62 2.16 8.24 1.78 7.6 1.68 6.9 1.68 4.9 1.78 4.2 2.16 3.56 2.8 3.18 3.5 3.07 3.5 4.62 3.29 4.65 3.26 4.66 3.25 4.69 3.22 4.9 3.22 6.9 3.25 7.11 3.26 7.14 3.29 7.15 3.5 7.17 5.5 7.17 5.71 7.15 5.74 7.14 5.75 7.11 5.78 6.9 5.78 4.9 5.75 4.69 5.74 4.66 5.71 4.65 5.5 4.62 3.5 4.62zM3.5 12.82L3.5 11.28 5.5 11.28 6.2 11.38 6.84 11.76 7.22 12.4 7.33 13.1 7.33 15.1 7.22 15.8 6.84 16.44 6.2 16.82 5.5 16.92 3.5 16.92 2.8 16.82 2.16 16.44 1.78 15.8 1.68 15.1 1.68 13.1 1.78 12.4 2.16 11.76 2.8 11.38 3.5 11.28 3.5 12.82 3.29 12.85 3.26 12.86 3.25 12.89 3.22 13.1 3.22 15.1 3.25 15.31 3.26 15.34 3.29 15.35 3.5 15.38 5.5 15.38 5.71 15.35 5.74 15.34 5.75 15.31 5.78 15.1 5.78 13.1 5.75 12.89 5.74 12.86 5.71 12.85 5.5 12.82 3.5 12.82zM10 6.68C9.57 6.68 9.23 6.33 9.23 5.9 9.23 5.47 9.57 5.12 10 5.12L17.55 5.12C17.98 5.12 18.32 5.47 18.32 5.9 18.32 6.33 17.98 6.68 17.55 6.68L10 6.68zM10 14.88C9.57 14.88 9.23 14.53 9.23 14.1 9.23 13.67 9.57 13.33 10 13.33L17.55 13.33C17.98 13.33 18.32 13.67 18.32 14.1 18.32 14.53 17.98 14.88 17.55 14.88L10 14.88z"/></g>
+-      <g id="list" viewBox="0 0 20 20"><path d="M3.5 4.62L3.5 3.07 5.5 3.07 6.2 3.18 6.84 3.56 7.22 4.2 7.33 4.9 7.33 6.9 7.22 7.6 6.84 8.24 6.2 8.62 5.5 8.72 3.5 8.72 2.8 8.62 2.16 8.24 1.78 7.6 1.68 6.9 1.68 4.9 1.78 4.2 2.16 3.56 2.8 3.18 3.5 3.07 3.5 4.62 3.29 4.65 3.26 4.66 3.25 4.69 3.22 4.9 3.22 6.9 3.25 7.11 3.26 7.14 3.29 7.15 3.5 7.17 5.5 7.17 5.71 7.15 5.74 7.14 5.75 7.11 5.78 6.9 5.78 4.9 5.75 4.69 5.74 4.66 5.71 4.65 5.5 4.62 3.5 4.62zM3.5 12.82L3.5 11.28 5.5 11.28 6.2 11.38 6.84 11.76 7.22 12.4 7.33 13.1 7.33 15.1 7.22 15.8 6.84 16.44 6.2 16.82 5.5 16.92 3.5 16.92 2.8 16.82 2.16 16.44 1.78 15.8 1.68 15.1 1.68 13.1 1.78 12.4 2.16 11.76 2.8 11.38 3.5 11.28 3.5 12.82 3.29 12.85 3.26 12.86 3.25 12.89 3.22 13.1 3.22 15.1 3.25 15.31 3.26 15.34 3.29 15.35 3.5 15.38 5.5 15.38 5.71 15.35 5.74 15.34 5.75 15.31 5.78 15.1 5.78 13.1 5.75 12.89 5.74 12.86 5.71 12.85 5.5 12.82 3.5 12.82zM10 6.68C9.57 6.68 9.23 6.33 9.23 5.9 9.23 5.47 9.57 5.12 10 5.12L17.55 5.12C17.98 5.12 18.32 5.47 18.32 5.9 18.32 6.33 17.98 6.68 17.55 6.68L10 6.68zM10 14.88C9.57 14.88 9.23 14.53 9.23 14.1 9.23 13.67 9.57 13.33 10 13.33L17.55 13.33C17.98 13.33 18.32 13.67 18.32 14.1 18.32 14.53 17.98 14.88 17.55 14.88L10 14.88z"/></g>
+-      <g id="shopping-collection-old" viewBox="0 0 20 20"><path d="M3.85 7.28L3.85 5.72 16.15 5.72C16.55 5.72 16.89 6.03 16.92 6.43L17.72 15.18 16.95 15.25 17.72 15.17 17.66 16.32 17.16 17.31 16.24 17.9 15.1 18.07 4.9 18.07 3.76 17.9 2.84 17.31 2.34 16.32 2.28 15.17 3.05 15.25 2.28 15.18 3.08 6.43C3.11 6.03 3.45 5.72 3.85 5.72L4.62 6.57 3.85 6.5 4.62 6.57 3.82 15.32 3.82 15.33 3.84 15.97 3.99 16.27 4.27 16.44 4.9 16.52 15.1 16.52 15.73 16.44 16.01 16.27 16.16 15.97 16.18 15.33 16.18 15.32 15.38 6.57 16.15 6.5 16.15 7.28 3.85 7.28zM7.58 8.25C7.58 8.68 7.23 9.02 6.8 9.02 6.37 9.02 6.03 8.68 6.03 8.25L6.03 5.75 6.03 5.75 6.11 4.95 6.34 4.2 6.7 3.53 7.19 2.94 7.78 2.46 8.45 2.09 9.2 1.86 10 1.78 10.8 1.86 11.55 2.09 12.22 2.46 12.81 2.94 13.3 3.53 13.66 4.2 13.89 4.95 13.97 5.75 13.97 5.75 13.97 8.25C13.97 8.68 13.63 9.02 13.2 9.02 12.77 9.02 12.43 8.68 12.43 8.25L12.43 5.75 13.2 5.75 12.43 5.75 12.38 5.26 12.23 4.81 12.01 4.4 11.71 4.04 11.36 3.74 10.94 3.52 10.49 3.38 10 3.33 9.51 3.38 9.06 3.52 8.64 3.74 8.29 4.04 7.99 4.4 7.77 4.81 7.62 5.26 7.58 5.75 6.8 5.75 7.58 5.75 7.58 8.25z"/></g>
+-      <g id="shopping-bag" viewBox="0 0 20 20"><path d="M3.85 7.28L3.85 5.72 16.15 5.72C16.55 5.72 16.89 6.03 16.92 6.43L17.72 15.18 16.95 15.25 17.72 15.17 17.66 16.32 17.16 17.31 16.24 17.9 15.1 18.07 4.9 18.07 3.76 17.9 2.84 17.31 2.34 16.32 2.28 15.17 3.05 15.25 2.28 15.18 3.08 6.43C3.11 6.03 3.45 5.72 3.85 5.72L4.62 6.57 3.85 6.5 4.62 6.57 3.82 15.32 3.82 15.33 3.84 15.97 3.99 16.27 4.27 16.44 4.9 16.52 15.1 16.52 15.73 16.44 16.01 16.27 16.16 15.97 16.18 15.33 16.18 15.32 15.38 6.57 16.15 6.5 16.15 7.28 3.85 7.28zM7.58 8.25C7.58 8.68 7.23 9.02 6.8 9.02 6.37 9.02 6.03 8.68 6.03 8.25L6.03 5.75 6.03 5.75 6.11 4.95 6.34 4.2 6.7 3.53 7.19 2.94 7.78 2.46 8.45 2.09 9.2 1.86 10 1.78 10.8 1.86 11.55 2.09 12.22 2.46 12.81 2.94 13.3 3.53 13.66 4.2 13.89 4.95 13.97 5.75 13.97 5.75 13.97 8.25C13.97 8.68 13.63 9.02 13.2 9.02 12.77 9.02 12.43 8.68 12.43 8.25L12.43 5.75 13.2 5.75 12.43 5.75 12.38 5.26 12.23 4.81 12.01 4.4 11.71 4.04 11.36 3.74 10.94 3.52 10.49 3.38 10 3.33 9.51 3.38 9.06 3.52 8.64 3.74 8.29 4.04 7.99 4.4 7.77 4.81 7.62 5.26 7.58 5.75 6.8 5.75 7.58 5.75 7.58 8.25z"/></g>
++      <g id="toolbar" viewBox="0 0 20 20" fill="none" stroke="currentColor"
++          stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
++        <path d="M5 3.2h10q2.85 0 2.85 2.85v7.9q0 2.85-2.85 2.85H5q-2.85 0-2.85-2.85v-7.9Q2.15 3.2 5 3.2Zm-2.5 4h15M6 4v2.6m5 1v5l2-1.6 2 1.6v-5"/>
++      </g>
++      <g id="folder-plus" viewBox="0 0 20 20" fill="none" stroke="currentColor"
++          stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
++        <path d="M16.8 8V7a1.7 1.7 0 0 0-1.7-1.7H9.4L7.3 3.2H3.9Q2 3.2 2 5.2v9.2q0 1.9 1.9 1.9h5M2.5 8h7.8m4.2 2.25v7m-3.5-3.5h7"/>
++      </g>
++      <g id="add-bookmark" viewBox="0 0 20 20" fill="none" stroke="currentColor"
++          stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
++        <path d="M13.8 5V4q0-2-2-2H5.4q-2 0-2 2v13.6l5.2-3.3 4.9 3.3v-4.2M14 6.1v6m-3-3h6"/>
++      </g>
++      <g id="order" viewBox="0 0 20 20" fill="none" stroke="currentColor"
++          stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
++        <path d="M2.1 4.3h8.7m-8.7 5h6.2m-6.2 5h3.8M14.4 3v13m-3.5-3.6 3.5 3.6 3.5-3.6"/>
++      </g>
++      <g id="view-list" viewBox="0 0 20 20" fill="none" stroke="currentColor"
++          stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
++        <path d="M2.7 4.3h.3m3.45 0H17M2.7 10H3m3.45 0H17M2.7 15.7H3m3.45 0H17"/>
++      </g>
++      <g id="list" viewBox="0 0 20 20" fill="none" stroke="currentColor"
++          stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
++        <path d="M3.3 3.3h4.8v4.8H3.3ZM11.9 3.3h4.8v4.8h-4.8ZM3.3 11.9h4.8v4.8H3.3ZM11.9 11.9h4.8v4.8h-4.8Z"/>
++      </g>
++      <g id="delete" viewBox="0 0 20 20" fill="none" stroke="currentColor"
++          stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
++        <path d="M2.9 5.2h14.2M7 5V3.7q0-1.5 1.5-1.5h3q1.5 0 1.5 1.5V5M5 5.5l.65 10q.1 2.15 2.2 2.15h4.3q2.1 0 2.2-2.15l.65-10M8.2 8.6l.25 5.4m3.35-5.4-.25 5.4"/>
++      </g>
++      <g id="drive-file-move" viewBox="0 0 20 20" fill="none" stroke="currentColor"
++          stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
++        <path d="M17.5 7.7q0-2.25-2.25-2.25H9.8L7.5 3.1H4.4Q2 3.1 2 5.5v8.8q0 2.35 2.4 2.35h6.8M9 12h9m-3-3 3 3-3 3"/>
++      </g>
++      <g id="check" viewBox="0 0 20 20" fill="none" stroke="currentColor"
++          stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
++        <path d="M3.2 10.1 8 15 16.9 5.3"/>
++      </g>
++      <g id="notifications-active" viewBox="0 0 20 20" fill="none" stroke="currentColor"
++          stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
++        <path d="M3.3 13.9h13.4l-1.6-2.8V8.2a5.1 5.1 0 0 0-10.2 0v2.9ZM8 16.6q2 2.7 4 0M3.7 2.4Q1 4.5 1.3 8m15-5.6q2.7 2.1 2.4 5.6"/>
++      </g>
++      <g id="shopping-bag" viewBox="0 0 20 20" fill="none" stroke="currentColor"
++          stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
++        <path d="M4 6h12l1.1 9.5q.2 2-1.8 2H4.7q-2 0-1.8-2ZM7 8V5a3 3 0 0 1 6 0v3"/>
++      </g>
++      <g id="bookmarks-bar-old" viewBox="0 0 20 20" fill="none" stroke="currentColor"
++          stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
++        <path d="M5 3.2h10q2.85 0 2.85 2.85v7.9q0 2.85-2.85 2.85H5q-2.85 0-2.85-2.85v-7.9Q2.15 3.2 5 3.2Zm-2.5 4h15M6 4v2.6m5 1v5l2-1.6 2 1.6v-5"/>
++      </g>
++      <g id="compact-view-old" viewBox="0 0 20 20" fill="none" stroke="currentColor"
++          stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
++        <path d="M2.7 4.3h.3m3.45 0H17M2.7 10H3m3.45 0H17M2.7 15.7H3m3.45 0H17"/>
++      </g>
++      <g id="visual-view-old" viewBox="0 0 20 20" fill="none" stroke="currentColor"
++          stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
++        <path d="M3.3 3.3h4.8v4.8H3.3ZM11.9 3.3h4.8v4.8h-4.8ZM3.3 11.9h4.8v4.8H3.3ZM11.9 11.9h4.8v4.8h-4.8Z"/>
++      </g>
++      <g id="delete-old" viewBox="0 0 20 20" fill="none" stroke="currentColor"
++          stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
++        <path d="M2.9 5.2h14.2M7 5V3.7q0-1.5 1.5-1.5h3q1.5 0 1.5 1.5V5M5 5.5l.65 10q.1 2.15 2.2 2.15h4.3q2.1 0 2.2-2.15l.65-10M8.2 8.6l.25 5.4m3.35-5.4-.25 5.4"/>
++      </g>
++      <g id="move-old" viewBox="0 0 20 20" fill="none" stroke="currentColor"
++          stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
++        <path d="M17.5 7.7q0-2.25-2.25-2.25H9.8L7.5 3.1H4.4Q2 3.1 2 5.5v8.8q0 2.35 2.4 2.35h6.8M9 12h9m-3-3 3 3-3 3"/>
++      </g>
++      <g id="check-old" viewBox="0 0 20 20" fill="none" stroke="currentColor"
++          stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
++        <path d="M3.2 10.1 8 15 16.9 5.3"/>
++      </g>
++      <g id="price-tracking-old" viewBox="0 0 20 20" fill="none" stroke="currentColor"
++          stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
++        <path d="M3.3 13.9h13.4l-1.6-2.8V8.2a5.1 5.1 0 0 0-10.2 0v2.9ZM8 16.6q2 2.7 4 0M3.7 2.4Q1 4.5 1.3 8m15-5.6q2.7 2.1 2.4 5.6"/>
++      </g>
++      <g id="shopping-collection-old" viewBox="0 0 20 20" fill="none" stroke="currentColor"
++          stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
++        <path d="M4 6h12l1.1 9.5q.2 2-1.8 2H4.7q-2 0-1.8-2ZM7 8V5a3 3 0 0 1 6 0v3"/>
++      </g>
+     </defs>
+   </svg>
+ </cr-iconset>
+diff --git a/chrome/browser/resources/side_panel/reading_list/icons.html b/chrome/browser/resources/side_panel/reading_list/icons.html
+--- a/chrome/browser/resources/side_panel/reading_list/icons.html
++++ b/chrome/browser/resources/side_panel/reading_list/icons.html
+@@ -1,8 +1,18 @@
+-<cr-iconset name="read-later" size="24">
++<cr-iconset name="read-later" size="20">
+   <svg>
+     <defs>
+-       <g id="check-circle-filled" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M2.55 10a7.45 7.45 0 1 1 14.9 0a7.45 7.45 0 1 1 -14.9 0ZM6.4 10.49C6.1 10.19 6.1 9.69 6.41 9.4 6.71 9.1 7.21 9.1 7.5 9.41L9.65 11.61 9.1 12.15 8.54 11.62 12.84 7.07C13.13 6.76 13.62 6.74 13.93 7.04 14.24 7.33 14.26 7.82 13.96 8.13L9.66 12.68C9.52 12.84 9.32 12.92 9.11 12.92 8.9 12.93 8.69 12.84 8.55 12.69L6.4 10.49z"/></g>
+-       <g id="check-circle-reverse-old" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M2.55 10a7.45 7.45 0 1 1 14.9 0a7.45 7.45 0 1 1 -14.9 0ZM6.4 10.49C6.1 10.19 6.1 9.69 6.41 9.4 6.71 9.1 7.21 9.1 7.5 9.41L9.65 11.61 9.1 12.15 8.54 11.62 12.84 7.07C13.13 6.76 13.62 6.74 13.93 7.04 14.24 7.33 14.26 7.82 13.96 8.13L9.66 12.68C9.52 12.84 9.32 12.92 9.11 12.92 8.9 12.93 8.69 12.84 8.55 12.69L6.4 10.49z"/></g>
++      <g id="check-circle-filled" viewBox="0 0 20 20" fill="none" stroke="currentColor"
++          stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
++        <path d="M17.2 9a7.3 7.3 0 1 1-3.8-5.5M7 9.5l3 3L17.6 4"/>
++      </g>
++      <g id="add-page" viewBox="0 0 20 20" fill="none" stroke="currentColor"
++          stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
++        <path d="M10.2 16q-3.7-2.5-8-1V3.8q4-1.35 8 1.05 3.9-2.4 7.8-1.05V9M10.2 5v11m5-5v6M12.2 14h6"/>
++      </g>
++      <g id="check-circle-reverse-old" viewBox="0 0 20 20" fill="none" stroke="currentColor"
++          stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
++        <path d="M17.2 9a7.3 7.3 0 1 1-3.8-5.5M7 9.5l3 3L17.6 4"/>
++      </g>
+     </defs>
+   </svg>
+ </cr-iconset>
+diff --git a/chrome/browser/resources/side_panel/bookmarks/power_bookmarks_add_folder_button.html.ts b/chrome/browser/resources/side_panel/bookmarks/power_bookmarks_add_folder_button.html.ts
+--- a/chrome/browser/resources/side_panel/bookmarks/power_bookmarks_add_folder_button.html.ts
++++ b/chrome/browser/resources/side_panel/bookmarks/power_bookmarks_add_folder_button.html.ts
+@@ -11,7 +11,7 @@
+ <button class="new-folder-row" ?disabled="${this.disabled}"
+     ?compact="${this.compact}" aria-label="$i18n{createNewFolderA11yLabel}">
+   <div class="new-folder-icon-container">
+-    <cr-icon icon="cr:add"></cr-icon>
++    <cr-icon aria-hidden="true" icon="bookmarks:folder-plus"></cr-icon>
+   </div>
+   $i18n{tooltipNewFolder}
+ </button>
+diff --git a/chrome/browser/resources/side_panel/bookmarks/power_bookmarks_app.html.ts b/chrome/browser/resources/side_panel/bookmarks/power_bookmarks_app.html.ts
+--- a/chrome/browser/resources/side_panel/bookmarks/power_bookmarks_app.html.ts
++++ b/chrome/browser/resources/side_panel/bookmarks/power_bookmarks_app.html.ts
+@@ -57,8 +57,7 @@
+         ?hidden="${this.hideAddTabButton_()}" @click="${this.onAddTabClick_}"
+         ?disabled="${!this.canAddCurrentUrl_}">
+       <cr-icon slot="prefix-icon"
+-          icon="${this.webuiRoundedIconsEnabled_ ? 'sp:add-circle' :
+-                                                   'sp:add-circle-old'}">
++          icon="bookmarks:add-bookmark">
+       </cr-icon>
+       $i18n{addCurrentTab}
+     </cr-button>
+diff --git a/chrome/browser/resources/side_panel/bookmarks/power_bookmarks_list_header.html.ts b/chrome/browser/resources/side_panel/bookmarks/power_bookmarks_list_header.html.ts
+--- a/chrome/browser/resources/side_panel/bookmarks/power_bookmarks_list_header.html.ts
++++ b/chrome/browser/resources/side_panel/bookmarks/power_bookmarks_list_header.html.ts
+@@ -37,8 +37,7 @@
+       ${this.activeSortType_.label}
+     </div>
+     <cr-icon-button class="sort-menu-button"
+-        iron-icon="${this.webuiRoundedIconsEnabled_ ? 'sp:filter-list' :
+-                                                      'sp:filter-list-old'}"
++        iron-icon="bookmarks:order"
+         title="$i18n{tooltipOrganize}" aria-label="$i18n{sortMenuA11yLabel}"
+         aria-description="${this.activeSortType_.label}"
+         @click="${this.onShowSortMenuClick_}">
+diff --git a/chrome/browser/resources/side_panel/reading_list/reading_list_app.ts b/chrome/browser/resources/side_panel/reading_list/reading_list_app.ts
+--- a/chrome/browser/resources/side_panel/reading_list/reading_list_app.ts
++++ b/chrome/browser/resources/side_panel/reading_list/reading_list_app.ts
+@@ -345,9 +345,7 @@
+   protected getCurrentPageActionButtonIcon_(): string {
+     return this.getCurrentPageActionButtonMarkAsRead_() ?
+         'cr:check' :
+-        (loadTimeData.getBoolean('webuiRoundedIconsEnabled') ?
+-             'sp:add-circle' :
+-             'sp:add-circle-old');
++        'read-later:add-page';
+   }
+ 
+   /**
+diff --git a/chrome/browser/resources/side_panel/history/app.html.ts b/chrome/browser/resources/side_panel/history/app.html.ts
+--- a/chrome/browser/resources/side_panel/history/app.html.ts
++++ b/chrome/browser/resources/side_panel/history/app.html.ts
+@@ -19,7 +19,7 @@
+         <li>
+           <a href="${entry.url}" target="_blank" rel="noopener">
+             <img src="${this.favicon(entry.url)}" alt="" width="24" height="24">
+-            <span><strong>${entry.title || entry.domain}</strong>
++            <span><strong title="${entry.title || entry.domain}">${entry.title || entry.domain}</strong>
+               <small>${entry.domain} · ${entry.dateShort} ${entry.dateTimeOfDay}</small>
+             </span>
+           </a>

@@ -95,7 +95,8 @@ def install(groups,cache,stage):
     history=[]
     media='org.hrenovium.media'
     studio='org.hrenovium.studio'
-    before={n:reg(n) for n in (media,studio)}
+    ocr='org.hrenovium.ocr'
+    before={n:reg(n) for n in (media,studio,ocr)}
     mediaPath=str(ROOT/'media-downloader'/ (media+'.json'))
     previous=current.get('previous')
     if before[media]!=mediaPath:previous=before[media]
@@ -103,6 +104,10 @@ def install(groups,cache,stage):
     manifest=CORE/(studio+'.json')
     manifest.write_text(json.dumps(dict(name=studio,description='HrenOvium video',type='stdio',
                            path='StudioHost.exe',allowed_origins=[EXT])),encoding='utf8')
+    ocr_manifest=CORE/(ocr+'.json')
+    if not (CORE/'OcrHost.exe').is_file():raise RuntimeError('Не найден модуль распознавания текста.')
+    ocr_manifest.write_text(json.dumps(dict(name=ocr,description='HrenOvium local OCR',type='stdio',
+                               path='OcrHost.exe',allowed_origins=[EXT])),encoding='utf8')
     try:
         for part in entries:
             dest=ROOT/part
@@ -115,6 +120,7 @@ def install(groups,cache,stage):
                 dest.parent.mkdir(parents=True,exist_ok=True)
                 (packages/part).rename(dest)
         setreg(studio,manifest)
+        setreg(ocr,ocr_manifest)
         if 'media' in selected:setreg(media,mediaPath)
         elif before[media]==mediaPath:setreg(media,previous)
         new=stage/'selected.json'

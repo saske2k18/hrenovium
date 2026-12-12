@@ -1,0 +1,337 @@
+diff --git a/chrome/browser/resources/hrenovium_sites/content.js b/chrome/browser/resources/hrenovium_sites/content.js
+--- a/chrome/browser/resources/hrenovium_sites/content.js
++++ b/chrome/browser/resources/hrenovium_sites/content.js
+@@ -14,6 +14,8 @@
+   let config;
+   let observer;
+   let scheduled = false;
++  let waitingForButton = false;
++  let consentFrame = 0;
+   let badge;
+   let expiry;
+   let readerOverlay;
+@@ -39,14 +41,45 @@
+     '.tp-backdrop',
+   ];
+ 
++  const roots = selectors.map(selector => selector.split(' ')[0]);
++  const candidates = [...roots, ...annoyanceSelectors].join(',');
++  const relevantClass = /(?:^|\s)(?:fc-consent-root|cky-consent-container|fc-ab-root|tp-modal|tp-backdrop)(?=\s|$)/;
++  function mightContainBanner(records) {
++    for (const record of records) {
++      if (record.type === 'attributes') {
++        if (record.attributeName === 'class' &&
++            relevantClass.test(record.target.getAttribute('class') || '')) return true;
++        if (record.attributeName === 'id' && record.target.matches(candidates)) return true;
++        if (waitingForButton) return true;
++        continue;
++      }
++      for (const node of record.addedNodes) {
++        if (node.nodeType === Node.ELEMENT_NODE &&
++            (waitingForButton || node.matches(candidates) ||
++              (node.firstElementChild && node.querySelector(candidates)))) return true;
++      }
++    }
++    return false;
++  }
++
+   function rejectRecognizedBanner() {
+     scheduled = false;
++    consentFrame = 0;
++    waitingForButton = false;
+     if (!observer) return;
+     if (config.rejectConsent && !config.exceptSites.includes(host)) {
+-      for (const selector of selectors) {
+-        const button = document.querySelector(selector);
+-        if (!button || rejected.has(button) || button.disabled ||
+-            !button.checkVisibility({checkOpacity: true, checkVisibilityCSS: true})) continue;
++      for (const [index, selector] of selectors.entries()) {
++        const name = roots[index];
++        const root = name[0] === '#' ? document.getElementById(name.slice(1)) :
++            document.querySelector(name);
++        if (!root) continue;
++        const button = root.matches(selector) ? root : root.querySelector(selector);
++        if (button && rejected.has(button)) continue;
++        if (!button || button.disabled ||
++            !button.checkVisibility({checkOpacity: true, checkVisibilityCSS: true})) {
++          waitingForButton = true;
++          continue;
++        }
+         rejected.add(button);
+         button.click();
+       }
+@@ -68,17 +101,19 @@
+ 
+   function configureConsent() {
+     observer?.disconnect();
++    cancelAnimationFrame(consentFrame);
++    scheduled = false;
+     observer = null;
+     if (window !== window.top || (!config.rejectConsent && !config.blockAnnoyances) ||
+         config.exceptSites.includes(host)) return;
+-    observer = new MutationObserver(() => {
+-      if (!scheduled) {
++    observer = new MutationObserver(records => {
++      if (!scheduled && mightContainBanner(records)) {
+         scheduled = true;
+-        requestAnimationFrame(rejectRecognizedBanner);
++        consentFrame = requestAnimationFrame(rejectRecognizedBanner);
+       }
+     });
+     observer.observe(document.documentElement, { childList: true, subtree: true,
+-      attributes: true, attributeFilter: ['hidden', 'style', 'aria-hidden', 'class'] });
++      attributes: true, attributeFilter: ['hidden', 'style', 'aria-hidden', 'class', 'id', 'disabled'] });
+     rejectRecognizedBanner();
+   }
+ 
+@@ -303,12 +338,18 @@
+   }
+ 
+   function scheduleSpeedOverlay() {
+-    if (!speedFrame) speedFrame = requestAnimationFrame(updateSpeedOverlay);
++    if (speedVideo && !speedFrame) speedFrame = requestAnimationFrame(updateSpeedOverlay);
+   }
+ 
+   function updateSpeedOverlay() {
+     speedFrame = 0;
+     if (!speedOverlay || !speedVideo) return;
++    if (!speedVideo.isConnected || speedVideo.ended) {
++      speedResizeObserver.disconnect();
++      speedVideo = null;
++      speedOverlay.remove();
++      return;
++    }
+     const fullscreen = document.fullscreenElement;
+     const rect = speedVideo.getBoundingClientRect();
+     const right = Math.min(rect.right, innerWidth);
+@@ -320,13 +361,15 @@
+         right - Math.max(rect.left, 0) >= 150 &&
+         Math.min(rect.bottom, innerHeight) - top >= 80 &&
+         speedVideo.checkVisibility({checkVisibilityCSS: true});
+-    speedOverlay.hidden = !visible;
++    if (speedOverlay.hidden === visible) speedOverlay.hidden = !visible;
+     if (!visible) return;
+     const parent = fullscreen || document.documentElement;
+     if (speedOverlay.parentElement !== parent) parent.append(speedOverlay);
+     speedOverlay.style.left = `${right - 37}px`;
+     speedOverlay.style.top = `${top + 8}px`;
+-    speedValue.textContent = formatRate(speedVideo);
++    const rate = formatRate(speedVideo);
++    if (speedValue.textContent === rate) return;
++    speedValue.textContent = rate;
+     speedToggle.setAttribute('aria-label', 'Скорость видео, ' + speedValue.textContent);
+   }
+ 
+@@ -362,14 +405,15 @@
+     }
+     if (!config || !event.isTrusted || event.isComposing || event.defaultPrevented ||
+         event.ctrlKey || event.altKey || event.metaKey || event.shiftKey ||
+-        document.designMode === 'on' || event.composedPath().some(node =>
+-          node instanceof HTMLElement && (node.isContentEditable ||
+-            node.matches('input, textarea, select, [role="textbox"]')))) return;
++        document.designMode === 'on') return;
+     const isSlower = event.code === config.slower;
+     const isFaster = event.code === config.faster;
+     const isReset = event.code === config.resetSpeed;
+     const isPip = event.code === config.pipKey;
+     if (!isSlower && !isFaster && !isReset && !isPip) return;
++    if (event.composedPath().some(node => node instanceof HTMLElement &&
++        (node.isContentEditable ||
++         node.matches('input, textarea, select, [role="textbox"]')))) return;
+     const videos = Array.from(document.querySelectorAll('video')).filter(v =>
+       v.getClientRects().length && v.checkVisibility({checkVisibilityCSS: true}));
+     const video = videos.find(v => !v.paused && !v.ended) || videos[0];
+@@ -432,6 +476,7 @@
+   const gap = 6;
+   let openControl = null;
+   let updateFrame = 0;
++  let pointerFrame = 0;
+   let pointerX = -1;
+   let pointerY = -1;
+   let pageUrl = location.href;
+@@ -582,8 +627,8 @@
+     }
+ 
+   `;
+-  const controlStyle = new CSSStyleSheet();
+-  controlStyle.replaceSync(styles);
++  // Most frames never contain a player. Keep one lazy sheet per document.
++  let controlStyle;
+ 
+   function webUrl(value) {
+     if (!value) return null;
+@@ -844,6 +889,7 @@
+ 
+   function findMedia(root) {
+     if (root instanceof HTMLMediaElement) observeMedia(root);
++    if (!root.firstElementChild) return;
+     for (const media of root.querySelectorAll(mediaSelector)) observeMedia(media);
+   }
+ 
+@@ -1121,9 +1167,12 @@
+     const moment=entry(main,'В конспект','video-note','notes',takeMoment);
+     const stamp=add(moment,'span','','note-time');
+     const capture=tool(dub.firstElementChild,'В конспект','dub-note','notes',takeMoment);
++    let lastStamp = -1;
+     const refreshStamp=()=>{
+       if(box.hidden)return;
+       const t=Math.floor(m.currentTime);
++      if (t === lastStamp) return;
++      lastStamp = t;
+       const pad=n=>String(n).padStart(2,'0');
+       stamp.textContent=!Number.isFinite(t)?'':(t>=3600?Math.floor(t/3600)+':':'')+
+           pad(Math.floor(t/60)%60)+':'+pad(t%60);
+@@ -1517,6 +1566,10 @@
+     host.setAttribute('data-hrenovium-media-download', '');
+     host.style.cssText = 'all:initial;position:fixed;z-index:2147483645';
+     const shadow = host.attachShadow({mode: 'closed'});
++    if (!controlStyle) {
++      controlStyle = new CSSStyleSheet();
++      controlStyle.replaceSync(styles);
++    }
+     shadow.adoptedStyleSheets = [controlStyle];
+     const toggle = document.createElement('button');
+     toggle.id = 'toggle';
+@@ -1560,10 +1613,16 @@
+         control.buttons.push(button);
+       }
+       details.append(...control.buttons);
+-      control.life=new AbortController();
+-      studio(control,shadow);
+       toggle.addEventListener('click', event => {
+-        if (event.isTrusted) setExpanded(control, details.hidden);
++        if (!event.isTrusted) return;
++        // Don't create panels, subscribe to timeupdate or read preferences
++        // for every silent preview while scrolling through a video feed.
++        if (!control.life) {
++          control.life = new AbortController();
++          studio(control, shadow);
++          details.append(status, help);
++        }
++        setExpanded(control, details.hidden);
+       });
+     }
+     toggle.setAttribute('aria-label', toggle.title);
+@@ -1651,7 +1710,7 @@
+             state.control.endSession?.();
+             state.control.life?.abort();
+           } else if (state.control.endSession) {
+-            state.control.host.hidden = true;
++            if (!state.control.host.hidden) state.control.host.hidden = true;
+             continue;
+           }
+           state.control.host.remove();
+@@ -1674,7 +1733,7 @@
+         setExpanded(control, false);
+       }
+       const host = control.host;
+-      host.hidden=false;
++      if (host.hidden) host.hidden=false;
+       control.page=location.href;
+       control.src=media.currentSrc;
+       const dock = actionRow(media, target);
+@@ -1711,6 +1770,7 @@
+     let changed = false;
+     for (const record of records) {
+       if (record.type === 'attributes') {
++        if (!mediaStates.size || hosts.has(record.target)) continue;
+         if (record.attributeName !== 'class' || record.target.id === 'movie_player') {
+           changed = true;
+         }
+@@ -1733,7 +1793,8 @@
+   });
+ 
+   addEventListener('pointerover', event => {
+-    const media = event.composedPath().find(node => node instanceof HTMLMediaElement);
++    const media = event.target instanceof HTMLMediaElement ? event.target :
++        event.target?.shadowRoot && event.composedPath().find(node => node instanceof HTMLMediaElement);
+     if (media) {
+       observeMedia(media);
+       scheduleUpdate();
+@@ -1743,8 +1804,14 @@
+     if (!mediaStates.size) return;
+     pointerX = event.clientX;
+     pointerY = event.clientY;
+-    for (const {control} of mediaStates.values()) {
+-      if (control) updatePointer(control);
++    if (!pointerFrame && !updateFrame) {
++      pointerFrame = requestAnimationFrame(() => {
++        pointerFrame = 0;
++        if (updateFrame) return;
++        for (const {control} of mediaStates.values()) {
++          if (control && !control.host.hidden) updatePointer(control);
++        }
++      });
+     }
+   }, {capture: true, passive: true});
+   addEventListener('pointerdown', event => {
+diff --git a/chrome/browser/resources/hrenovium_sites/worker.js b/chrome/browser/resources/hrenovium_sites/worker.js
+--- a/chrome/browser/resources/hrenovium_sites/worker.js
++++ b/chrome/browser/resources/hrenovium_sites/worker.js
+@@ -639,10 +639,14 @@
+ 
+ chrome.webRequest.onCompleted.addListener(details => {
+   if (details.tabId < 0 || !details.documentId || details.statusCode < 200 || details.statusCode >= 300) return;
++  // Most fetches are unrelated to playlists. Avoid URL parsing on that path.
++  const pathHint = /\.(?:m3u8|mpd)(?:[?#]|$)/i.test(details.url);
++  if (!pathHint && !details.responseHeaders?.some(h =>
++      h.name.toLowerCase() === 'content-type' && playlistType.test(h.value || ''))) return;
+   const url = mediaHttpUrl(details.url);
+-  if (!url) return;
+-  const mime = details.responseHeaders?.find(h => h.name.toLowerCase() === 'content-type')?.value || '';
+-  if (!playlistPath.test(url.pathname) && !playlistType.test(mime)) return;
++  if (!url || (pathHint && !playlistPath.test(url.pathname) &&
++      !details.responseHeaders?.some(h => h.name.toLowerCase() === 'content-type' &&
++          playlistType.test(h.value || '')))) return;
+   const now = Date.now();
+   // Ambiguous playlists are intentionally left to the player-specific resolver.
+   for (const [key, record] of manifestRequests) {
+diff --git a/chrome/browser/ui/browser_commands.cc b/chrome/browser/ui/browser_commands.cc
+--- a/chrome/browser/ui/browser_commands.cc
++++ b/chrome/browser/ui/browser_commands.cc
+@@ -3,6 +3,9 @@
+ // found in the LICENSE file.
+ 
+ #include "chrome/browser/ui/browser_commands.h"
++#include "components/performance_manager/public/decorators/page_live_state_decorator.h"
++#include "components/performance_manager/public/graph/page_node.h"
++#include "components/performance_manager/public/performance_manager.h"
+ #include "components/performance_manager/public/user_tuning/prefs.h"
+ 
+ #include <algorithm>
+@@ -3261,14 +3264,33 @@
+       browser->GetProfile() ? browser->GetProfile()->GetPrefs() : nullptr;
+   int discarded = 0;
+   for (int i = 0; i < tsm->count(); ++i) {
+-    if (i == tsm->active_index() || tsm->IsTabPinned(i)) {
++    if (tsm->IsTabSelected(i) || tsm->IsTabPinned(i)) {
+       continue;
+     }
+     content::WebContents* wc = tsm->GetWebContentsAt(i);
+-    if (!wc || wc->WasDiscarded() || wc->IsCurrentlyAudible()) {
++    if (!wc || wc->WasDiscarded() || wc->IsCurrentlyAudible() ||
++        wc->GetVisibility() != content::Visibility::HIDDEN || wc->IsLoading() ||
++        wc->GetCurrentlyPlayingVideoCount() || wc->IsBeingCaptured() ||
++        wc->HasPictureInPictureVideo() || wc->HasPictureInPictureDocument()) {
+       continue;
+     }
++    // Never force a reload of a local editor, a form with unsaved edits,
++    // a call, or a tab connected to a device through the sleep command.
+     const GURL& url = wc->GetLastCommittedURL();
++    if (!url.SchemeIsHTTPOrHTTPS()) {
++      continue;
++    }
++    const auto page =
++        performance_manager::PerformanceManager::GetPrimaryPageNodeForWebContents(wc);
++    using Live = performance_manager::PageLiveStateDecorator;
++    if (!page || page->HadUserEdits() || Live::IsCapturingAudio(wc) ||
++        Live::IsCapturingVideo(wc) || Live::IsCapturingWindow(wc) ||
++        Live::IsCapturingDisplay(wc) || Live::IsBeingMirrored(wc) ||
++        Live::IsConnectedToUSBDevice(wc) || Live::IsConnectedToBluetoothDevice(wc) ||
++        Live::IsConnectedToHidDevice(wc) || Live::IsConnectedToSerialPort(wc) ||
++        Live::IsDevToolsOpen(wc)) {
++      continue;
++    }
+     if (prefs && url.is_valid() && !url.GetHost().empty() &&
+         performance_manager::user_tuning::prefs::IsSiteInTabDiscardExceptionsList(
+             prefs, url.GetHost())) {

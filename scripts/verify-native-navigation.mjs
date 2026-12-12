@@ -47,12 +47,13 @@ await writeFile(join(profile, 'Default', 'Preferences'), JSON.stringify({
   },
 }));
 const bookmarkTitle = 'Контрольная закладка HrenOvium';
-let manifest;
+let manifest, withdrawnManifest, withdrawn = false, manifestCount = 0;
 const server = createServer((request, response) => {
   const path = new URL(request.url, 'http://localhost').pathname;
   if (toolbarChecks && path === '/update-manifest') {
     response.setHeader('Content-Type', 'application/json');
-    response.end(JSON.stringify(manifest));
+    ++manifestCount;
+    response.end(JSON.stringify(withdrawn ? withdrawnManifest : manifest));
     return;
   }
   response.setHeader('Content-Type', 'text/html; charset=utf-8');
@@ -78,6 +79,10 @@ if (toolbarChecks) {
     artifacts: {installer_exe: {file, sha256, url}},
     signature_ed25519: signature.toString('hex'),
   };
+  const olderRevision = 14;
+  withdrawnManifest = {...manifest, build_revision:olderRevision,
+    signature_ed25519:sign(null, Buffer.from(
+      ['hrenovium', tag, olderRevision, file, sha256, url].join('\n')), privateKey).toString('hex')};
   const key = publicKey.export({format: 'der', type: 'spki'}).subarray(-32);
   updateArgs.push('--personal-update-dry-run',
       '--personal-update-feed=' + origin + '/update-manifest',
@@ -177,9 +182,11 @@ function assertViewportMotion(recording, width, fromHeight, toHeight, label) {
   if (!recording.reducedMotion) {
     assert(heights.length >= 5, label + ' jumped instead of producing intermediate heights');
     const movementMs = heights.at(-1).at - heights[1].at;
-    // The paint trace drops the first and last sub-pixel changes and can be
-    // delayed by presentation. The implementation uses a 500 ms interval.
-    assert(movementMs >= 240 && movementMs <= 850,
+    // Measure visible frames, excluding pointer dwell and sub-pixel endpoints.
+    // PersonalTopBarAnimator uses 215 ms in 1.15 and 500 ms in older builds.
+    const [minMs,maxMs] = process.argv.includes('--legacy-motion') ?
+        [240,850] : [120,345];
+    assert(movementMs >= minMs && movementMs <= maxMs,
            label + ' visible movement took ' + Math.round(movementMs) + ' ms');
     console.log(`  ${label}: ${heights.length - 2} intermediate heights, ${Math.round(movementMs)} ms of visible motion`);
   } else {
@@ -252,6 +259,25 @@ try {
     (await listTargets()).find(t => t.url === origin + '/left'), 'left test page');
   const left = await connectTarget(leftTarget);
   const {windowId} = await browser.send('Browser.getWindowForTarget', {targetId: leftTarget.id});
+  // Read the browser's own modifier before choosing the expected UIA contract.
+  // Never silently fall back to the old button if a modern TabItem disappears.
+  async function modernShell() {
+    const {targetId} = await browser.send('Target.createTarget',
+        {url: 'chrome://version/', background: true});
+    try {
+      const target = await waitFor(async () => (await listTargets()).find(t => t.id === targetId),
+                                   'isolated version page');
+      const info = await connectTarget(target);
+      // r10 had an empty modifier. Wait for the element, not a nonempty string.
+      const {modifier} = await waitFor(() => evaluate(info,
+          'document.querySelector("#version #copy-content") && ' +
+          '({modifier:document.querySelector("#version #copy-content > span:nth-of-type(3)")?.textContent || ""})'),
+      'browser version modifier');
+      return /HrenOvium (Stable|Preview) 1\.\d+\b/.test(modifier);
+    } finally {
+      await browser.send('Target.closeTarget', {targetId});
+    }
+  }
   const client = async () => (await rpc('windowInfo')).client;
   const pageColor = 0x53a312;  // Win32 COLORREF stores the red component first.
   const covered = async () => {
@@ -275,6 +301,19 @@ try {
   async function webContextMenu(element, name) {
     await rpc('clickPoint', {...center(element.rect), rightButton: true});
     try {
+      if (quoteOnly) {
+        // Two selection actions in 1.15 share the component's native submenu.
+        const row = await poll(async () => (await nativeElements({
+          controlType:'ControlType.MenuItem', includeOwnedWindows:true,
+        })).find(el=>el.name===name || el.name==='HrenOvium · Сайты и видео'),
+        'Selection tools');
+        if(row.name!==name){
+          await rpc('moveMouse', center(row.rect));
+          await poll(async () => (await nativeElements({
+            controlType:'ControlType.MenuItem',includeOwnedWindows:true,
+          })).some(el=>el.name==='Добавить цитату в Блокнот'),'Notebook command');
+        }
+      }
       await poll(async () => (await rpc('activate', {name, controlType: 'ControlType.MenuItem',
         includeOwnedWindows: true})).activated, 'Missing native command: ' + name);
     } catch (error) {
@@ -512,6 +551,7 @@ try {
   });
 
   await check('toolbar: the update dialog keeps the address bar in place', async () => {
+    const modern = await modernShell();
     await left.send('Page.bringToFront');
     await waitFor(async () => (await rpc('focusWindow', {focusFixture: true})).foreground,
                   'foreground for isolated browser');
@@ -525,13 +565,15 @@ try {
     await poll(async () => !(await covered()), 'The top bar did not hide');
     await rpc('moveMouse', {x: center(rect).x, y: rect.top + 1});
     const update = () => nativeElements({
-      controlType: 'ControlType.Button', nameContains: 'Обновление 158.',
+      controlType: 'ControlType.Button',
+      nameContains: modern ? 'Обновление HrenOvium Stable 1.' + manifest.build_revision : 'Обновление 158.',
     });
     await poll(async () => (await update()).length, 'The update button did not appear');
     await poll(async () => covered(), 'The address bar did not appear');
     await delay(550);
     await click((await update())[0].rect);
-    const confirmation = () => nativeButton('Установить и перезапустить');
+    const confirmation = () => nativeButton(
+        modern ? 'Обновить и перезапустить' : 'Установить и перезапустить');
     await poll(async () => (await confirmation()).length,
                'The update confirmation did not open');
     await capture('update-confirmation');
@@ -541,6 +583,43 @@ try {
     await keys('ESC');
     await poll(async () => !(await confirmation()).length,
                'The update confirmation did not close');
+    if (modern) {
+      // Keep the focus in the real Views confirmation. A background
+      // preference page rechecks the signed channel while it stays open.
+      const {targetId} = await browser.send('Target.createTarget',
+          {url:'chrome://personal-settings/', background:true});
+      try {
+        const target = await waitFor(async () => (await listTargets()).find(t => t.id===targetId),
+            'background updates page');
+        const preferences = await connectTarget(target);
+        await waitFor(() => evaluate(preferences, `
+          document.readyState==='complete' &&
+          document.querySelector('#check-update-btn')?.disabled===false &&
+          document.querySelector('#confirm-local-update')?.disabled===false`),
+        'settings recognizes the pending update');
+        await focusContent(rect);
+        await poll(async () => !(await covered()), 'bar hidden before second reveal');
+        await rpc('moveMouse', {x:center(rect).x,y:rect.top+1});
+        await poll(async() => covered(), 'update bar for second confirmation');
+        await delay(460);
+        await click((await update())[0].rect);
+        await poll(async() => (await confirmation()).length, 'second confirmation');
+        const before = manifestCount;
+        withdrawn = true;
+        await evaluate(preferences, 'document.querySelector("#check-update-btn").click()');
+        await waitFor(async() => manifestCount>before && evaluate(preferences, `
+          document.querySelector('#check-update-btn').disabled===false &&
+          document.querySelector('#confirm-local-update').disabled &&
+          /актуальн|более новая|up to date|newer/i.test(
+              document.querySelector('#update-summary').textContent)`),
+        'manual refresh withdraws update');
+        await poll(async() => !(await update()).length && !(await confirmation()).length,
+            'obsolete native button and confirmation both disappear');
+        console.log('PASS native confirmation dismissed after a new signed answer');
+      } finally {
+        await browser.send('Target.closeTarget', {targetId});
+      }
+    }
     await focusContent(rect);
     await poll(async () => !(await covered()), 'Auto-hide did not resume after closing the confirmation');
   });
@@ -686,27 +765,29 @@ try {
     await delay(450);
   }
 
-  let hasPanel = false;
+  let hasPanel = false, historyRole;
+  const historySwitcher = () => nativeElements({name: 'История', controlType: historyRole});
   await check('right panel opens without shrinking the page and Ctrl+L still navigates', async () => {
     assert(pinned, 'Pinned state was not established');
+    historyRole = await modernShell() ? 'ControlType.TabItem' : 'ControlType.Button';
     await focusContent(await client());
     await delay(550);
     const pageSize = await size(left);
     const [sidePanel] = await nativeButton('Боковая панель');
     assert(sidePanel, 'Toolbar side panel button is missing');
     await click(sidePanel.rect);
-    hasPanel = await poll(async () => (await nativeButton('История')).length > 0,
+    hasPanel = await poll(async () => (await historySwitcher()).length > 0,
                           'Right panel History switcher was not exposed');
     await delay(700);  // Let the side panel finish opening and taking focus.
     assert.deepEqual(await size(left), pageSize);
     await enterAddress(left, '/panel-open-entry');
-    assert((await nativeButton('История')).length, 'Right panel closed during navigation');
+    assert((await historySwitcher()).length, 'Right panel closed during navigation');
     assert.deepEqual(await size(left), pageSize);
   });
 
   await check('clicking History shows the recorded visit inside the right panel', async () => {
     assert(hasPanel, 'Right panel is unavailable');
-    const [history] = await nativeButton('История');
+    const [history] = await historySwitcher();
     assert(history, 'Right panel History button is missing');
     await click(history.rect);
     const target = await poll(async () =>

@@ -1,0 +1,606 @@
+diff --git a/chrome/browser/resources/extensions/detail_view.css b/chrome/browser/resources/extensions/detail_view.css
+--- a/chrome/browser/resources/extensions/detail_view.css
++++ b/chrome/browser/resources/extensions/detail_view.css
+@@ -33,12 +33,12 @@
+ }
+ 
+ #enable-section .enabled-text {
+-  color: var(--google-blue-500);
++  color: var(--hr-accent-ink, var(--google-blue-500));
+ }
+ 
+ @media (prefers-color-scheme: dark) {
+   #enable-section .enabled-text {
+-    color: var(--google-blue-300);
++    color: var(--hr-accent-ink, var(--google-blue-300));
+   }
+ }
+ 
+@@ -130,11 +130,11 @@
+ @media (prefers-color-scheme: light) {
+   .warning .action-button {
+     background: white;
+-    color: var(--google-blue-500);
++    color: var(--hr-accent-ink, var(--google-blue-500));
+   }
+ 
+   #reload-button {
+-    color: var(--google-blue-500);
++    color: var(--hr-accent-ink, var(--google-blue-500));
+   }
+ }
+ 
+diff --git a/chrome/browser/resources/extensions/error_page.css b/chrome/browser/resources/extensions/error_page.css
+--- a/chrome/browser/resources/extensions/error_page.css
++++ b/chrome/browser/resources/extensions/error_page.css
+@@ -106,8 +106,8 @@
+ 
+ .stack-trace-container li.selected,
+ .stack-trace-container li:hover {
+-  background: var(--google-blue-100);
+-  color: var(--google-grey-900);  /* Same in light & dark modes. */
++  background: var(--hr-accent, var(--google-blue-100));
++  color: var(--hr-on-accent, var(--google-grey-900));
+ }
+ 
+ extensions-code-section {
+diff --git a/chrome/browser/resources/extensions/manager.css b/chrome/browser/resources/extensions/manager.css
+--- a/chrome/browser/resources/extensions/manager.css
++++ b/chrome/browser/resources/extensions/manager.css
+@@ -91,7 +91,9 @@
+ @media screen {
+   :host {
+     --extensions-highlight: var(--hr-accent, var(--hrenovium-accent));
++    --color-extension-manager-highlight-text: var(--hr-accent-ink, var(--hrenovium-accent-ink));
+     --color-toggle-button-track-on: var(--extensions-highlight);
++    --color-toggle-button-thumb-on-hover: var(--hr-on-accent, var(--hrenovium-on-accent));
+     --color-toggle-button-thumb-on: var(--hr-on-accent, var(--hrenovium-on-accent));
+     --color-toggle-button-track-off: light-dark(#767e89, #646d79);
+     --color-toggle-button-thumb-off: white;
+diff --git a/chrome/browser/resources/hrenovium_sites/import.html b/chrome/browser/resources/hrenovium_sites/import.html
+--- a/chrome/browser/resources/hrenovium_sites/import.html
++++ b/chrome/browser/resources/hrenovium_sites/import.html
+@@ -1,5 +1,6 @@
+ <!DOCTYPE html>
+ <html lang="ru"><meta charset="utf-8"><title>Перенос данных · HrenOvium</title>
++<link id="hrenovium-palette" rel="stylesheet" href="chrome://theme/colors.css?sets=ui,chrome">
+ <link rel="stylesheet" href="options.css"><main><h1>Перенос данных</h1>
+ <section><h2>Откуда перенести данные</h2>
+ <label for="source">Браузер</label>
+diff --git a/chrome/browser/resources/hrenovium_sites/notebook.css b/chrome/browser/resources/hrenovium_sites/notebook.css
+--- a/chrome/browser/resources/hrenovium_sites/notebook.css
++++ b/chrome/browser/resources/hrenovium_sites/notebook.css
+@@ -7,8 +7,9 @@
+   --line: light-dark(#1419281b, #ffffff21);
+   --field: light-dark(#161e2e0c, #ffffff0f);
+   --hover: light-dark(#121e310c, #ffffff11);
+-  --blue: light-dark(#065fbe, #80bcff);
+-  --selection: light-dark(#dceafb, #293f59);
++  --link: var(--hr-accent-ink, light-dark(#34363b, #edeef0));
++  --primary: var(--hr-accent, light-dark(#37383d, #e3e3e7));
++  --selection: color-mix(in srgb, var(--hr-tint, var(--link)) 12%, var(--paper));
+   --danger: light-dark(#b32920, #ff968e);
+   background: var(--paper);
+   color: var(--ink);
+@@ -27,7 +28,7 @@
+   min-height: 34px;
+   min-width: 34px;
+   padding: 5px 8px;
+-  color: var(--blue);
++  color: var(--link);
+   cursor: pointer;
+   background: transparent;
+   border: 0;
+@@ -37,7 +38,7 @@
+ }
+ button:enabled:hover, a:hover { background-color: var(--hover); }
+ button:disabled { color: var(--muted); cursor: default; }
+-:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
++:focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }
+ svg {
+   flex: none;
+   width: 19px;
+@@ -86,7 +87,7 @@
+   padding: 0 10px;
+ }
+ #filter svg { width: 16px; height: 16px; stroke-width: 2; }
+-#filter:focus-within { outline: 2px solid var(--blue); }
++#filter:focus-within { outline: 2px solid var(--link); }
+ #search { padding: 7px 0; background: none; border: 0; color: var(--ink); outline: none; }
+ #list, #page { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+ #notes { list-style: none; padding: 4px 10px 12px; }
+@@ -140,8 +141,8 @@
+ #unavailable { max-width: 36em; text-align: center; margin: 22vh auto; padding: 20px; }
+ .actions { border-bottom: 1px solid var(--line); padding: 13px clamp(12px, 3vw, 36px); gap: 6px; }
+ #back { display: none; }
+-.primary { padding-inline: 14px; background: #0866ca; color: white; }
+-.primary:enabled:hover { background: #0656af; }
++.primary { padding-inline: 14px; background: var(--primary); color: var(--hr-on-accent, light-dark(white, #212226)); }
++.primary:enabled:hover { background: color-mix(in srgb, var(--primary), var(--ink) 10%); }
+ #save:disabled { background: transparent; padding-inline: 6px; font-weight: 400; font-size: 13px; }
+ #remove:enabled:hover { color: var(--danger); }
+ article { max-width: 760px; padding: clamp(26px, 6vh, 68px) clamp(20px, 5vw, 52px) 140px; margin-inline: auto; }
+@@ -156,7 +157,7 @@
+   font: 16px/26px 'Segoe UI Variable', 'Segoe UI', sans-serif;
+   overflow-wrap: anywhere;
+   white-space: pre-wrap;
+-  caret-color: var(--blue);
++  caret-color: var(--link);
+ }
+ textarea:focus-visible { outline-offset: 5px; }
+ @media (forced-colors: none) {
+@@ -187,7 +188,7 @@
+   font-size: 14px;
+ }
+ #url-error { color: var(--danger); }
+-#citation { border-inline-start: 3px solid var(--blue); padding-inline-start: 18px; margin-block-end: 26px; }
++#citation { border-inline-start: 3px solid var(--link); padding-inline-start: 18px; margin-block-end: 26px; }
+ #quote { font: 18px/28px Georgia, serif; }
+ #thought { min-height: max(140px, 30vh); }
+ #notice {
+diff --git a/chrome/browser/resources/hrenovium_sites/notebook.html b/chrome/browser/resources/hrenovium_sites/notebook.html
+--- a/chrome/browser/resources/hrenovium_sites/notebook.html
++++ b/chrome/browser/resources/hrenovium_sites/notebook.html
+@@ -5,8 +5,9 @@
+   <meta name="viewport" content="width=device-width, initial-scale=1">
+   <meta name="color-scheme" content="light dark">
+   <meta name="referrer" content="no-referrer">
+-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
++  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' chrome://theme/colors.css; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+   <title>Блокнот · HrenOvium</title>
++  <link id="hrenovium-palette" rel="stylesheet" href="chrome://theme/colors.css?sets=ui,chrome">
+   <link rel="stylesheet" href="notebook.css">
+   <script defer src="notebook.js"></script>
+ </head>
+diff --git a/chrome/browser/resources/hrenovium_sites/options.css b/chrome/browser/resources/hrenovium_sites/options.css
+--- a/chrome/browser/resources/hrenovium_sites/options.css
++++ b/chrome/browser/resources/hrenovium_sites/options.css
+@@ -7,8 +7,10 @@
+   --dusk-rim: light-dark(rgba(0, 0, 0, 0.08), rgba(215, 230, 255, 0.23));
+   --dusk-ink: light-dark(#1d1d1f, #f5f5f7);
+   --dusk-muted: light-dark(#4b5970, #b9c5d8);
+-  --dusk-accent: light-dark(#0066cd, #83bfff);
+-  --dusk-accent-soft: light-dark(rgba(0, 113, 227, 0.12), rgba(148, 181, 255, 0.2));
++  --dusk-accent: var(--hr-accent-ink, light-dark(#34363b, #edeef0));
++  --primary: var(--hr-accent, light-dark(#37383d, #e3e3e7));
++  --on-primary: var(--hr-on-accent, light-dark(white, #212226));
++  --dusk-accent-soft: color-mix(in srgb, var(--hr-tint, var(--dusk-accent)) 12%, transparent);
+   --dusk-input: light-dark(#eef0f4, #393b41);
+ }
+ * { box-sizing: border-box; }
+@@ -83,7 +85,7 @@
+   transition: transform 180ms ease;
+ }
+ input[type="checkbox"]:checked {
+-  background: var(--dusk-accent);
++  background: var(--primary);
+   border-color: transparent;
+ }
+ input[type="checkbox"]:checked::after {
+@@ -121,11 +123,16 @@
+   transition: background-color 150ms ease, transform 120ms ease;
+ }
+ button[type="submit"], #apply-studio, #search button {
+-  background: var(--dusk-accent);
++  background: var(--primary);
+   border-color: transparent;
+-  color: light-dark(#fff, #101b32);
+-}
+-button:hover:not(:disabled) { filter: brightness(1.06); }
++  color: var(--on-primary);
++}
++button:hover:not(:disabled) {
++  background: color-mix(in srgb, var(--hr-tint, var(--dusk-accent)) 18%, transparent);
++}
++:is(button[type="submit"], #apply-studio, #search button):hover:not(:disabled) {
++  background: color-mix(in srgb, var(--primary), var(--dusk-ink) 10%);
++}
+ button:active:not(:disabled) { transform: scale(0.98); }
+ button:disabled { opacity: 0.45; cursor: not-allowed; }
+ output, #result {
+@@ -142,7 +149,10 @@
+   }
+ 
+   input[type="checkbox"]::after {
+-    background: linear-gradient(#fff, #e5ecf8);
++    background: white;
++  }
++  input[type="checkbox"]:checked::after {
++    background: var(--on-primary);
+   }
+ }
+ 
+diff --git a/chrome/browser/resources/hrenovium_sites/options.html b/chrome/browser/resources/hrenovium_sites/options.html
+--- a/chrome/browser/resources/hrenovium_sites/options.html
++++ b/chrome/browser/resources/hrenovium_sites/options.html
+@@ -2,6 +2,7 @@
+ <html lang="ru">
+ <meta charset="utf-8"><meta name="viewport" content="width=device-width">
+ <title>Сайты и видео · HrenOvium</title>
++<link id="hrenovium-palette" rel="stylesheet" href="chrome://theme/colors.css?sets=ui,chrome">
+ <link rel="stylesheet" href="options.css">
+ <main><h1>Сайты и видео</h1>
+ <nav aria-label="Разделы настроек">
+diff --git a/chrome/browser/resources/hrenovium_sites/popup.html b/chrome/browser/resources/hrenovium_sites/popup.html
+--- a/chrome/browser/resources/hrenovium_sites/popup.html
++++ b/chrome/browser/resources/hrenovium_sites/popup.html
+@@ -4,6 +4,7 @@
+   <meta charset="utf-8">
+   <meta name="color-scheme" content="light dark">
+   <title>Защита сайта · HrenOvium</title>
++  <link id="hrenovium-palette" rel="stylesheet" href="chrome://theme/colors.css?sets=ui,chrome">
+   <style>
+     :root {
+       color-scheme: light dark;
+@@ -12,7 +13,7 @@
+       --line: light-dark(#192e4b22, #f0f7ff26);
+       --ink: light-dark(#171b22, #f3f5f8);
+       --secondary: light-dark(#505c6b, #bfc8d3);
+-      --accent: light-dark(#0759ae, #8ec6ff);
++      --accent: var(--hr-accent-ink, light-dark(#34363b, #edeef0));
+       --hover: light-dark(#113b7010, #ffffff12);
+       --good: light-dark(#13663c, #84d9ae);
+       --partial: light-dark(#87510c, #f0bf78);
+@@ -187,7 +188,7 @@
+       background: light-dark(#818a96, #7a8492);
+       cursor: inherit;
+     }
+-    input:checked { background: light-dark(#0867cc, #237ed7); }
++    input:checked { background: var(--hr-accent, light-dark(#37383d, #e3e3e7)); }
+     input::after {
+       content: '';
+       position: absolute;
+@@ -199,7 +200,7 @@
+       background: white;
+       box-shadow: 0 1px 2px #12192130;
+     }
+-    input:checked::after { left: 16px; }
++    input:checked::after { left: 16px; background: var(--hr-on-accent, light-dark(white, #212226)); }
+     input:disabled { opacity: .46; }
+     #site-controls .links {
+       grid-template-columns: repeat(2, minmax(0, 1fr));
+diff --git a/chrome/browser/resources/hrenovium_sites/record.css b/chrome/browser/resources/hrenovium_sites/record.css
+--- a/chrome/browser/resources/hrenovium_sites/record.css
++++ b/chrome/browser/resources/hrenovium_sites/record.css
+@@ -7,10 +7,11 @@
+   --ink: light-dark(#181b21, #f3f5f8);
+   --muted: light-dark(#505c6b, #bfc8d3);
+   --line: light-dark(#10294322, #f0f7ff26);
+-  --blue: #0867cc;
++  --primary: var(--hr-accent, light-dark(#37383d, #e3e3e7));
++  --on-primary: var(--hr-on-accent, light-dark(white, #212226));
+   --red: #bf2c32;
+   --signal: light-dark(#c12d32, #ff7779);
+-  --focus: light-dark(#0563c6, #8ec6ff);
++  --focus: var(--hr-accent-ink, light-dark(#34363b, #edeef0));
+   --inset: clamp(16px, 4vw, 26px);
+   font: 14px/1.45 'Segoe UI Variable', 'Segoe UI', sans-serif;
+   color: var(--ink);
+@@ -100,7 +101,7 @@
+   margin-block: 0;
+   margin-inline-end: 0;
+ }
+-input:checked { background: var(--blue); }
++input:checked { background: var(--primary); }
+ input:disabled { opacity: .6; cursor: default; }
+ .options div > input { margin-inline-start: 0; }
+ input::after {
+@@ -114,7 +115,7 @@
+   left: 2px;
+   box-shadow: 0 1px 3px #0002;
+ }
+-input:checked::after { left: 17px; }
++input:checked::after { left: 17px; background: var(--on-primary); }
+ .actions { gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+ #limits, #used, #discard { margin-inline-end: auto; }
+ button {
+@@ -132,12 +133,12 @@
+   gap: 7px;
+ }
+ button svg { width: 18px; height: 18px; }
+-button.primary, button.red { color: white; }
+-button.primary { background: var(--blue); }
+-button.red { background: var(--red); }
++button.primary { background: var(--primary); color: var(--on-primary); }
++button.red { background: var(--red); color: white; }
+ button:disabled { opacity: .58; cursor: default; }
+-button:enabled:hover, label:hover input { filter: brightness(1.07); }
+-button:enabled:active { filter: brightness(.9); }
++button:not(.primary):enabled:hover, label:hover input:not(:checked) { filter: brightness(1.07); }
++button.primary:enabled:hover, label:hover input:checked { background: color-mix(in srgb, var(--primary), var(--ink) 10%); }
++button:not(.primary):enabled:active { filter: brightness(.9); }
+ :is(button, input, video):focus-visible {
+   outline: 3px solid var(--focus);
+   outline-offset: 3px;
+diff --git a/chrome/browser/resources/hrenovium_sites/record.html b/chrome/browser/resources/hrenovium_sites/record.html
+--- a/chrome/browser/resources/hrenovium_sites/record.html
++++ b/chrome/browser/resources/hrenovium_sites/record.html
+@@ -4,8 +4,9 @@
+   <meta charset="utf-8">
+   <meta name="viewport" content="width=device-width, initial-scale=1">
+   <meta name="color-scheme" content="light dark">
+-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; media-src blob:; img-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
++  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' chrome://theme/colors.css; media-src blob:; img-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+   <title>Запись экрана</title>
++  <link id="hrenovium-palette" rel="stylesheet" href="chrome://theme/colors.css?sets=ui,chrome">
+   <link rel="stylesheet" href="record.css">
+   <script defer src="record.js"></script>
+ </head>
+diff --git a/chrome/browser/resources/hrenovium_sites/research.html b/chrome/browser/resources/hrenovium_sites/research.html
+--- a/chrome/browser/resources/hrenovium_sites/research.html
++++ b/chrome/browser/resources/hrenovium_sites/research.html
+@@ -3,6 +3,7 @@
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width">
+ <title>Поиск по тексту вкладок · HrenOvium</title>
++<link id="hrenovium-palette" rel="stylesheet" href="chrome://theme/colors.css?sets=ui,chrome">
+ <style>
+   :root {
+     color-scheme: light dark;
+@@ -11,8 +12,8 @@
+     --line: light-dark(#1419281b, #ffffff21);
+     --field: light-dark(#161e2e0c, #ffffff0f);
+     --hover: light-dark(#121e310c, #ffffff11);
+-    --blue: var(--hr-accent, light-dark(#065fbe, #80bcff));
+-    --on-blue: var(--hr-on-accent, light-dark(white, #0d2236));
++    --link: var(--hr-accent-ink, light-dark(#34363b, #edeef0));
++    --primary: var(--hr-accent, light-dark(#37383d, #e3e3e7));
+     background: light-dark(white, #202124);
+     color: var(--ink);
+   }
+@@ -33,17 +34,17 @@
+     border: 0;
+     padding: 6px 12px;
+     text-decoration: none;
+-    color: var(--blue);
++    color: var(--link);
+     font-weight: 500;
+     cursor: pointer;
+   }
+   button:enabled:hover, a:hover { background-color: var(--hover); }
+-  button[type=submit] { background: var(--blue); color: var(--on-blue); padding-inline: 18px; }
+-  button[type=submit]:enabled:hover { background: color-mix(in srgb, var(--blue), var(--ink) 12%); }
++  button[type=submit] { background: var(--primary); color: var(--hr-on-accent, light-dark(white, #212226)); padding-inline: 18px; }
++  button[type=submit]:enabled:hover { background: color-mix(in srgb, var(--primary), var(--ink) 10%); }
+   button:disabled { background: var(--field); color: var(--muted); cursor: default; }
+   input { width: 100%; background: var(--field); padding: 6px 11px; border: 1px solid var(--line); }
+   input::placeholder, p, small { color: var(--muted); }
+-  :focus-visible, input:focus { outline: 2px solid var(--blue); outline-offset: 2px; }
++  :focus-visible, input:focus { outline: 2px solid var(--link); outline-offset: 2px; }
+   svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor;
+     stroke-linejoin: round; stroke-linecap: round; stroke-width: 1.55; }
+   .field { position: relative; flex: 1; min-width: 0; }
+@@ -65,14 +66,14 @@
+     overflow-wrap: anywhere;
+   }
+   li strong { display: block; font-size: 15px; font-weight: 600; }
+-  li button:is(:hover, :focus-visible) strong { color: var(--blue); }
++  li button:is(:hover, :focus-visible) strong { color: var(--link); }
+   li small { display: block; margin-bottom: 6px; font-size: 13px; }
+   mark { color: inherit; background: light-dark(#ffedaa, #6a501c); border-radius: 3px; }
+   #source { overflow-wrap: anywhere; }
+   blockquote {
+     margin: 12px 0 22px;
+     padding-inline: 16px 8px;
+-    border-inline-start: 3px solid var(--blue);
++    border-inline-start: 3px solid var(--link);
+     font-size: 16px;
+     line-height: 1.6;
+     white-space: pre-wrap;
+diff --git a/chrome/browser/resources/hrenovium_sites/shot.css b/chrome/browser/resources/hrenovium_sites/shot.css
+--- a/chrome/browser/resources/hrenovium_sites/shot.css
++++ b/chrome/browser/resources/hrenovium_sites/shot.css
+@@ -3,12 +3,12 @@
+   --canvas: light-dark(#edf0f4, #191b1e);
+   --paper: light-dark(#fcfdff, #26292e);
+   --control: light-dark(#e9edf3, #363b43);
+-  --pressed: light-dark(#fff, #50565e);
++  --pressed: var(--hr-panel-bg, light-dark(#fff, #414247));
+   --ink: light-dark(#171b22, #f3f5f8);
+   --muted: light-dark(#505a66, #c0c8d4);
+   --line: light-dark(#192e4b26, #f0f7ff29);
+-  --accent: light-dark(#0759ae, #8ec6ff);
+-  --primary: #0965cb;
++  --accent: var(--hr-accent-ink, light-dark(#34363b, #edeef0));
++  --primary: var(--hr-accent, light-dark(#37383d, #e3e3e7));
+   --hover: light-dark(#142b4812, #ffffff15);
+   --gap: clamp(8px, 1.4vw, 22px);
+   font: 14px/1.45 'Segoe UI Variable', 'Segoe UI', sans-serif;
+@@ -101,8 +101,8 @@
+   box-shadow: 0 1px 3px #13203326;
+ }
+ #copy { border-color: var(--line); }
+-.primary { background-color: var(--primary); color: white; }
+-.primary:not(:disabled):hover { background-color: #0356b6; }
++.primary { background-color: var(--primary); color: var(--hr-on-accent, light-dark(white, #212226)); }
++.primary:not(:disabled):hover { background-color: color-mix(in srgb, var(--primary), var(--ink) 10%); }
+ #viewport {
+   overflow: auto;
+   display: flex;
+diff --git a/chrome/browser/resources/hrenovium_sites/shot.html b/chrome/browser/resources/hrenovium_sites/shot.html
+--- a/chrome/browser/resources/hrenovium_sites/shot.html
++++ b/chrome/browser/resources/hrenovium_sites/shot.html
+@@ -5,6 +5,7 @@
+   <meta name="viewport" content="width=device-width, initial-scale=1">
+   <meta name="referrer" content="no-referrer">
+   <title>Снимок страницы · HrenOvium</title>
++  <link id="hrenovium-palette" rel="stylesheet" href="chrome://theme/colors.css?sets=ui,chrome">
+   <link rel="stylesheet" href="shot.css">
+   <script defer src="shot.js"></script>
+ </head>
+diff --git a/chrome/browser/resources/hrenovium_sites/shot.js b/chrome/browser/resources/hrenovium_sites/shot.js
+--- a/chrome/browser/resources/hrenovium_sites/shot.js
++++ b/chrome/browser/resources/hrenovium_sites/shot.js
+@@ -116,7 +116,7 @@
+       ctx.strokeStyle = '#fff';
+       ctx.lineWidth = 2 * unit;
+       ctx.strokeRect(r.x, r.y, r.w, r.h);
+-      ctx.strokeStyle = '#0366d6';
++      ctx.strokeStyle = '#15181d';
+       ctx.lineWidth = unit;
+       ctx.strokeRect(r.x, r.y, r.w, r.h);
+     }
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+@@ -30,7 +30,7 @@
+ 
+ :root[data-personal-theme='apricot'] {
+   --background: light-dark(#ecd8c7, #52362e);
+-  --accent: light-dark(#7e3d26, #ffc7a0);
++  --accent: var(--hr-accent-ink, light-dark(#a62854, #ffabc3));
+   --search-glass: linear-gradient(145deg, #fff9eedf, #ffd3bcbf);
+   --search-button-glass: linear-gradient(145deg, #fff9, #ffc591b3);
+   --search-button-ink: #813f2b;
+@@ -1900,17 +1900,18 @@
+     border-top: 1px solid var(--edge);
+   }
+   #welcome [type='checkbox'] {
+-    accent-color: #006de2;
++    accent-color: var(--hr-accent, var(--accent));
+   }
+   #welcome .primary-btn,
+   #pin-dialog button[type='submit'] {
+-    background: #0069d6;
+-    color: white;
++    background: var(--hr-accent, var(--accent));
++    color: var(--hr-on-accent, light-dark(white, #211d29));
+     border: 0;
+   }
+   #welcome .primary-btn:hover,
+   #pin-dialog button[type='submit']:hover {
+-    background: #0054bb;
++    background: color-mix(in srgb, var(--hr-accent, var(--accent)),
++        var(--type) 10%);
+   }
+   #grid-heading .heading-controls button,
+   .home-start :is(button, a),
+diff --git a/chrome/browser/resources/settings/about_page/about_page.css b/chrome/browser/resources/settings/about_page/about_page.css
+--- a/chrome/browser/resources/settings/about_page/about_page.css
++++ b/chrome/browser/resources/settings/about_page/about_page.css
+@@ -146,7 +146,7 @@
+     background: color-mix(in srgb, var(--hr-tint, currentColor) 10%, transparent);
+   }
+   #openUpdates:hover {
+-    background: light-dark(#e2e4e9,#515258);
++    background: var(--hr-panel-bg, light-dark(#e2e4e9, #414247));
+   }
+ }
+ @media (width <= 610px) {
+diff --git a/chrome/browser/resources/settings/privacy_page/privacy_guide/step_indicator.css b/chrome/browser/resources/settings/privacy_page/privacy_guide/step_indicator.css
+--- a/chrome/browser/resources/settings/privacy_page/privacy_guide/step_indicator.css
++++ b/chrome/browser/resources/settings/privacy_page/privacy_guide/step_indicator.css
+@@ -23,7 +23,7 @@
+ }
+ 
+ span.active {
+-  background: var(--google-blue-600);
++  background: var(--hr-accent, var(--google-blue-600));
+ }
+ 
+ .screen-reader-only {
+@@ -37,6 +37,6 @@
+   }
+ 
+   span.active {
+-    background: var(--google-blue-300);
++    background: var(--hr-accent, var(--google-blue-300));
+   }
+ }
+diff --git a/chrome/browser/resources/settings/safety_hub/extensions_module.css b/chrome/browser/resources/settings/safety_hub/extensions_module.css
+--- a/chrome/browser/resources/settings/safety_hub/extensions_module.css
++++ b/chrome/browser/resources/settings/safety_hub/extensions_module.css
+@@ -15,12 +15,12 @@
+ }
+ 
+ .icon-blue {
+-  fill: var(--google-blue-600);
++  fill: var(--hr-accent-ink, var(--google-blue-600));
+ }
+ 
+ /* dark mode */
+ @media (prefers-color-scheme: dark) {
+   .icon-blue {
+-    fill: var(--google-blue-300);
++    fill: var(--hr-accent-ink, var(--google-blue-300));
+   }
+ }
+diff --git a/chrome/browser/resources/settings/safety_hub/safety_hub_module.css b/chrome/browser/resources/settings/safety_hub/safety_hub_module.css
+--- a/chrome/browser/resources/settings/safety_hub/safety_hub_module.css
++++ b/chrome/browser/resources/settings/safety_hub/safety_hub_module.css
+@@ -53,7 +53,7 @@
+ }
+ 
+ cr-icon.blue {
+-  --iron-icon-fill-color: var(--google-blue-600);
++  --iron-icon-fill-color: var(--hr-accent-ink, var(--google-blue-600));
+ }
+ 
+ 
+@@ -63,7 +63,7 @@
+   }
+ 
+   cr-icon.blue {
+-    --iron-icon-fill-color: var(--google-blue-300);
++    --iron-icon-fill-color: var(--hr-accent-ink, var(--google-blue-300));
+   }
+ }
+ 
+diff --git a/chrome/browser/resources/settings/settings_columned_section_lit.css b/chrome/browser/resources/settings/settings_columned_section_lit.css
+--- a/chrome/browser/resources/settings/settings_columned_section_lit.css
++++ b/chrome/browser/resources/settings/settings_columned_section_lit.css
+@@ -23,7 +23,7 @@
+ }
+ 
+ .settings-columned-section .description-header {
+-  color: var(--google-blue-600);
++  color: var(--hr-accent-ink, var(--google-blue-600));
+ }
+ 
+ :host-context([webui-refresh-2026]) {
+@@ -45,7 +45,7 @@
+ 
+ @media (prefers-color-scheme: dark) {
+   .settings-columned-section .description-header {
+-    color: var(--google-blue-300);
++    color: var(--hr-accent-ink, var(--google-blue-300));
+   }
+ }
+ 
+diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.css b/chrome/browser/resources/settings/settings_ui/settings_ui.css
+--- a/chrome/browser/resources/settings/settings_ui/settings_ui.css
++++ b/chrome/browser/resources/settings/settings_ui/settings_ui.css
+@@ -363,6 +363,10 @@
+     --cr-checkbox-checked-box-background-color: var(--settings-highlight);
+     --cr-radio-button-checked-color: var(--settings-highlight);
+     --color-link-foreground: var(--settings-link);
++    --color-settings-columned-section-description-header: var(--settings-link);
++    --color-settings-radio-card-selected:
++        color-mix(in srgb, var(--settings-tint) 13%, var(--settings-sheet));
++    --cr-hover-on-prominent-background-color: light-dark(#0001, #fff2);
+     --color-radio-button-checked: var(--settings-highlight);
+     --color-slider-active: var(--settings-highlight);
+     --color-slider-active-text: var(--settings-on-highlight);
+diff --git a/components/webui/version/resources/about_version.html b/components/webui/version/resources/about_version.html
+--- a/components/webui/version/resources/about_version.html
++++ b/components/webui/version/resources/about_version.html
+@@ -20,6 +20,7 @@
+ </if>
+     <link rel="stylesheet" href="chrome://version/about_version.css">
+ <if expr="is_win">
++    <link rel="stylesheet" href="chrome://theme/colors.css?sets=ui,chrome">
+     <link rel="stylesheet" href="chrome://resources/css/hrenovium_surfaces.css">
+ </if>
+ <if expr="is_android or is_ios">
+@@ -33,7 +34,10 @@
+     <div id="outer">
+       <div id="logo">
+ <if expr="is_win">
+-        <h1 class="hrenovium-brand-mark"><svg class="hr-symbol" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M10 2.2a7.8 7.8 0 1 1 0 15.6 7.8 7.8 0 1 1 0-15.6ZM10 6.1v.15M8.8 9.3H10v4.8m-1.3 0h2.7"/></svg>HrenOvium</h1>
++        <h1 class="hrenovium-brand-mark">
++          <img src="chrome://theme/current-channel-logo" width="32" height="32" alt="">
++          HrenOvium
++        </h1>
+ </if>
+ <if expr="not is_win and not is_android and not is_ios">
+         <!-- Version for themes. -->

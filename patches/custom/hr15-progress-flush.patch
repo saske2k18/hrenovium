@@ -1,0 +1,42 @@
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
+@@ -908,13 +908,21 @@
+     }
+     written_ += static_cast<int64_t>(chunk.size());
+     idle_.Reset();
+-    if (base::TimeTicks::Now() - last_report_ >= base::Milliseconds(150)) {
++    // Coalesce bursts but also publish the final partial chunk if the
++    // connection stalls and no further callbacks arrive.
++    const auto remaining = base::Milliseconds(150) -
++                           (base::TimeTicks::Now() - last_report_);
++    if (!remaining.is_positive()) {
+       Report();
++    } else if (!pending_report_.IsRunning()) {
++      pending_report_.Start(FROM_HERE, remaining,
++                            base::BindOnce(&PackageTransfer::Report, this));
+     }
+     std::move(resume).Run();
+   }
+ 
+   void Report() {
++    pending_report_.Stop();
+     if (!progress_) {
+       return;
+     }
+@@ -989,6 +997,7 @@
+   void Finish(LaunchWorkerResult result) {
+     scoped_refptr<PackageTransfer> keep_alive(this);
+     idle_.Stop();
++    pending_report_.Stop();
+     loader_.reset();
+     file_.Close();
+     temp_.reset();
+@@ -1007,6 +1016,7 @@
+   base::File file_;
+   std::unique_ptr<network::SimpleURLLoader> loader_;
+   base::OneShotTimer idle_;
++  base::OneShotTimer pending_report_;
+   base::TimeTicks last_report_;
+   std::string etag_;
+   int retries_ = 0;

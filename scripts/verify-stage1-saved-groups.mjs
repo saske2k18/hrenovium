@@ -171,7 +171,9 @@ async function evaluate(page, expression) {
 
 async function point(page, selector) {
   const coordinates = await evaluate(page, `(() => {
-    const rect = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();
+    const target = document.querySelector(${JSON.stringify(selector)});
+    target.scrollIntoView({block: 'nearest', inline: 'nearest', behavior: 'instant'});
+    const rect = target.getBoundingClientRect();
     return {x: rect.left + rect.width / 2, y: rect.top + rect.height / 2};
   })()`);
   assert(coordinates.x >= 0 && coordinates.y >= 0, selector);
@@ -254,12 +256,30 @@ const readGridState = page => evaluate(page, `Array.from(document.querySelectorA
   color: slot.querySelector('.group-mark')?.style.getPropertyValue('--group-color') || null,
 }))`);
 
+async function openSiteEditor(page) {
+  await evaluate(page, `(() => {
+    document.querySelector('nav [data-collection="bookmarks"]').click();
+    const manage = document.querySelector('#manage-shortcuts');
+    if (!manage?.getClientRects().length || manage.getAttribute('aria-pressed') !== 'false') {
+      throw new Error('Missing shortcut editor entry');
+    }
+    manage.click();
+  })()`);
+  await waitFor(() => evaluate(page, `!!document.querySelector(
+      'nav [data-collection="bookmarks"][aria-pressed="true"]') &&
+      document.querySelector('#manage-shortcuts').getAttribute('aria-pressed') === 'true' &&
+      document.querySelector('#grid').offsetWidth > 0 &&
+      document.querySelectorAll('#grid > li').length === 12 &&
+      !document.querySelector('#home-three-cols').getClientRects().length`),
+  'visible 12-cell bookmark editor');
+}
+
 async function waitForGrid(page) {
   await waitFor(async () => (await readGridState(page)).length === 12, '12-cell new tab');
   if (await evaluate(page, 'document.querySelector("#welcome")?.open')) {
     await click(page, '#welcome-skip-btn');
   }
-  await evaluate(page, "document.querySelector('[data-collection=\"pinned\"]')?.click()");
+  await openSiteEditor(page);
 }
 
 async function settingsCall(page, message, args = []) {

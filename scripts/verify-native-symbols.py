@@ -1,7 +1,7 @@
 """Verify the native symbol patch in a scratch directory and export a visual proof.
 
 py scripts/verify-native-symbols.py <chromium-src> <output> [--browser <preview-exe>] [--clang]
-The source tree may be immediately before or after hr14-native-symbols.patch.
+Reconstruct both native symbol patches in order, preserving size and RTL data.
 """
 import argparse
 import collections
@@ -16,6 +16,7 @@ import tempfile
 
 
 PATCH = Path(__file__).resolve().parents[1] / 'patches/custom/hr14-native-symbols.patch'
+TOOLBAR = PATCH.with_name('hr15-toolbar-symbols.patch')
 CAPTURE = """
 import { spawn } from 'node:child_process';
 import { readFile,writeFile } from 'node:fs/promises';
@@ -80,10 +81,17 @@ def staged_icons(root, scratch):
     if not records:
         raise ValueError('Empty patch')
 
-    def apply(*options, check=True):
+    def apply(*options, patch=PATCH, check=True):
         return subprocess.run(['git', 'apply', '--no-index', '--whitespace=nowarn',
-                               *options, str(PATCH)], cwd=scratch, check=check,
+                               *options, str(patch)], cwd=scratch, check=check,
                               capture_output=True)
+
+    if TOOLBAR.is_file():
+        for path in re.findall(r'^diff --git a/(\S+) b/', TOOLBAR.read_text(encoding='utf-8'), re.M):
+            if path not in records:
+                raise ValueError('Unexpected toolbar resource: ' + path)
+        if not apply('--reverse', '--check', patch=TOOLBAR, check=False).returncode:
+            apply('--reverse', patch=TOOLBAR)
 
     if apply('--check', check=False).returncode:
         if apply('--check', '--reverse', check=False).returncode:
@@ -92,6 +100,10 @@ def staged_icons(root, scratch):
     before = {name: representations(file.read_text('utf-8')) for name, file in records.items()}
     apply()
     apply('--reverse', '--check')
+    if TOOLBAR.is_file():
+        apply('--check', patch=TOOLBAR)
+        apply(patch=TOOLBAR)
+        apply('--reverse', '--check', patch=TOOLBAR)
     for name, file in records.items():
         if representations(file.read_text('utf-8')) != before[name]:
             raise ValueError('Size or RTL metadata changed: ' + name)

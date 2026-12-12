@@ -36,13 +36,13 @@ try {
    await read(`(()=>{const s=new CSSStyleSheet();s.replaceSync(${JSON.stringify(css)});document.adoptedStyleSheets=[...document.adoptedStyleSheets,s]})()`);
  };
  await go('chrome://newtab/');
- await waitFor(()=>read('!!document.querySelector(".home-start button")'),'empty home');
+ await waitFor(()=>read('!!document.querySelector(".home-quiet button")'),'empty home');
  await inject();
  await snap('welcome');
  await read('document.querySelector("#welcome-skip-btn")?.click()');
  await snap('home');
  await snap('small',390,740,'dark');
- await read("document.querySelector('.home-start button').click()");
+ await read("document.querySelector('.home-quiet button').click()");
  await snap('add');
  await read("document.querySelector('#pin-dialog').close()");
  const samples=['Архив','Дизайн','Музыка','Проекты','Документы','Словарь','Карты','Календарь'].map((name,i)=>({name,url:'https://demo'+(i+1)+'.example.org/'}));
@@ -51,13 +51,23 @@ try {
  await waitFor(()=>read('!!chrome.bookmarks?.create'),'bookmarks');
  await read('Promise.all('+JSON.stringify(samples)+'.map(({name,url})=>chrome.bookmarks.create({parentId:"1",title:name,url})))');
  await go('chrome://newtab/');
- await waitFor(()=>read('!!document.querySelector(".home-grid-col a")'),'saved sites');
+ await waitFor(()=>read('!!document.querySelector(".home-sites li > a")'),'saved sites');
  await inject();
  await snap('sites');
+ for(const [w,h] of [[1920,940],[1440,800],[1280,650],[680,740]]) {
+   await snap('sites-'+w,w,h);
+ }
  await snap('sites-small',390,740,'dark');
- for(const key of ['pinned','overview','bookmarks','downloads']) {
-   await read('document.querySelector("[data-collection='+key+']").click()');
+ for(const key of ['bookmarks','shortcuts','overview','downloads']) {
+   if(key==='shortcuts')await read("document.querySelector('#manage-shortcuts').click()");
+   else await read('document.querySelector("nav [data-collection='+key+']").click()');
    await snap(key);
-   if(key==='pinned')await snap(key+'-small',390,740,'dark');
+   if(key==='shortcuts') {
+     await waitFor(()=>read('document.querySelector("#grid")?.offsetWidth>0'),'editor');
+     await snap(key+'-small',390,740,'dark');
+     await read("document.querySelector('#manage-shortcuts').click()");
+     await waitFor(()=>read('document.querySelectorAll("#collection-list a.site-card-link").length===8'),'return');
+     await snap('bookmarks-return',1280,720,'light');
+   }
  }
 } finally {await closeNativeTestBrowser(child,browser,page?[page]:[]);await removeNativeTestProfile(profile);}

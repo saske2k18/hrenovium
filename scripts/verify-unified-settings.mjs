@@ -217,8 +217,8 @@ try {
     'open print preview subscribes to palette updates');
     const changed = [];
     for (const [id, hues] of [
-      ['emerald', ['#94edb1', '#102c22']],
-      ['amber', ['#ffd17c', '#3b261a']],
+      ['emerald', ['#14723f', '#89e6ae']],
+      ['amber', ['#94520e', '#ffd175']],
     ]) {
       const old = await accent(settings);
       await evaluate(personal, `document.querySelector('[data-theme="${id}"]').click()`);

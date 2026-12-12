@@ -1,0 +1,382 @@
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+@@ -6,7 +6,7 @@
+ 
+ import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
+ 
+-import type {GroupTile} from './new_tab_page_third_party.mojom-webui.js';
++import type {GroupTile, LocalUpdateStatus} from './new_tab_page_third_party.mojom-webui.js';
+ import {browserProxyFactory, PersonalSiteSource} from './new_tab_page_third_party.mojom-webui.js';
+ 
+ type TileSize = '1x1'|'2x1'|'2x2';
+@@ -83,6 +83,10 @@
+     document.querySelector<HTMLButtonElement>('#update-notice-install')!;
+ const updateNoticeLater =
+     document.querySelector<HTMLButtonElement>('#update-notice-later')!;
++const updateRelease = document.querySelector<HTMLElement>('#update-release')!;
++const updateSessionKey = 'personal-new-tab.update-session';
++const updateLabelKey = 'personal-new-tab.update-label';
++const updateSnoozedShaKey = 'personal-new-tab.snoozed-sha';
+ const updateCheckKey = 'personal-new-tab.last-update-check';
+ const updateAttemptKey = 'personal-new-tab.last-update-attempt';
+ const updateAvailableKey = 'personal-new-tab.available-update';
+@@ -91,17 +95,55 @@
+ const failedCheckRetryInterval = 15 * 60 * 1000;
+ const updateSnoozeInterval = 24 * 60 * 60 * 1000;
+ 
++// Old builds saved a bare checksum for six hours. Discard that offer
++// before the first paint after every restart, even if the feed is offline.
++const updateSession = loadTimeData.getString('personalUpdateSession');
++if (localStorage.getItem(updateSessionKey) !== updateSession) {
++  for (const key of [updateAvailableKey, updateLabelKey, updateCheckKey,
++       updateAttemptKey]) {
++    localStorage.removeItem(key);
++  }
++  localStorage.setItem(updateSessionKey, updateSession);
++}
++
+ function showUpdateNotice(): void {
+-  if (updateNoticeInstall.disabled) {
+-    return;
+-  }
+-  const available = localStorage.getItem(updateAvailableKey);
+-  updateNotice.hidden = !available ||
++  const sha = localStorage.getItem(updateAvailableKey);
++  const label = localStorage.getItem(updateLabelKey);
++  const snoozed = sha === localStorage.getItem(updateSnoozedShaKey) &&
+       Number(localStorage.getItem(updateSnoozeKey)) > Date.now();
+-  if (!updateNotice.hidden) {
+-    updateNoticeMessage.textContent = loadTimeData.getString('personalAHrenOviumUpdateIsAvailable');
+-  }
+-}
++  if (!sha || !label || snoozed ||
++      localStorage.getItem(updateSessionKey) !== updateSession) {
++    updateNotice.hidden = true;
++    return;
++  }
++  if (updateNoticeInstall.disabled) return;
++  if (updateNotice.hidden || updateRelease.textContent !== label) {
++    updateRelease.textContent = label;
++    updateNoticeMessage.textContent = loadTimeData.getString('personalUpdatePrompt');
++  }
++  updateNotice.hidden = false;
++}
++
++function applyUpdateStatus(status?: LocalUpdateStatus): void {
++  const now = String(Date.now());
++  localStorage.setItem(updateAttemptKey, now);
++  if (status?.checkCompleted) {
++    localStorage.setItem(updateCheckKey, now);
++  } else {
++    localStorage.removeItem(updateCheckKey);
++  }
++  if (status?.checkCompleted && status.available && status.sha256 &&
++      status.releaseLabel) {
++    localStorage.setItem(updateLabelKey, status.releaseLabel);
++    localStorage.setItem(updateAvailableKey, status.sha256);
++  } else {
++    localStorage.removeItem(updateAvailableKey);
++    localStorage.removeItem(updateLabelKey);
++  }
++  showUpdateNotice();
++}
++
++callbackRouter.onUpdateStatusChanged.addListener(applyUpdateStatus);
+ 
+ async function checkForUpdateNotice(): Promise<void> {
+   const now = Date.now();
+@@ -112,27 +154,17 @@
+   }
+   localStorage.setItem(updateAttemptKey, String(now));
+   try {
+-    const {status} = await handler.checkLocalUpdate();
+-    if (!status.checkCompleted) {
+-      return;
+-    }
+-    localStorage.setItem(updateCheckKey, String(now));
+-    const previous = localStorage.getItem(updateAvailableKey);
+-    if (status.available) {
+-      if (previous !== status.sha256) {
+-        localStorage.removeItem(updateSnoozeKey);
+-        localStorage.setItem(updateAvailableKey, status.sha256);
+-      }
+-    } else {
+-      localStorage.removeItem(updateAvailableKey);
+-    }
+-    showUpdateNotice();
++    // All results, including the manual check in Settings and the
++    // confirmation before download, arrive on onUpdateStatusChanged.
++    await handler.checkLocalUpdate();
+   } catch {
+-    // Retry later without interrupting the new tab.
++    applyUpdateStatus();
+   }
+ }
+ 
+ updateNoticeLater.addEventListener('click', () => {
++  const sha = localStorage.getItem(updateAvailableKey);
++  if (sha) localStorage.setItem(updateSnoozedShaKey, sha);
+   localStorage.setItem(updateSnoozeKey, String(Date.now() + updateSnoozeInterval));
+   showUpdateNotice();
+ });
+@@ -168,11 +200,13 @@
+     updateNoticeProgress.hidden = !started;
+     updateNoticeInstall.disabled = started;
+     updateNoticeLater.disabled = started;
++    if (!started) showUpdateNotice();
+   }
+ });
+ 
+ window.addEventListener('storage', event => {
+-  if (event.key === updateAvailableKey || event.key === updateSnoozeKey) {
++  if (!event.key || [updateAvailableKey, updateSnoozeKey, updateLabelKey,
++      updateSessionKey].includes(event.key)) {
+     showUpdateNotice();
+   }
+ });
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+@@ -6,7 +6,7 @@
+ 
+ import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
+ 
+-import type {ImportProfileCandidate, PersonalSettingsChanges, PersonalSettingsState} from './new_tab_page_third_party.mojom-webui.js';
++import type {ImportProfileCandidate, LocalUpdateStatus, PersonalSettingsChanges, PersonalSettingsState} from './new_tab_page_third_party.mojom-webui.js';
+ import {browserProxyFactory} from './new_tab_page_third_party.mojom-webui.js';
+ 
+ const {callbackRouter, handler} = browserProxyFactory.getInstance();
+@@ -1086,6 +1086,22 @@
+       updateBusy || !verifiedUpdateReady || !confirmLocalUpdate.checked;
+ }
+ 
++let lastOffer = '';
++function reflectUpdate(status: LocalUpdateStatus): void {
++  verifiedUpdateReady = status.checkCompleted && status.available;
++  const sha = verifiedUpdateReady ? status.sha256 : '';
++  if (sha !== lastOffer || !verifiedUpdateReady) {
++    confirmLocalUpdate.checked = false;
++    lastOffer = sha;
++    if (!updateBusy) updateStatus.textContent = '';
++  }
++  updateSummary.textContent =
++      loadTimeData.getStringF('personalCurrentVersionStatus', status.currentVersion, status.message);
++  syncInstallUpdateButton();
++}
++
++callbackRouter.onUpdateStatusChanged.addListener(reflectUpdate);
++
+ async function refreshLocalUpdate(manual = false): Promise<void> {
+   if (updateBusy) return;
+   updateBusy = true;
+@@ -1094,10 +1110,13 @@
+   updateStatus.textContent = manual ? loadTimeData.getString('personalCheckingTheUpdateChannel') : '';
+   try {
+     const {status} = await handler.checkLocalUpdate();
+-    verifiedUpdateReady = status.available;
++    reflectUpdate(status);
+     confirmLocalUpdate.checked = false;
+-    updateSummary.textContent =
+-        loadTimeData.getStringF('personalCurrentVersionStatus', status.currentVersion, status.message);
++    if (!status.checkCompleted) {
++      updateStatus.className = 'shortcut-msg err';
++      updateStatus.textContent = loadTimeData.getString('personalCheckAgain');
++      return;
++    }
+     if (manual) {
+       const time = new Intl.DateTimeFormat(undefined, {
+         hour: '2-digit', minute: '2-digit',
+@@ -1147,8 +1166,10 @@
+   try {
+     const response = await handler.installLocalUpdate();
+     started = response.started;
++    const redundant = !started && !verifiedUpdateReady &&
++        updateSummary.textContent?.includes(response.message);
+     updateStatus.className = started ? 'shortcut-msg ok' : 'shortcut-msg err';
+-    updateStatus.textContent = response.message;
++    updateStatus.textContent = redundant ? '' : response.message;
+   } catch {
+     updateStatus.className = 'shortcut-msg err';
+     updateStatus.textContent = loadTimeData.getString('personalCouldNotStartInstallationCheckAgain');
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
+@@ -12,12 +12,47 @@
+ <body>
+   <div id="wallpaper-backdrop" aria-hidden="true"></div>
+   <aside id="update-notice" aria-label="$i18n{personalBrowserUpdate}" hidden>
+-    <p id="update-notice-message" role="status"></p>
++    <div class="update-notice-heading">
++      <svg width="42" height="42" viewBox="0 0 256 256" aria-hidden="true">
++        <defs>
++          <path id="notice-blade" d="M128 22a106 106 0 0 1 91.79869 159c-23.45448 2.62436-39.77451-9.10770-50.22947-29a48 48 0 0 0-41.56922-72c12-19 14-39 0-58Z"/>
++          <linearGradient id="notice-espresso" x1="26" y1="31" x2="230" y2="230" gradientUnits="userSpaceOnUse">
++            <stop offset="0" stop-color="#94604c"/>
++            <stop offset="1" stop-color="#60372c"/>
++          </linearGradient>
++          <linearGradient id="notice-chestnut" x1="26" y1="31" x2="230" y2="230" gradientUnits="userSpaceOnUse">
++            <stop offset="0" stop-color="#a8684a"/>
++            <stop offset="1" stop-color="#794233"/>
++          </linearGradient>
++          <linearGradient id="notice-caramel" x1="26" y1="31" x2="230" y2="230" gradientUnits="userSpaceOnUse">
++            <stop offset="0" stop-color="#d39b6f"/>
++            <stop offset="1" stop-color="#ad704e"/>
++          </linearGradient>
++          <linearGradient id="notice-pink" x1="99" y1="92" x2="154" y2="165" gradientUnits="userSpaceOnUse">
++            <stop offset="0" stop-color="#ffbccb"/>
++            <stop offset="1" stop-color="#e87097"/>
++          </linearGradient>
++        </defs>
++        <circle cx="128" cy="128" r="106" fill="#60392e"/>
++        <use href="#notice-blade" fill="url(#notice-espresso)"/>
++        <use href="#notice-blade" fill="url(#notice-chestnut)" transform="rotate(120 128 128)"/>
++        <use href="#notice-blade" fill="url(#notice-caramel)" transform="rotate(240 128 128)"/>
++        <circle cx="128" cy="128" r="105.5" fill="none" stroke="#512e24" stroke-opacity=".42"/>
++        <circle cx="128" cy="128" r="48.5" fill="#512e29"/>
++        <circle cx="128" cy="128" r="40" fill="url(#notice-pink)" stroke="#ffd2da" stroke-opacity=".72" stroke-width="1.25"/>
++      </svg>
++      <div>
++        <strong id="update-release"></strong>
++        <p id="update-notice-message" role="status"></p>
++      </div>
++    </div>
+     <progress id="update-notice-progress" max="100"
+         aria-label="$i18n{personalDownloadingTheHrenOviumUpdate}" hidden></progress>
+     <div class="update-notice-actions">
+       <button id="update-notice-later" type="button">$i18n{personalLater}</button>
+-      <button id="update-notice-install" type="button">$i18n{personalUpdateAndRestart}</button>
++      <button id="update-notice-install" type="button"
++          title="$i18n{personalUpdateAndRestart}"
++          aria-label="$i18n{personalUpdateAndRestart}">$i18n{personalUpdateNow}</button>
+     </div>
+   </aside>
+   <main>
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+@@ -227,60 +227,100 @@
+ 
+ #update-notice {
+   position: fixed;
+-  inset: auto 24px 24px auto;
++  inset-block-end: 96px;
++  inset-inline-end: clamp(12px, 2vw, 32px);
+   z-index: 20;
+-  width: min(390px, calc(100vw - 48px));
+-  padding: 16px;
+-  border: 1px solid #ffffff3d;
+-  border-radius: 22px;
+-  color: #fff;
+-  background: color-mix(in srgb, var(--theme-base) 85%, #10121e);
+-  box-shadow: inset 0 1px 0 #ffffff25, 0 12px 32px #0005;
+-  backdrop-filter: blur(28px) saturate(145%);
+-  bottom: 106px;
++  box-sizing: border-box;
++  width: min(332px, calc(100vw - 32px));
++  padding: 14px 16px 13px;
++  border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
++  border-radius: 20px;
++  color: var(--ink);
++  background: color-mix(in srgb, var(--hr-panel-bg, var(--surface)) 94%, transparent);
++  box-shadow: inset 0 1px 0 #ffffff35, 0 2px 4px #1509220c, 0 18px 54px #130b1b2b;
++  backdrop-filter: blur(26px) saturate(135%);
++}
++
++.update-notice-heading {
++  display: flex;
++  gap: 11px;
++  align-items: flex-start;
++}
++
++.update-notice-heading > svg {
++  flex: 0 0 42px;
++  margin-inline-start: -4px;
++}
++
++#update-release {
++  font-size: 15px;
++  line-height: 20px;
++  font-weight: 650;
++  letter-spacing: -.3px;
+ }
+ 
+ #update-notice-progress {
+   width: 100%;
+-  margin: 0 0 12px;
+-  accent-color: var(--theme-accent);
++  margin: 10px 0 0;
++  height: 5px;
++  accent-color: var(--hr-accent, var(--accent));
+ }
+ 
+ #update-notice-message {
+-  margin: 0 0 12px;
++  margin: 2px 0 0;
++  font-size: 13px;
++  line-height: 18px;
++  color: var(--muted);
++  overflow-wrap: anywhere;
+ }
+ 
+ .update-notice-actions {
+   display: flex;
++  margin-top: 12px;
+   justify-content: flex-end;
+   flex-wrap: wrap;
+   gap: 8px;
+ }
+ 
+ .update-notice-actions button {
+-  padding: 8px 12px;
+-  border: 1px solid #ffffff32;
+-  border-radius: 999px;
+-  background: #ffffff1a;
+-  color: inherit;
+-  font: inherit;
++  min-height: 32px;
++  padding: 5px 15px;
++  border: 1px solid transparent;
++  border-radius: 11px;
++  color: var(--ink);
++  background: transparent;
++  font: 550 13px/18px 'Segoe UI Variable', 'Segoe UI', sans-serif;
+   cursor: pointer;
+ }
+ 
+ .update-notice-actions button:focus-visible {
+-  outline: 2px solid var(--theme-accent);
++  outline: 2px solid var(--hr-accent-ink, var(--accent));
+   outline-offset: 3px;
+ }
+ 
++#update-notice-later:hover {
++  background: color-mix(in srgb, var(--ink) 8%, transparent);
++}
++
+ #update-notice-install {
+-  background: var(--theme-accent);
+-  color: #14141c;
+-  font-weight: 600;
++  background: var(--hr-accent, var(--accent));
++  color: var(--hr-on-accent, light-dark(white, #211d29));
++  font-weight: 650;
++}
++
++#update-notice-install:hover {
++  filter: brightness(1.07);
+ }
+ 
+ .update-notice-actions button:disabled {
+-  opacity: .60;
++  opacity: .63;
+   cursor: wait;
++}
++
++@media (height < 460px) {
++  #update-notice {
++    inset-block-end: 14px;
++  }
+ }
+ 
+ main {

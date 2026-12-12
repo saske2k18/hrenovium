@@ -22,7 +22,7 @@ Place this repository next to your Chromium build workspace (or set `HRENOVIUM_B
    ```
 3. Build release binaries, installer, and ZIP package:
    ```powershell
-   pwsh -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-and-verify.ps1 -PersonalNewTab -OutputDirectory dist/hr14-review -Jobs 8 -SkipRunTest
+   pwsh -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-and-verify.ps1 -PersonalNewTab -OutputDirectory dist/hr15-review -Jobs 8 -SkipRunTest
    ```
 
 ## Local Preview on Windows
@@ -50,21 +50,24 @@ Hosted dialogs may require a parent window, an account or a device. Check each o
 
 ## Public Windows packages
 
-Use PowerShell 7. Point `$src` at the prepared Chromium source tree. Make both installer variants from the same revision header, WebUI and native build. Check the browser ZIP and the installed Preview in isolated profiles. The standard installer contains mini_installer.exe and the Preview installer contains the ZIP. Their embedded browser payloads should match the respective input files byte for byte.
+Use PowerShell 7 and install the Windows SDK with WinRT metadata for the OCR host. Set `$previous` to the previous public browser executable and `$sample` to a test WebM at least 21 seconds long. Point `$src` at the prepared Chromium source tree. Make both installer variants from the same revision header, WebUI and native build. Check the browser ZIP and the installed Preview in isolated profiles. The standard installer contains mini_installer.exe and the Preview installer contains the ZIP. Their embedded browser payloads should match the respective input files byte for byte.
 
 ```powershell
-$rev = 14
+$rev = 15
 $dist = "dist/hrenovium-r$rev"
 $work = Join-Path $env:TEMP "hr-build-$rev"
 .\tools\studio\Build.ps1 -Source $src -Work $work -Installer "$src\out\Default\mini_installer.exe" -Output "$dist\HrenOvium-setup-x64.exe"
 .\tools\studio\Build.ps1 -Source $src -Work $work -Preview -Installer "$dist\HrenOvium-windows-x64.zip" -Output "$dist\HrenOvium-Preview-setup-x64.exe"
 node scripts/verify-preview-identity.mjs $browser "$evidence/identity" $rev ru
-node scripts/verify-home-r14.mjs $browser "$evidence/quick-links"
+node scripts/verify-home-r15.mjs $browser "$evidence/quick-links"
 node scripts/verify-library-r14.mjs $browser "$evidence/library"
 node scripts/verify-hosted-layout.mjs $browser "$evidence/hosted"
+python scripts/verify-release-docs.py $rev
+.\scripts\verify-desktop.ps1 -Browser $browser -OutputDirectory "$evidence/desktop" -PreviousBrowser $previous -SampleVideo $sample -LongTransfers
+node scripts/verify-efficiency.mjs "$evidence/performance" 4 $previous $browser
 ```
 
-Include the media ZIP with the hash from `tools/studio/catalog.json`. Use a clean, committed public checkout for `$releaseRepo`. The regression table must come from the matching build. For an isolated update test, make and sign a candidate manifest before the installation check. Repeat after successful stable installation in a separate Windows VM with `--installed`. The flag records that this test actually happened.
+Include the media ZIP with the hash from `tools/studio/catalog.json`. Use a clean, committed public checkout for `$releaseRepo`. The regression table must come from the matching build. For an isolated update test, make and sign a candidate manifest before the installation check. Repeat after successful stable installation in a separate Windows VM with `--installed`. The flag sets `install_test_passed` while keeping the legacy `installed` field false for compatibility. Validate updates in both manual and signed-feed modes before release.
 
 ```powershell
 python scripts/prepare-release.py --source $src --repo $releaseRepo --dist $dist --regression $regressionCsv
@@ -78,4 +81,4 @@ python .\scripts\sign-release-manifest.py path\to\release-manifest.json
 
 The signature covers the product identifier, tag, build revision and the installer name, digest and URL. It does not replace a Windows code-signing certificate. Run `node scripts/verify-release-manifest.mjs MANIFEST_PATH TAG_WITH_REVISION`. Test the prior public version both through manual installation and through the browser's verified update feed. Check the installed revision and a test bookmark after reopening.
 
-For the project maintainer, `scripts/publish-desktop.ps1 -Dist $dist -Commit $sha -Channel Draft` checks the pushed commit and five assets. Use `-Channel Publish` only after review. Provide the GitHub token in the current process environment. Never store it with the release. Fetch the public assets without authentication, compare all five digests, verify the downloaded manifest and run `scripts/verify-public-update.mjs` with `available` for the older version and `current` for the new one. The local Preview executable and all test profiles stay off GitHub.
+For the project maintainer, `scripts/publish-desktop.ps1 -Dist $dist -Commit $sha -PreviousBrowser $previous -CandidateBrowser $browser -Channel Draft` checks the pushed commit and five assets. Use `-Channel Publish` only after review. Provide the GitHub token in the current process environment. Never store it with the release. Fetch the public assets without authentication, compare all five digests, verify the downloaded manifest and run `scripts/verify-public-update.mjs` with `available` for the older version and `current` for the new one. The local Preview executable and all test profiles stay off GitHub.

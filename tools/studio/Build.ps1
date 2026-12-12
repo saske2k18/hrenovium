@@ -42,10 +42,17 @@ $common=@('/nologo','/target:winexe','/platform:x64','/optimize+',"/win32icon:$I
 if ($LASTEXITCODE){throw 'Components compilation failed'}
 & $compiler /nologo /target:exe /platform:x64 /optimize+ "/out:$Work\StudioHost.exe" "$root\StudioHost.cs"
 if ($LASTEXITCODE){throw 'Native host compilation failed'}
+$metadataRoot = Join-Path (Join-Path $env:SystemDrive 'Program Files (x86)') 'Windows Kits\10\UnionMetadata'
+$winmd = Get-ChildItem -LiteralPath $metadataRoot -Directory |
+  Where-Object { $_.Name -match '^10\.0\.\d+\.0$' -and (Test-Path -LiteralPath (Join-Path $_.FullName 'Windows.winmd')) } |
+  Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1
+if (!$winmd) { throw 'Windows SDK with Windows.winmd is required for the local OCR host.' }
+& $compiler /nologo /target:exe /platform:x64 /optimize+ /r:System.Runtime.dll /r:System.Runtime.WindowsRuntime.dll /r:System.Web.Extensions.dll "/r:$($winmd.FullName)\Windows.winmd" "/out:$Work\OcrHost.exe" "$root\OcrHost.cs"
+if ($LASTEXITCODE){throw 'OCR host compilation failed'}
 py -3.13 "$root\pack.py" $Work $root
 if ($LASTEXITCODE){throw 'Core packaging failed'}
 New-Item -ItemType Directory -Force (Split-Path $Output) | Out-Null
-$label=if ($Preview) {"HrenOvium Preview r$revision"} else {"HrenOvium r$revision"}
+$label=if ($Preview) {"HrenOvium Preview 1.$revision"} else {"HrenOvium Stable 1.$revision"}
 $identity=Join-Path $Work 'setup-revision.cs'
   [IO.File]::WriteAllText($identity,@"
 using System.Reflection;

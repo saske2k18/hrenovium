@@ -1,0 +1,452 @@
+diff --git a/chrome/browser/ui/views/extensions/extensions_menu_button.cc b/chrome/browser/ui/views/extensions/extensions_menu_button.cc
+--- a/chrome/browser/ui/views/extensions/extensions_menu_button.cc
++++ b/chrome/browser/ui/views/extensions/extensions_menu_button.cc
+@@ -8,6 +8,7 @@
+ #include "base/metrics/user_metrics.h"
+ #include "base/metrics/user_metrics_action.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
++#include "chrome/browser/ui/color/chrome_color_id.h"
+ #include "chrome/browser/ui/tabs/tab_strip_model.h"
+ #include "chrome/browser/ui/toolbar/toolbar_action_view_model.h"
+ #include "chrome/browser/ui/views/bubble_menu_item_factory.h"
+@@ -17,6 +18,8 @@
+ #include "ui/gfx/geometry/insets.h"
+ #include "ui/views/border.h"
+ #include "ui/views/controls/button/button.h"
++#include "ui/views/controls/highlight_path_generator.h"
++#include "ui/views/controls/label.h"
+ 
+ ExtensionsMenuButton::ExtensionsMenuButton(BrowserWindowInterface* browser,
+                                            ToolbarActionViewModel* model)
+@@ -32,7 +35,15 @@
+ ExtensionsMenuButton::~ExtensionsMenuButton() = default;
+ 
+ void ExtensionsMenuButton::AddedToWidget() {
+-    ConfigureBubbleMenuItem(this, 0);
++  ConfigureBubbleMenuItem(this, 0);
++  views::InstallRoundRectHighlightPathGenerator(this, gfx::Insets::VH(2, 0), 10);
++  SetLabelStyle(views::style::STYLE_BODY_2_MEDIUM);
++  SetEnabledTextColors(kColorExtensionsMenuText);
++  SetImageLabelSpacing(10);
++  SetImageCentered(true);
++  label()->SetMultiLine(true);
++  label()->SetAllowCharacterBreak(true);
++  label()->SetMaxLines(2);
+   UpdateState();
+ }
+ 
+@@ -48,13 +59,8 @@
+   SetTooltipText(model_->GetTooltip(GetCurrentWebContents()));
+   SetEnabled(model_->IsEnabled(GetCurrentWebContents()));
+ 
+-    // The vertical insets need to take into account the icon spacing, since
+-    // this button's icon is larger, to align with others buttons heights. The
+-    // horizontal insets was previously added to the parent view.
+-    const int vertical_inset =
+-        provider->GetDistanceMetric(DISTANCE_EXTENSIONS_MENU_BUTTON_MARGIN) -
+-        provider->GetDistanceMetric(DISTANCE_EXTENSIONS_MENU_ICON_SPACING);
+-    SetBorder(views::CreateEmptyBorder(gfx::Insets::VH(vertical_inset, 0)));
++  // Keep the 28 DIP icon and its badge centred in a 44 DIP action.
++  SetBorder(views::CreateEmptyBorder(gfx::Insets(8)));
+ }
+ 
+ content::WebContents* ExtensionsMenuButton::GetCurrentWebContents() const {
+diff --git a/chrome/browser/ui/views/extensions/extensions_menu_item_view.cc b/chrome/browser/ui/views/extensions/extensions_menu_item_view.cc
+--- a/chrome/browser/ui/views/extensions/extensions_menu_item_view.cc
++++ b/chrome/browser/ui/views/extensions/extensions_menu_item_view.cc
+@@ -38,6 +38,7 @@
+ #include "ui/views/accessibility/view_accessibility.h"
+ #include "ui/views/border.h"
+ #include "ui/views/controls/button/menu_button_controller.h"
++#include "ui/views/controls/highlight_path_generator.h"
+ #include "ui/views/layout/flex_layout_types.h"
+ #include "ui/views/layout/layout_types.h"
+ #include "ui/views/metadata/view_factory.h"
+@@ -133,7 +134,8 @@
+                                views::FlexSpecification(
+                                    views::LayoutOrientation::kHorizontal,
+                                    views::MinimumFlexSizeRule::kScaleToZero,
+-                                   views::MaximumFlexSizeRule::kUnbounded)),
++                                   views::MaximumFlexSizeRule::kUnbounded,
++                                   /*adjust_height_for_width=*/true)),
+               views::Builder<HoverButton>(
+                   std::make_unique<ExtensionsMenuHoverButton>(
+                       views::Button::PressedCallback(), std::u16string()))
+@@ -152,7 +154,7 @@
+                                      features::IsRoundedIconsEnabled()
+                                          ? kMoreVertIcon
+                                          : kBrowserToolsChromeRefreshOldIcon,
+-                                     kColorExtensionMenuIcon, icon_size))
++                                     kColorToolbarButtonIcon, icon_size))
+                   .SetImageModel(
+                       views::Button::STATE_DISABLED,
+                       ui::ImageModel::FromVectorIcon(
+@@ -194,6 +196,18 @@
+ 
+   std::move(builder).BuildChildren();
+ 
++  views::InstallRoundRectHighlightPathGenerator(context_menu_button_,
++                                               gfx::Insets(3), 10);
++  context_menu_button_->SetImageModel(
++      views::Button::STATE_HOVERED,
++      ui::ImageModel::FromVectorIcon(
++          features::IsRoundedIconsEnabled() ? kMoreVertIcon
++                                            : kBrowserToolsChromeRefreshOldIcon,
++          kColorToolbarButtonIconHovered, icon_size));
++  if (pin_button_) {
++    views::InstallRoundRectHighlightPathGenerator(pin_button_, gfx::Insets(3),
++                                                 10);
++  }
+   SetupContextMenuButton();
+ }
+ 
+@@ -220,7 +234,7 @@
+       : features::IsRoundedIconsEnabled() ? kKeepIcon
+                                           : kKeepOldIcon;
+   const ui::ColorId icon_color_id =
+-      is_pinned ? kColorExtensionMenuPinButtonIcon : kColorExtensionMenuIcon;
++      is_pinned ? kColorExtensionMenuPinButtonIcon : kColorToolbarButtonIcon;
+   const ui::ColorId disabled_icon_color_id =
+       is_pinned ? kColorExtensionMenuPinButtonIconDisabled
+                 : kColorExtensionMenuIconDisabled;
+@@ -230,6 +244,12 @@
+   pin_button_->SetImageModel(
+       views::Button::STATE_NORMAL,
+       ui::ImageModel::FromVectorIcon(icon, icon_color_id, icon_size));
++  pin_button_->SetImageModel(
++      views::Button::STATE_HOVERED,
++      ui::ImageModel::FromVectorIcon(
++          icon, is_pinned ? kColorExtensionMenuPinButtonIcon
++                          : kColorToolbarButtonIconHovered,
++          icon_size));
+   pin_button_->SetImageModel(
+       views::Button::STATE_DISABLED,
+       ui::ImageModel::FromVectorIcon(icon, disabled_icon_color_id, icon_size));
+diff --git a/chrome/browser/ui/views/extensions/extensions_menu_view.cc b/chrome/browser/ui/views/extensions/extensions_menu_view.cc
+--- a/chrome/browser/ui/views/extensions/extensions_menu_view.cc
++++ b/chrome/browser/ui/views/extensions/extensions_menu_view.cc
+@@ -12,13 +12,12 @@
+ #include "base/i18n/case_conversion.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+ #include "chrome/browser/ui/chrome_pages.h"
++#include "chrome/browser/ui/color/chrome_color_id.h"
+ #include "chrome/browser/ui/extensions/extension_action_view_model.h"
+ #include "chrome/browser/ui/tabs/tab_change_type.h"
+ #include "chrome/browser/ui/tabs/tab_strip_model.h"
+ #include "chrome/browser/ui/toolbar/toolbar_action_view_model.h"
+ #include "chrome/browser/ui/views/bubble_menu_item_factory.h"
+-#include "chrome/browser/ui/views/chrome_layout_provider.h"
+-#include "chrome/browser/ui/views/chrome_typography.h"
+ #include "chrome/browser/ui/views/controls/hover_button.h"
+ #include "chrome/browser/ui/views/extensions/extension_action_delegate_desktop.h"
+ #include "chrome/browser/ui/views/extensions/extensions_container_views.h"
+@@ -34,6 +33,7 @@
+ #include "ui/gfx/geometry/insets.h"
+ #include "ui/views/accessibility/view_accessibility.h"
+ #include "ui/views/border.h"
++#include "ui/views/controls/highlight_path_generator.h"
+ #include "ui/views/controls/label.h"
+ #include "ui/views/controls/scroll_view.h"
+ #include "ui/views/controls/separator.h"
+@@ -128,8 +128,8 @@
+     set_highlight_button_when_shown(false);
+   }
+ 
+-  set_fixed_width(views::LayoutProvider::Get()->GetDistanceMetric(
+-      views::DISTANCE_BUBBLE_PREFERRED_WIDTH));
++  // Reserve space for two independent trailing actions and a full name.
++  set_fixed_width(392);
+   SetLayoutManager(std::make_unique<views::BoxLayout>(
+       views::BoxLayout::Orientation::kVertical));
+   Populate();
+@@ -179,28 +179,21 @@
+       EXTENSIONS_SETTINGS_ID, l10n_util::GetStringUTF16(IDS_MANAGE_EXTENSIONS),
+       base::BindRepeating(&chrome::ShowExtensions, browser_, std::string()));
+ 
+-  ChromeLayoutProvider* provider = ChromeLayoutProvider::Get();
+-  views::LayoutProvider* layout_provider = views::LayoutProvider::Get();
+-
+-  const gfx::Insets dialog_insets =
+-      layout_provider->GetInsetsMetric(views::InsetsMetric::INSETS_DIALOG);
+-  // TODO(emiliapaz): Note that `DISTANCE_EXTENSIONS_MENU_ICON_SPACING` relies
+-  // on CreateBubbleMenuItem() using the same inset as
+-  // `DISTANCE_EXTENSIONS_MENU_BUTTON_MARGIN`.
+-  const int icon_spacing =
+-      provider->GetDistanceMetric(DISTANCE_EXTENSIONS_MENU_ICON_SPACING);
+-
+-  footer->SetBorder(views::CreateEmptyBorder(gfx::Insets::VH(
+-      footer->GetInsets().top(), dialog_insets.left() + icon_spacing)));
+-  footer->SetImageLabelSpacing(footer->GetImageLabelSpacing() + icon_spacing);
++  // Match the centre of the 28 DIP extension image and the name column.
++  footer->SetBorder(views::CreateEmptyBorder(gfx::Insets::VH(12, 20)));
++  footer->SetImageLabelSpacing(14);
++  footer->SetLabelStyle(views::style::STYLE_BODY_3);
++  views::InstallRoundRectHighlightPathGenerator(footer.get(),
++                                               gfx::Insets::VH(2, 8), 10);
++  const auto& settings_icon = features::IsRoundedIconsEnabled()
++                                  ? vector_icons::kSettingsIcon
++                                  : vector_icons::kSettingsChromeRefreshOldIcon;
+   footer->SetImageModel(views::Button::STATE_NORMAL,
+                         ui::ImageModel::FromVectorIcon(
+-                            features::IsRoundedIconsEnabled()
+-                                ? vector_icons::kSettingsIcon
+-                                : vector_icons::kSettingsChromeRefreshOldIcon,
+-                            ui::kColorIcon,
+-                            provider->GetDistanceMetric(
+-                                DISTANCE_EXTENSIONS_MENU_BUTTON_ICON_SIZE)));
++                            settings_icon, kColorToolbarButtonIcon, 20));
++  footer->SetImageModel(views::Button::STATE_HOVERED,
++                        ui::ImageModel::FromVectorIcon(
++                            settings_icon, kColorToolbarButtonIconHovered, 20));
+ 
+   manage_extensions_button_ = footer.get();
+   AddChildView(std::move(footer));
+@@ -218,17 +211,13 @@
+ 
+ std::unique_ptr<views::View>
+ ExtensionsMenuView::CreateExtensionButtonsContainer() {
+-  views::LayoutProvider* layout_provider = views::LayoutProvider::Get();
+-  const gfx::Insets dialog_insets =
+-      layout_provider->GetInsetsMetric(views::InsetsMetric::INSETS_DIALOG);
+-
+   auto extension_buttons = std::make_unique<views::View>();
+   extension_buttons->SetLayoutManager(std::make_unique<views::BoxLayout>(
+       views::BoxLayout::Orientation::kVertical));
+   // Horizontal dialog margins are added inside the scroll view contents to have
+   // the scroll bar by the dialog border.
+   extension_buttons->SetBorder(
+-      views::CreateEmptyBorder(gfx::Insets::VH(0, dialog_insets.left())));
++      views::CreateEmptyBorder(gfx::Insets::VH(0, 8)));
+ 
+   auto create_section = [&extension_buttons](Section* section) {
+     auto container = std::make_unique<views::View>();
+@@ -236,16 +225,13 @@
+     container->SetLayoutManager(std::make_unique<views::BoxLayout>(
+         views::BoxLayout::Orientation::kVertical));
+ 
+-    // Add an emphasized short header explaining the section.
+     auto header = std::make_unique<views::Label>(
+-        l10n_util::GetStringUTF16(section->header_string_id),
+-        ChromeTextContext::CONTEXT_DIALOG_BODY_TEXT_SMALL,
+-        views::style::STYLE_EMPHASIZED);
++        l10n_util::GetStringUTF16(section->header_string_id));
+     header->SetHorizontalAlignment(gfx::ALIGN_LEFT);
+-    header->SetBorder(views::CreateEmptyBorder(
+-        gfx::Insets::TLBR(ChromeLayoutProvider::Get()->GetDistanceMetric(
+-                              views::DISTANCE_CONTROL_LIST_VERTICAL),
+-                          0, 2, 0)));
++    header->SetTextStyle(views::style::STYLE_BODY_3_MEDIUM);
++    header->SetEnabledColor(kColorExtensionsMenuSecondaryText);
++    header->SetMultiLine(true);
++    header->SetBorder(views::CreateEmptyBorder(gfx::Insets::TLBR(8, 8, 2, 8)));
+     container->AddChildView(std::move(header));
+ 
+     // Add a (currently empty) section for the menu items of the section.
+diff --git a/chrome/browser/ui/views/extensions/extensions_menu_entry_view.cc b/chrome/browser/ui/views/extensions/extensions_menu_entry_view.cc
+--- a/chrome/browser/ui/views/extensions/extensions_menu_entry_view.cc
++++ b/chrome/browser/ui/views/extensions/extensions_menu_entry_view.cc
+@@ -37,6 +37,22 @@
+ 
+ namespace {
+ 
++// Use the actual LabelButton label. The optional HoverButton title only
++// exists for richer rows built from HoverButton::Params.
++class ExtensionNameButton : public HoverButton {
++ public:
++  explicit ExtensionNameButton(PressedCallback callback)
++      : HoverButton(std::move(callback), std::u16string()) {
++    SetLabelStyle(views::style::STYLE_BODY_2_MEDIUM);
++    SetEnabledTextColors(kColorExtensionsMenuText);
++    SetImageCentered(true);
++    label()->SetMultiLine(true);
++    label()->SetAllowCharacterBreak(true);
++    label()->SetMaxLines(2);
++    views::InstallRoundRectHighlightPathGenerator(this, gfx::Insets(), 10);
++  }
++};
++
+ views::Builder<HoverButton> GetSitePermissionsButtonBuilder(
+     views::Button::PressedCallback callback,
+     bool is_enterprise,
+@@ -47,7 +63,7 @@
+   auto button_builder =
+       views::Builder<HoverButton>(
+           std::make_unique<HoverButton>(std::move(callback), std::u16string()))
+-          .SetLabelStyle(views::style::STYLE_BODY_5)
++          .SetLabelStyle(views::style::STYLE_BODY_3)
+           .SetEnabledTextColors(kColorExtensionsMenuSecondaryText)
+           .SetTextColor(views::Button::ButtonState::STATE_DISABLED,
+                         kColorExtensionsMenuSecondaryText)
+@@ -58,7 +74,7 @@
+           // Border should be the same as the space between icon and
+           // label in the primary action button.
+           .SetBorder(
+-              views::CreateEmptyBorder(gfx::Insets::VH(0, icon_label_spacing)));
++              views::CreateEmptyBorder(gfx::Insets::VH(3, icon_label_spacing)));
+ 
+   if (is_enterprise) {
+     // Add left-aligned business icon for enterprise extensions.
+@@ -191,8 +207,7 @@
+       provider->GetDistanceMetric(DISTANCE_EXTENSIONS_MENU_LABEL_ICON_SPACING);
+   const int horizontal_spacing =
+       provider->GetDistanceMetric(DISTANCE_RELATED_LABEL_HORIZONTAL_LIST);
+-  const gfx::Insets icon_padding =
+-      provider->GetInsetsMetric(views::INSETS_VECTOR_IMAGE_BUTTON);
++  const gfx::Insets icon_padding(10);
+ 
+   views::Builder<ExtensionsMenuEntryView>(this)
+       // Set so the extension button receives enter/exit on children to
+@@ -210,22 +225,20 @@
+               .AddChildren(
+                   // Action button.
+                   views::Builder<HoverButton>(
+-                      std::make_unique<HoverButton>(
+-                          std::move(action_button_callback), std::u16string()))
++                      std::make_unique<ExtensionNameButton>(
++                          std::move(action_button_callback)))
+                       .CopyAddressTo(&action_button_)
+                       // Button is always visible.
+                       .SetVisible(true)
+-                      .SetTitleTextStyle(views::style::STYLE_BODY_3_EMPHASIS,
+-                                         ui::kColorDialogBackground,
+-                                         kColorExtensionsMenuText)
++                      .SetImageLabelSpacing(icon_label_spacing)
+                       .SetProperty(views::kFlexBehaviorKey,
+                                    views::FlexSpecification(
+                                        views::LayoutOrientation::kHorizontal,
+                                        views::MinimumFlexSizeRule::kScaleToZero,
+-                                       views::MaximumFlexSizeRule::kUnbounded))
+-                      // Remove the button's border since we are adding margins
+-                      // in between menu items.
+-                      .SetBorder(views::CreateEmptyBorder(gfx::Insets(0)))
++                                       views::MaximumFlexSizeRule::kUnbounded,
++                                       /*adjust_height_for_width=*/true))
++                      .SetBorder(views::CreateEmptyBorder(
++                          gfx::Insets::VH(6, 0)))
+                       .SetFocusRingCornerRadius(provider->GetCornerRadiusMetric(
+                           ChromeShapeContextTokens::
+                               kExtensionsMenuButtonRadius))
+@@ -293,7 +306,7 @@
+               views::Builder<views::Label>()
+                   .CopyAddressTo(&site_permissions_label_)
+                   .SetTextContext(views::style::CONTEXT_BUTTON)
+-                  .SetTextStyle(views::style::STYLE_BODY_5)
++                  .SetTextStyle(views::style::STYLE_BODY_3)
+                   .SetEnabledColor(kColorExtensionsMenuSecondaryText)
+                   .SetHorizontalAlignment(gfx::ALIGN_LEFT)
+                   .SetElideBehavior(gfx::ELIDE_TAIL)
+@@ -305,9 +318,11 @@
+                   .SetProperty(views::kMarginsKey,
+                                gfx::Insets::VH(0, icon_size))
+                   .SetBorder(views::CreateEmptyBorder(
+-                      gfx::Insets::VH(0, icon_label_spacing)))))
++                      gfx::Insets::VH(3, icon_label_spacing)))))
+       .BuildChildren();
+ 
++  views::InstallRoundRectHighlightPathGenerator(site_permissions_button_,
++                                               gfx::Insets(), 8);
+   SetupContextMenuButton(view_model);
+ 
+   // By default, the button's accessible description is set to the button's
+@@ -426,10 +441,11 @@
+     ExtensionsMenuViewModel::ControlState button_state) {
+   const int icon_size = ChromeLayoutProvider::Get()->GetDistanceMetric(
+       DISTANCE_EXTENSIONS_MENU_BUTTON_ICON_SIZE);
+-  auto three_dot_icon = ui::ImageModel::FromVectorIcon(
+-      features::IsRoundedIconsEnabled() ? kMoreVertIcon
+-                                        : kBrowserToolsChromeRefreshOldIcon,
+-      kColorExtensionMenuIcon, icon_size);
++  const auto& more_icon = features::IsRoundedIconsEnabled()
++                              ? kMoreVertIcon
++                              : kBrowserToolsChromeRefreshOldIcon;
++  const auto three_dot_icon = ui::ImageModel::FromVectorIcon(
++      more_icon, kColorToolbarButtonIconHovered, icon_size);
+ 
+   // Show a pin button for the context menu normal state icon when the action is
+   // pinned in the toolbar. All other states should look, and behave, the same.
+@@ -438,8 +454,9 @@
+       button_state.is_on
+           ? ui::ImageModel::FromVectorIcon(
+                 features::IsRoundedIconsEnabled() ? kKeepIcon : kKeepOldIcon,
+-                kColorExtensionMenuIcon, icon_size)
+-          : three_dot_icon);
++                kColorExtensionMenuPinButtonIcon, icon_size)
++          : ui::ImageModel::FromVectorIcon(more_icon, kColorToolbarButtonIcon,
++                                           icon_size));
+   context_menu_button_->SetImageModel(views::Button::STATE_HOVERED,
+                                       three_dot_icon);
+   context_menu_button_->SetImageModel(views::Button::STATE_PRESSED,
+diff --git a/chrome/browser/ui/views/extensions/extensions_menu_main_page_view.cc b/chrome/browser/ui/views/extensions/extensions_menu_main_page_view.cc
+--- a/chrome/browser/ui/views/extensions/extensions_menu_main_page_view.cc
++++ b/chrome/browser/ui/views/extensions/extensions_menu_main_page_view.cc
+@@ -199,9 +199,9 @@
+           views::DISTANCE_CONTROL_LIST_VERTICAL) /
+       2;
+ 
+-  views::LayoutProvider* layout_provider = views::LayoutProvider::Get();
+-  const gfx::Insets dialog_insets =
+-      layout_provider->GetInsetsMetric(views::InsetsMetric::INSETS_DIALOG);
++  // The bubble already supplies an outer margin. Avoid nesting a second
++  // dialog-sized inset inside it, particularly alongside the site toggle.
++  constexpr gfx::Insets dialog_insets = gfx::Insets(16);
+ 
+   views::Builder<ExtensionsMenuMainPageView>(this)
+       .SetProperty(views::kElementIdentifierKey,
+@@ -325,6 +325,9 @@
+                   request.extension_icon),
+               views::Builder<views::Label>()
+                   .SetText(request.extension_name)
++                  .SetMultiLine(true)
++                  .SetAllowCharacterBreak(true)
++                  .SetMaxLines(2)
+                   .SetTextStyle(views::style::STYLE_BODY_3_EMPHASIS)
+                   .SetEnabledColor(kColorExtensionsMenuText)
+                   .SetHorizontalAlignment(gfx::ALIGN_LEFT)
+@@ -332,7 +335,8 @@
+                                views::FlexSpecification(
+                                    views::LayoutOrientation::kHorizontal,
+                                    views::MinimumFlexSizeRule::kScaleToZero,
+-                                   views::MaximumFlexSizeRule::kUnbounded)),
++                                   views::MaximumFlexSizeRule::kUnbounded,
++                                   /*adjust_height_for_width=*/true)),
+               views::Builder<views::MdTextButton>()
+                   .SetCallback(base::BindRepeating(
+                       &ExtensionsMenuHandler::OnDismissExtensionClicked,
+@@ -630,8 +634,10 @@
+                               .CopyAddressTo(&requests_entries_view_)
+                               .SetOrientation(
+                                   views::BoxLayout::Orientation::kVertical)),
+-                  // menu entries section.
+-                  views::Builder<SectionContainer>()
++                  // Leave the background emphasis to permission requests
++                  // and reload notices. Regular entries sit on the menu.
++                  views::Builder<views::BoxLayoutView>()
++                      .SetOrientation(views::BoxLayout::Orientation::kVertical)
+                       .CopyAddressTo(&menu_entries_)
+                       .SetProperty(views::kMarginsKey, menu_entries_margins)));
+ }
+@@ -663,8 +669,23 @@
+                  ui::ImageModel::FromVectorIcon(
+                      features::IsRoundedIconsEnabled()
+                          ? vector_icons::kSettingsIcon
+-                         : vector_icons::kSettingsChromeRefreshOldIcon),
++                         : vector_icons::kSettingsChromeRefreshOldIcon,
++                     kColorToolbarButtonIcon, 20),
+                  l10n_util::GetStringUTF16(IDS_MANAGE_EXTENSIONS)))
++      .SetLabelStyle(views::style::STYLE_BODY_3)
++      .SetBorder(views::CreateEmptyBorder(gfx::Insets::VH(12, 20)))
++      .SetImageLabelSpacing(12)
++      .CustomConfigure(base::BindOnce([](HoverButton* button) {
++        views::InstallRoundRectHighlightPathGenerator(button,
++                                                     gfx::Insets::VH(2, 8), 10);
++        button->SetImageModel(
++            views::Button::STATE_HOVERED,
++            ui::ImageModel::FromVectorIcon(
++                features::IsRoundedIconsEnabled()
++                    ? vector_icons::kSettingsIcon
++                    : vector_icons::kSettingsChromeRefreshOldIcon,
++                kColorToolbarButtonIconHovered, 20));
++      }))
+       .SetProperty(views::kElementIdentifierKey,
+                    kExtensionsMenuManageExtensionsElementId);
+ }

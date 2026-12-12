@@ -167,6 +167,25 @@ async function launchChrome(profileDir, helperDir, extraArgs = []) {
   return session;
 }
 
+async function openSiteEditor(page) {
+  await evaluate(page, `(() => {
+    document.querySelector('nav [data-collection="bookmarks"]').click();
+    const manage = document.querySelector('#manage-shortcuts');
+    if (!manage?.getClientRects().length || manage.getAttribute('aria-pressed') !== 'false') {
+      throw new Error('Missing shortcut editor entry');
+    }
+    manage.click();
+  })()`);
+  await waitFor(() => evaluate(page, `!!document.querySelector(
+      'nav [data-collection="bookmarks"][aria-pressed="true"]') &&
+      document.querySelector('#manage-shortcuts').getAttribute('aria-pressed') === 'true' &&
+      document.querySelector('#grid').offsetWidth > 0 &&
+      document.querySelectorAll('#grid > li').length ===
+          (document.querySelector('#grid').classList.contains('compact-grid') ? 18 : 12) &&
+      !document.querySelector('#home-three-cols').getClientRects().length`),
+  'visible bookmark editor at the selected density');
+}
+
 async function shutdownChrome(session) {
   try { session?.page?.close(); } catch {}
   try { session?.helper?.close(); } catch {}
@@ -558,6 +577,8 @@ try {
     return presentation.compactGrid &&
         presentation.hiddenHomeUrls.includes(baseUrl + '/hidden-before-backup');
   }, 'source profile saved compact density and hidden home entries');
+  await evaluate(sA.page, 'document.querySelector("#welcome[open] #welcome-skip-btn")?.click()');
+  await openSiteEditor(sA.page);
   await evaluate(sA.page, `(() => {
     const sw = document.querySelector('#show-groups');
     if (sw.getAttribute('aria-checked') !== 'false') sw.click();
@@ -767,6 +788,8 @@ try {
 
   await sB.page.send('Page.bringToFront');
   await waitFor(() => evaluate(sB.page, 'localStorage.getItem("personal-new-tab.shortcuts.v1")?.includes("Бэкап Сайт")'), 'NTP grid restored cleanly from synced prefs');
+  await evaluate(sB.page, 'document.querySelector("#welcome[open] #welcome-skip-btn")?.click()');
+  await openSiteEditor(sB.page);
   await waitFor(() => evaluate(sB.page, `(() => {
     const hidden = JSON.parse(localStorage.getItem('personal-new-tab.hidden-home.v1') || '[]');
     return document.querySelector('#grid').classList.contains('compact-grid') &&
@@ -786,7 +809,7 @@ try {
   const installerSha = crypto.createHash('sha256').update(dummyInstaller).digest('hex');
   const {privateKey, publicKey} = crypto.generateKeyPairSync('ed25519');
   const publicHex = publicKey.export({format: 'der', type: 'spki'}).subarray(-32).toString('hex');
-  const updateArgs = [`--personal-update-feed=${feedDir}`, '--personal-update-dry-run',
+  const updateArgs = ['--lang=ru', `--personal-update-feed=${feedDir}`, '--personal-update-dry-run',
     `--personal-update-test-pubkey=${publicHex}`];
   const manifestTag = '158.0.8127.88-1.2';
   const buildRevision = 999;
@@ -818,12 +841,22 @@ try {
   await writeManifest(installerSha);
   const sUpdOk = await launchChrome(profileUpd, helperDir, updateArgs);
   const setOk = await openTabConn(sUpdOk, 'chrome://personal-settings');
-  await waitFor(() => evaluate(setOk.conn, 'document.querySelector("#update-summary")?.textContent.includes("158.0.8127.88-1.2")'), 'verified local update shown');
+  const summary = await waitFor(() => evaluate(setOk.conn,
+      'document.querySelector("#confirm-local-update")?.disabled === false && document.querySelector("#update-summary").textContent'),
+  'verified local update shown');
+  const build = await evaluate(setOk.conn, 'document.querySelector("#build-link")?.textContent.trim()');
+  const modern = /^HrenOvium (Stable|Preview) 1\.\d+$/.test(build);
+  const target = modern ? 'HrenOvium Stable 1.' + buildRevision : manifestTag;
+  if (modern) {
+    assert.equal(summary, 'Текущая: ' + build + '. Доступно обновление до ' + target + '.');
+  } else {
+    assert(summary.includes(manifestTag), summary);
+  }
   assert.equal(await evaluate(setOk.conn, 'document.querySelector("#install-update-btn").disabled'), true, 'Install button MUST stay disabled until user confirmation checkbox');
   await evaluate(setOk.conn, 'document.querySelector("#confirm-local-update").click()');
   assert.equal(await evaluate(setOk.conn, 'document.querySelector("#install-update-btn").disabled'), false, 'Confirm checkbox unlocks install button');
   if (uia) {
-    await waitFor(async () => (await uia.send({cmd: 'findAll', pid: sUpdOk.proc.pid, nameContains: 'Обновление 158.0.8127.88-1.2', onlyVisible: true})).items.length >= 1, 'toolbar update notification pill visible');
+    await waitFor(async () => (await uia.send({cmd: 'findAll', pid: sUpdOk.proc.pid, nameContains: 'Обновление ' + target, onlyVisible: true})).items.length >= 1, 'toolbar update notification pill visible');
   }
   void evaluate(setOk.conn, 'document.querySelector("#install-update-btn").click()')
       .catch(() => {});  // A successful restart can close CDP before the reply.
@@ -846,6 +879,7 @@ try {
   })()`);
   await ntp4.conn.send('Page.reload');
   await waitFor(() => evaluate(ntp4.conn, 'document.querySelector("#grid .slot[data-tile-size=\\"2x1\\"]") !== null'), '2x1 tile size rendered');
+  await openSiteEditor(ntp4.conn);
   await evaluate(ntp4.conn, 'document.querySelector("#grid-density").click()');
   assert.equal(await evaluate(ntp4.conn, 'document.querySelector("#grid").classList.contains("compact-grid")'), true);
   await evaluate(ntp4.conn, 'document.querySelector("[data-collection=\\"overview\\"]").click()');

@@ -1,0 +1,24 @@
+diff --git a/chrome/tools/build/win/create_installer_archive.py b/chrome/tools/build/win/create_installer_archive.py
+--- a/chrome/tools/build/win/create_installer_archive.py
++++ b/chrome/tools/build/win/create_installer_archive.py
+@@ -82,16 +82,11 @@
+     else:
+         cmd.extend(
+             [
+-                # Flags equivalent to -mx9 (ultra) but with the bcj2 turned on (exe
+-                # pre-filter). This results in a ~2.3MB decrease in installer size
+-                # on a 24MB installer.
+-                # Additionally, these settings reflect a 7zip 4.42 and up change in
+-                # the definition of -mx9, increasting the dictionary size moving to
+-                # 26bit = 64MB. This results in an additional ~3.5MB decrease.
+-                # Older 7zip versions can support these settings, as these changes
+-                # rely on existing functionality in the lzma format.
++                # Preserve the BCJ2 Windows executable filter and LZMA
++                # decoder compatibility. Bound the main dictionary at 32 MiB
++                # and use the smaller hash-chain match finder during packaging.
+                 '-m0=BCJ2',
+-                '-m1=LZMA:d27:fb128',
++                '-m1=LZMA:d25:fb64:mf=hc4',
+                 '-m2=LZMA:d22:fb128:mf=bt2',
+                 '-m3=LZMA:d22:fb128:mf=bt2',
+                 '-mb0:1',

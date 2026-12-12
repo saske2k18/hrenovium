@@ -51,8 +51,13 @@ def prepare():
     version = (src / "chrome/VERSION").read_text()
     digits = dict(re.findall(r"^(\w+)=(\d+)$", version, re.M))
     actual = ".".join(digits[k] for k in ("MAJOR", "MINOR", "BUILD", "PATCH"))
-    require(actual == lock["chromium"]["version"] and upstream["tag"].startswith(actual+"-"),
-            "Browser version mismatch")
+    updater = (src / "chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc").read_text("utf-8")
+    # The comparator normalizes the engine suffix into numeric components.
+    # Refuse to publish a channel whose own browser would offer it again.
+    suffix = require(re.search(r'CurrentBuildTag\(\) \{\s*return [^\n;]*\+ "(-\d+(?:\.\d+)*)";', updater),
+                     "The updater must declare its upstream patch version")[1]
+    require(actual == lock["chromium"]["version"] and upstream["tag"] == actual + suffix,
+            "The public tag and running updater use different engine versions")
     current = (src / "chrome/browser/ui/webui/hrenovium_build_version.h").read_text()
     revision = int(require(re.search(r"kCurrentHrenoviumBuildRevision = (\d+);", current),
                            "No build revision found")[1])

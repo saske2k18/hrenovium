@@ -1,0 +1,1332 @@
+diff --git a/components/webui/version/resources/about_version.css b/components/webui/version/resources/about_version.css
+--- a/components/webui/version/resources/about_version.css
++++ b/components/webui/version/resources/about_version.css
+@@ -163,3 +163,237 @@
+     margin-block: 12px 3px;
+   }
+ }
++
++<if expr="is_win">
++@media screen {
++  .hr-symbol {
++    width: 23px;
++    height: 23px;
++    flex: none;
++    fill: none;
++    stroke: currentColor;
++    stroke-width: 1.55;
++    stroke-linecap: round;
++    stroke-linejoin: round;
++    pointer-events: none;
++    color: var(--hrenovium-accent-ink, currentColor);
++  }
++
++  body {
++    font: 14px/1.5 'Segoe UI Variable', 'Segoe UI', sans-serif;
++  }
++
++  #outer {
++    width: min(940px, 100% - 48px);
++    margin: 40px auto;
++    padding: 0;
++    background: transparent;
++    border: 0;
++  }
++
++  #logo {
++    float: none;
++    margin: 0 3px 20px;
++    text-align: start;
++    width: auto;
++    display: grid;
++    grid-template-columns: minmax(max-content, 1fr) minmax(0, 1fr);
++    column-gap: 20px;
++    align-items: center;
++  }
++
++  .hrenovium-brand-mark {
++    display: flex;
++    align-items: center;
++    gap: 10px;
++    grid-row: span 2;
++    margin: 0;
++    font-size: 24px;
++    font-weight: 640;
++  }
++
++  #company,
++  #copyright {
++    font-size: 13px;
++    line-height: 1.45;
++    color: var(--hrenovium-muted, CanvasText);
++    overflow-wrap: anywhere;
++  }
++
++  #inner {
++    width: 100%;
++    border-spacing: 0;
++    padding: 0 18px;
++    background: var(--hrenovium-card, Canvas);
++    border: var(--hrenovium-outline, 1px solid CanvasText);
++    border-radius: 13px;
++    word-break: normal;
++    table-layout: fixed;
++  }
++
++  #inner col:first-child {
++    width: 26%;
++  }
++
++  #inner col:last-child {
++    width: 36px;
++  }
++
++  #inner tr[hidden] {
++    display: none;
++  }
++
++  #inner td {
++    padding: 13px 0;
++    vertical-align: top;
++    word-break: normal;
++    overflow-wrap: anywhere;
++  }
++
++  #inner tr:not([hidden]) ~ tr td {
++    border-block-start: 1px solid var(--hrenovium-line, CanvasText);
++  }
++
++  #inner .label {
++    width: 26%;
++    white-space: normal;
++    text-align: start;
++    font-weight: 500;
++    color: var(--hrenovium-muted, CanvasText);
++    padding-inline-end: 20px;
++    font-size: 14px;
++    margin: 0;
++  }
++
++  .label::after {
++    content: none;
++  }
++
++  #inner .version,
++  #inner .version-wide {
++    max-width: none;
++    font: 13px/1.65 Consolas, monospace;
++    direction: ltr;
++    text-align: start;
++  }
++
++  #inner #version {
++    position: relative;
++    padding-inline-end: 42px;
++    font: 600 15px/1.5 'Segoe UI Variable', 'Segoe UI', sans-serif;
++  }
++
++  .copy-button {
++    display: inline-flex;
++    justify-content: center;
++    align-items: center;
++    width: 32px;
++    height: 32px;
++    padding: 0;
++    color: var(--hrenovium-accent-ink, ButtonText);
++    border-radius: 8px;
++    background: transparent;
++  }
++
++  .copy-button:hover {
++    background: var(--hover-background-color);
++  }
++
++  .copy-button:focus-visible {
++    outline: 2px solid currentColor;
++  }
++
++  .copy-button .hr-symbol {
++    width: 18px;
++    height: 18px;
++  }
++
++  #copy-to-clipboard {
++    position: absolute;
++    inset-inline-end: 0;
++    top: 8px;
++  }
++
++  #inner tr > td:nth-child(3) {
++    padding-block: 8px;
++    text-align: end;
++  }
++
++  @media (width < 840px) {
++    #inner {
++      display: table;
++    }
++
++    #inner tbody {
++      display: table-row-group;
++    }
++
++    #inner tr:not([hidden]) {
++      display: table-row;
++    }
++
++    #inner td {
++      display: table-cell;
++      width: auto;
++    }
++  }
++
++  @media (width <= 600px) {
++    #outer {
++      width: calc(100% - 24px);
++      margin-block: 20px;
++    }
++
++    #logo {
++      display: block;
++    }
++
++    #company,
++    #copyright {
++      text-align: start;
++    }
++
++    #inner,
++    #inner tbody {
++      display: block;
++    }
++
++    #inner tr:not([hidden]) {
++      display: grid;
++      grid-template-columns: minmax(0, 1fr) auto;
++      gap: 5px;
++      padding-block: 12px;
++    }
++
++    #inner tr:not([hidden]) ~ tr {
++      border-block-start: 1px solid var(--hrenovium-line, CanvasText);
++    }
++
++    #inner tr:not([hidden]) ~ tr td {
++      border: 0;
++    }
++
++    #inner tr > td,
++    #inner #version,
++    #inner tr > td:nth-child(3) {
++      display: block;
++      padding: 0;
++      width: auto;
++    }
++
++    #inner tr .label {
++      grid-column: 1 / -1;
++      width: auto;
++      padding-inline-end: 0;
++    }
++
++    #inner #version {
++      padding-inline-end: 36px;
++    }
++
++    #copy-to-clipboard {
++      top: -4px;
++    }
++  }
++}
++</if>
+diff --git a/components/webui/chrome_urls/resources/app.css b/components/webui/chrome_urls/resources/app.css
+--- a/components/webui/chrome_urls/resources/app.css
++++ b/components/webui/chrome_urls/resources/app.css
+@@ -25,3 +25,157 @@
+ span.bold {
+   font-weight: 700;
+ }
++
++<if expr="is_win">
++@media screen {
++  .hr-symbol {
++    width: 23px;
++    height: 23px;
++    flex: none;
++    fill: none;
++    stroke: currentColor;
++    stroke-width: 1.55;
++    stroke-linecap: round;
++    stroke-linejoin: round;
++    pointer-events: none;
++    color: var(--hrenovium-accent-ink, currentColor);
++  }
++
++  :host {
++    display: block;
++    box-sizing: border-box;
++    width: min(1100px, 100% - 48px);
++    height: auto;
++    margin: 36px auto 60px;
++    background: transparent;
++    color: var(--hrenovium-ink, CanvasText);
++    font: 14px/1.5 'Segoe UI Variable', 'Segoe UI', sans-serif;
++    overflow-wrap: anywhere;
++  }
++
++  header {
++    display: flex;
++    flex-wrap: wrap;
++    align-items: center;
++    gap: 12px 24px;
++    margin: 0 3px 18px;
++  }
++
++  h1,
++  h2 {
++    font-weight: 640;
++    margin: 0;
++    letter-spacing: -.025em;
++  }
++
++  h1 {
++    display: flex;
++    align-items: center;
++    gap: 10px;
++    font-size: 24px;
++    margin-inline-end: auto;
++  }
++
++  h2 {
++    font-size: 18px;
++    margin-top: 30px;
++  }
++
++  label {
++    display: flex;
++    align-items: center;
++    flex: 0 1 312px;
++    gap: 8px;
++    border-radius: 9px;
++    background: var(--hrenovium-card, Canvas);
++    border: 1px solid var(--hrenovium-line, CanvasText);
++    padding-inline: 11px;
++    min-width: 0;
++  }
++
++  label .hr-symbol {
++    width: 17px;
++    height: 17px;
++    color: var(--hrenovium-muted, CanvasText);
++  }
++
++  #filter {
++    background: none;
++    border: 0;
++    padding-block: 8px;
++    color: inherit;
++    font: inherit;
++    width: 100%;
++    min-width: 0;
++    outline: none;
++  }
++  #filter::placeholder {
++    color: var(--hrenovium-muted, GrayText);
++  }
++  label:focus-within,
++  a:focus-visible {
++    outline: 2px solid var(--hrenovium-accent-ink, Highlight);
++    outline-offset: 1px;
++  }
++  output {
++    flex: none;
++    font-size: 13px;
++    font-variant-numeric: tabular-nums;
++    color: var(--hrenovium-muted, CanvasText);
++  }
++  ul {
++    list-style: none;
++    display: grid;
++    grid-template-columns: repeat(auto-fit, minmax(min(315px, 100%), 1fr));
++    padding: 9px 10px;
++    gap: 2px 12px;
++    background: var(--hrenovium-card, Canvas);
++    border: var(--hrenovium-outline, 1px solid CanvasText);
++    border-radius: 13px;
++  }
++  li {
++    min-width: 0;
++    display: flex;
++    align-items: center;
++    box-sizing: border-box;
++    min-height: 32px;
++    color: var(--hrenovium-muted, CanvasText);
++  }
++  li:not(:has(a)) {
++    padding: 5px 10px;
++  }
++  a {
++    flex: 1;
++    padding: 6px 10px;
++    color: var(--hrenovium-accent-ink, LinkText);
++    text-decoration: none;
++    text-underline-offset: 3px;
++    border-radius: 7px;
++    font-size: 13.5px;
++  }
++  a:hover {
++    text-decoration: underline;
++    background: var(--hrenovium-hover, Canvas);
++  }
++  p {
++    max-width: 78ch;
++    margin-block: 6px 12px;
++  }
++  [hidden] {
++    display: none;
++  }
++  #empty {
++    margin: 18px 4px 28px;
++    color: var(--hrenovium-muted, CanvasText);
++  }
++  @media (width <= 600px) {
++    :host {
++      width: calc(100% - 24px);
++      margin-block-start: 20px;
++    }
++    label {
++      flex-grow: 1;
++    }
++  }
++}
++</if>
+diff --git a/components/webui/flags/resources/app.css b/components/webui/flags/resources/app.css
+--- a/components/webui/flags/resources/app.css
++++ b/components/webui/flags/resources/app.css
+@@ -417,3 +417,191 @@
+ .dropdown-item:hover {
+   background-color: var(--cr-hover-background-color);
+ }
++
++<if expr="is_win">
++@media screen {
++  .hr-symbol {
++    width: 23px;
++    height: 23px;
++    flex: none;
++    fill: none;
++    stroke: currentColor;
++    stroke-width: 1.55;
++    stroke-linecap: round;
++    stroke-linejoin: round;
++    pointer-events: none;
++    color: var(--hrenovium-accent-ink, currentColor);
++  }
++
++  :host {
++    --primary-color: var(--hrenovium-ink, CanvasText);
++    --secondary-color: var(--hrenovium-muted, CanvasText);
++    --link-color: var(--hrenovium-accent-ink, LinkText);
++    --input-background: var(--hrenovium-card, Canvas);
++    --separator-color: var(--hrenovium-line, CanvasText);
++    --focus-shadow-color: var(--hrenovium-accent-ink, Highlight);
++    --toolbar-color: var(--hrenovium-card, Canvas);
++    --page-width: 1000px;
++    --page-inset: clamp(14px, 2vw, 24px);
++    background: var(--hrenovium-canvas, Canvas);
++    font: 14px/1.5 'Segoe UI Variable', 'Segoe UI', sans-serif;
++  }
++
++  #header {
++    background: var(--hrenovium-canvas, Canvas);
++    box-shadow: none;
++    border-bottom: 1px solid var(--separator-color);
++  }
++
++  #header .flex-container {
++    max-width: var(--page-width);
++    padding: 14px var(--page-inset);
++    align-items: center;
++    gap: 12px;
++  }
++  #header .search-container {
++    flex: 1;
++    min-width: 0;
++    margin-inline-end: 0;
++  }
++  #header .actions-container {
++    flex: none;
++    display: flex;
++    align-items: center;
++  }
++
++  .search-container > .hr-symbol {
++    width: 17px;
++    height: 17px;
++    inset-inline-start: 11px;
++    position: absolute;
++    top: calc(50% - 8.5px);
++    color: var(--secondary-color);
++  }
++
++  #search {
++    background: var(--input-background);
++    border: 1px solid var(--separator-color);
++    padding: 8px 40px 8px 36px;
++    min-height: 36px;
++    border-radius: 9px;
++    font: inherit;
++  }
++  #search::placeholder {
++    color: var(--secondary-color);
++  }
++  .clear-search {
++    background: transparent;
++    width: 30px;
++    height: 30px;
++    top: calc(50% - 15px);
++    right: 5px;
++    opacity: 1;
++  }
++
++  .clear-search .hr-symbol {
++    width: 18px;
++    height: 18px;
++    vertical-align: middle;
++    color: var(--secondary-color);
++  }
++
++  .clear-search:hover {
++    background: var(--hrenovium-hover, ButtonFace);
++  }
++
++  #body-container {
++    scrollbar-gutter: stable both-edges;
++    overflow-y: auto;
++  }
++
++  #flagsTemplate {
++    background: transparent;
++    max-width: var(--page-width);
++    padding: 24px var(--page-inset) 0;
++  }
++  #flagsTemplate > .flex-container:first-child {
++    align-items: center;
++    gap: 8px;
++    margin: 0 3px 14px;
++  }
++  .section-header-title {
++    display: flex;
++    align-items: center;
++    gap: 10px;
++    margin: 0;
++    font-size: 24px;
++    font-weight: 640;
++    letter-spacing: -.025em;
++  }
++  #version {
++    font-variant-numeric: tabular-nums;
++    margin-block: 0;
++    font-size: 13px;
++  }
++
++  .blurb-container {
++    margin: 0 3px 18px;
++    max-width: 88ch;
++    font-size: 14px;
++    line-height: 1.5;
++  }
++  .blurb-warning {
++    font-weight: 600;
++    text-transform: none;
++  }
++
++  #tabpanels {
++    background: var(--hrenovium-card, Canvas);
++    border: 1px solid var(--separator-color);
++    border-radius: 12px;
++    padding-inline: 20px;
++    margin-top: 12px;
++  }
++
++  .tab-content {
++    line-height: 1.45;
++    padding-bottom: 0;
++  }
++
++  #flagsTemplate:has(#needs-restart[show]) {
++    padding-bottom: 150px;
++  }
++
++  #needs-restart:not([show]) {
++    visibility: hidden;
++  }
++  #needs-restart {
++    border-top: 1px solid var(--separator-color);
++    box-shadow: none;
++  }
++  #needs-restart > .flex-container {
++    max-width: var(--page-width);
++    margin: auto;
++  }
++
++  .no-match {
++    margin: 18px 0;
++  }
++  @media (width <= 560px) {
++    #header .flex-container {
++      flex-wrap: wrap;
++    }
++    #header .search-container {
++      flex-basis: 185px;
++    }
++    #tabpanels {
++      padding-inline: 12px;
++    }
++    #body-container {
++      scrollbar-gutter: auto;
++    }
++  }
++
++  @media (prefers-reduced-motion: reduce) {
++    #needs-restart {
++      transition: none;
++    }
++  }
++}
++</if>
+diff --git a/components/webui/flags/resources/experiment.css b/components/webui/flags/resources/experiment.css
+--- a/components/webui/flags/resources/experiment.css
++++ b/components/webui/flags/resources/experiment.css
+@@ -219,3 +219,101 @@
+ .links-container a {
+   display: block;
+ }
++
++<if expr="is_win">
++@media screen {
++  .experiment {
++    width: auto;
++    border: 0;
++    overflow-wrap: anywhere;
++  }
++  .experiment .flex-container {
++    padding: 14px 0;
++    align-items: start;
++    gap: 16px;
++    border-block-end: 1px solid var(--separator-color);
++  }
++  .experiment .flex-container .flex:first-child {
++    max-width: none;
++    min-width: 0;
++    flex: 1;
++  }
++  .experiment .experiment-name {
++    font-size: 14px;
++    font-weight: 600;
++    margin: 0;
++  }
++
++  .experiment p {
++    margin: 3px 0 5px;
++    font-size: 13px;
++    line-height: 1.5;
++    white-space: normal;
++    overflow: visible;
++  }
++  .permalink {
++    color: var(--link-color);
++    text-decoration: none;
++    font: 12.5px/1.5 Consolas, monospace;
++  }
++  .permalink:hover {
++    text-decoration: underline;
++    text-underline-offset: 3px;
++  }
++  .experiment-actions {
++    width: clamp(175px, 25vw, 240px);
++    font-size: 13px;
++    padding: 0;
++  }
++
++  select,
++  input,
++  textarea {
++    min-height: 34px;
++    border: 1px solid var(--separator-color);
++    font: 13px/1.4 'Segoe UI Variable', 'Segoe UI', sans-serif;
++    color: var(--primary-color);
++    padding: 6px 9px;
++    background: var(--hrenovium-field, Canvas);
++    border-radius: 8px;
++  }
++  select {
++    height: auto;
++    text-align-last: start;
++    max-width: 100%;
++  }
++  .experiment-origin-list-value {
++    resize: vertical;
++    min-height: 68px;
++  }
++
++  :host(:not([is-default_])) select {
++    color: var(--link-color);
++    background: var(--hrenovium-selection, Canvas);
++    border-color: var(--link-color);
++    font-weight: 600;
++  }
++  :host(:not([is-default_])) .experiment-name::before {
++    --diameter: 7px;
++    --end-margin: 6px;
++    vertical-align: middle;
++  }
++  .match,
++  :host(.referenced) .experiment-name {
++    background: light-dark(#ffe696, #664915);
++    color: light-dark(#3c2b00, #fff4d8);
++  }
++  @media (width <= 620px) {
++    .experiment .flex-container {
++      flex-direction: column;
++      gap: 9px;
++    }
++    .experiment .flex,
++    .experiment .experiment-actions {
++      align-self: stretch;
++      width: auto;
++      padding: 0;
++    }
++  }
++}
++</if>
+diff --git a/chrome/browser/resources/components/components.css b/chrome/browser/resources/components/components.css
+--- a/chrome/browser/resources/components/components.css
++++ b/chrome/browser/resources/components/components.css
+@@ -235,3 +235,191 @@
+ button[disabled] {
+   color: #999;
+ }
++
++<if expr="is_win">
++@media screen {
++  .hr-symbol {
++    width: 23px;
++    height: 23px;
++    flex: none;
++    fill: none;
++    stroke: currentColor;
++    stroke-width: 1.55;
++    stroke-linecap: round;
++    stroke-linejoin: round;
++    pointer-events: none;
++    color: var(--hrenovium-accent-ink, currentColor);
++  }
++
++  html {
++    color-scheme: light dark;
++    background: var(--hrenovium-canvas, Canvas);
++    color: var(--hrenovium-ink, CanvasText);
++  }
++  body {
++    min-width: 0;
++    font: 14px/1.45 'Segoe UI Variable', 'Segoe UI', sans-serif;
++    margin: 0;
++  }
++
++  #body-container {
++    width: min(940px, 100% - 48px);
++    margin: 40px auto;
++    position: relative;
++  }
++
++  #header {
++    background: none;
++    margin: 0 3px 18px;
++    overflow: visible;
++  }
++  #header h1 {
++    display: flex;
++    align-items: center;
++    gap: 10px;
++    padding: 0;
++    font-size: 24px;
++    font-weight: 640;
++    letter-spacing: -.025em;
++    line-height: 34px;
++  }
++
++  #top {
++    padding: 0;
++    position: absolute;
++    inset-block-start: 0;
++    inset-inline-end: 4px;
++  }
++
++  .section-header {
++    padding: 0;
++    border: 0;
++    line-height: 34px;
++    background: transparent;
++  }
++
++  .section-header-title {
++    color: var(--hrenovium-muted, CanvasText);
++    font-weight: 500;
++    font-variant-numeric: tabular-nums;
++  }
++
++  .section-header-title:first-child {
++    display: none;
++  }
++
++  .content {
++    background: var(--hrenovium-card, Canvas);
++    border: var(--hrenovium-outline, 1px solid CanvasText);
++    border-radius: 13px;
++    padding-inline: 18px;
++  }
++
++  .component {
++    display: grid;
++    padding-block: 13px;
++    grid-template-columns: minmax(0,1fr) minmax(140px, 25%) auto;
++    align-items: center;
++    column-gap: 16px;
++    row-gap: 4px;
++    overflow-wrap: anywhere;
++    border: 0;
++  }
++
++  .component + .component {
++    border-block-start: 1px solid var(--hrenovium-line, CanvasText);
++  }
++
++  .component-text {
++    padding: 0;
++    font-size: 13px;
++    color: var(--hrenovium-muted, CanvasText);
++  }
++
++  .component-name {
++    display: block;
++    font-size: 14px;
++    font-weight: 600;
++    color: var(--hrenovium-ink, CanvasText);
++  }
++
++  .component-name + span > span:first-child {
++    display: none;
++  }
++
++  .component-name + span {
++    font-variant-numeric: tabular-nums;
++  }
++
++  .component > .component-text > span:last-child {
++    color: var(--hrenovium-ink, CanvasText);
++  }
++  .component-actions {
++    display: flex;
++    gap: 8px;
++    padding: 0;
++    margin: 0;
++  }
++
++  .component-actions button {
++    border: 1px solid var(--hrenovium-line, ButtonText);
++    padding: 6px 12px;
++    min-height: 34px;
++    color: var(--hrenovium-accent-ink, ButtonText);
++    border-radius: 8px;
++    background: var(--hrenovium-field, ButtonFace);
++    font: 500 13px/1.4 'Segoe UI Variable', 'Segoe UI', sans-serif;
++    cursor: pointer;
++  }
++  .component-actions button:hover:enabled {
++    background: var(--hrenovium-selection, ButtonFace);
++  }
++  .component-actions button:disabled {
++    color: var(--hrenovium-muted, GrayText);
++    cursor: default;
++  }
++  .component-actions button:focus-visible {
++    outline: 2px solid currentColor;
++    outline-offset: 2px;
++  }
++  .no-components:not([hidden]) {
++    margin: 0;
++    padding: 28px 8px;
++  }
++
++  .no-components[hidden] {
++    display: none;
++  }
++
++  @media (width <= 760px) {
++    .component {
++      grid-template-columns: minmax(0, 1fr) auto;
++    }
++    .component-actions {
++      grid-column: 2;
++      grid-row: 1 / 3;
++      flex-direction: column;
++    }
++  }
++
++  @media (width <= 540px) {
++    #body-container {
++      width: calc(100% - 24px);
++      margin-block: 20px;
++    }
++    #header h1 {
++      padding-inline-end: 48px;
++      overflow-wrap: anywhere;
++    }
++    .component {
++      display: flex;
++      align-items: start;
++      flex-direction: column;
++    }
++    .component-actions {
++      margin-top: 6px;
++      flex-flow: row wrap;
++    }
++  }
++}
++</if>
+diff --git a/chrome/browser/resources/management/management_ui.css b/chrome/browser/resources/management/management_ui.css
+--- a/chrome/browser/resources/management/management_ui.css
++++ b/chrome/browser/resources/management/management_ui.css
+@@ -271,3 +271,133 @@
+     margin-top: 4px;
+   }
+ }
++
++<if expr="is_win">
++@media screen {
++  .hr-symbol {
++    width: 23px;
++    height: 23px;
++    flex: none;
++    fill: none;
++    stroke: currentColor;
++    stroke-width: 1.55;
++    stroke-linecap: round;
++    stroke-linejoin: round;
++    pointer-events: none;
++    color: var(--hrenovium-accent-ink, currentColor);
++  }
++
++  :host {
++    --hr-width: 900px;
++    --hr-inset: clamp(14px, 3vw, 24px);
++    font: 14px/1.55 'Segoe UI Variable', 'Segoe UI', sans-serif;
++    color: var(--hrenovium-ink, CanvasText);
++    background: var(--hrenovium-canvas, Canvas);
++  }
++  cr-toolbar {
++    --hrenovium-toolbar-logo: none;
++    --hrenovium-toolbar-title-size: 18px;
++    --cr-toolbar-field-max-width: 420px;
++    --cr-toolbar-field-width: 100%;
++    width: min(var(--hr-width), 100%);
++    box-sizing: border-box;
++    margin-inline: auto;
++    background: transparent;
++    padding-block: 10px;
++    box-shadow: none;
++  }
++
++  #mainContent {
++    min-height: 0;
++    height: auto;
++    flex: 1;
++    overflow: auto;
++    scrollbar-gutter: stable both-edges;
++  }
++  .cr-centered-card-container {
++    display: block;
++    width: min(100%, var(--hr-width));
++    min-width: 0;
++    max-width: none;
++    margin: 24px auto 48px;
++    padding-inline: var(--hr-inset);
++    box-sizing: border-box;
++  }
++
++  h1 {
++    display: flex;
++    gap: 10px;
++    align-items: center;
++    margin: 0 3px 18px;
++    font-size: 24px;
++    line-height: 1.3;
++    font-weight: 640;
++    letter-spacing: -.025em;
++    overflow-wrap: anywhere;
++  }
++
++  .card {
++    margin: 0;
++    min-height: 0;
++    border-radius: 13px;
++    background: var(--hrenovium-card, Canvas);
++    border: var(--hrenovium-outline, 1px solid CanvasText);
++    box-shadow: none;
++    overflow-wrap: anywhere;
++  }
++
++  section {
++    min-height: 0;
++    padding: 18px 20px;
++  }
++
++  section:not([hidden]) ~ section:not([hidden]) {
++    border-block-start: 1px solid var(--hrenovium-line, CanvasText);
++  }
++
++  .page-subtitle {
++    padding-block: 14px;
++  }
++
++  .page-subtitle .cr-title-text,
++  section:not(.page-subtitle) h3 {
++    font: 600 16px/1.4 'Segoe UI Variable', 'Segoe UI', sans-serif;
++    color: var(--hrenovium-ink, CanvasText);
++    margin: 0;
++  }
++
++  .extension-name span,
++  .application-name span {
++    white-space: normal;
++    overflow: visible;
++    max-width: none;
++    min-width: 0;
++  }
++  table {
++    table-layout: fixed;
++  }
++  th,
++ td {
++    padding-inline-end: 10px;
++    vertical-align: top;
++  }
++  a {
++    text-underline-offset: 3px;
++  }
++  a:focus-visible {
++    outline: 2px solid currentColor;
++    outline-offset: 2px;
++  }
++  @media (width <= 600px) {
++    #mainContent {
++      scrollbar-gutter: auto;
++    }
++    .cr-centered-card-container {
++      margin-top: 12px;
++    }
++    section {
++      padding: 16px;
++    }
++  }
++}
++</if>
+diff --git a/components/webui/version/resources/about_version.html b/components/webui/version/resources/about_version.html
+--- a/components/webui/version/resources/about_version.html
++++ b/components/webui/version/resources/about_version.html
+@@ -33,7 +33,7 @@
+     <div id="outer">
+       <div id="logo">
+ <if expr="is_win">
+-        <div class="hrenovium-brand-mark">HrenOvium</div>
++        <h1 class="hrenovium-brand-mark"><svg class="hr-symbol" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M10 2.2a7.8 7.8 0 1 1 0 15.6 7.8 7.8 0 1 1 0-15.6ZM10 6.1v.15M8.8 9.3H10v4.8m-1.3 0h2.7"/></svg>HrenOvium</h1>
+ </if>
+ <if expr="not is_win and not is_android and not is_ios">
+         <!-- Version for themes. -->
+@@ -58,6 +58,9 @@
+         <div id="copyright">$i18n{copyright}</div>
+       </div>
+       <table id="inner" cellpadding="0" cellspacing="0" border="0">
++<if expr="is_win">
++        <colgroup><col><col><col></colgroup>
++</if>
+         <tr><td class="label">$i18n{application_label}</td>
+           <td class="version" id="version">
+             <span id="copy-content">
+@@ -70,7 +73,12 @@
+   </if>
+             </span>
+             <button id="copy-to-clipboard" class="copy-button" aria-label="$i18n{copy_label}">
++<if expr="is_win">
++              <svg class="hr-symbol" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M7.4 7h7.8a2 2 0 0 1 2 2v6.2a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V7.4a.4.4 0 0 1 .4-.4ZM3.3 12.5a2 2 0 0 1-.6-1.4V4.8a2 2 0 0 1 2-2H11a2 2 0 0 1 1.5.6"/></svg>
++</if>
++<if expr="not is_win">
+               <div id="copy-to-clipboard-icon"></div>
++</if>
+             </button>
+           </td>
+         </tr>
+@@ -185,7 +193,12 @@
+           <td>
+             <button id="copy-variations-to-clipboard" class="copy-button"
+                 aria-label="$i18n{copy_variations_label}">
++<if expr="is_win">
++              <svg class="hr-symbol" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M7.4 7h7.8a2 2 0 0 1 2 2v6.2a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V7.4a.4.4 0 0 1 .4-.4ZM3.3 12.5a2 2 0 0 1-.6-1.4V4.8a2 2 0 0 1 2-2H11a2 2 0 0 1 1.5.6"/></svg>
++</if>
++<if expr="not is_win">
+               <div id="copy-to-clipboard-icon"></div>
++</if>
+             </button>
+           </td>
+         </tr>
+@@ -195,7 +208,12 @@
+           <td>
+             <button id="copy-active-variations-to-clipboard" class="copy-button"
+                 aria-label="$i18n{copy_variations_label}">
++<if expr="is_win">
++              <svg class="hr-symbol" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M7.4 7h7.8a2 2 0 0 1 2 2v6.2a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V7.4a.4.4 0 0 1 .4-.4ZM3.3 12.5a2 2 0 0 1-.6-1.4V4.8a2 2 0 0 1 2-2H11a2 2 0 0 1 1.5.6"/></svg>
++</if>
++<if expr="not is_win">
+               <div id="copy-to-clipboard-icon"></div>
++</if>
+             </button>
+           </td>
+         </tr>
+diff --git a/components/webui/version/resources/about_version.ts b/components/webui/version/resources/about_version.ts
+--- a/components/webui/version/resources/about_version.ts
++++ b/components/webui/version/resources/about_version.ts
+@@ -178,6 +178,19 @@
+ function initialize() {
+   // <if expr="is_win">
+   addWebUiListener('return-os-version', returnOsVersion);
++  const table = getRequiredElement<HTMLTableElement>('inner');
++  for (const row of table.rows) {
++    const label = row.cells[0]!;
++    label.setAttribute('role', 'rowheader');
++    const copy = row.querySelector<HTMLButtonElement>('.copy-button');
++    if (copy) {
++      label.id = copy.id + '-label';
++      copy.setAttribute('aria-describedby', label.id);
++    }
++    if (row.cells.length === 2) {
++      row.cells[1]!.colSpan = 2;
++    }
++  }
+   // </if>
+ 
+   // <if expr="is_chromeos">
+diff --git a/chrome/browser/resources/components/components.html b/chrome/browser/resources/components/components.html
+--- a/chrome/browser/resources/components/components.html
++++ b/chrome/browser/resources/components/components.html
+@@ -5,12 +5,21 @@
+ <title>$i18n{componentsTitle}</title>
+ <link rel="stylesheet" href="chrome://resources/css/text_defaults.css">
+ <link rel="stylesheet" href="components.css">
++<if expr="is_win">
++<meta name="color-scheme" content="light dark">
++<link rel="stylesheet" href="chrome://resources/css/hrenovium_surfaces.css">
++</if>
+ 
+ </head>
+ <body>
+ <div id="body-container" style="visibility:hidden">
+ 
++<if expr="is_win">
++  <div id="header"><h1><svg class="hr-symbol" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M10 1.7 18 6l-8 4.3L2 6ZM2 10l8 4.3 8-4.3M2 14l8 4.2 8-4.2"/></svg>$i18n{componentsTitle}</h1></div>
++</if>
++<if expr="not is_win">
+   <div id="header"><h1>$i18n{componentsTitle}</h1></div>
++</if>
+   <div id="component-placeholder"></div>
+ </div>
+ 
+diff --git a/chrome/browser/resources/components/components.ts b/chrome/browser/resources/components/components.ts
+--- a/chrome/browser/resources/components/components.ts
++++ b/chrome/browser/resources/components/components.ts
+@@ -78,6 +78,19 @@
+       loadTimeData.getBoolean('showUninstallButton');
+ 
+   renderTemplate(componentsData);
++
++  // <if expr="is_win">
++  // Disambiguate repeated actions without changing the backend component IDs.
++  for (const row of bodyContainer.querySelectorAll('.component')) {
++    const name = row.querySelector<HTMLElement>('.component-name')!;
++    const check = row.querySelector<HTMLButtonElement>('.button-check-update')!;
++    name.id = 'component-name-' + check.id;
++    for (const button of row.querySelectorAll('button')) {
++      button.setAttribute('aria-describedby', name.id);
++    }
++    getRequiredElement('status-' + check.id).setAttribute('role', 'status');
++  }
++  // </if>
+ 
+   // Add handlers to dynamically created HTML elements.
+   const links =
+diff --git a/components/webui/chrome_urls/resources/chrome_urls.html b/components/webui/chrome_urls/resources/chrome_urls.html
+--- a/components/webui/chrome_urls/resources/chrome_urls.html
++++ b/components/webui/chrome_urls/resources/chrome_urls.html
+@@ -12,6 +12,13 @@
+   <link rel="stylesheet" href="chrome://resources/css/text_defaults.css">
+ </if>
+     <title>Chrome URLs</title>
++<if expr="is_win">
++    <link rel="stylesheet" href="chrome://resources/css/hrenovium_surfaces.css">
++    <style>
++      html { background: var(--hrenovium-canvas, Canvas); }
++      body { margin: 0; }
++    </style>
++</if>
+ <if expr="is_ios">
+     <script src="chrome://resources/js/ios/mojo_api.js"></script>
+ </if>
+diff --git a/components/webui/chrome_urls/resources/app.ts b/components/webui/chrome_urls/resources/app.ts
+--- a/components/webui/chrome_urls/resources/app.ts
++++ b/components/webui/chrome_urls/resources/app.ts
+@@ -44,6 +44,9 @@
+       webuiUrlInfos_: {type: Array},
+       commandUrls_: {type: Array},
+       internalUisEnabled_: {type: Boolean},
++      // <if expr="is_win">
++      query_: {type: String},
++      // </if>
+     };
+   }
+ 
+@@ -56,6 +59,14 @@
+ 
+   // <if expr="is_ios">
+   protected loadUrlsTimeout_: number|null = null;
++  // </if>
++
++  // <if expr="is_win">
++  protected accessor query_: string = '';
++
++  protected onFilterInput_(event: Event) {
++    this.query_ = (event.target as HTMLInputElement).value.trim().toLowerCase();
++  }
+   // </if>
+ 
+   override connectedCallback() {
+diff --git a/components/webui/chrome_urls/resources/app.html.ts b/components/webui/chrome_urls/resources/app.html.ts
+--- a/components/webui/chrome_urls/resources/app.html.ts
++++ b/components/webui/chrome_urls/resources/app.html.ts
+@@ -7,11 +7,36 @@
+ import type {ChromeUrlsAppElement} from './app.js';
+ 
+ export function getHtml(this: ChromeUrlsAppElement) {
++  // <if expr="is_win">
++  const visible = this.webuiUrlInfos_.filter(
++      info => info.url.toLowerCase().includes(this.query_));
++  const ru = document.documentElement.lang.startsWith('ru');
++  // </if>
+   // clang-format off
+   return html`
++<if expr="is_win">
++<header>
++  <h1><svg class="hr-symbol" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M4.6 2.8h10.8a2.1 2.1 0 0 1 2.1 2.1v10.2a2.1 2.1 0 0 1-2.1 2.1H4.6a2.1 2.1 0 0 1-2.1-2.1V4.9a2.1 2.1 0 0 1 2.1-2.1ZM2.8 7.2h14.4M6.7 7.6v9.2M10.2 10.6h4m-4 3.2h2"/></svg>${ru ? 'Страницы HrenOvium' : 'HrenOvium pages'}</h1>
++  <label>
++    <svg class="hr-symbol" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M2.4 8.5a6.1 6.1 0 1 1 12.2 0 6.1 6.1 0 1 1-12.2 0Zm10.6 4.4 4.6 4.6"/></svg>
++    <input id="filter" type="search" autocomplete="off" spellcheck="false"
++        placeholder="${ru ? 'Поиск по адресам' : 'Filter page URLs'}"
++        aria-label="${ru ? 'Поиск по адресам' : 'Filter page URLs'}"
++        aria-controls="directory" @input="${this.onFilterInput_}">
++    <output for="filter">${visible.length} / ${this.webuiUrlInfos_.length}</output>
++  </label>
++</header>
++<p id="empty" ?hidden="${!this.query_ || visible.length > 0}">
++  ${ru ? 'Совпадений нет' : 'No matching pages'}
++</p>
++<ul id="directory" ?hidden="${visible.length === 0}">
++  ${visible.map(info => html`
++</if>
++<if expr="not is_win">
+ <h2>List of Chrome URLs</h2>
+ <ul>
+   ${this.webuiUrlInfos_.map(info => html`
++</if>
+     ${this.isChromeUrlsUrl_(info) ?
+       html`<li><a href="#">chrome://chrome-urls</a></li>` :
+       html`${info.enabled ?
+diff --git a/components/webui/flags/resources/app.html.ts b/components/webui/flags/resources/app.html.ts
+--- a/components/webui/flags/resources/app.html.ts
++++ b/components/webui/flags/resources/app.html.ts
+@@ -12,6 +12,9 @@
+ <div id="header">
+   <div class="flex-container">
+     <div class="flex search-container">
++<if expr="is_win">
++      <svg class="hr-symbol" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M2.4 8.5a6.1 6.1 0 1 1 12.2 0 6.1 6.1 0 1 1-12.2 0Zm10.6 4.4 4.6 4.6"/></svg>
++</if>
+       <input type="text" id="search"
+           aria-label="$i18n{search-label}"
+           placeholder="$i18n{search-placeholder}"
+@@ -19,7 +22,12 @@
+           @input="${this.onSearchInput_}">
+       <button class="clear-search" title="$i18n{clear-search}"
+           @click="${this.onClearSearchClick_}">
++<if expr="is_win">
++        <svg class="hr-symbol" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M5 5l10 10M5 15 15 5"/></svg>
++</if>
++<if expr="not is_win">
+         <div class="clear-search-icon"></div>
++</if>
+       </button>
+     </div>
+     <div class="flex actions-container">
+@@ -76,7 +84,12 @@
+   <div id="flagsTemplate">
+     <div class="flex-container">
+       <div class="flex">
++<if expr="is_win">
++        <h1 class="section-header-title"><svg class="hr-symbol" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M3.3 18V3.3c5.4-3.1 8.1 2.2 13.4-.7v9.3c-5.3 2.9-8.1-2.4-13.4.7"/></svg>$i18n{heading}</h1>
++</if>
++<if expr="not is_win">
+         <h1 class="section-header-title">$i18n{heading}</h1>
++</if>
+       </div>
+       <span id="version" class="flex">$i18n{version}</span>
+     </div>
+@@ -112,7 +125,13 @@
+     <div id="tabpanels">
+       <div id="tab-content-available" class="tab-content"
+           ?selected="${this.isTabSelected_(0)}"
++<if expr="is_win">
++          role="tabpanel" aria-label="$i18n{available}"
++          aria-hidden="${!this.isTabSelected_(0)}">
++</if>
++<if expr="not is_win">
+           role="tabpanel" aria-labelledby="tab-available" aria-hidden="false">
++</if>
+         <!-- Non default experiments. -->
+         <div id="non-default-experiments">
+           ${this.nonDefaultFeatures.map(feature => html`
+@@ -138,7 +157,13 @@
+ <if expr="not is_ios">
+       <div id="tab-content-unavailable" class="tab-content"
+           ?selected="${this.isTabSelected_(1)}"
++<if expr="is_win">
++          role="tabpanel" aria-label="$i18n{unavailable}"
++          aria-hidden="${!this.isTabSelected_(1)}">
++</if>
++<if expr="not is_win">
+           role="tabpanel" aria-labelledby="tab-unavailable" aria-hidden="false">
++</if>
+         <div id="unavailable-experiments">
+           ${this.data.unsupportedFeatures.map(feature => html`
+             <flags-experiment id="${feature.internal_name}" .data="${feature}"
+diff --git a/chrome/browser/resources/management/management_ui.html.ts b/chrome/browser/resources/management/management_ui.html.ts
+--- a/chrome/browser/resources/management/management_ui.html.ts
++++ b/chrome/browser/resources/management/management_ui.html.ts
+@@ -17,6 +17,10 @@
+ <main id="mainContent" class="cr-scrollable">
+   <div class="cr-scrollable-top-shadow"></div>
+   <div class="cr-centered-card-container">
++<if expr="is_win">
++    <h1><svg class="hr-symbol" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M2 17.4h16M4 17.1V4q0-1.7 1.7-1.7h7.6Q15 2.3 15 4v13.1M7.5 6.2H8m3.1 0h.5M7.5 9.5H8m3.1 0h.5M8 17.1V13h3.1v4.1"/></svg>${document.documentElement.lang.startsWith('ru') ?
++        'Управление браузером' : document.title}</h1>
++</if>
+     <div class="card">
+       <section ?hidden="${!this.managed_}" class="page-subtitle">
+ <if expr="not is_android">

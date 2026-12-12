@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+  <title>Что можно делать в браузере · HrenOvium</title>
+  <style>
+:root {
+  --bg: #fff;
+  --fg: #262329;
+  --muted: #69656e;
+  --soft: #faf8f8;
+  --side: #f4f1f0;
+  --line: #2114271a;
+  --hover: #4330330b;
+  --accent: #ab2b55;
+  --selected: #f7e3e7;
+  --good: #18704d;
+  --exp: #986009;
+  --labs: #7354a6;
+  --column: clamp(318px, 26vw, 430px);
+  font: 15px/1.53 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+  color: var(--fg);
+  background: var(--bg);
+}
+@media (prefers-color-scheme:dark) {
+  :root {
+    --bg: #1d1b20;
+    --side:#242126;
+    --soft:#201e22;
+    --line:#ecdbe221;
+    --hover:#fff1f20c;
+    --fg:#f6f1f3;
+    --muted:#bcb4bd;
+    --accent:#ffa7be;
+    --good:#7fd5a7;
+    --exp:#f4c578;
+    --labs:#c8b3fb;
+    --selected:#4c303d;
+  }
+}
+* { box-sizing:border-box }
+body,h1,h2,p {margin:0}
+::selection {background:var(--selected)}
+body {display:grid;height:100dvh;grid-template-columns:clamp(218px,17vw,265px) var(--column) minmax(0,1fr)}
+aside,section,main {min-height:0;min-width:0}
+section,main {display:flex;flex-direction:column}
+aside,#list,article {overflow-y:auto;scrollbar-width:thin}
+button,input,select {font:inherit;color:inherit}
+button,select {cursor:pointer;background:transparent;border:0}
+button:hover,a:hover {background:var(--hover)}
+button:disabled {opacity:.42;cursor:default}
+button:focus-visible,a:focus-visible,select:focus-visible {outline:2px solid var(--accent);outline-offset:-2px}
+button svg,span svg,.ic {flex-shrink:0;display:block;width:19px;height:19px}
+aside {background:var(--side);padding:23px 13px 15px;display:flex;flex-direction:column;border-right:1px solid var(--line)}
+#brand {display:flex;align-items:center;gap:8px;margin:0 6px 24px;font-size:21px;letter-spacing:-.7px;font-weight:650}
+#brand svg {width:39px;height:39px}
+#brand small {display:block;font:12px "Segoe UI",system-ui;color:var(--muted);letter-spacing:0}
+nav {display:grid;gap:3px}
+nav button {padding:9px 11px;display:flex;align-items:center;gap:10px;border-radius:9px;text-align:left;font-size:14px;font-weight:500;line-height:20px}
+nav button svg {color:var(--accent)}
+nav button[aria-pressed=true] {background:var(--selected);color:var(--accent);font-weight:620}
+nav b {margin-left:auto;font-size:12px;font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums}
+aside h2 {margin:21px 11px 8px;color:var(--muted);font-size:12px;font-weight:620}
+#picks {border-bottom:1px solid var(--line);padding-bottom:14px}
+aside footer {padding:35px 11px 2px;color:var(--muted);font-size:12px;margin-top:auto}
+aside footer div {margin-bottom:5px;font-weight:600;color:var(--fg)}
+section {background:var(--soft);border-right:1px solid var(--line)}
+header {display:flex;align-items:center;gap:12px;min-height:69px;padding:14px 20px;border-bottom:1px solid var(--line)}
+section header {padding:0 16px}
+#query {width:100%;display:flex;align-items:center;background:var(--hover);box-shadow:inset 0 0 0 1px var(--line);border-radius:11px;padding:6px 10px 6px 11px;gap:7px;color:var(--muted)}
+#query:focus-within {box-shadow:inset 0 0 0 2px var(--accent)}
+#query input {color:var(--fg);font-size:14px;border:none;outline:none;width:100%;min-width:0;background:transparent}
+#query input::placeholder {color:var(--muted)}
+#query svg {width:17px}
+kbd {font:13px/1.45 "Segoe UI",sans-serif;border:1px solid var(--line);padding:0 6px;border-radius:5px}
+#options {padding:12px 15px 10px 22px;display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--muted);gap:8px}
+select {max-width:70%;padding:4px 2px;font-weight:590;font-size:13px;color:var(--accent);border-radius:6px}
+option {color:var(--fg);background:var(--bg)}
+#list {padding:2px 8px 18px;scroll-padding-block:6px}
+#list a {color:inherit;text-decoration:none;padding:12px 14px 13px;position:relative;display:block;border-radius:11px}
+#list a[aria-current] {background:var(--selected)}
+#list a+a:before {content:"";position:absolute;top:-.5px;left:14px;right:14px;background:var(--line);height:1px}
+#list a[aria-current]:before,#list a[aria-current]+a:before {opacity:0}
+#list strong,#list small {display:block;line-height:1.35}
+#list strong {font-size:15px;font-weight:610;letter-spacing:-.16px}
+#list small {font-size:13px;margin:3px 0 9px;color:var(--muted)}
+.state {display:flex;align-items:center;gap:7px;font-size:12px;line-height:1.4;color:var(--muted);font-weight:540}
+.state:before {content:"";border:1.5px solid currentColor;width:5px;height:5px;border-radius:50%}
+.r15,.now {color:var(--good)}
+.r15:before,.now:before {background:currentColor}
+.exp {color:var(--exp)}
+.lab {color:var(--labs)}
+main header {justify-content:space-between;padding-inline:clamp(20px,3vw,54px);font-size:14px}
+#where,#navButtons,#mode {display:flex;gap:9px;align-items:center}
+#where {font-weight:600}
+#where svg {color:var(--accent)}
+#navButtons {gap:4px;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+#navButtons span {margin-inline-end:9px}
+#navButtons button {border-radius:8px;color:var(--fg);padding:6px}
+article {flex:1;padding:clamp(28px,5vh,64px) clamp(24px,4vw,86px) 55px;scrollbar-gutter:stable}
+#read {max-width:780px;margin:auto}
+#meta {display:flex;align-items:center;flex-wrap:wrap;gap:16px;margin-bottom:12px}
+#meta span {font-size:13px}
+#mode {font-weight:450;color:var(--muted)}
+#mode svg {width:17px}
+h1 {font-size:clamp(29px,2.4vw,44px);font-weight:660;letter-spacing:-.036em;line-height:1.16;text-wrap:balance}
+.lead {font-size:clamp(17px,1.15vw,20px);line-height:1.47;letter-spacing:-.24px;margin-top:12px;text-wrap:pretty}
+#decision {margin:24px 0;padding-left:17px;border-left:3px solid var(--accent);font-size:16px;line-height:1.5}
+#read h2 {font-size:16px;font-weight:640;letter-spacing:-.18px;margin:19px 0 5px}
+#read p {text-wrap:pretty}
+#proof {margin-top:22px;border-block:1px solid var(--line);padding:15px 0 18px}
+#proof h2 {margin-top:0;font-size:15px;color:var(--labs)}
+#proof p {font-size:14px}
+#verify {color:var(--muted)}
+#read details {border-top:1px solid var(--line);margin-top:20px;padding:15px 0}
+summary {cursor:pointer;font-weight:580;color:var(--accent)}
+details p {margin-top:8px;font-size:14px}
+#clear {margin-top:22px;background:var(--selected);color:var(--accent);font-weight:590;padding:7px 14px;border-radius:10px}
+[hidden] {display:none!important}
+@media (max-width:1140px) {
+  body {grid-template-columns:196px 295px minmax(0,1fr)}
+  aside {padding-inline:8px}
+  #brand {font-size:19px}
+  nav button {gap:7px}
+}
+@media (max-width:940px) {
+  body {grid-template-columns:58px 268px minmax(0,1fr)}
+  #brand {margin-inline:0;justify-content:center}
+  #brand div,aside h2,aside footer,nav span,nav b {display:none}
+  #topics {margin-top:15px}
+  nav button {justify-content:center}
+  #where {font-size:0;gap:0}
+}
+@media (max-width:700px) {
+  body {grid-template-columns:56px minmax(0,1fr);grid-template-rows:35dvh minmax(0,1fr)}
+  aside {grid-row:span 2}
+  main {border-top:1px solid var(--line)}
+  #where {font-size:14px;gap:8px}
+  #list small {display:none}
+  #options {padding-block:3px}
+  header {min-height:46px}
+  section header {padding-top:4px;border:none}
+}
+@media (forced-colors:active) {
+  nav button[aria-pressed=true], #list a[aria-current] {outline:2px solid Highlight;outline-offset:-4px}
+  #query {border:1px solid}
+}
+  </style>
+</head>
+<body>
+  <aside>
+    <div id="brand"><svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" aria-hidden="true">
+  <title id="title">hrenovium</title>
+  <defs>
+    <path id="blade" d="M128 22a106 106 0 0 1 91.79869 159c-23.45448 2.62436-39.77451-9.10770-50.22947-29a48 48 0 0 0-41.56922-72c12-19 14-39 0-58Z"/>
+    <linearGradient id="espresso" x1="26" y1="31" x2="230" y2="230" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#94604c"/>
+      <stop offset="1" stop-color="#60372c"/>
+    </linearGradient>
+    <linearGradient id="chestnut" x1="26" y1="31" x2="230" y2="230" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#a8684a"/>
+      <stop offset="1" stop-color="#794233"/>
+    </linearGradient>
+    <linearGradient id="caramel" x1="26" y1="31" x2="230" y2="230" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#d39b6f"/>
+      <stop offset="1" stop-color="#ad704e"/>
+    </linearGradient>
+    <linearGradient id="pink" x1="99" y1="92" x2="154" y2="165" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffbccb"/>
+      <stop offset="1" stop-color="#e87097"/>
+    </linearGradient>
+  </defs>
+  <circle cx="128" cy="128" r="106" fill="#60392e"/>
+  <use href="#blade" fill="url(#espresso)"/>
+  <use href="#blade" fill="url(#chestnut)" transform="rotate(120 128 128)"/>
+  <use href="#blade" fill="url(#caramel)" transform="rotate(240 128 128)"/>
+  <circle cx="128" cy="128" r="105.5" fill="none" stroke="#512e24" stroke-opacity=".42"/>
+  <circle cx="128" cy="128" r="48.5" fill="#512e29"/>
+  <circle cx="128" cy="128" r="40" fill="url(#pink)" stroke="#ffd2da" stroke-opacity=".72" stroke-width="1.25"/>
+</svg><div>HrenOvium<small>Браузер для Windows</small></div></div>
+    <nav id="picks" aria-label="Подборки"></nav>
+    <h2>По задачам</h2>
+    <nav id="topics" aria-label="По задачам"></nav>
+    <footer><div>Обзор к версии 1.15</div>Статус указан у каждой задачи. Идеи и исследования могут измениться.</footer>
+  </aside>
+  <section aria-label="Сценарии">
+    <header>
+      <label id="query"><input id="q" type="search" aria-label="Поиск по задачам" placeholder="Поиск по задачам" maxlength="160" autocomplete="off"><kbd>/</kbd></label>
+    </header>
+    <div id="options"><span id="matches" role="status"></span>
+      <select id="stage" aria-label="Фильтр по готовности">
+        <option value="all">Все стадии</option>
+        <option value="shipped">В браузере</option>
+        <option value="r15">Новое в 1.15</option>
+        <option value="exp">Эксперимент</option>
+        <option value="lab">Исследование</option>
+        <option value="next">Предложения</option>
+        <option value="later">На будущее</option>
+      </select>
+    </div>
+    <div id="list"></div>
+  </section>
+  <main>
+    <header><span id="where"></span><div id="navButtons">
+      <span id="count"></span>
+      <button id="prev" title="Предыдущая задача" aria-label="Предыдущая задача"></button>
+      <button id="next" title="Следующая задача" aria-label="Следующая задача"></button>
+    </div></header>
+    <article tabindex="0" aria-label="Разбор задачи"><div id="read"></div></article>
+  </main>
+  <script>
+'use strict';
+const data = [
+  ["shot","Снимок с закрытыми данными","Редактор скриншотов","Страницы","r15","local","Скрыть номер заказа и показать, где на странице ошибка.","Откройте панель сайта и выберите «Снимок». Обрежьте кадр, закройте данные сплошной заливкой и поставьте стрелку. Скопируйте результат или сохраните PNG.","Снимается видимая часть обычной страницы. До экспорта можно отменять правки. Исходная вкладка остаётся неизменной, в готовой картинке проверьте границы заливки.","Убедиться, что за пределами обрезки нет пикселей, а под закрытым прямоугольником остался только непрозрачный цвет.","Сделать за один проход. Так проще отправить безопасную иллюстрацию человеку, которому достаточно одного кадра."],
+  ["record","Короткая запись экрана","Программа записи экрана","Видео","r15","local","Отправить коллеге минутную инструкцию, не собирая встречу.","Откройте «Запись», выберите вкладку, окно или экран в системном диалоге. Звук и микрофон включаются отдельно. Делайте паузы, просмотрите результат и сохраните WebM.","До пяти минут или 192 МиБ, при нехватке места меньше. Если работа прервётся, можно попробовать восстановить записанные фрагменты. Последние секунды могут не сохраниться.","Остановить через интерфейс браузера и через приложение. После остановки проверить, что нет активных дорожек, а звук и изображение в файле синхронны.","Для короткой демонстрации обычно достаточно одной вкладки. Перед отправкой можно обрезать начало и конец или уменьшить размер копии."],
+  ["notes","Цитата вместе с источником","Быстрые заметки","Учёба","r15","local","Вернуться к важному месту из прочитанной статьи и вспомнить свою мысль.","Выделите фразу на сайте, откройте контекстное меню и отправьте её в «Блокнот». Сохраните заметку. Позже найдите её по тексту и выгрузите в Markdown.","Это локальная работа с текстом. Для совместного редактирования и синхронизации между устройствами по-прежнему понадобится другой инструмент.","Открыть источник, найти исходную цитату после перезапуска, экспортировать выбранные записи без посторонних заметок.","В одном блокноте можно собрать выдержки из статей и отметки из роликов, а затем выбрать проект и выгрузить конспект."],
+  ["split","Сравнение документов","Два окна бок о бок","Страницы","now","mixed","Сверить статью с источником или сравнить условия двух предложений.","Откройте ссылку рядом. Для беглого взгляда используйте временный просмотр. Закрепите нужную страницу, если хотите оставить её в разделённом окне.","Параллельное чтение уже есть. Подсветка изменений между версиями документа остаётся отдельной задачей.","Проверить синхронный и независимый переход, возврат к исходной позиции и восстановление окон.","Удобно, когда надо держать в поле зрения две версии. Отдельный инструмент понадобится для точной сверки каждой строки."],
+  ["tabs","Поиск открытой страницы по фразе","Менеджер вкладок","Страницы","now","local","Найти вкладку по предложению, когда название сайта забыто.","Используйте поиск по вкладкам и введите часть текста из статьи. Перейдите к совпадению или сохраните ссылку на найденную фразу.","Не все документы доступны для чтения. Закрытая вкладка, интерфейс браузера или содержимое внутри чужого кадра могут не попасть в результат.","Сравнить время поиска среди нескольких десятков страниц с привычным переключением вкладок.","Полезно при десятках вкладок. Поиск по содержимому гораздо ценнее ещё одного списка названий."],
+  ["download","Загрузка музыки или видео","Простой медиазагрузчик","Видео","now","mixed","Выбрать качество и сохранить доступную запись для поездки.","В меню у плеера откройте выбор дорожки и формата. Для обычного файла достаточно встроенных загрузок. Для потоков и MP3 выберите «Видео и музыка» при установке.","Возможности зависят от источника и установленных компонентов. Защищённые записи не поддерживаются. Сохраняйте доступные материалы с разрешения владельца.","Проверить фактическую длительность и дорожки скачанного файла, отмену и повторное сохранение.","Сначала предлагать простое сохранение. Выбор кодека и дорожек можно оставить тем, кому это действительно нужно."],
+  ["voice","Перевод ролика с голосом","Переводчик и редактор субтитров","Видео","exp","mixed","Посмотреть иностранную лекцию на русском и сохранить обработанные реплики.","Используйте текстовую дорожку, если она доступна. При её отсутствии включите распознавание. Выберите язык и голос. Для повторения выгрузите SRT или MKV с дополнительной дорожкой.","Обработка идёт порциями, поэтому есть задержка. Быстрая речь, музыка и одновременные голоса влияют на результат. Экспорт охватывает уже переведённые фразы.","На длинной записи измерить отставание, пропуски и разборчивость после перемотки. Проверка одной фразы недостаточна.","Развивать прежде всего на лекциях с готовыми субтитрами. Если перевод отстаёт, дать быстро вернуться к исходному звуку."],
+  ["call","Видеозвонок с показом вкладки","Видеозвонки","Связь","lab","net","Помочь собеседнику разобраться со страницей, сразу видеть его реакцию и при необходимости переключаться между показом и разговором.","Организатор создаёт временную ссылку и подтверждает вход гостя. Затем выбирает вкладку для показа. Кнопка остановки остаётся на экране всё время, пока идёт трансляция.","Работу WebRTC проверили между двумя временными профилями на одном ПК через локальный сервер TURN. Камеру и показ вкладки имитировали тестовые кадры, речь — звуковые тоны. Для настоящего звонка через интернет нужны серверы, приглашения и защита доступа.","Соединить два компьютера в разных сетях с обычными настройками приватности. Прервать сеть, восстановить связь и убедиться, что остановка показа сразу убирает изображение у гостя.","Для короткого объяснения уже подойдёт запись вкладки. Живую помощь стоит начать со встречи вдвоём, в которую гость войдёт по ссылке из любого браузера."],
+  ["trim","Обрезка начала и конца записи","Лёгкий видеоредактор","Видео","r15","local","Убрать ожидание в начале и случайный переход в конце своей записи.","В «Записи» нажмите «Открыть видео» или «Обрезать и сжать» под черновиком. Задайте начало и конец на шкале или в секундах. Нажмите «Смотреть отрывок», затем «Сохранить отрывок».","Нужен компонент «Видео и музыка». Подойдут MP4 и WebM до 512 МиБ и 30 минут. Результат сохраняется отдельным MP4.","Посмотреть начало и конец фрагмента, сверить длину, звук и убедиться, что исходник остался цел.","Чтобы подправить первые секунды, меняйте цифры в поле «Начало, с». Можно сразу задать размер копии."],
+  ["compress","Уменьшение файла под лимит","Видеоконвертер","Файлы","r15","local","Уложить запись в лимит почты или формы, например 25 МБ.","В редакторе записи откройте «Размер копии». Выберите 10, 25, 50 МБ или укажите свой лимит. Посмотрите «Пример качества» и сохраните отрывок.","Нужен компонент «Видео и музыка». Если размер слишком мал для выбранной длины, укоротите отрывок или увеличьте лимит. Файл остаётся на компьютере.","Сверить размер MP4 в байтах и прочитать мелкий текст в получившемся ролике.","Для записи интерфейса проверьте на примере участок с самыми мелкими буквами."],
+  ["timeline","Конспект с привязкой к видео","Плеер и текстовый редактор","Учёба","r15","local","Сохранить объяснение преподавателя на 17-й минуте вместе с переводом и своей заметкой.","Откройте меню на видео и нажмите «В конспект». Добавьте комментарий, при желании выберите проект и сохраните запись в «Блокноте». Нажмите время, чтобы вернуться к ролику.","Если у плеера нет доступной реплики, сохранится отметка времени с вашим текстом. Перевод доступен после обработки фразы. Состояние входа и доступность видео зависят от сайта.","Открыть запись после перезапуска, перейти к нужному моменту и выгрузить отметки одного видео.","Создавайте отдельную отметку для каждого вопроса. В блокноте их можно собрать по ролику и экспортировать в Markdown."],
+  ["cards","Словарь и карточки по лекции","Программа запоминания слов","Учёба","next","local","Повторять только те выражения, которые встретились при просмотре.","Выделить слово, сохранить контекст и предложенный перевод. Исправить его перед экспортом в CSV для карточек.","Достаточно совместимого экспорта. Перенос всей системы интервальных повторений увеличит сложность без понятной пользы.","Импортировать экспорт с кириллицей, запятыми и переносами строк. Не допускать активных формул из текста страницы.","Проверить сначала на простом экспорте. Для повторения достаточно существующих приложений с расписанием."],
+  ["aloud","Чтение длинной статьи вслух","Электронная читалка","Учёба","next","local","Продолжить чтение, пока руки заняты.","В режиме чтения добавить голос, скорость, выделение текущего абзаца и возврат к месту остановки.","Голоса уже есть для перевода видео. Для статей нужен отдельный способ выделять основной текст и пропускать меню и рекламу.","На пяти разных типах статей проверить порядок заголовков, пропуски списков, паузу и возобновление.","Хорошая пара к режиму чтения. Стоит начать с ручного выбора статьи и локального голоса."],
+  ["translate","Выделить и перевести","Окно переводчика","Страницы","next","local","Уточнить один абзац, не теряя страницу из вида.","Открыть компактный перевод рядом с выделением. Дать возможность исправить язык и сохранить пару в блокноте.","Потребуется связь с установленными моделями. По умолчанию текст не должен покидать компьютер. Поля пароля и закрытые документы исключаются.","Проверить языки, смешанные фразы, переносы, доступность с клавиатуры и поведение без моделей.","Сокращает несколько переходов при чтении документации. Сохранение перевода должно оставаться добровольным."],
+  ["ocr","Текст из снимка или отсканированного PDF","Распознавание текста","Файлы","r15","local","Скопировать пару строк с отсканированного документа.","Нажмите на щит у адреса и выберите «Текст». Перетащите файл или вставьте изображение. Для PDF укажите страницу. Выделите область, выберите язык и нажмите «Распознать». Исправьте текст и скопируйте его.","Обработка идёт на ПК через Windows OCR. Нужен установленный язык распознавания. Поддерживаются PNG и JPEG до 20 МиБ, PDF без пароля до 32 МиБ и 80 страниц. Листы распознаются по одному.","Сверить с оригиналом номера, похожие буквы и таблицы. Результат может не сохранить расположение колонок.","Для одной строки обведите только её. Если изображение открыто в редакторе снимков, нажмите «Текст» прямо там."],
+  ["project","Рабочее окно проекта","Менеджер сессий","Организация","r15","local","На следующей неделе открыть ту же подборку материалов с заметками.","В «Проектах» нажмите «Выбрать вкладки», проверьте список, введите название и сохраните. «Открыть окно» восстановит набор отдельно. Через «Заметки» откройте материалы проекта.","До 120 вкладок в проекте и 256 проектов в профиле. Приватные окна, служебные страницы и часть временных ссылок пропускаются. Содержимое форм и ширина половин разделённого окна не сохраняются.","Сверить порядок, закрепление, группу, активную вкладку и пару после перезапуска. Убедиться, что исходное окно осталось открытым.","Для передачи материалов можно экспортировать адреса в TXT. Проверьте список ссылок перед отправкой."],
+  ["remind","Отложенная вкладка","Простые напоминания","Организация","next","local","Убрать задачу из поля зрения и вернуться к ней после обеда.","Нажать «Напомнить» в меню вкладки, выбрать время и увидеть её в отдельном списке при следующем запуске.","Браузер может быть закрыт. В таком случае напоминание появится только после запуска. Для точных сигналов надёжнее календарь.","Протестировать сон компьютера, смену часового пояса, отмену и ручное открытие до срока.","Добавить в контекстное меню, если обычного закрепления и групп окажется мало. Не занимать верхнюю панель отдельной кнопкой."],
+  ["diff","Сравнение правок на странице","Инструмент сравнения версий","Страницы","next","local","Проверить изменения требований задания или текста договора.","Сохранить выбранный фрагмент вручную, позднее сравнить с актуальным. Различать добавления, удаления и перестановки.","Только сохранённый раздел. На странице с динамическими блоками сравнение может быть неточным. Для подписанных документов нужен оригинал.","Проверить даты, цены и изменённые строки с таблицами. Дать возможность удалить обе сохранённые версии.","Выбирать область сравнения вручную. Полезно при работе с редакциями правил, статей и технических заданий."],
+  ["archive","Собрать вложения","Файловый менеджер и ZIP-архиватор","Файлы","next","local","Передать отчёт, запись, снимки и ссылки единым архивом.","Выбрать конкретные файлы и заметки, сверить названия и общий размер. Сохранить стандартный ZIP.","Для других программ лучше использовать обычный формат. В архив попадают только выбранные копии файлов. Отправка остаётся отдельным действием.","Проверить кириллицу, одинаковые имена, пропавший файл, распаковку в Windows и корректность списка содержимого.","Приоритет ниже, пока стандартный архиватор Windows покрывает задачу. Браузер выигрывает, когда файлы уже собраны в его инструментах."],
+  ["dictate","Диктовка письма в черновик","Диктофон и распознавание речи","Связь","next","local","Наговорить ответ, проверить текст и самостоятельно отправить письмо.","Нажать кнопку диктовки, подтвердить микрофон. После остановки просмотреть текст, исправить имена и только затем вставить в форму.","Обработка речи из видео уже есть. Работа с микрофоном требует отдельного разрешения, индикатора и остановки. Не подставлять текст в чувствительные поля.","Проверить отказ в доступе, смену микрофона и вкладки, закрытие формы, отсутствие отправки по Enter.","Начать с черновика в блокноте. Перенос в стороннюю форму потребует ещё одного явного действия."],
+  ["captions","Субтитры разговора","Расшифровка встреч","Связь","later","mixed","Понять реплики собеседника на другом языке и не потерять важные термины.","После согласия участников вывести небольшую плавающую строку перевода, без записи разговора по умолчанию.","Для живой встречи задержка и эхо важнее, чем при просмотре лекции. Нужна отдельная обработка без общего кеша и ясная индикация.","Сравнить качество на перекрывающихся голосах, не сохранять речь после завершения и показать участникам состояние обработки.","Вернуться после проверки задержки на двустороннем разговоре. Ошибка в речи затрагивает обоих собеседников."],
+  ["group","Групповая встреча","Сервис конференций","Связь","later","net","Показать презентацию нескольким коллегам.","Вернуться к задаче после успешных личных звонков. Прототипировать вход по ссылке, модерацию, ограничения показа и управление звуком.","Понадобится инфраструктура для маршрутизации медиапотоков, мониторинга качества и защиты от нежелательных участников. Отдельная эксплуатация сервиса.","Проверить слабые каналы, несколько одновременных участников, запрет записи без согласия, стоимость серверов и поддержку.","Отложить. Сначала подтвердить спрос на личные встречи и оценить, сколько трафика и поддержки потребует один звонок."],
+  ["pdf","Пометки и порядок страниц PDF","Базовый PDF-редактор","Файлы","later","local","Удалить пустой лист, переставить страницы и добавить текстовую пометку.","Открыть локальную копию в отдельном редакторе, изменить страницы и экспортировать новый документ.","Текстовая пометка и электронная подпись имеют разный смысл. Подписанные документы требуют отдельной проверки. Простая чёрная фигура поверх текста не скрывает содержимое PDF.","Проверить поиск и копирование текста, встроенные шрифты, связи со страницами и сохранение исходного документа.","Удобно для перестановки страниц перед отправкой. В первую очередь исключить повреждение содержимого и ложные обещания о сокрытии текста."],
+  ["pointer","Совместная помощь без удалённого управления","Показ экрана в мессенджере","Связь","later","net","Показать знакомому, куда нажать, не отдавая управление компьютером.","Передавать одну вкладку. Собеседник сможет поставить временную метку на общем кадре, а каждое действие выполняет владелец.","Общий курсор и метки требуют работающего звонка, синхронизации координат и явного завершения показа. Полный удалённый доступ не нужен.","Убедиться, что другой участник не может кликать по форме, а метки совпадают при разных масштабах и исчезают при остановке.","Развивать после личных встреч. Одного указателя поверх трансляции достаточно, чтобы показать нужную кнопку."]
+];
+const paths = {
+  "Все задачи": "M3 5a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z M14 5a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2z M3 16a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z M14 16a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2z",
+  "Страницы": "M3 7a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z M3 9h18 M6.5 6.5h.2m2.8 0h.2",
+  "Видео": "M4 3.8 16.8 3.8Q21 3.8 21 8v8q0 4.2-4.2 4.2H7.2Q3 20.2 3 16V8q0-4.2 4.2-4.2Z M10 8.5v7l5.5-3.5Z",
+  "Учёба": "M12 6q-4.5-3-10-1v13q5.5-2 10 1 4.5-3 10-1V5q-5.5-2-10 1v13",
+  "Файлы": "M2 7a3 3 0 0 1 3-3h4l3 3h7a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3Z M2 10h20",
+  "Связь": "M2 8a3.5 3.5 0 0 1 3.5-3.5H12A3.5 3.5 0 0 1 15.5 8v8a3.5 3.5 0 0 1-3.5 3.5H5.5A3.5 3.5 0 0 1 2 16Z M15.5 10 21 6.5q1-.5 1 .8v9.4q0 1.3-1 .8L15.5 14",
+  "Организация": "M3 8a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3zM3 10h18M8 3v4m8-4v4M8 14h.1m3.9 0h.1m3.9 0h.1m-8.1 3h.1m3.9 0h.1",
+  "search": "M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0ZM15 15l6 6",
+  "forward": "m9 5 7 7-7 7",
+  "back": "m15 5-7 7 7 7",
+  "check": "m5 12 4 4 10-10",
+  "star": "M12 2.8 15 9l6.5 1-4.8 4.6 1.1 6.5-5.8-3.3-5.8 3.3 1.1-6.5L2.5 10 9 9Z",
+  "local": "M15.5 17.5H19c2 0 2-2 2-3V7a3 3 0 0 0-3-3H6a3 3 0 0 0-3 3v7.5c0 1 0 3 2 3h10.5Z M8 21h8M12 18v3",
+  "mixed": "M6 17.5h12a4 4 0 1 0-.5-8A6 6 0 0 0 6 9a4.25 4.25 0 1 0 0 8.5Z",
+  "net": "M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0ZM12 2.5q-8 9.5 0 19 8-9.5 0-19ZM3 12h18"
+};
+const $ = id => document.getElementById(id);
+const query=$('q'), stage=$('stage'), list=$('list'), reader=$('read');
+const status={r15:'Новое в 1.15',now:'В браузере',exp:'Эксперимент',lab:'Исследование',next:'Предложение',later:'На будущее'};
+const mode={local:'На компьютере',net:'Нужна сеть',mixed:'Зависит от источника'};
+const glyph=k=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[k]+'"/></svg>';
+const fold=t=>t.toLocaleLowerCase('ru').replaceAll('ё','е');
+const available=s=>s==='now'||s==='r15';
+const picks=['trim','compress','timeline','ocr','project'];
+const state=s=>'<span class="state '+s+'">'+status[s]+'</span>';
+const groups = [
+  ['Все задачи','Все задачи',()=>true],
+  ['Первым делом','star',r=>picks.includes(r[0])],
+  ...Array.from(new Set(data.map(r=>r[3]))).map(topic=>[topic,topic,r=>r[3]===topic])
+];
+let current=location.hash.slice(1)||'call',rows=[],active=0;
+$('prev').innerHTML=glyph('back');
+$('next').innerHTML=glyph('forward');
+$('query').insertAdjacentHTML('afterbegin','<span>'+glyph('search')+'</span>');
+const nav = groups.map(([label,icon,filter],index)=>{
+  const el=document.createElement('button');
+  el.title=label;
+  el.setAttribute('aria-label',label);
+  el.innerHTML=glyph(icon)+'<span>'+label+'</span><b>'+data.filter(filter).length+'</b>';
+  el.onclick=()=>{active=index;stage.value='all';query.value='';current='';draw()};
+  $(index<2?'picks':'topics').append(el);
+  return el;
+});
+function allowed(r) {
+  const part=fold(query.value).split(/\s+/).filter(Boolean);
+  return groups[active][2](r) &&
+    (stage.value==='all'||stage.value===r[4]||stage.value==='shipped'&&available(r[4])) &&
+    part.every(t=>fold([...r.slice(1),status[r[4]],mode[r[5]]].join(' ')).includes(t));
+}
+function draw(){
+  nav.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===active)));
+  rows=data.filter(allowed);
+  if(active===1) rows.sort((a,b)=>picks.indexOf(a[0])-picks.indexOf(b[0]));
+  const n=rows.length;
+  $('matches').textContent=n+(n===1||n===21?' задача':(n>=2&&n<=4||n>21?' задачи':' задач'));
+  list.replaceChildren();
+  for(const [id,title,app,,s] of rows){
+    const a=document.createElement('a');
+    a.id='case-'+id;
+    a.href='#'+id;
+    a.innerHTML='<strong>'+title+'</strong><small>'+app+'</small>'+state(s);
+    a.addEventListener('keydown',e=>{
+      const idx=rows.findIndex(r=>r[0]===id);
+      const target=({ArrowUp:idx-1,ArrowDown:idx+1,Home:0,End:rows.length-1})[e.key];
+      if (target===undefined)return;
+      e.preventDefault();
+      if(rows[target]) select(rows[target][0],true);
+    });
+    list.append(a);
+  }
+  select(rows.find(r=>r[0]===current)?.[0]||rows[0]?.[0]||'',false);
+}
+function select(id,focus) {
+  current=id;
+  const ix=rows.findIndex(r=>r[0]===id);
+  $('prev').disabled=ix<=0;
+  $('next').disabled=ix<0||ix>=rows.length-1;
+  $('count').textContent=ix<0?'':(ix+1)+' из '+rows.length;
+  reader.parentNode.scrollTop=0;
+  if(ix<0) {
+    $('where').textContent='Поиск';
+    reader.innerHTML='<h1>Ничего не найдено</h1><p class="lead">Попробуйте короткое слово или выберите другую стадию.</p><button id="clear">Сбросить фильтры</button>';
+    $('clear').onclick=()=>{nav[0].click();query.focus()};
+    return;
+  }
+  const [,title,app,group,s,where,how,steps,limit,test,advice]=rows[ix];
+  const el=$('case-'+id);
+  list.querySelector('[aria-current]')?.removeAttribute('aria-current');
+  el.setAttribute('aria-current','page');
+  el.scrollIntoView({block:'nearest'});
+  if(focus)el.focus({preventScroll:true});
+  if(location.hash!=='#'+id)history.replaceState(null,'','#'+id);
+  document.title=title+' · HrenOvium';
+  $('where').innerHTML=glyph(group)+group;
+  let html='<div id="meta">'+state(s)+'<span id="mode">'+glyph(where)+mode[where]+'</span></div>';
+  html+='<h1>'+title+'</h1><p class="lead">'+how+'</p><p id="decision">'+advice+'</p>';
+  if(id==='call')html+='<div id="proof"><h2>Что получилось на стенде</h2><p>Два профиля обменялись синтетическим видео и звуком через локальный TURN по TCP. Видео 640 × 360 шло примерно с 20 кадрами в секунду. Переключение на тестовый рисунок из другой вкладки и обратно сработало. Камера, микрофон и рабочий стол не использовались.</p></div>';
+  html+='<h2>'+(available(s)||s==='exp'?'Как пользоваться':'Как это могло бы работать')+'</h2><p>'+steps+'</p>';
+  html+='<h2>Границы возможностей</h2><p>'+limit+'</p>';
+  html+='<h2>Что проверить</h2><p id="verify">'+test+'</p>';
+  if(id==='call')html+='<details><summary>Во что обойдётся связь</summary><p>Если каждый участник отдаёт 2 Мбит/с и оба потока проходят через посредника, за час с сервера уйдёт примерно 1,8 ГБ. Это пример расчёта без служебного трафика. Реальная нагрузка зависит от качества, кодека и доли соединений через сервер.</p></details>';
+  html+='<details><summary>Как сравнить с отдельным приложением</summary><p>Дать одну и ту же задачу десяти людям. Половина начинает в браузере, остальные в привычном приложении. Сверить качество результата, время и число ошибок. Для первого испытания предлагается цель в восемь успешных попыток из десяти без подсказок и сокращение медианного времени на четверть. Пользовательское исследование пока не проводилось.</p></details>';
+  reader.innerHTML=html;
+}
+$('prev').onclick=()=>select(rows[rows.findIndex(r=>r[0]===current)-1][0],false);
+$('next').onclick=()=>select(rows[rows.findIndex(r=>r[0]===current)+1][0],false);
+query.oninput=draw;
+stage.onchange=draw;
+addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.altKey||e.metaKey||e.isComposing)return;
+  if(e.key==='/'&&document.activeElement!==query){e.preventDefault();query.focus();query.select()}
+  if(e.key==='Escape'&&document.activeElement===query){query.value='';draw()}
+});
+addEventListener('hashchange',()=>{
+  const id=location.hash.slice(1);
+  if(rows.some(r=>r[0]===id))select(id,false);
+  else if(data.some(r=>r[0]===id)){
+    active=0;query.value='';stage.value='all';current=id;draw();
+  }
+});
+draw();
+  </script>
+</body>
+</html>

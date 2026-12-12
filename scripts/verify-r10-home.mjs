@@ -36,6 +36,25 @@ async function open(url) {
   return page;
 }
 
+async function openSiteEditor(page) {
+  await evaluate(page, `(() => {
+    document.querySelector('nav [data-collection="bookmarks"]').click();
+    const manage = document.querySelector('#manage-shortcuts');
+    if (!manage?.getClientRects().length || manage.getAttribute('aria-pressed') !== 'false') {
+      throw new Error('Missing shortcut editor entry');
+    }
+    manage.click();
+  })()`);
+  await waitFor(() => evaluate(page, `!!document.querySelector(
+      'nav [data-collection="bookmarks"][aria-pressed="true"]') &&
+      document.querySelector('#manage-shortcuts').getAttribute('aria-pressed') === 'true' &&
+      document.querySelector('#grid').offsetWidth > 0 &&
+      document.querySelectorAll('#grid > li').length ===
+          (document.querySelector('#grid').classList.contains('compact-grid') ? 18 : 12) &&
+      !document.querySelector('#home-three-cols').getClientRects().length`),
+  'visible bookmark editor at the selected density');
+}
+
 const openSettings = async () => {
   const page = await open('chrome://personal-settings/');
   await waitFor(() => evaluate(page,
@@ -57,18 +76,22 @@ try {
   const size = width => page.send('Emulation.setDeviceMetricsOverride',
       {width, height: 740, deviceScaleFactor: 1, mobile: false});
   await size(390);
-  await waitFor(() => read("!!document.querySelector('.home-start button')"), 'clean profile');
+  await waitFor(() => read("!!document.querySelector('.home-quiet button')"), 'clean profile');
   await read("document.querySelector('#welcome[open] #welcome-skip-btn')?.click()");
   assert(await read("document.querySelector('.collections').offsetHeight < 70"));
   await read("document.querySelector('[data-collection=home]').focus()");
   await page.send('Input.dispatchKeyEvent', {type: 'rawKeyDown', key: 'End', code: 'End', windowsVirtualKeyCode: 35});
   assert.equal(await read('document.activeElement.id'), 'personal-settings-link');
   await page.send('Input.dispatchKeyEvent', {type: 'keyUp', key: 'End', code: 'End', windowsVirtualKeyCode: 35});
-  await click('.home-start button');
+  await click('.home-quiet button');
   assert(await read("document.querySelector('#pin-dialog').open"));
-  assert.equal(await read("document.querySelector('.home-start').getClientRects().length"), 0,
-               'the home prompt must not remain below pinned tiles');
+  assert(await read("document.activeElement.closest('#pin-dialog') !== null"),
+         'modal captures focus');
   await read("document.querySelector('#pin-url').value='example.org';document.querySelector('#pin-form').requestSubmit()");
+  await waitFor(() => read(`!!document.querySelector('[aria-labelledby="home-bookmarks"] .home-sites li > a') &&
+      !document.querySelector('[aria-labelledby="home-bookmarks"] .home-quiet')`),
+  'the saved site replaces the home prompt');
+  await openSiteEditor(page);
   await click('#customize-tiles-btn');
   await click('.tile-size-bar button:last-child');
   assert(await read("document.querySelector('[data-cell=\"0\"]').dataset.tileSize === '2x2'"));
@@ -81,7 +104,7 @@ try {
   await click('[data-collection=overview]');
   assert.equal(await read("document.querySelector('#home-three-cols').getClientRects().length"), 0,
                'the home panel must not occupy space in overview');
-  await click('[data-collection=pinned]');
+  await openSiteEditor(page);
   await click('#customize-tiles-btn');
   for (const width of [320,390,680,768,1280]) {
     await size(width);
@@ -99,22 +122,48 @@ try {
   await waitFor(() => evaluate(visit, 'document.readyState === "complete" && location.pathname === "/sample"'), 'local visit');
   await delay(500);
   await click('[data-collection=home]');
-  const actions = '.mini-slot-actions';
-  await waitFor(() => read("!!document.querySelector('.mini-slot-actions')"), 'history on home');
-  await click(actions + ' button');
-  await click(actions + ' button');
+  await page.send('Page.bringToFront');
+  const recent = '[aria-labelledby="home-recent"] .home-sites li > a';
+  const saved = '[aria-labelledby="home-bookmarks"] .home-sites li > a';
+  const includes = selector => read(`[...document.querySelectorAll(${JSON.stringify(selector)})]
+      .some(link => link.href === ${JSON.stringify(target)})`);
+  await waitFor(() => includes(recent), 'real history on home');
+  // The retired mini pin action moved into Bookmarks. Use the first available
+  // cell exactly as displayed, verifying the 2x2 reservation and the merge.
+  await openSiteEditor(page);
+  await click('#grid > li.empty:not([hidden]) .add');
+  assert(await read("document.querySelector('#pin-dialog').open"));
+  await read(`document.querySelector('#pin-url').value=${JSON.stringify(target)};
+      document.querySelector('#pin-form').requestSubmit()`);
   const grid = await read("JSON.parse(localStorage['personal-new-tab.shortcuts.v1'])");
   assert.equal(grid[0].size, '2x2');
   assert.equal(grid[1], null);
   assert.equal(grid[2].url, target);
   assert.equal(grid.filter(Boolean).length, 2);
-  await click(actions + ' button:last-child');
-  await waitFor(() => read("!document.querySelector('#home-tools').hidden && !document.querySelector('.mini-slot-actions')"), 'hidden');
+  const library = await open('chrome://bookmarks/');
+  await waitFor(() => evaluate(library, '!!chrome.bookmarks?.create'), 'bookmarks');
+  await evaluate(library, `chrome.bookmarks.create({parentId:'1', title:'Sample',
+      url:${JSON.stringify(target)}})`);
+  await page.send('Page.bringToFront');
+  await click('#manage-shortcuts');
+  await waitFor(() => includes('#collection-list a.site-card-link'), 'collection return');
+  await click('nav [data-collection=home]');
+  await waitFor(() => includes(saved), 'merged sites');
+  assert.equal(await read(`[...document.querySelectorAll(${JSON.stringify(saved)})]
+      .filter(a=>a.href===${JSON.stringify(target)}).length`),1);
+  await click(recent + ' + .home-remove');
+  await waitFor(() => read("!document.querySelector('#home-tools').hidden && document.activeElement.id === 'restore-hidden'"), 'hidden');
+  assert.equal(await includes(recent), false);
+  assert.equal(await includes(saved), false);
   await page.send('Page.reload');
   await waitFor(() => read("document.querySelector('#home-tools')?.hidden === false"), 'restore after reload');
+  assert.equal(await includes(saved), false);
   await click('#restore-hidden');
-  await waitFor(() => read("document.querySelector('#home-tools').hidden && !!document.querySelector('.mini-slot-actions')"), 'restored');
-  console.log('PASS automatic pin skips covered cells, no duplicate, hide, reload and restore');
+  await waitFor(() => includes(recent), 'restored');
+  assert(await includes(saved));
+  assert(await read("document.querySelector('#home-tools').hidden && document.activeElement.dataset.collection === 'home'"));
+  assert.deepEqual(await read("JSON.parse(localStorage['personal-new-tab.shortcuts.v1'])"),grid);
+  console.log('PASS first free cell, bookmark merge, hide, reload and restore with focus');
   const settings = await openSettings();
   await settings.send('Emulation.setDeviceMetricsOverride',
       {width: 320, height: 740, deviceScaleFactor: 1, mobile: false});

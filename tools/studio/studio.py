@@ -28,14 +28,25 @@ def send(**result):
         sys.stdout.buffer.write(struct.pack('<I',len(data))+data)
         sys.stdout.buffer.flush()
 
-def reader():
+def read_packet(limit):
+    header = sys.stdin.buffer.read(4)
+    if len(header) != 4:
+        return None
+    length = struct.unpack('<I',header)[0]
+    if not 0 < length < limit:
+        return None
+    raw = sys.stdin.buffer.read(length)
+    if len(raw) != length:
+        return None
+    data = json.loads(raw)
+    if isinstance(data,dict) and isinstance(data.get('action'),str):
+        return data
+
+
+def reader(first, limit):
     try:
-        while True:
-            header=sys.stdin.buffer.read(4)
-            if len(header)!=4: break
-            length=struct.unpack('<I',header)[0]
-            if not 0<length<4_000_000:break
-            data=json.loads(sys.stdin.buffer.read(length))
+        data = first
+        while data is not None:
             act=data['action']
             if act=='cancel':CANCEL.set()
             elif act=='pause':PAUSE.set()
@@ -43,6 +54,7 @@ def reader():
             else:
                 try:jobs.put_nowait(data)
                 except queue.Full:send(id=data.get('id'),error='Занято. Повторите позже.')
+            data = read_packet(limit)
     finally:
         CANCEL.set()
         jobs.put(None)
@@ -414,10 +426,321 @@ def process(req):
             CANCEL.clear();PAUSE.clear()
     raise ValueError('Команда не поддерживается.')
 
+# Record.html opens a dedicated native port. One transfer, one outstanding
+# packet, no file names, URLs, preset strings or command fragments from JS.
+CLIP_CHUNK = 192 * 1024
+CLIP_INPUT_MAX = 512 * 1024**2
+CLIP_SAMPLE_MAX = 8_000_000
+CLIP_MAX_MS = 30 * 60 * 1000
+
+
+class ClipCancelled(Exception):
+    pass
+
+
+class ClipSession:
+    def __init__(self, request):
+        self.id = request['id']
+        if not isinstance(self.id, str) or not re.fullmatch(r'[0-9a-f-]{36}', self.id):
+            raise ValueError('Не удалось начать обработку.')
+        self.validate(request, 'clip.begin', 'bytes', 'start', 'end', 'limit', 'sample', 'sampleMs')
+        if any(type(request[k]) is not int for k in ('bytes','start','end','limit','sample','sampleMs')):
+            raise ValueError('Проверьте границы и размер файла.')
+        self.size = request['bytes']
+        self.start, self.end = request['start'], request['end']
+        self.limit, self.sample = request['limit'], request['sample']
+        if not 0 < self.size <= CLIP_INPUT_MAX:
+            raise ValueError('Выберите видео до 512 МиБ.')
+        if not (0 <= self.start < self.end <= CLIP_MAX_MS and self.end-self.start >= 250):
+            raise ValueError('Выделите от 0,25 секунды до 30 минут.')
+        if not 0 <= self.limit <= 500:
+            raise ValueError('Задайте размер от 1 до 500 МБ.')
+        sample_ms = request['sampleMs']
+        if ((self.sample == -1 and sample_ms != 0) or (self.sample != -1 and
+                (sample_ms not in (1000,2000,4000) or not self.start <= self.sample <= self.end-250))):
+            raise ValueError('Выберите точку просмотра внутри отрывка.')
+        self.preview = self.sample != -1
+        self.offset = self.sample if self.preview else self.start
+        self.length = min(sample_ms, self.end-self.offset) if self.preview else self.end-self.start
+        self.cap = CLIP_SAMPLE_MAX if self.preview else self.limit*1_000_000 or CLIP_INPUT_MAX
+
+    def validate(self, req, action, *fields):
+        if (set(req) != {'action','id',*fields} or req['action'] != action or
+                req['id'] != self.id):
+            raise ValueError('Передача прервана. Попробуйте ещё раз.')
+
+    def reply(self, **kw):
+        send(id=self.id, **kw)
+
+    @staticmethod
+    def check():
+        if CANCEL.is_set():
+            raise ClipCancelled()
+
+    def receive(self, action, *fields):
+        deadline = time.monotonic()+60
+        while time.monotonic() < deadline:
+            self.check()
+            try:
+                req = jobs.get(timeout=0.2)
+            except queue.Empty:
+                continue
+            if req is None:
+                jobs.put_nowait(None)
+                raise ClipCancelled()
+            self.validate(req, action, *fields)
+            return req
+        raise ValueError('Передача приостановилась. Повторите сохранение.')
+
+    def upload(self):
+        count = 0
+        with self.source.open('xb') as f:
+            self.reply(kind='ready', chunk=CLIP_CHUNK)
+            while count < self.size:
+                req = self.receive('clip.chunk', 'offset', 'data')
+                block = req['data']
+                want = min(CLIP_CHUNK, self.size-count)
+                if (type(req['offset']) is not int or req['offset'] != count or
+                        not isinstance(block, str) or len(block) != 4*((want+2)//3)):
+                    raise ValueError('Нарушена последовательность частей видео.')
+                data = base64.b64decode(block, validate=True)
+                if len(data) != want:
+                    raise ValueError('Часть видео повреждена.')
+                f.write(data)
+                count += want
+                self.reply(kind='ack', received=count)
+        self.receive('clip.finish')
+        with self.source.open('rb') as f:
+            header = f.read(12)
+        if header.startswith(b'\x1aE\xdf\xa3'):
+            self.fmt = 'matroska'
+        elif header[4:8] == b'ftyp':
+            self.fmt = 'mov'
+        else:
+            raise ValueError('Откройте видео в формате MP4 или WebM.')
+
+    def invoke(self, name, path, fmt, args, timeout, report=False):
+        self.check()
+        # stdin is a seekable file. Restrict demuxing to that descriptor, even
+        # for containers with external references. The only output is our own.
+        command = [str(BIN/(name+'.exe')), '-hide_banner','-v','error',
+                   '-max_alloc','134217728', '-max_streams','8',
+                   '-probesize','12000000','-analyzeduration','5000000',
+                   '-protocol_whitelist','fd','-codec_whitelist',
+                   'h264,vp8,vp9,opus,aac,vorbis,libdav1d,av1,hevc',
+                   '-max_pixels','9437184','-threads','2','-f',fmt,*args]
+        log = self.work/'report'
+        with path.open('rb') as src, log.open('wb') as out:
+            p = sp.Popen(command, cwd=self.work, stdin=src, stdout=out,
+                         stderr=sp.DEVNULL, creationflags=CREATE)
+            deadline = time.monotonic()+timeout
+            last = -1
+            heartbeat = time.monotonic()
+            try:
+                while p.poll() is None:
+                    self.check()
+                    if time.monotonic() >= deadline:
+                        raise ValueError('Обработка заняла слишком много времени. Сократите отрывок.')
+                    written = log.stat().st_size
+                    if written > 1_000_000:
+                        raise ValueError('Не удалось проверить видео.')
+                    if report:
+                        if self.output.exists() and self.output.stat().st_size > self.cap+2_000_000:
+                            raise OverflowError()
+                        with log.open('rb') as current:
+                            current.seek(max(0,written-2048))
+                            position = re.findall(rb'out_time_us=(\d+)',current.read(2048))
+                        if time.monotonic() - heartbeat >= 15:
+                            self.reply(progress='Кодируем видео',percent=max(0,last))
+                            heartbeat = time.monotonic()
+                        if position:
+                            percent = min(99, int(position[-1])//(self.length*10))
+                            if percent != last:
+                                self.reply(progress='Кодируем видео', percent=percent)
+                                last = percent
+                    CANCEL.wait(0.18)
+            finally:
+                if p.poll() is None:
+                    p.kill()
+                p.wait()
+            self.check()
+            if p.returncode:
+                raise ValueError('Не удалось обработать дорожки. Попробуйте другой MP4 или WebM.')
+        if log.stat().st_size > 1_000_000:
+            raise ValueError('Не удалось проверить видео.')
+        return log.read_bytes()
+
+    def probe(self, path, fmt):
+        raw = self.invoke('ffprobe', path, fmt, [
+            '-show_entries','format=duration:stream=codec_name,codec_type,width,height,duration:stream_disposition=attached_pic',
+            '-of','json','-i','fd:'], 25)
+        info = json.loads(raw)
+        streams = info.get('streams', [])
+        video = next((s for s in streams if s.get('codec_type') == 'video'
+                      and not s.get('disposition',{}).get('attached_pic')), None)
+        audio = next((s for s in streams if s.get('codec_type') == 'audio'), None)
+        if not video or video.get('codec_name') not in ('h264','vp8','vp9','av1','hevc'):
+            raise ValueError('В этом файле нет поддерживаемой видеодорожки.')
+        if audio and audio.get('codec_name') not in ('opus','aac','vorbis'):
+            raise ValueError('Звуковая дорожка не поддерживается. Откройте видео с AAC, Opus или Vorbis.')
+        width, height = video.get('width',0), video.get('height',0)
+        if (min(width,height) < 16 or max(width,height) > 4096 or
+                width*height > 9437184):
+            raise ValueError('Откройте видео с разрешением до 4096 × 2304.')
+        duration = round(float(info.get('format',{}).get('duration',0))*1000)
+        if not 0 < duration <= CLIP_MAX_MS+200:
+            raise ValueError('Откройте видео до 30 минут с известной длительностью.')
+        return video, audio, duration
+
+    def encode(self, rate, sound_rate, height):
+        # Seek after opening WebM. Live MediaRecorder output has no cue index.
+        start = '%.3f' % (self.offset/1000)
+        args = ['-nostdin','-xerror','-nostats','-progress','pipe:1']
+        if self.fmt == 'mov':
+            args += ['-enable_drefs','0','-use_absolute_path','0','-ss',start]
+        args += ['-i','fd:']
+        if self.fmt != 'mov':
+            args += ['-ss',start]
+        # Keep portrait and landscape in the same pixel budget. Never upscale.
+        width = height*16//9
+        scale = ("scale=w='min(iw,if(gte(iw,ih),%d,%d))':"
+                 "h='min(ih,if(gte(iw,ih),%d,%d))':"
+                 "force_original_aspect_ratio=decrease:force_divisible_by=2:reset_sar=1"
+                 % (width,height,height,width))
+        args += ['-t','%.3f' % (self.length/1000),'-map','0:V:0','-map','0:a:0?',
+                 '-sn','-dn','-map_metadata','-1','-map_chapters','-1',
+                 '-filter_threads','2','-vf',scale+',fps=30',
+                 '-c:v','libx264','-preset','veryfast','-threads','2',
+                 '-pix_fmt','yuv420p','-crf','20' if rate else '18']
+        if rate:
+            args += ['-maxrate',str(rate),'-bufsize',str(rate)]
+        if sound_rate:
+            args += ['-c:a','aac','-b:a',str(sound_rate),'-ac','2','-ar','48000']
+        args += ['-movflags','+faststart','-f','mp4','-n',str(self.output)]
+        self.invoke('ffmpeg',self.source,self.fmt,args,1200,True)
+
+    def convert(self):
+        self.reply(progress='Проверяем дорожки')
+        video, audio, duration = self.probe(self.source,self.fmt)
+        if self.end > duration+200:
+            raise ValueError('Граница выходит за конец видео. Сдвиньте её влево.')
+        seconds = (self.end-self.start)/1000
+        total = int((self.limit*1_000_000-16000)*8*0.94/seconds)-8000
+        sound_rate = (64000 if self.limit and total < 800000 else 128000) if audio else 0
+        rate = min(8_000_000,total-sound_rate) if self.limit else 0
+        for attempt in range(3):
+            if self.limit and rate < 170000:
+                raise ValueError('При таком размере детали будут неразличимы. Увеличьте лимит или сократите отрывок.')
+            height = (2160 if not rate else 1080 if rate >= 3600000 else
+                      720 if rate >= 1700000 else 540 if rate >= 850000 else
+                      480 if rate >= 450000 else 360)
+            self.output.unlink(missing_ok=True)
+            self.reply(progress='Подбираем меньший размер' if attempt else 'Кодируем видео')
+            try:
+                self.encode(rate, sound_rate, height)
+                size = self.output.stat().st_size
+            except OverflowError:
+                size = self.cap+2_000_000
+            if 0 < size <= self.cap:
+                break
+            if not self.limit or self.preview:
+                raise ValueError('Слишком большой пример. Выберите 1 секунду или задайте лимит.' if self.preview else
+                                 'Слишком большой результат. Сократите отрывок или задайте лимит.')
+            rate = int(rate*0.87*self.cap/size)
+        else:
+            raise ValueError('Не удалось уложиться в лимит. Увеличьте его или сократите отрывок.')
+        self.reply(progress='Проверяем готовый файл')
+        result, soundtrack, ms = self.probe(self.output,'mov')
+        if (result['codec_name'] != 'h264' or abs(ms-self.length)>120 or
+                abs(round(float(result.get('duration',0))*1000)-self.length)>120 or
+                bool(soundtrack) != bool(audio)):
+            raise ValueError('Длина или состав дорожек изменились. Копия не сохранена.')
+        return dict(bytes=size, ms=ms, width=result['width'], height=result['height'],
+                    audio=bool(soundtrack))
+
+    def run(self):
+        if not all((BIN/file).is_file() for file in ('ffmpeg.exe','ffprobe.exe')):
+            self.reply(error='Нажмите «Выбрать компоненты» и включите «Видео и музыка».', components=True)
+            return
+        dest = BASE if self.preview else downloads()
+        dest.mkdir(parents=True,exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=BASE,prefix='.clip-in-') as name, \
+             tempfile.TemporaryDirectory(dir=dest,prefix='.clip-out-') as output:
+            self.work = Path(name)
+            self.source = self.work/'input'
+            self.output = Path(output)/'copy.mp4'
+            self.upload()
+            meta = self.convert()
+            self.check()
+            if self.preview:
+                self.reply(kind='sample', **meta)
+                count = 0
+                with self.output.open('rb') as src:
+                    while count < meta['bytes']:
+                        req = self.receive('clip.pull','offset')
+                        if type(req['offset']) is not int or req['offset'] != count:
+                            raise ValueError('Передача примера прервана.')
+                        block = src.read(CLIP_CHUNK)
+                        if not block:
+                            raise ValueError('Не удалось прочитать пример.')
+                        self.reply(kind='block',offset=count,data=base64.b64encode(block).decode('ascii'))
+                        count += len(block)
+                return
+            self.reply(kind='verified', **meta)
+            self.receive('clip.save')
+            self.check()
+            if self.output.stat().st_size != meta['bytes']:
+                raise ValueError('Не удалось подтвердить размер файла. Повторите сохранение.')
+            # Same volume, unique name. Path.rename on Windows will not replace
+            # an existing file, even if another instance wins a naming race.
+            title = time.strftime('Отрывок %Y-%m-%d %H-%M-%S')
+            for n in range(1000):
+                target = dest/(title+(' (%s)'%n if n else '')+'.mp4')
+                try:
+                    self.output.rename(target)
+                    break
+                except FileExistsError:
+                    continue
+            else:
+                raise ValueError('Не удалось выбрать свободное имя файла.')
+            self.reply(kind='saved',file=target.name,**meta)
+
+
+def clip_port(request):
+    try:
+        ClipSession(request).run()
+    except ClipCancelled:
+        send(id=request['id'],cancelled=True)
+    except ValueError as ex:
+        msg = str(ex)
+        send(id=request['id'],error=msg if re.match('[А-ЯЁ]',msg) else 'Не удалось прочитать видео.')
+    except OSError:
+        send(id=request['id'],error='Проверьте место на диске и доступ к папке загрузок.')
+    except Exception:
+        send(id=request['id'],error='Не удалось создать видео. Проверьте файл и компоненты.')
+
+
 def main():
-    # Initialize the numerical runtime before COM and the blocking stdin reader.
-    import numpy, ctranslate2
-    threading.Thread(target=reader,daemon=True).start()
+    first = read_packet(4_000_000)
+    if first is None:
+        return
+    editing = first['action'] == 'clip.begin'
+    if editing:
+        if not isinstance(first.get('id'), str) or len(first['id']) != 36:
+            return
+    else:
+        # Keep initialization before COM and the blocking stdin reader.
+        import numpy, ctranslate2
+    threading.Thread(target=reader, args=(first, 300_000 if editing else 4_000_000),
+                     daemon=True).start()
+    if editing:
+        req = jobs.get()
+        if req is not None:
+            clip_port(req)
+            # Keep the transaction isolated until the page closes this port.
+            while jobs.get() is not None:
+                pass
+        return
     while (req:=jobs.get()) is not None:
         try:send(id=req['id'],**process(req))
         except ValueError as ex:

@@ -1,0 +1,555 @@
+diff --git a/chrome/browser/ui/views/side_panel/side_panel_header_controller.cc b/chrome/browser/ui/views/side_panel/side_panel_header_controller.cc
+--- a/chrome/browser/ui/views/side_panel/side_panel_header_controller.cc
++++ b/chrome/browser/ui/views/side_panel/side_panel_header_controller.cc
+@@ -4,14 +4,20 @@
+ 
+ #include "chrome/browser/ui/views/side_panel/side_panel_header_controller.h"
+ 
++#include <algorithm>
+ #include <array>
++#include <iterator>
+ #include <memory>
++#include <string>
+ #include <string_view>
++#include <utility>
+ 
+ #include "base/check.h"
+ #include "base/check_deref.h"
+ #include "base/functional/bind.h"
+ #include "base/functional/callback_helpers.h"
++#include "base/i18n/rtl.h"
++#include "base/memory/raw_ref.h"
+ #include "base/memory/weak_ptr.h"
+ #include "base/metrics/field_trial_params.h"
+ #include "base/time/time.h"
+@@ -29,24 +35,34 @@
+ #include "chrome/browser/ui/side_panel/side_panel_ui.h"
+ #include "chrome/browser/ui/side_panel/side_panel_util.h"
+ #include "chrome/browser/ui/user_education/browser_user_education_interface.h"
+-#include "chrome/browser/ui/views/chrome_layout_provider.h"
+ #include "chrome/browser/ui/views/side_panel/side_panel_helper.h"
+ #include "chrome/browser/ui/views/side_panel/side_panel_toolbar_pinning_controller.h"
+ #include "chrome/grit/generated_resources.h"
+ #include "components/feature_engagement/public/feature_constants.h"
+ #include "components/strings/grit/components_strings.h"
+ #include "components/user_education/common/help_bubble/help_bubble_params.h"
++#include "ui/accessibility/ax_enums.mojom.h"
+ #include "ui/base/l10n/l10n_util.h"
++#include "ui/base/metadata/metadata_impl_macros.h"
+ #include "ui/base/models/image_model.h"
+ #include "ui/base/mojom/menu_source_type.mojom.h"
+ #include "ui/base/page_transition_types.h"
+-#include "ui/base/ui_base_features.h"
+ #include "ui/base/window_open_disposition.h"
+ #include "ui/color/color_id.h"
++#include "ui/color/color_provider.h"
++#include "ui/events/event.h"
++#include "ui/events/keycodes/keyboard_codes.h"
++#include "ui/gfx/canvas.h"
++#include "ui/gfx/font_list.h"
++#include "ui/gfx/paint_vector_icon.h"
++#include "ui/gfx/scoped_canvas.h"
++#include "ui/gfx/text_utils.h"
++#include "ui/gfx/vector_icon_types.h"
+ #include "ui/views/accessibility/view_accessibility.h"
++#include "ui/views/border.h"
++#include "ui/views/controls/button/button.h"
+ #include "ui/views/controls/button/image_button.h"
+ #include "ui/views/controls/button/image_button_factory.h"
+-#include "ui/views/controls/button/md_text_button.h"
+ #include "ui/views/controls/button/menu_button_controller.h"
+ #include "ui/views/controls/highlight_path_generator.h"
+ #include "ui/views/controls/image_view.h"
+@@ -54,27 +70,179 @@
+ #include "ui/views/controls/menu/menu_runner.h"
+ #include "ui/views/layout/box_layout.h"
+ #include "ui/views/style/typography.h"
++#include "ui/views/style/typography_provider.h"
+ #include "ui/views/vector_icons.h"
+ #include "ui/views/view_class_properties.h"
+ 
+ namespace {
++// The same geometry is used for pinned and floating panels. Reserve room for
++// a focus ring between neighbours and let the switcher share the header width.
++constexpr int kActionSize = 30;
++constexpr int kActionIconSize = 18;
++constexpr int kTabGap = 4;
++constexpr int kTabRadius = 8;
++constexpr int kTabHeight = 32;
++constexpr int kSymbolSize = 16;
++constexpr int kSymbolGap = 4;
++constexpr int kLabelInset = 4;
++
++// Two overlapping windows. Match the 1.55/20 stroke of the other library icons.
++// clang-format off
++constexpr gfx::PathElement kGroupsPath[] = {
++    gfx::CANVAS_DIMENSIONS, 20, gfx::STROKE, 1.55f,
++    gfx::ROUND_RECT, 2.5f, 6.7f, 11.6f, 10.1f, 2.2f,
++    gfx::MOVE_TO, 6.1f, 3.2f, gfx::H_LINE_TO, 15.3f,
++    gfx::QUADRATIC_TO, 17.5f, 3.2f, 17.5f, 5.4f, gfx::V_LINE_TO, 13.1f,
++    gfx::MOVE_TO, 5.6f, 10.4f, gfx::H_LINE_TO, 8.6f,
++};
++// clang-format on
++constexpr gfx::VectorIconRep kGroupsRep[] = {{kGroupsPath}};
++constexpr gfx::VectorIcon kGroupsIcon(kGroupsRep,
++                                      std::size(kGroupsRep),
++                                      "HrenoviumPanelGroups");
++
++const gfx::FontList& SwitcherFont() {
++  return views::TypographyProvider::Get().GetFont(
++      views::style::CONTEXT_LABEL, views::style::STYLE_BODY_3_MEDIUM);
++}
++
++// Keep the same button and accessibility node during resize. Changing
++// preferred sizes while the panel animates would relayout the header.
++class PanelSwitcherButton final : public views::Button {
++  METADATA_HEADER(PanelSwitcherButton, views::Button)
++
++ public:
++  PanelSwitcherButton(PressedCallback callback,
++                      std::u16string_view label,
++                      const gfx::VectorIcon& symbol,
++                      int widest_label,
++                      bool selected)
++      : Button(std::move(callback)),
++        label_(label),
++        symbol_(symbol),
++        label_width_(gfx::GetStringWidth(label, SwitcherFont())),
++        widest_label_(widest_label),
++        selected_(selected) {
++    SetFocusBehavior(FocusBehavior::ALWAYS);
++    SetPreferredSize(gfx::Size(kTabHeight, kTabHeight));
++    SetTooltipText(label_);
++    auto& ax = GetViewAccessibility();
++    ax.SetRole(ax::mojom::Role::kTab);
++    ax.SetName(label_);
++    ax.SetIsSelected(selected_);
++    if (selected_) {
++      SetProperty(views::kElementIdentifierKey,
++                  SidePanelHeader::kSelectedSwitcherTab);
++    }
++    views::InstallRoundRectHighlightPathGenerator(this, gfx::Insets(1),
++                                                  kTabRadius);
++  }
++
++ private:
++  bool OnKeyPressed(const ui::KeyEvent& event) override {
++    if (!parent() || event.IsAltDown() || event.IsControlDown() ||
++        event.IsShiftDown() || event.IsCommandDown()) {
++      return Button::OnKeyPressed(event);
++    }
++    const auto& tabs = parent()->children();
++    size_t index = parent()->GetIndexOf(this).value();
++    switch (event.key_code()) {
++      case ui::VKEY_LEFT:
++      case ui::VKEY_RIGHT: {
++        const bool forward =
++            (event.key_code() == ui::VKEY_RIGHT) != base::i18n::IsRTL();
++        index = (index + (forward ? 1 : tabs.size() - 1)) % tabs.size();
++        break;
++      }
++      case ui::VKEY_HOME:
++        index = 0;
++        break;
++      case ui::VKEY_END:
++        index = tabs.size() - 1;
++        break;
++      default:
++        return Button::OnKeyPressed(event);
++    }
++    tabs[index]->RequestFocus();
++    return true;
++  }
++
++  // This is a tab, not a checkable button. Keep its selection independent of
++  // the transient pressed state while a new panel is loading.
++  void UpdateAccessibleCheckedState() override {}
++
++  void PaintButtonContents(gfx::Canvas* canvas) override {
++    const auto* colors = GetColorProvider();
++    if (!colors || !parent() || width() < kSymbolSize) {
++      return;
++    }
++    const bool highlight =
++        GetState() == STATE_HOVERED || GetState() == STATE_PRESSED;
++    if (selected_ || highlight) {
++      cc::PaintFlags flags;
++      flags.setAntiAlias(true);
++      flags.setColor(colors->GetColor(
++          selected_ ? kColorSidePanelFilterChipBackgroundSelected
++                    : kColorSidePanelFilterChipBackgroundHover));
++      canvas->DrawRoundRect(GetLocalBounds(), kTabRadius, flags);
++    }
++    const SkColor ink =
++        colors->GetColor(selected_ ? kColorSidePanelFilterChipForegroundSelected
++                                   : kColorSidePanelFilterChipForeground);
++
++    // All tabs use the same presentation, even when individual cell widths
++    // differ by one pixel. At standard width prefer the full label.
++    const int count = static_cast<int>(parent()->children().size());
++    const int cell = (parent()->width() - kTabGap * (count - 1)) / count;
++    const int available = std::min(width(), cell) - 2 * kLabelInset;
++    const bool text =
++        available >= widest_label_ && SwitcherFont().GetHeight() <= height();
++    const bool icon =
++        !text || available >= widest_label_ + kSymbolSize + kSymbolGap;
++    const int icon_width = icon ? kSymbolSize : 0;
++    const int gap = text && icon ? kSymbolGap : 0;
++    const int start =
++        (width() - icon_width - gap - (text ? label_width_ : 0)) / 2;
++    if (icon) {
++      gfx::ScopedCanvas scoped(canvas);
++      const gfx::Rect bounds(start, (height() - kSymbolSize) / 2, kSymbolSize,
++                             kSymbolSize);
++      canvas->Translate(GetMirroredRect(bounds).OffsetFromOrigin());
++      gfx::PaintVectorIcon(canvas, *symbol_, kSymbolSize, ink);
++    }
++    if (text) {
++      const gfx::Rect bounds(start + icon_width + gap, 0, label_width_,
++                             height());
++      canvas->DrawStringRectWithFlags(
++          label_, SwitcherFont(), ink, GetMirroredRect(bounds),
++          gfx::Canvas::TEXT_ALIGN_CENTER | gfx::Canvas::NO_ELLIPSIS |
++              gfx::Canvas::NO_SUBPIXEL_RENDERING);
++    }
++  }
++
++  const std::u16string label_;
++  const raw_ref<const gfx::VectorIcon> symbol_;
++  const int label_width_;
++  const int widest_label_;
++  const bool selected_;
++};
++
++BEGIN_METADATA(PanelSwitcherButton)
++END_METADATA
++
+ void ConfigureControlButton(views::ImageButton* button) {
+   button->SetImageHorizontalAlignment(views::ImageButton::ALIGN_CENTER);
+-  views::InstallCircleHighlightPathGenerator(button);
+-  const int minimum_button_size =
+-      ChromeLayoutProvider::Get()->GetDistanceMetric(
+-          ChromeDistanceMetric::DISTANCE_SIDE_PANEL_HEADER_BUTTON_MINIMUM_SIZE);
+-  button->SetMinimumImageSize(
+-      gfx::Size(minimum_button_size, minimum_button_size));
++  button->SetImageVerticalAlignment(views::ImageButton::ALIGN_MIDDLE);
++  button->SetBorder(views::CreateEmptyBorder(gfx::Insets()));
++  button->SetMinimumImageSize(gfx::Size(kActionSize, kActionSize));
++  views::InstallRoundRectHighlightPathGenerator(button, gfx::Insets(1), 8);
+ }
+ 
+ std::unique_ptr<views::ImageButton> CreateImageButton(
+     base::RepeatingClosure callback,
+     const gfx::VectorIcon& icon) {
+   auto image_button = views::CreateVectorImageButtonWithNativeTheme(
+-      std::move(callback), icon,
+-      ChromeLayoutProvider::Get()->GetDistanceMetric(
+-          ChromeDistanceMetric::DISTANCE_SIDE_PANEL_HEADER_VECTOR_ICON_SIZE),
++      std::move(callback), icon, kActionIconSize,
+       kColorSidePanelHeaderButtonIcon, kColorSidePanelHeaderButtonIconDisabled);
+   ConfigureControlButton(image_button.get());
+   return image_button;
+@@ -127,7 +295,7 @@
+       views::style::STYLE_HEADLINE_5);
+ 
+   title->SetEnabledColor(kColorSidePanelEntryTitle);
+-  title->SetBackgroundColor(kColorToolbar);
++  title->SetBackgroundColor(kColorSidePanelBackground);
+   title->SetSubpixelRenderingEnabled(false);
+   panel_title_ = title.get();
+   return title;
+@@ -149,20 +317,13 @@
+   button->SetToggledTooltipText(
+       l10n_util::GetStringUTF16(IDS_SIDE_PANEL_HEADER_UNPIN_BUTTON_TOOLTIP));
+ 
+-  int dip_size = ChromeLayoutProvider::Get()->GetDistanceMetric(
+-      ChromeDistanceMetric::DISTANCE_SIDE_PANEL_HEADER_VECTOR_ICON_SIZE);
+-  const gfx::VectorIcon& pin_icon =
+-      features::IsRoundedIconsEnabled() ? kKeepIcon : kKeepOldIcon;
+   views::SetImageFromVectorIconWithColor(
+-      button.get(), pin_icon,
++      button.get(), kHrenoviumPinIcon,
+       {kColorSidePanelHeaderButtonIcon,
+        kColorSidePanelHeaderButtonIconDisabled},
+-      dip_size);
+-
+-  const gfx::VectorIcon& unpin_icon =
+-      features::IsRoundedIconsEnabled() ? kKeepOffIcon : kKeepOffOldIcon;
++      kActionIconSize);
+   views::SetToggledImageFromVectorIconWithColor(
+-      button.get(), unpin_icon, dip_size,
++      button.get(), kHrenoviumPinOffIcon, kActionIconSize,
+       {kColorSidePanelHeaderButtonIcon,
+        kColorSidePanelHeaderButtonIconDisabled});
+ 
+@@ -188,7 +349,7 @@
+   auto button = CreateImageButton(
+       base::BindRepeating(&SidePanelHeaderController::OpenInNewTab,
+                           base::Unretained(this)),
+-      features::IsRoundedIconsEnabled() ? kOpenInNewIcon : kOpenInNewOldIcon);
++      kOpenInNewIcon);
+ 
+   button->SetTooltipText(
+       l10n_util::GetStringUTF16(IDS_ACCNAME_OPEN_IN_NEW_TAB));
+@@ -208,9 +369,7 @@
+   CHECK(side_panel_entry_);
+ 
+   // Callback will not be used since a button controller is being set.
+-  auto button = CreateImageButton(
+-      base::RepeatingClosure(),
+-      features::IsRoundedIconsEnabled() ? kHelpCustomIcon : kHelpMenuOldIcon);
++  auto button = CreateImageButton(base::RepeatingClosure(), kHelpCustomIcon);
+   button->SetVisible(side_panel_entry_->SupportsMoreInfoButton());
+   button->SetTooltipText(l10n_util::GetStringUTF16(
+       IDS_SIDE_PANEL_HEADER_MORE_INFO_BUTTON_TOOLTIP));
+@@ -236,11 +395,10 @@
+   CHECK(!close_button_);
+   CHECK(side_panel_entry_);
+ 
+-  auto button = CreateImageButton(
+-      base::BindRepeating(&SidePanelHeaderController::Close,
+-                          base::Unretained(this)),
+-      features::IsRoundedIconsEnabled() ? views::kCloseIcon
+-                                        : views::kIcCloseOldIcon);
++  auto button =
++      CreateImageButton(base::BindRepeating(&SidePanelHeaderController::Close,
++                                            base::Unretained(this)),
++                        views::kCloseIcon);
+   button->SetTooltipText(
+       l10n_util::GetStringUTF16(IDS_ACCNAME_SIDE_PANEL_CLOSE));
+   button->SetProperty(views::kElementIdentifierKey,
+@@ -253,42 +411,54 @@
+ std::unique_ptr<views::View>
+ SidePanelHeaderController::CreatePersonalSwitcherRow() {
+   auto row = std::make_unique<views::View>();
++  row->GetViewAccessibility().SetRole(ax::mojom::Role::kTabList);
++  row->GetViewAccessibility().SetName(
++      l10n_util::GetStringUTF16(IDS_ACCNAME_SIDE_PANEL_SELECTOR));
+   auto* layout = row->SetLayoutManager(std::make_unique<views::BoxLayout>(
+-      views::BoxLayout::Orientation::kHorizontal,
+-      gfx::Insets::TLBR(4, 14, 10, 14), 6));
++      views::BoxLayout::Orientation::kHorizontal, gfx::Insets::TLBR(2, 0, 8, 0),
++      kTabGap));
+ 
+   struct TabSpec {
+     SidePanelEntryId id;
+-    const char16_t* label;
++    std::u16string_view label;
++    const gfx::VectorIcon& symbol;
+   };
+-  constexpr std::array<TabSpec, 4> kTabs = {{
+-      {SidePanelEntryId::kBookmarks, u"Закладки"},
+-      {SidePanelEntryId::kHistory, u"История"},
+-      {SidePanelEntryId::kDownloads, u"Загрузки"},
+-      {SidePanelEntryId::kSavedGroups, u"Группы"},
++  static constexpr std::array<TabSpec, 4> kTabs = {{
++      {SidePanelEntryId::kBookmarks, u"Закладки", kBookmarkManagerIcon},
++      {SidePanelEntryId::kHistory, u"История", kHistoryIcon},
++      {SidePanelEntryId::kDownloads, u"Загрузки", kHrenoviumDownloadsIcon},
++      {SidePanelEntryId::kSavedGroups, u"Группы", kGroupsIcon},
+   }};
+ 
++  auto* registry = SidePanelRegistry::From(&browser_.get());
++  if (!registry) {
++    return nullptr;
++  }
+   const bool is_regular =
+       browser_->GetProfile() && browser_->GetProfile()->IsRegularProfile();
+-  SidePanelRegistry* registry =
+-      SidePanelRegistry::From(&browser_.get());
+-  const SidePanelEntryId active_id =
+-      side_panel_entry_ ? side_panel_entry_->key().id()
+-                        : SidePanelEntryId::kBookmarks;
++  const SidePanelEntryId active_id = side_panel_entry_->key().id();
++  int widest_label = 0;
++  for (const auto& tab : kTabs) {
++    widest_label =
++        std::max(widest_label, gfx::GetStringWidth(tab.label, SwitcherFont()));
++  }
+ 
+   for (const auto& tab : kTabs) {
+     if (!is_regular && tab.id == SidePanelEntryId::kHistory) {
+       continue;
+     }
+-    SidePanelEntryId target_id = tab.id;
+-    if (target_id == SidePanelEntryId::kHistory && registry &&
+-        !registry->GetEntryForKey(
+-            SidePanelEntry::Key(SidePanelEntryId::kHistory)) &&
+-        registry->GetEntryForKey(
+-            SidePanelEntry::Key(SidePanelEntryId::kHistoryClusters))) {
++    auto target_id = tab.id;
++    if (target_id == SidePanelEntryId::kHistory &&
++        !registry->GetEntryForKey(SidePanelEntry::Key(target_id))) {
+       target_id = SidePanelEntryId::kHistoryClusters;
+     }
+-    auto btn = std::make_unique<views::MdTextButton>(
++    if (!registry->GetEntryForKey(SidePanelEntry::Key(target_id))) {
++      continue;
++    }
++    const bool selected = target_id == active_id ||
++                          (tab.id == SidePanelEntryId::kHistory &&
++                           active_id == SidePanelEntryId::kHistoryClusters);
++    auto* button = row->AddChildView(std::make_unique<PanelSwitcherButton>(
+         base::BindRepeating(
+             [](BrowserWindowInterface* browser, SidePanelEntryId id) {
+               if (SidePanelUI* side_panel_ui = SidePanelUI::From(browser)) {
+@@ -297,18 +467,11 @@
+               }
+             },
+             &browser_.get(), target_id),
+-        tab.label);
+-    const bool is_active =
+-        (target_id == active_id) ||
+-        (tab.id == SidePanelEntryId::kHistory &&
+-         active_id == SidePanelEntryId::kHistoryClusters);
+-    btn->SetStyle(is_active ? ui::ButtonStyle::kTonal
+-                            : ui::ButtonStyle::kText);
+-    btn->SetCustomPadding(gfx::Insets::VH(7, 8));
+-    btn->SetCornerRadius(16);
+-    btn->SetFocusBehavior(views::View::FocusBehavior::ALWAYS);
+-    auto* added = row->AddChildView(std::move(btn));
+-    layout->SetFlexForView(added, 1);
++        tab.label, tab.symbol, widest_label, selected));
++    layout->SetFlexForView(button, 1);
++  }
++  if (row->children().empty()) {
++    return nullptr;
+   }
+   return row;
+ }
+diff --git a/chrome/browser/ui/views/side_panel/side_panel_header.cc b/chrome/browser/ui/views/side_panel/side_panel_header.cc
+--- a/chrome/browser/ui/views/side_panel/side_panel_header.cc
++++ b/chrome/browser/ui/views/side_panel/side_panel_header.cc
+@@ -24,8 +24,10 @@
+ 
+ namespace {
+ // The minimum cross axis size should the expected height of the header.
+-constexpr int kDefaultSidePanelHeaderHeight = 40;
++constexpr int kDefaultSidePanelHeaderHeight = 36;
+ }  // namespace
++
++DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(SidePanelHeader, kSelectedSwitcherTab);
+ 
+ SidePanelHeader::SidePanelHeader(
+     std::unique_ptr<SidePanelHeader::Delegate> side_panel_header_delegate)
+@@ -33,7 +35,7 @@
+   SetPaintToLayer();
+   layer()->SetFillsBoundsOpaquely(false);
+   SetLayoutManager(std::make_unique<views::BoxLayout>(
+-      views::BoxLayout::Orientation::kVertical, gfx::Insets(), 4));
++      views::BoxLayout::Orientation::kVertical, gfx::Insets(), 0));
+ 
+   auto* const title_row = AddChildView(std::make_unique<views::View>());
+   auto* const layout =
+diff --git a/chrome/browser/ui/views/side_panel/side_panel_header.h b/chrome/browser/ui/views/side_panel/side_panel_header.h
+--- a/chrome/browser/ui/views/side_panel/side_panel_header.h
++++ b/chrome/browser/ui/views/side_panel/side_panel_header.h
+@@ -7,6 +7,7 @@
+ 
+ #include <memory>
+ 
++#include "ui/base/interaction/element_identifier.h"
+ #include "ui/views/view.h"
+ 
+ namespace views {
+@@ -23,6 +24,8 @@
+   METADATA_HEADER(SidePanelHeader, views::View)
+ 
+  public:
++  DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kSelectedSwitcherTab);
++
+   class Delegate {
+    public:
+     virtual ~Delegate() = default;
+diff --git a/chrome/browser/ui/views/side_panel/side_panel.cc b/chrome/browser/ui/views/side_panel/side_panel.cc
+--- a/chrome/browser/ui/views/side_panel/side_panel.cc
++++ b/chrome/browser/ui/views/side_panel/side_panel.cc
+@@ -30,6 +30,7 @@
+ #include "chrome/browser/ui/views/frame/browser_view.h"
+ #include "chrome/browser/ui/views/frame/themed_background.h"
+ #include "chrome/browser/ui/views/side_panel/side_panel_animation_content_view.h"
++#include "chrome/browser/ui/views/side_panel/side_panel_header.h"
+ #include "chrome/browser/ui/views/side_panel/side_panel_resize_area.h"
+ #include "chrome/common/pref_names.h"
+ #include "chrome/grit/generated_resources.h"
+@@ -47,7 +48,6 @@
+ #include "ui/color/color_provider.h"
+ #include "ui/compositor/layer.h"
+ #include "ui/gfx/color_palette.h"
+-#include "ui/gfx/color_utils.h"
+ #include "ui/gfx/geometry/dip_util.h"
+ #include "ui/gfx/geometry/insets_conversions.h"
+ #include "ui/gfx/geometry/rect.h"
+@@ -56,13 +56,13 @@
+ #include "ui/gfx/geometry/rounded_corners_f.h"
+ #include "ui/gfx/geometry/skia_conversions.h"
+ #include "ui/gfx/scoped_canvas.h"
+-#include "ui/gfx/skia_paint_util.h"
+ #include "ui/native_theme/native_theme.h"
+ #include "ui/views/accessibility/view_accessibility.h"
+ #include "ui/views/background.h"
+ #include "ui/views/border.h"
+ #include "ui/views/controls/separator.h"
+ #include "ui/views/controls/webview/webview.h"
++#include "ui/views/focus/focus_manager.h"
+ #include "ui/views/interaction/element_tracker_views.h"
+ #include "ui/views/layout/fill_layout.h"
+ #include "ui/views/layout/flex_layout.h"
+@@ -87,7 +87,7 @@
+ constexpr int kOverlapFromToolbar = 4;
+ constexpr int kOverlayCardRadius = 18;
+ constexpr int kOverlaySideBottomPadding = 12;
+-constexpr int kOverlayHeaderTopPadding = 10;
++constexpr int kOverlayHeaderTopPadding = 6;
+ 
+ bool ShouldBlurPanel(const views::View& view) {
+   return ui::AllowsTranslucentSurfaces(view.GetNativeTheme());
+@@ -102,18 +102,10 @@
+     }
+     const auto bounds = view->GetLocalBounds();
+     const SkColor base = provider->GetColor(kColorSidePanelBackground);
+-    const SkColor frame = provider->GetColor(ui::kColorFrameActive);
+     cc::PaintFlags flags;
+     flags.setAntiAlias(true);
+-    if (ShouldBlurPanel(*view)) {
+-      const SkColor tint = color_utils::AlphaBlend(
+-          frame, base, static_cast<SkAlpha>(30));
+-      flags.setShader(gfx::CreateGradientShader(
+-          gfx::Point(), gfx::Point(bounds.right(), bounds.bottom()),
+-          SkColorSetA(tint, 239), SkColorSetA(base, 229)));
+-    } else {
+-      flags.setColor(base);
+-    }
++    // Keep the theme's panel tone intact, even over a colourful page.
++    flags.setColor(ShouldBlurPanel(*view) ? SkColorSetA(base, 245) : base);
+     canvas->DrawRoundRect(bounds, kOverlayCardRadius, flags);
+   }
+ };
+@@ -436,6 +428,14 @@
+ }
+ 
+ void SidePanel::AddHeaderView(std::unique_ptr<views::View> view) {
++  // Activating a tab replaces this entire header. Keep keyboard focus in
++  // the switcher only when the old switcher itself owned focus.
++  auto* focus_manager = GetFocusManager();
++  auto* focused = focus_manager ? focus_manager->GetFocusedView() : nullptr;
++  const bool restore_tab =
++      header_view_ && focused && header_view_->Contains(focused) &&
++      focused->GetViewAccessibility().GetCachedRole() == ax::mojom::Role::kTab;
++
+   // If a header view already exists make sure we remove it so that it is
+   // replaced.
+   if (header_view_) {
+@@ -446,6 +446,12 @@
+   AddChildView(std::move(view));
+   header_view_->InsertAfterInFocusList(resize_area_);
+   UpdatePanelBorder();
++  if (restore_tab) {
++    if (auto* tab = header_view_->GetViewByElementId(
++            SidePanelHeader::kSelectedSwitcherTab)) {
++      tab->RequestFocus();
++    }
++  }
+ }
+ 
+ void SidePanel::RemoveHeaderView() {

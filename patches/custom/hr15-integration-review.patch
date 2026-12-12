@@ -1,0 +1,502 @@
+diff --git a/chrome/browser/resources/hrenovium_sites/shot.js b/chrome/browser/resources/hrenovium_sites/shot.js
+--- a/chrome/browser/resources/hrenovium_sites/shot.js
++++ b/chrome/browser/resources/hrenovium_sites/shot.js
+@@ -32,6 +32,8 @@
+   const confirmDialog = byId('confirm');
+   let selection;
+   let recognition;
++  let highlighted = [];
++  let copiedText = false;
+   let operation;
+   let pdf;
+   let importing = false;
+@@ -215,6 +217,17 @@
+     return text.value !== (recognition?.text || '');
+   }
+ 
++  function unsavedText() {
++    return !copiedText && edited() && !!text.value;
++  }
++
++  window.addEventListener('beforeunload', event => {
++    if (unsavedText()) {
++      event.preventDefault();
++      event.returnValue = true;
++    }
++  });
++
+   function refreshText() {
+     const n = text.selectionEnd - text.selectionStart;
+     byId('ocr-count').textContent = text.value ? (n || text.value.length) + ' зн.' : '';
+@@ -247,6 +260,7 @@
+     cancelOcr();
+     selection = null;
+     recognition = null;
++    copiedText = false;
+     text.value = '';
+     note.textContent = language.value ? 'Распознавание работает на этом компьютере.' : '';
+   }
+@@ -270,7 +284,8 @@
+   }
+ 
+   function paintTextLines(unit) {
+-    for (const [x, y, w, h] of lineBounds()) {
++    highlighted = lineBounds();
++    for (const [x, y, w, h] of highlighted) {
+       ctx.fillStyle = 'rgba(255, 202, 44, .23)';
+       ctx.fillRect(x, y, w, h);
+       ctx.strokeStyle = '#b27100';
+@@ -291,18 +306,25 @@
+     const width = Math.floor(w * fit);
+     const height = Math.floor(h * fit);
+     if (width < 10 || height < 10) throw new Error('small');
+-    const clipped = new OffscreenCanvas(w, h);
+-    try {
+-      draw(false);
+-      clipped.getContext('2d').drawImage(canvas, x - area.x, y - area.y, w, h, 0, 0, w, h);
+-    } finally {
+-      draw();
+-    }
+     const raster = new OffscreenCanvas(width, height);
+     const dest = raster.getContext('2d', {willReadFrequently: true});
+     dest.imageSmoothingQuality = 'high';
+-    dest.drawImage(clipped, 0, 0, width, height);
+-    clipped.width = 1;
++    try {
++      draw(false);
++      if (w === width && h === height) {
++        dest.imageSmoothingEnabled = false;
++        dest.drawImage(canvas, x - area.x, y - area.y, w, h, 0, 0, w, h);
++      } else if (w === canvas.width && h === canvas.height) {
++        dest.drawImage(canvas, 0, 0, width, height);
++      } else {
++        const clipped = new OffscreenCanvas(w, h);
++        clipped.getContext('2d').drawImage(canvas, x - area.x, y - area.y, w, h, 0, 0, w, h);
++        dest.drawImage(clipped, 0, 0, width, height);
++        clipped.width = 1;
++      }
++    } finally {
++      draw();
++    }
+     const {data} = dest.getImageData(0, 0, width, height);
+     raster.width = 1;
+     const gray = new Uint8Array(width * height);
+@@ -358,6 +380,7 @@
+         return;
+       }
+       recognition = {text: response.text, angle: response.angle || 0, boxes, region};
++      copiedText = false;
+       text.value = recognition.text;
+       text.setSelectionRange(0, 0);
+       text.scrollTop = 0;
+@@ -381,7 +404,7 @@
+     }
+   }
+ 
+-  function confirmChange(startOver, page) {
++  function confirmChange(startOver, page, editImage) {
+     byId('confirm-title').textContent = startOver ? 'Открыть другой снимок?' : 'Заменить исправленный текст?';
+     byId('confirm-body').textContent = startOver ?
+         'Текущий снимок и текст удалятся из редактора.' :
+@@ -392,11 +415,26 @@
+       byId('confirm-body').textContent = 'После перехода правки и текст с этой страницы удалятся. Оригинал PDF останется без изменений.';
+       byId('replace').textContent = 'Перейти';
+     }
++    if (editImage) {
++      byId('confirm-title').textContent = 'Удалить исправленный текст?';
++      byId('confirm-body').textContent = 'Изменение снимка сбросит текст. Чтобы скопировать правки, нажмите «Отмена».';
++      byId('replace').textContent = 'Удалить текст';
++    }
+     byId('replace').hidden = byId('keep').hidden = false;
+     confirmDialog.onclose = () => {
+       byId('replace').hidden = byId('keep').hidden = true;
+-      if (confirmDialog.returnValue !== 'yes' || disposed) return;
+-      if (startOver) {
++      confirmDialog.onclose = null;
++      if (disposed) return;
++      if (confirmDialog.returnValue !== 'yes') {
++        if (editImage) {
++          document.querySelector('[data-tool="ocr"]').click();
++          text.focus();
++        }
++        return;
++      }
++      if (editImage) {
++        editImage();
++      } else if (startOver) {
+         releaseImage();
+         showImport();
+       } else if (page) {
+@@ -426,7 +464,9 @@
+   byId('copy-text').onclick = async () => {
+     const part = text.value.slice(text.selectionStart, text.selectionEnd);
+     try {
+-      await navigator.clipboard.writeText(part || text.value);
++      const copied = part || text.value;
++      await navigator.clipboard.writeText(copied);
++      copiedText = copied === text.value;
+       note.textContent = part ? 'Выделенный фрагмент скопирован.' : 'Текст скопирован.';
+     } catch {
+       if (!part) text.select();
+@@ -436,10 +476,14 @@
+   };
+   function textChanged() {
+     refreshText();
++    // Typing and caret moves within the same line need no bitmap redraw.
++    const next = lineBounds();
++    if (next.length === highlighted.length && next.every((box, i) => box === highlighted[i])) return;
+     if (!frame) frame = requestAnimationFrame(() => draw());
+   }
+   text.onfocus = text.onblur = text.onselectionchange = textChanged;
+   text.oninput = () => {
++    copiedText = false;
+     delete note.dataset.error;
+     note.textContent = 'Скопируйте правки перед изменением снимка или закрытием вкладки.';
+     textChanged();
+@@ -663,6 +707,7 @@
+       ctx.lineWidth = unit;
+       ctx.strokeRect(r.x, r.y, r.w, r.h);
+     }
++    highlighted = [];
+     if (guides && tool === 'ocr' && !draft) paintTextLines(unit);
+     if (guides && keyboardPoint && document.activeElement === canvas) {
+       const p = keyboardPoint;
+@@ -740,6 +785,19 @@
+     if (!frame) frame = requestAnimationFrame(() => draw());
+   }
+ 
++  function changeImage(change) {
++    const accept = () => {
++      resetOcr();
++      change();
++      apply();
++    };
++    if (!unsavedText()) return accept();
++    keyboardPoint = null;
++    updateControls();
++    draw();
++    confirmChange(false, null, accept);
++  }
++
+   function commit(b) {
+     const {a} = draft;
+     draft = null;
+@@ -748,9 +806,11 @@
+         Math.abs(b.x - a.x) >= 1 && Math.abs(b.y - a.y) >= 1;
+     if (tool === 'ocr') return selectRegion(valid ? rect : selection);
+     if (valid && !(tool === 'crop' && rect.w === area.w && rect.h === area.h)) {
+-      resetOcr();
+-      actions.push({tool, a, b, rect});
+-      redo.length = 0;
++      const action = {tool, a, b, rect};
++      return changeImage(() => {
++        actions.push(action);
++        redo.length = 0;
++      });
+     }
+     apply();
+   }
+@@ -772,14 +832,10 @@
+   }
+   byId('undo').onclick = () => {
+     if (draft) return cancel();
+-    resetOcr();
+-    if (actions.length) redo.push(actions.pop());
+-    apply();
++    if (actions.length) changeImage(() => redo.push(actions.pop()));
+   };
+   byId('redo').onclick = () => {
+-    resetOcr();
+-    if (redo.length) actions.push(redo.pop());
+-    apply();
++    if (redo.length) changeImage(() => actions.push(redo.pop()));
+   };
+   byId('zoom').onclick = () => {
+     cancel();
+@@ -860,6 +916,7 @@
+       draw();
+       if (copy) {
+         await navigator.clipboard.write([new ClipboardItem({'image/png': png})]);
++        copiedText = false;
+         result.value = 'Снимок скопирован';
+       } else {
+         const href = URL.createObjectURL(await png);
+diff --git a/chrome/browser/resources/hrenovium_sites/projects.js b/chrome/browser/resources/hrenovium_sites/projects.js
+--- a/chrome/browser/resources/hrenovium_sites/projects.js
++++ b/chrome/browser/resources/hrenovium_sites/projects.js
+@@ -225,6 +225,8 @@
+     if (omitted) info.push('Пропущено страниц: ' + omitted + '. Внутренние страницы, файлы и временные ссылки не добавляются.');
+     if (trimmed) info.push('Очищено адресов: ' + trimmed + '.');
+     if (repeated) info.push('Уже в проекте: ' + repeated + '.');
++    // The launcher hint belongs to the first capture only. This tab can be reused.
++    if (activeHint) history.replaceState(null, '', location.pathname);
+     return {rows, active:hinted || active, info:info.join(' ')};
+   }
+ 
+@@ -356,7 +358,7 @@
+     finally {
+       busy = false;
+       ui('app').removeAttribute('aria-busy');
+-      if (changeQueued) {
++      if (changeQueued && (!document.hidden || draft)) {
+         changeQueued = false;
+         void run(refresh);
+       }
+@@ -376,7 +378,7 @@
+     const list = ui('list');
+     const nodes = [];
+     for (const item of index) {
+-      if (!fold(item.name).includes(query)) continue;
++      if (query && !fold(item.name).includes(query)) continue;
+       const button = el('button');
+       button.title = item.name;
+       if (current?.id === item.id && !draft) button.setAttribute('aria-current','page');
+@@ -564,7 +566,7 @@
+         ui('save').textContent = 'Сохранить копию';
+         notice('Проект изменён в другом окне. Вашу версию можно сохранить отдельно.',true);
+       }
+-      renderIndex();
++      if (!sameIndex) renderIndex();
+     } else if (changed || ui('app').hidden) render();
+     else if (!sameIndex) renderIndex();
+   }
+@@ -696,8 +698,13 @@
+     chrome.storage.onChanged.addListener((changes,area) => {
+       if (area !== 'local' || !('projectIndex' in changes) &&
+           !(current && key(current.id) in changes)) return;
+-      if (busy) changeQueued = true;
++      if (busy || (document.hidden && !draft)) changeQueued = true;
+       else void run(refresh);
++    });
++    document.addEventListener('visibilitychange', () => {
++      if (document.hidden || busy || !changeQueued) return;
++      changeQueued = false;
++      void run(refresh);
+     });
+     await refresh();
+   }
+diff --git a/chrome/browser/resources/hrenovium_sites/notebook.js b/chrome/browser/resources/hrenovium_sites/notebook.js
+--- a/chrome/browser/resources/hrenovium_sites/notebook.js
++++ b/chrome/browser/resources/hrenovium_sites/notebook.js
+@@ -28,7 +28,7 @@
+   // refresh the list. They are never used as a lock.
+   function access(mode, item) {
+     return new Promise((resolve, reject) => {
+-      const tx = db.transaction('notes', mode === 'list' ? 'readonly' : 'readwrite');
++      const tx = db.transaction('notes', mode === 'list' || mode === 'one' ? 'readonly' : 'readwrite');
+       const store = tx.objectStore('notes');
+       const read = mode === 'list' ? store.getAll() : store.get(item.id);
+       let result;
+@@ -39,6 +39,10 @@
+           result = read.result.sort((a,b) => b.updated - a.updated || a.id.localeCompare(b.id));
+           return;
+         }
++        if (mode === 'one') {
++          result = read.result;
++          return;
++        }
+         const previous = read.result;
+         if (mode === 'remove') {
+           if (previous?.version !== item.version) return;
+@@ -81,6 +85,7 @@
+   function loadProjects(index, initial) {
+     const selection = initial ? new URLSearchParams(location.hash.slice(1)).get('project') : ui('scope').value;
+     const project = ui('projectId').value;
++    resetSearchCache();
+     projects = (Array.isArray(index) ? index : []).filter(p =>
+         typeof p?.name === 'string' && typeof p.id === 'string' && /^[a-f\d-]{36}$/.test(p.id));
+     const fill = (el, empty, selected) => {
+@@ -215,14 +220,35 @@
+     ui('quote').placeholder = moment ? 'Исходная реплика' : 'Цитата';
+   }
+ 
++  let searchCache = new WeakMap();
++  let cachedChars = 0;
++  function resetSearchCache() {
++    searchCache = new WeakMap();
++    cachedChars = 0;
++  }
++
++  const blankHeading = ui('blank').querySelector('h2');
++  const blankTip = ui('blank').querySelector('p');
++  const normalHeading = blankHeading.textContent;
++  const normalTip = blankTip.textContent;
++
+   function matches() {
+     const terms = fold(ui('search').value).split(/\s+/u).filter(Boolean);
+     const project = ui('scope').value;
+     const rows = notes.filter(note => {
+       if (project && note.projectId !== project) return false;
+       if (videoFilter && (!stamp(note.video) || note.url !== videoFilter)) return false;
+-      const all = fold([...fields.map(key => note[key]), projectName(note.projectId),
+-          stamp(note.video)].join('\n'));
++      if (!terms.length) return true;
++      let all = searchCache.get(note);
++      if (all === undefined) {
++        all = fold([...fields.map(key => note[key]), projectName(note.projectId),
++            stamp(note.video)].join('\n'));
++        // Keep the search cache bounded even for long transcripts.
++        if (cachedChars + all.length <= 4 * 1024 * 1024) {
++          searchCache.set(note, all);
++          cachedChars += all.length;
++        }
++      }
+       return terms.every(term => all.includes(term));
+     });
+     if (videoFilter) rows.sort((a,b)=>a.video.seconds-b.video.seconds);
+@@ -259,13 +285,21 @@
+     }
+     list.replaceChildren(fragment);
+     if (focused) list.querySelector('[data-id="' + CSS.escape(focused) + '"]')?.focus({preventScroll:true});
+-    const filtering = !!(ui('search').value.trim() || videoFilter || ui('scope').value);
++    const filtering = !!(ui('search').value.trim() || videoFilter);
++    const scoped = !!ui('scope').value;
++    if (!current) {
++      blankHeading.textContent = scoped ? 'В проекте пока нет заметок' : normalHeading;
++      blankTip.textContent = scoped ?
++          'Создайте заметку или выберите этот проект в существующей заметке.' : normalTip;
++    }
+     ui('whole-notebook').hidden = !videoFilter;
+     ui('no-results').hidden = !!rows.length;
+-    ui('no-results').textContent = filtering ? 'Ничего не найдено' : 'Пока нет заметок';
+-    ui('count').textContent = filtering ? 'Найдено: ' + rows.length : 'Заметок: ' + rows.length;
++    ui('no-results').textContent = filtering ? 'Ничего не найдено' :
++        scoped ? 'Здесь появятся заметки проекта' : normalHeading;
++    ui('count').textContent = (filtering ? 'Найдено: ' : scoped ? 'В проекте: ' : 'Заметок: ') + rows.length;
+     ui('export-list').disabled = !rows.length;
+-    ui('export-list').querySelector('span').textContent = filtering ? 'Экспорт найденных' : 'Экспорт всех';
++    ui('export-list').querySelector('span').textContent = filtering ? 'Экспорт найденных' :
++        scoped ? 'Экспорт заметок' : 'Экспорт всех';
+     ui('export-list').title = 'Экспорт в Markdown';
+   }
+ 
+@@ -302,11 +336,31 @@
+     const sequence = ++refreshId;
+     const rows = await access('list');
+     if (sequence !== refreshId) return;
++    resetSearchCache();
+     notes = rows;
+     renderList();
+   }
+ 
+-  async function synchronize() {
++  async function synchronize(id) {
++    if (document.hidden && typeof id === 'string') {
++      // During background autosaves fetch only the changed record. Returning
++      // to the notebook always performs a full refresh, including deletions.
++      const sequence = refreshId;
++      const changed = await access('one', {id});
++      if (!document.hidden || sequence !== refreshId) return;
++      const slot = notes.findIndex(note => note.id === id);
++      if (notes[slot]?.version === changed?.version) return;
++      // Existing rows can wait for foreground rendering. New/conflicting
++      // copies and deletions still update the count immediately.
++      if (slot !== -1 && changed) {
++        notes[slot] = changed;
++        return;
++      }
++      if (slot !== -1) notes.splice(slot, 1);
++      if (changed) notes.unshift(changed);
++      renderList();
++      return;
++    }
+     await refresh();
+     if (navigating || saving || dirty || !current?.version) return;
+     const remote = notes.find(n => n.id === current.id);
+@@ -522,7 +576,10 @@
+       renderList();
+       ui('search').focus();
+     };
+-    ui('search').oninput = renderList;
++    ui('search').oninput = () => {
++      if (!ui('search').value.trim()) resetSearchCache();
++      renderList();
++    };
+     ui('search').onkeydown = event => {
+       if (event.key === 'Enter') ui('notes').querySelector('button')?.click();
+     };
+@@ -582,7 +639,9 @@
+         event.returnValue = true;
+       }
+     });
+-    channel.onmessage = () => synchronize().catch(() => show('Не удалось обновить список заметок.'));
++    channel.onmessage = ({data}) => {
++      void synchronize(data).catch(() => show('Не удалось обновить список заметок.'));
++    };
+   }
+ 
+   function block(text) {
+diff --git a/chrome/browser/resources/hrenovium_sites/record.js b/chrome/browser/resources/hrenovium_sites/record.js
+--- a/chrome/browser/resources/hrenovium_sites/record.js
++++ b/chrome/browser/resources/hrenovium_sites/record.js
+@@ -359,9 +359,14 @@
+     if (ms >= MAX_MS) return finish(session, 'duration');
+     if (Date.now() - session.meta.created >= 2 * MAX_MS) return finish(session, 'timeout');
+     const time = clock(ms);
+-    $('clock').textContent = time;
+-    $('used').textContent = (session.bytes ? fileSize(session.bytes) : '0 КиБ') +
+-        ' из ' + Math.floor(session.cap / MiB) + ' МиБ';
++    if (!document.hidden) {
++      if ($('clock').textContent !== time) $('clock').textContent = time;
++      if (session.renderedBytes !== session.bytes) {
++        session.renderedBytes = session.bytes;
++        $('used').textContent = (session.bytes ? fileSize(session.bytes) : '0 КиБ') +
++            ' из ' + Math.floor(session.cap / MiB) + ' МиБ';
++      }
++    }
+     const title = (session.since === null ? 'Пауза' : 'Запись') + ' · ' + time;
+     if (document.title !== title) document.title = title;
+   }
+@@ -669,8 +674,10 @@
+   function cursor() {
+     if (!editor?.duration) return;
+     const now = Math.min(editor.duration, position());
+-    $('clipNow').textContent = msLabel(now);
+-    $('strip').style.setProperty('--play', now * 100 / editor.duration + '%');
++    if (!document.hidden) {
++      $('clipNow').textContent = msLabel(now);
++      $('strip').style.setProperty('--play', now * 100 / editor.duration + '%');
++    }
+     if (watching && now >= editor.end) {
+       monitor.pause();
+       monitor.currentTime = editor.end / 1000;
+@@ -682,6 +689,11 @@
+     cursor();
+     if (watching) animation = requestAnimationFrame(animate);
+   }
++  document.addEventListener('visibilitychange', () => {
++    if (document.hidden) return;
++    if (current?.started) tick(current);
++    if (editor) cursor();
++  });
+   monitor.addEventListener('timeupdate', cursor);
+   monitor.addEventListener('seeking', cursor);
+   monitor.addEventListener('seeked', cursor);
+@@ -1065,8 +1077,13 @@
+   }
+ 
+   function progress(label, value) {
+-    if (Number.isFinite(value)) $('clipProgress').value = value;
+-    else $('clipProgress').removeAttribute('value');
++    const meter = $('clipProgress');
++    if (Number.isFinite(value)) {
++      const percent = Math.floor(value);
++      if (!meter.hasAttribute('value') || meter.value !== percent) meter.value = percent;
++    } else {
++      meter.removeAttribute('value');
++    }
+     if ($('editInfo').textContent !== label) feedback(label);
+   }
+ 
+diff --git a/chrome/browser/resources/hrenovium_sites/popup.html b/chrome/browser/resources/hrenovium_sites/popup.html
+--- a/chrome/browser/resources/hrenovium_sites/popup.html
++++ b/chrome/browser/resources/hrenovium_sites/popup.html
+@@ -333,7 +333,7 @@
+         <svg aria-hidden="true"><use href="#shot"/></svg>
+         Снимок
+       </button>
+-      <button type="button" id="site-ocr" title="Распознать текст с изображения" aria-label="Распознать текст с изображения">
++      <button type="button" id="site-ocr" title="Распознать текст с изображения или PDF" aria-label="Распознать текст с изображения или PDF">
+         <svg aria-hidden="true"><use href="#scan"/></svg>
+         Текст
+       </button>

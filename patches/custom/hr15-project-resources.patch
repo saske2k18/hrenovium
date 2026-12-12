@@ -1,0 +1,53 @@
+diff --git a/chrome/browser/resources/component_extension_resources.grd b/chrome/browser/resources/component_extension_resources.grd
+--- a/chrome/browser/resources/component_extension_resources.grd
++++ b/chrome/browser/resources/component_extension_resources.grd
+@@ -98,6 +98,10 @@
+         <include name="IDR_HRENOVIUM_RECORD_CSS" file="hrenovium_sites/record.css" type="BINDATA" />
+         <include name="IDR_HRENOVIUM_RECORD_JS" file="hrenovium_sites/record.js" type="BINDATA" />
+         <include name="IDR_HRENOVIUM_SHOT_START_JS" file="hrenovium_sites/shot-start.js" type="BINDATA" />
++        <include name="IDR_HRENOVIUM_PROJECTS_HTML" file="hrenovium_sites/projects.html" type="BINDATA" />
++        <include name="IDR_HRENOVIUM_PROJECTS_JS" file="hrenovium_sites/projects.js" type="BINDATA" />
++        <include name="IDR_HRENOVIUM_PROJECTS_CSS" file="hrenovium_sites/projects.css" type="BINDATA" />
++        <include name="IDR_HRENOVIUM_PALETTE_JS" file="hrenovium_sites/palette.js" type="BINDATA" />
+       </if>
+     </includes>
+ 
+diff --git a/chrome/browser/resources/hrenovium_sites/palette.js b/chrome/browser/resources/hrenovium_sites/palette.js
+new file mode 100644
+--- /dev/null
++++ b/chrome/browser/resources/hrenovium_sites/palette.js
+@@ -0,0 +1,34 @@
++// Resource pages of this built-in extension can use the browser theme.
++// Reload only on returning to the editor. Keep the old sheet attached
++// until the new colors arrive, even if a dialog is open in another window.
++(() => {
++  'use strict';
++  let pending, timer;
++  function refresh() {
++    clearTimeout(timer);
++    if (document.hidden) return;
++    timer = setTimeout(() => {
++      const current = document.getElementById('hrenovium-palette');
++      if (!current || document.hidden) return;
++      pending?.remove();
++      const next = current.cloneNode(false);
++      pending = next;
++      next.removeAttribute('id');
++      next.href = 'chrome://theme/colors.css?sets=ui,chrome&version=' + Date.now();
++      next.onload = () => {
++        if (pending !== next) return;
++        current.remove();
++        next.id = 'hrenovium-palette';
++        pending = null;
++      };
++      next.onerror = () => {
++        if (pending === next) pending = null;
++        next.remove();
++      };
++      current.after(next);
++    }, 60);
++  }
++  window.addEventListener('focus', refresh);
++  window.addEventListener('pageshow', event => { if (event.persisted) refresh(); });
++  document.addEventListener('visibilitychange', refresh);
++})();

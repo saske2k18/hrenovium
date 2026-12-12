@@ -16,7 +16,7 @@ const child=spawn(resolve(exe),['--headless=new','--mute-audio','--no-default-br
   '--disable-background-networking','--lang=ru','--user-data-dir='+profile,'--remote-debugging-port=0','about:blank'],{stdio:'ignore',windowsHide:true});
 const core=`chrome-urls newtab/?skipWelcome=1 personal-settings settings settings/privacy settings/clearBrowserData
 history downloads bookmarks extensions password-manager/passwords certificate-manager settings/help
-@popup @options @research @import settings/appearance settings/search settings/languages settings/content
+@popup @options @research @import @notebook @record @shot @projects settings/appearance settings/search settings/languages settings/content
 settings/accessibility settings/performance settings/onStartup settings/autofill settings/downloads settings/system
 settings/reset settings/defaultBrowser settings/people settings/security settings/cookies settings/content/all
 settings/content/notifications settings/content/camera settings/content/microphone settings/content/location

@@ -1,0 +1,145 @@
+diff --git a/chrome/browser/ui/views/side_panel/side_panel_header_controller.cc b/chrome/browser/ui/views/side_panel/side_panel_header_controller.cc
+--- a/chrome/browser/ui/views/side_panel/side_panel_header_controller.cc
++++ b/chrome/browser/ui/views/side_panel/side_panel_header_controller.cc
+@@ -16,7 +16,6 @@
+ #include "base/check_deref.h"
+ #include "base/functional/bind.h"
+ #include "base/functional/callback_helpers.h"
+-#include "base/i18n/rtl.h"
+ #include "base/memory/raw_ref.h"
+ #include "base/memory/weak_ptr.h"
+ #include "base/metrics/field_trial_params.h"
+@@ -125,6 +124,7 @@
+         widest_label_(widest_label),
+         selected_(selected) {
+     SetFocusBehavior(FocusBehavior::ALWAYS);
++    SetRequestFocusOnPress(true);
+     SetPreferredSize(gfx::Size(kTabHeight, kTabHeight));
+     SetTooltipText(label_);
+     auto& ax = GetViewAccessibility();
+diff --git a/chrome/browser/ui/views/side_panel/personal/personal_side_panel_coordinators.cc b/chrome/browser/ui/views/side_panel/personal/personal_side_panel_coordinators.cc
+--- a/chrome/browser/ui/views/side_panel/personal/personal_side_panel_coordinators.cc
++++ b/chrome/browser/ui/views/side_panel/personal/personal_side_panel_coordinators.cc
+@@ -5,6 +5,7 @@
+ #include "chrome/browser/ui/views/side_panel/personal/personal_side_panel_coordinators.h"
+ 
+ #include <algorithm>
++#include <limits>
+ #include <string>
+ #include <vector>
+ 
+@@ -64,6 +65,9 @@
+     SetLayoutManager(std::make_unique<views::FillLayout>());
+ 
+     auto* scroll_view = AddChildView(std::make_unique<views::ScrollView>());
++    // FillLayout assigns the viewport. Let ScrollView negotiate the full
++    // content height for its actual width, including after a list rebuild.
++    scroll_view->ClipHeightTo(0, std::numeric_limits<int>::max());
+     scroll_view->SetHorizontalScrollBarMode(
+         views::ScrollView::ScrollBarMode::kDisabled);
+ 
+@@ -146,7 +150,8 @@
+     auto* palette_btn = mem_actions->AddChildView(std::make_unique<views::MdTextButton>(
+         base::BindRepeating(&SavedGroupsPanelView::OnOpenPalette,
+                             base::Unretained(this)),
+-        u"Палитра (Ctrl+Shift+K)"));
++        u"Команды"));
++    palette_btn->SetTooltipText(u"Палитра команд (Ctrl+Shift+K)");
+     palette_btn->SetStyle(ui::ButtonStyle::kText);
+     palette_btn->SetCustomPadding(gfx::Insets::VH(4, 8));
+     palette_btn->SetCornerRadius(6);
+@@ -165,8 +170,8 @@
+     if (groups.empty()) {
+       auto* empty_label =
+           contents_container_->AddChildView(std::make_unique<views::Label>(
+-              u"Пока нет сохранённых групп вкладок. Создайте группу на "
+-              u"панели вкладок, и она появится здесь.",
++              u"Чтобы создать группу, щёлкните правой кнопкой по вкладке "
++              u"и выберите «Добавить вкладку в группу».",
+               views::style::CONTEXT_LABEL, views::style::STYLE_SECONDARY));
+       empty_label->SetMultiLine(true);
+       empty_label->SetHorizontalAlignment(gfx::ALIGN_LEFT);
+@@ -235,7 +240,7 @@
+           std::make_unique<views::MdTextButton>(
+               base::BindRepeating(&SavedGroupsPanelView::OnCloseGroup,
+                                   base::Unretained(this), local_id),
+-              u"Закрыть (сохранить)"));
++              u"Скрыть группу"));
+       close_btn->SetStyle(ui::ButtonStyle::kText);
+       close_btn->SetCustomPadding(gfx::Insets::VH(4, 8));
+       close_btn->SetCornerRadius(6);
+diff --git a/chrome/browser/ui/views/frame/personal_command_palette.cc b/chrome/browser/ui/views/frame/personal_command_palette.cc
+--- a/chrome/browser/ui/views/frame/personal_command_palette.cc
++++ b/chrome/browser/ui/views/frame/personal_command_palette.cc
+@@ -11,6 +11,7 @@
+ 
+ #include "base/functional/bind.h"
+ #include "base/i18n/case_conversion.h"
++#include "base/i18n/rtl.h"
+ #include "base/memory/raw_ptr.h"
+ #include "base/memory/weak_ptr.h"
+ #include "base/strings/string_number_conversions.h"
+@@ -765,11 +766,13 @@
+ 
+     // 2. Quick browser actions.
+     if (profile && profile->IsRegularProfile()) {
++      const bool ru = base::i18n::GetConfiguredLocale().starts_with("ru");
+       const auto add_tool = [&](const std::u16string& title,
+                                 const std::u16string& description,
+                                 const char* file,
+-                                const gfx::VectorIcon& symbol) {
+-        if (!MatchesQuery(query, title, description)) {
++                                const gfx::VectorIcon& symbol,
++                                const char16_t* aliases) {
++        if (!MatchesQuery(query, title, description + u" " + aliases)) {
+           return;
+         }
+         const GURL url(std::string("chrome-extension://"
+@@ -779,14 +782,22 @@
+              title, description, base::BindOnce(&OpenPersonalTool, browser, url),
+              {}, &symbol});
+       };
+-      add_tool(u"Блокнот", u"Заметки, цитаты и конспект видео", "notebook.html",
+-               kNotesIcon);
+-      add_tool(u"Запись экрана", u"Видео, обрезка и сжатие файла", "record.html",
+-               kNewWindowIcon);
+-      add_tool(u"Текст с изображения", u"Распознать текст со снимка (OCR)",
+-               "shot.html#ocr", kManageSearchIcon);
+-      add_tool(u"Проекты", u"Рабочие окна, группы вкладок и заметки",
+-               "projects.html", kGridViewIcon);
++      add_tool(ru ? u"Блокнот" : u"Notebook",
++               ru ? u"Заметки, цитаты и конспект видео" : u"Notes and video timestamps",
++               "notebook.html", kNotesIcon,
++               u"отметка таймкод запомнить момент заметка notebook timestamp");
++      add_tool(ru ? u"Запись экрана" : u"Screen recorder",
++               ru ? u"Обрезать и сжать видео" : u"Trim and compress video",
++               "record.html", kNewWindowIcon,
++               u"обрезка сжатие отрезать уменьшить размер видео mp4 webm запись trim compress record");
++      add_tool(ru ? u"Текст с изображения или PDF" : u"Text from image or PDF",
++               ru ? u"Распознать текст со снимка" : u"Recognize a scanned page",
++               "shot.html#ocr", kManageSearchIcon,
++               u"скан распознавание текста фотография картинка OCR scan screenshot");
++      add_tool(ru ? u"Проекты" : u"Projects",
++               ru ? u"Рабочие окна, группы вкладок и заметки" : u"Saved windows, groups and notes",
++               "projects.html", kGridViewIcon,
++               u"сохранить окно рабочее окно проект восстановить вкладки projects workspace");
+     }
+     add_cmd(l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_COPY_URL), l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_STRIP_HINT),
+             IDC_PERSONAL_COPY_CLEAN_URL);
+diff --git a/chrome/browser/resources/hrenovium_sites/shot-start.js b/chrome/browser/resources/hrenovium_sites/shot-start.js
+--- a/chrome/browser/resources/hrenovium_sites/shot-start.js
++++ b/chrome/browser/resources/hrenovium_sites/shot-start.js
+@@ -24,7 +24,12 @@
+       chrome.windows.getCurrent(),
+       chrome.tabs.query({currentWindow: true, active: true}),
+     ]);
+-    if (chrome.extension.inIncognitoContext || !win.focused || win.incognito ||
++    // A native extension bubble owns focus on Windows. The parent browser
++    // then reports focused=false. A standalone extension tab cannot use this
++    // exception, and permitted() still binds the exact active URL and tab.
++    const focusedBubble = !win.focused && document.hasFocus() &&
++        chrome.extension.getViews({type: 'popup'}).includes(window);
++    if (chrome.extension.inIncognitoContext || !(win.focused || focusedBubble) || win.incognito ||
+         win.type !== 'normal' || !permitted(tab, target) || tab.windowId !== win.id) {
+       return null;
+     }

@@ -1,0 +1,346 @@
+diff --git a/chrome/browser/resources/hrenovium_sites/research.html b/chrome/browser/resources/hrenovium_sites/research.html
+--- a/chrome/browser/resources/hrenovium_sites/research.html
++++ b/chrome/browser/resources/hrenovium_sites/research.html
+@@ -1,9 +1,153 @@
+ <!doctype html>
+-<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
++<html lang="ru">
++<meta charset="utf-8">
++<meta name="viewport" content="width=device-width">
+ <title>Поиск по тексту вкладок · HrenOvium</title>
+-<link rel="stylesheet" href="options.css">
+-<style>[hidden]{display:none!important}main{max-width:760px;margin:auto}form{display:flex;gap:8px}input{flex:1;min-width:0}#results{list-style:none;padding:0}li{border-bottom:1px solid var(--dusk-border)}li button{width:100%;text-align:left;padding:12px;background:var(--dusk-card);color:var(--dusk-ink);border:0}li button:hover{background:var(--dusk-input)}li small{display:block;margin-top:3px;white-space:normal;color:var(--dusk-muted)}blockquote{white-space:pre-wrap;overflow-wrap:anywhere}button,input{font:inherit}</style>
+-<main><h1 id="heading">Поиск по тексту вкладок</h1>
+-<form id="search"><input id="query" type="search" aria-label="Фраза" placeholder="Фраза из открытой страницы" required maxlength="250" autofocus><button>Найти</button></form>
+-<section id="fragment" hidden><blockquote id="quote"></blockquote><form id="save"><input id="label" aria-label="Название закладки" placeholder="Название закладки" maxlength="160"><button>Сохранить закладку</button></form></section>
+-<p class="search-hint">Укажите слово или фразу. Выберите результат, чтобы перейти к найденному месту на странице.</p><p role="status" id="status"></p><ul id="results"></ul></main><script src="research.js"></script></html>
++<style>
++  :root {
++    color-scheme: light dark;
++    --ink: light-dark(#1d1e22, #f5f5f6);
++    --muted: light-dark(#61646c, #bec0c8);
++    --line: light-dark(#1419281b, #ffffff21);
++    --field: light-dark(#161e2e0c, #ffffff0f);
++    --hover: light-dark(#121e310c, #ffffff11);
++    --blue: var(--hr-accent, light-dark(#065fbe, #80bcff));
++    --on-blue: var(--hr-on-accent, light-dark(white, #0d2236));
++    background: light-dark(white, #202124);
++    color: var(--ink);
++  }
++  * { box-sizing: border-box; }
++  [hidden] { display: none !important; }
++  body { margin: 0; font: 14px/1.5 'Segoe UI Variable', 'Segoe UI', sans-serif; }
++  main { max-width: 760px; margin: auto; padding: clamp(24px, 10vh, 108px) clamp(18px, 5vw, 36px) 36px; }
++  header, #search, .actions { display: flex; align-items: center; gap: 10px; }
++  header { flex-wrap: wrap; justify-content: space-between; margin-bottom: 20px; }
++  h1 { font-size: clamp(20px, 3vw, 24px); font-weight: 600; line-height: 1.25; margin: 0; }
++  button, input, a { color: inherit; font: inherit; border-radius: 9px; min-height: 38px; }
++  button, a {
++    display: inline-flex;
++    align-items: center;
++    justify-content: center;
++    gap: 7px;
++    background: transparent;
++    border: 0;
++    padding: 6px 12px;
++    text-decoration: none;
++    color: var(--blue);
++    font-weight: 500;
++    cursor: pointer;
++  }
++  button:enabled:hover, a:hover { background-color: var(--hover); }
++  button[type=submit] { background: var(--blue); color: var(--on-blue); padding-inline: 18px; }
++  button[type=submit]:enabled:hover { background: color-mix(in srgb, var(--blue), var(--ink) 12%); }
++  button:disabled { background: var(--field); color: var(--muted); cursor: default; }
++  input { width: 100%; background: var(--field); padding: 6px 11px; border: 1px solid var(--line); }
++  input::placeholder, p, small { color: var(--muted); }
++  :focus-visible, input:focus { outline: 2px solid var(--blue); outline-offset: 2px; }
++  svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor;
++    stroke-linejoin: round; stroke-linecap: round; stroke-width: 1.55; }
++  .field { position: relative; flex: 1; min-width: 0; }
++  .field svg { position: absolute; top: 10px; inset-inline-start: 11px; color: var(--muted); pointer-events: none; }
++  #query { padding-inline-start: 36px; }
++  p { margin: 12px 0 0; }
++  p:empty, #search:has(#query:not(:placeholder-shown)) + p { display: none; }
++  #status { font-size: 13px; }
++  #results { padding: 0; margin: 12px 0 0; list-style: none; }
++  li + li { border-top: 1px solid var(--line); }
++  li button {
++    display: block;
++    text-align: start;
++    color: var(--ink);
++    font-weight: 400;
++    padding: 12px;
++    margin-inline: -12px;
++    width: calc(100% + 24px);
++    overflow-wrap: anywhere;
++  }
++  li strong { display: block; font-size: 15px; font-weight: 600; }
++  li button:is(:hover, :focus-visible) strong { color: var(--blue); }
++  li small { display: block; margin-bottom: 6px; font-size: 13px; }
++  mark { color: inherit; background: light-dark(#ffedaa, #6a501c); border-radius: 3px; }
++  #source { overflow-wrap: anywhere; }
++  blockquote {
++    margin: 12px 0 22px;
++    padding-inline: 16px 8px;
++    border-inline-start: 3px solid var(--blue);
++    font-size: 16px;
++    line-height: 1.6;
++    white-space: pre-wrap;
++    overflow-wrap: anywhere;
++    max-height: 34vh;
++    overflow: auto;
++  }
++  #limit { margin: -8px 0 20px; font-size: 13px; }
++  label { display: block; font-weight: 500; margin-bottom: 6px; }
++  .actions { flex-wrap: wrap; margin-top: 16px; }
++  @media (max-height: 640px) {
++    main { padding-block: 20px; }
++    blockquote { max-height: 30vh; }
++  }
++  @media (max-width: 560px) {
++    header a { margin-inline-start: -12px; }
++    #search button { padding-inline: 12px; }
++  }
++  @media (max-width: 390px) {
++    .actions button { width: 100%; }
++  }
++  @media (forced-colors: active) {
++    button, input { border: 1px solid ButtonText; }
++    button:disabled { color: GrayText; }
++    :focus-visible, input:focus { outline-color: Highlight; }
++    mark { text-decoration: underline; }
++  }
++</style>
++<main>
++  <header>
++    <h1 id="heading">Поиск по тексту вкладок</h1>
++    <a id="openNotebook" href="notebook.html" hidden>
++      <svg aria-hidden="true" viewBox="0 0 20 20">
++        <path d="M5 2.5h10a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 16V4A1.5 1.5 0 0 1 5 2.5ZM7 3v14m3-10.5h3.5M10 10h2"/>
++      </svg>
++      Открыть блокнот
++    </a>
++  </header>
++  <section id="searchArea" hidden>
++    <form id="search">
++      <div class="field">
++        <svg aria-hidden="true" viewBox="0 0 20 20">
++          <circle cx="8.5" cy="8.5" r="5.9"/><path d="m13 13 4.2 4.2"/>
++        </svg>
++        <input id="query" type="search" aria-label="Фраза" placeholder="Слово или фраза" required maxlength="250">
++      </div>
++      <button type="submit">Найти</button>
++    </form>
++    <p>Выберите результат, чтобы перейти к найденному месту на странице.</p>
++  </section>
++  <section id="fragment" hidden>
++    <p id="source" dir="ltr"></p>
++    <blockquote id="quote" dir="auto"></blockquote>
++    <p id="limit" hidden>В название закладки войдут первые 1 500 символов цитаты.</p>
++    <form id="save">
++      <label for="label">Название закладки</label>
++      <input id="label" maxlength="160" dir="auto">
++      <div class="actions">
++        <button type="submit" id="saveBookmark">
++          <svg aria-hidden="true" viewBox="0 0 20 20">
++            <path d="M4.6 17.2V4.1a1.6 1.6 0 0 1 1.6-1.6h7.6a1.6 1.6 0 0 1 1.6 1.6v13.1l-5.4-3.6Z"/>
++          </svg>
++          Сохранить закладку
++        </button>
++        <button type="button" id="toNotebook" hidden>
++          <svg aria-hidden="true" viewBox="0 0 20 20">
++            <path d="M4 3h8m-8 4h6m-6 4h4m-4 4h2m4.5-1.4 5.2-5.2 2 2-5.2 5.2-3 1Z"/>
++          </svg>
++          В блокнот
++        </button>
++      </div>
++    </form>
++  </section>
++  <p role="status" id="status"></p>
++  <ul id="results"></ul>
++</main>
++<script src="research.js"></script>
++</html>
+diff --git a/chrome/browser/resources/hrenovium_sites/research.js b/chrome/browser/resources/hrenovium_sites/research.js
+--- a/chrome/browser/resources/hrenovium_sites/research.js
++++ b/chrome/browser/resources/hrenovium_sites/research.js
+@@ -69,7 +69,33 @@
+     const top = range.getBoundingClientRect().top;
+     if (top < 0 || top > innerHeight * 0.8) window.scrollBy(0, top - innerHeight / 3);
+   }
+-  return text.slice(Math.max(0, match.index - 65), end + 85).replace(/\s+/g, ' ');
++  let start = Math.max(0, match.index - 65);
++  let stop = Math.min(text.length, end + 85);
++  if (start > 0) {
++    const boundary = text.slice(start, match.index).search(/\s/);
++    if (boundary >= 0) start += boundary;
++  }
++  if (stop < text.length) {
++    const boundary = text.slice(end, stop).search(/\s+\S*$/);
++    if (boundary >= 0) stop = end + boundary;
++  }
++  const excerpt = text.slice(start, stop).trim().replace(/\s+/g, ' ').toWellFormed();
++  return (start ? '…' : '') + excerpt + (stop < text.length ? '…' : '');
++}
++
++function excerptWithMatch(text, phrase) {
++  const excerpt = document.createElement('span');
++  excerpt.dir = 'auto';
++  const pattern = new RegExp(phrase.split(/\s+/u).map(RegExp.escape).join(' '), 'iu');
++  const match = pattern.exec(text);
++  if (!match) {
++    excerpt.textContent = text;
++    return excerpt;
++  }
++  const mark = document.createElement('mark');
++  mark.textContent = match[0];
++  excerpt.append(text.slice(0, match.index), mark, text.slice(match.index + match[0].length));
++  return excerpt;
+ }
+ 
+ async function searchTabs(phrase) {
+@@ -93,14 +119,14 @@
+         if (!hit || request !== generation) return;
+         const row = document.createElement('li');
+         const button = document.createElement('button');
+-        const excerpt = document.createElement('small');
+-        button.textContent = tab.title || tab.url;
+-        excerpt.textContent = hit.result;
++        const title = document.createElement('strong');
++        title.dir = 'auto';
++        title.textContent = tab.title || tab.url;
+         const source = document.createElement('small');
+         const host = new URL(tab.url).host;
+         source.textContent = windowIds.length > 1 ?
+             host + ' · Окно ' + (windowIds.indexOf(tab.windowId) + 1) : host;
+-        button.append(source, excerpt);
++        button.append(title, source, excerptWithMatch(hit.result, phrase));
+         button.onclick = async () => {
+           try {
+             const [selected] = await chrome.scripting.executeScript({
+@@ -126,16 +152,37 @@
+   }
+ }
+ 
+-get('search').onsubmit = event => {
++query.oninput = () => {
++  ++generation;
++  get('results').replaceChildren();
++  status.textContent = '';
++};
++
++get('search').onsubmit = async event => {
+   event.preventDefault();
+-  if (query.value.trim()) {
+-    searchTabs(query.value.trim()).catch(() => { status.textContent = 'Не удалось прочитать вкладки.'; });
++  const phrase = query.value.trim();
++  if (!phrase) return;
++  const request = searchTabs(phrase);
++  const number = generation;
++  try {
++    await request;
++  } catch {
++    if (number === generation) status.textContent = 'Не удалось прочитать вкладки.';
+   }
+ };
+ 
+ async function initialize() {
+   const self = await chrome.tabs.getCurrent();
++  const regular = self && !self.incognito && !chrome.extension.inIncognitoContext;
++  if (location.search === '?preparing') {
++    get('heading').textContent = document.title = 'Закладка на фрагмент';
++    status.textContent = 'Подготовка цитаты…';
++    return;
++  }
+   if (location.search !== '?draft') {
++    get('searchArea').hidden = false;
++    get('openNotebook').hidden = !regular;
++    query.focus();
+     const id = new URLSearchParams(location.hash.slice(1)).get('search');
+     if (id) {
+       const key = 'query:' + id;
+@@ -149,30 +196,71 @@
+     }
+     return;
+   }
++  get('heading').textContent = document.title = 'Закладка на фрагмент';
+   const key = 'fragment-tab:' + self.id;
+   const draft = (await chrome.storage.session.get(key))[key];
+-  get('search').hidden = true;
+-  get('heading').textContent = document.title = 'Закладка на фрагмент';
+-  if (!draft) { status.textContent = 'Выделите фрагмент на странице ещё раз.'; return; }
++  if (typeof draft?.quote !== 'string' || !draft.quote.trim() ||
++      !URL.canParse(draft.url) || !['https:', 'http:'].includes(new URL(draft.url).protocol)) {
++    status.textContent = 'Выделите фрагмент на странице ещё раз.';
++    return;
++  }
++
++  const label = get('label');
++  const save = get('saveBookmark');
++  const notebook = get('toNotebook');
++  const host = new URL(draft.url).host;
++  const title = draft.title || host;
++  // At most 3000 UTF-16 units are needed for 1500 Unicode code points.
++  const citation = Array.from(draft.quote.slice(0, 3000)).slice(0, 1500).join('');
+   get('fragment').hidden = false;
++  get('source').textContent = host;
+   get('quote').textContent = draft.quote;
+-  get('label').value = draft.title;
+-  get('label').focus();
++  get('limit').hidden = citation === draft.quote;
++  notebook.hidden = !regular || !!draft.incognito;
++  label.value = title;
++  label.focus();
++
++  // These actions consume the same draft. Lock both before the first await.
++  function setBusy(busy) {
++    label.readOnly = save.disabled = notebook.disabled = busy;
++    status.textContent = '';
++  }
++  notebook.onclick = async () => {
++    if (notebook.disabled || notebook.hidden) return;
++    setBusy(true);
++    try {
++      const current = (await chrome.storage.session.get(key))[key];
++      if (!current || current.incognito || current.url !== draft.url || current.quote !== draft.quote) {
++        setBusy(false);
++        notebook.hidden = true;
++        status.textContent = 'Цитата недоступна. Выделите текст на странице ещё раз.';
++        return;
++      }
++      location.replace('notebook.html?draft');
++    } catch {
++      setBusy(false);
++      status.textContent = 'Не удалось открыть блокнот.';
++    }
++  };
+   get('save').onsubmit = async event => {
+     event.preventDefault();
+-    const button = get('save').querySelector('button');
+-    if (button.disabled) return;
+-    button.disabled = true;
++    if (save.disabled) return;
++    setBusy(true);
+     try {
+-      await chrome.bookmarks.create({title: (get('label').value.trim() || draft.title) +
+-          ' — «' + draft.quote + '»', url: draft.url});
++      await chrome.bookmarks.create({title: (label.value.trim() || title) +
++          ' — «' + citation + '»', url: draft.url});
+     } catch {
+-      button.disabled = false;
++      setBusy(false);
+       status.textContent = 'Не удалось сохранить закладку.';
+       return;
+     }
++    notebook.hidden = true;
+     status.textContent = 'Закладка сохранена';
+-    await chrome.storage.session.remove(key);
++    try {
++      await chrome.storage.session.remove(key);
++    } catch {
++      status.textContent = 'Закладка сохранена. Не удалось удалить черновик.';
++    }
+   };
+ }
+ initialize().catch(() => { status.textContent = 'Не удалось открыть инструмент.'; });

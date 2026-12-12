@@ -16,10 +16,13 @@ $manifestPath=Join-Path $Dist 'release-manifest.json'
 $manifest=Get-Content -Raw -Encoding utf8 -LiteralPath $manifestPath | ConvertFrom-Json
 $revision=[int]$manifest.build_revision
 $tag="$($manifest.tag)-r$revision"
+$releaseName="HrenOvium Stable 1.$revision · Windows x64"
 $repo='saske2k18/hrenovium'
 $api="https://api.github.com/repos/$repo"
 if($manifest.repo_commit -cne $Commit -or !$manifest.verified -or !$manifest.launch_test_passed -or
-   $manifest.installed -ne $false -or !$manifest.install_test_passed){
+   $manifest.installed -isnot [bool] -or $manifest.installed -ne $false -or
+   $manifest.install_test_passed -isnot [bool] -or
+   !$manifest.install_test_passed){
     throw 'Require the checked commit and completed install checks'
 }
 & node (Join-Path $PSScriptRoot 'verify-release-manifest.mjs') $manifestPath $tag
@@ -33,7 +36,7 @@ if ($Channel -ceq 'Draft'){
     $probe=Join-Path $PSScriptRoot 'verify-public-update.mjs'
     & node $probe $PreviousBrowser available $manifestPath
     if ($LASTEXITCODE){throw 'The previous browser does not offer this release'}
-    & node $probe $CandidateBrowser current $manifestPath
+    & node $probe $CandidateBrowser current $manifestPath --stable-candidate
     if ($LASTEXITCODE){throw 'The new browser does not recognize its release'}
 }
 $headers=@{'User-Agent'='hrenovium-public-release';Accept='application/vnd.github+json';'Cache-Control'='no-cache';
@@ -89,12 +92,12 @@ if ($existing -and (!$existing.draft -or $existing.target_commitish -cne $Commit
 if (!$existing) {
     if ($Channel -ne 'Draft'){throw 'Create and verify a draft first'}
     $existing=Write-ReleaseApi 'Post' 'releases' @{
-       tag_name=$tag;target_commitish=$Commit;name="HrenOvium Stable 1.$revision · Windows x64";
+       tag_name=$tag;target_commitish=$Commit;name=$releaseName;
        draft=$true;prerelease=$false;body=$notes
     }
 }
 $id=[long]$existing.id
-if(!$existing.draft -or $id -lt 1 -or $existing.tag_name -cne $tag -or $existing.target_commitish -cne $Commit){
+if($existing.name -cne $releaseName -or !$existing.draft -or $id -lt 1 -or $existing.tag_name -cne $tag -or $existing.target_commitish -cne $Commit){
     throw 'Draft not confirmed'
 }
 if($Channel -ceq 'Draft'){
@@ -119,7 +122,7 @@ if($Channel -ceq 'Draft'){
     }
 }
 $draft=Read-ReleaseApi "releases/$id"
-if(!$draft.draft -or $draft.prerelease -or $draft.tag_name -cne $tag -or $draft.target_commitish -cne $Commit -or
+if($draft.name -cne $releaseName -or !$draft.draft -or $draft.prerelease -or $draft.tag_name -cne $tag -or $draft.target_commitish -cne $Commit -or
    $draft.assets.Count -ne $assets.Count -or @($draft.assets|Where-Object {!(Confirm-ReleaseAsset $_)}).Count){
    throw 'Unexpected draft state, size or digest'
 }
@@ -127,6 +130,6 @@ if(!$draft.draft -or $draft.prerelease -or $draft.tag_name -cne $tag -or $draft.
 if($Channel -ceq 'Publish'){
     if ((Read-ReleaseApi 'commits/main').sha -cne $Commit -or (Read-ReleaseApi 'releases/latest').id -ne $latest.id){throw 'Repository changed'}
     $live=Write-ReleaseApi 'Patch' "releases/$id" @{draft=$false;make_latest='true';body=$notes}
-    if($live.draft -or $live.prerelease -or $live.tag_name -cne $tag){throw 'Could not confirm publication'}
+    if($live.name -cne $releaseName -or $live.draft -or $live.prerelease -or $live.tag_name -cne $tag){throw 'Could not confirm publication'}
     $live.html_url
 }

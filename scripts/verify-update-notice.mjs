@@ -10,6 +10,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 import {connect, evaluate, waitFor} from './chromium-test-cdp.mjs';
 
 const exe = resolve(process.argv[2]);
+const lang = process.argv.includes('--lang=en') ? 'en' : 'ru';
 const checkVisibleTimers = process.argv.includes('--visible-timers');
 const checkDownloadProgress = process.argv.includes('--download-progress');
 const {privateKey, publicKey} = generateKeyPairSync('ed25519');
@@ -52,7 +53,7 @@ manifest = {
 };
 const profile = await mkdtemp(join(tmpdir(), 'hrenovium-update-notice-'));
 const proc = spawn(exe, [
-  '--headless=new', '--user-data-dir=' + profile, '--remote-debugging-port=0',
+  '--headless=new', '--lang=' + lang, '--user-data-dir=' + profile, '--remote-debugging-port=0',
   '--no-first-run', '--no-default-browser-check', '--personal-update-dry-run',
   '--personal-update-feed=' + origin + '/manifest',
   '--personal-update-test-pubkey=' + publicHex, 'chrome://newtab/',
@@ -101,6 +102,20 @@ try {
   }
   await waitFor(() => evaluate(page, 'document.querySelector("#update-notice")?.hidden === false'),
     'automatic notice from signed manifest');
+  const notice = await evaluate(page, `(() => {
+    const button = document.querySelector('#update-notice-install');
+    return {
+      modern: !!localStorage.getItem('personal-new-tab.update-session'),
+      release: document.querySelector('#update-release')?.innerText.trim(),
+      button: button.innerText.trim(),
+      action: button.getAttribute('aria-label'),
+    };
+  })()`);
+  if (notice.modern) {
+    assert.equal(notice.release, 'HrenOvium Stable 1.' + revision);
+    assert.equal(notice.button, lang === 'ru' ? 'Обновить' : 'Update');
+    assert.equal(notice.action, lang === 'ru' ? 'Обновить и перезапустить' : 'Update and restart');
+  }
   const initialChecks = checks;
   assert(initialChecks >= 1);
   assert.equal(downloads, 0);
@@ -121,7 +136,7 @@ try {
     await waitFor(() => evaluate(page, `(() => {
       const bar = document.querySelector('#update-notice-progress');
       return bar && !bar.hidden && bar.value > 0 && bar.value < 100 &&
-          document.querySelector('#update-notice-message').textContent.includes('из 4 МиБ');
+          document.querySelector('#update-notice-message').textContent.includes(${JSON.stringify(lang === 'ru' ? 'из 4 МиБ' : 'of 4 MiB')});
     })()`), 'determinate installer-download progress');
     console.log('PASS installer download shows received bytes and an intermediate percentage');
     finishDownload();

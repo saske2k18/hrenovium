@@ -1,0 +1,1116 @@
+diff --git a/chrome/browser/resources/pdf/pdf_viewer.css b/chrome/browser/resources/pdf/pdf_viewer.css
+--- a/chrome/browser/resources/pdf/pdf_viewer.css
++++ b/chrome/browser/resources/pdf/pdf_viewer.css
+@@ -179,3 +179,73 @@
+     width: calc(100% - var(--vertical-scrollbar-width, 0px));
+   }
+ </if>
++
++<if expr="is_win">
++@media screen {
++  :host {
++    --pdf-surface: #fbfbfc;
++    --pdf-field: #eceef2;
++    --pdf-ink: #292e37;
++    --pdf-muted: #565e6b;
++    --pdf-rule: #d3d6dc;
++    --pdf-accent: #065fc9;
++    --pdf-selected: #dceaff;
++    --pdf-hover: rgba(25, 45, 80, .08);
++    --viewer-side-background-color: #f5f6f8;
++    --viewer-pdf-toolbar-background-color: var(--pdf-surface);
++    --viewer-pdf-sidenav-width: clamp(214px, 18vw, 248px);
++    --viewer-border-color: var(--pdf-rule);
++    --viewer-icon-focus-outline-color: var(--pdf-accent);
++    --viewer-text-input-selection-color: Highlight;
++    --viewer-icon-ink-background-color: #9da2aa;
++    --viewer-icon-ink-fill-color: var(--pdf-ink);
++    --viewer-icon-ink-selected-fill-color: var(--pdf-accent);
++    --viewer-icon-ink-selected-background-color: var(--pdf-selected);
++    --pdf-toolbar-text-color: var(--pdf-ink);
++    --active-button-bg: var(--pdf-selected);
++    --primary-text-color: var(--pdf-ink);
++    color-scheme: light dark;
++    color: var(--pdf-ink);
++    font-family: 'Segoe UI Variable', 'Segoe UI', sans-serif;
++    font-size: 13px;
++    line-height: 1.45;
++  }
++
++  @media (prefers-color-scheme: dark) {
++    :host {
++      --pdf-surface: #292b2f;
++      --pdf-field: #1c1e22;
++      --pdf-ink: #f1f2f5;
++      --pdf-muted: #bdc3cc;
++      --pdf-rule: #484b53;
++      --pdf-accent: #92c3ff;
++      --pdf-selected: #294567;
++      --pdf-hover: rgba(240, 244, 255, .09);
++      --viewer-side-background-color: #24262a;
++      --viewer-icon-ink-background-color: #777e88;
++    }
++  }
++
++  viewer-pdf-sidenav,
++  viewer-toolbar {
++    --pdf-toolbar-text-color: var(--pdf-ink);
++    --active-button-bg: var(--pdf-selected);
++  }
++  #content-focus-rectangle {
++    border-color: var(--pdf-accent);
++  }
++  @media (width <= 1340px) {
++    #container:has(#side-panel) {
++      --viewer-pdf-sidenav-width: 196px;
++    }
++  }
++
++  @media (prefers-reduced-motion: reduce) {
++    /* Keep the completion event used to release the floating sidebar. */
++    #sidenav-container,
++    #sidenav-container[closed] {
++      transition: transform 1ms;
++    }
++  }
++}
++</if>
+diff --git a/chrome/browser/resources/pdf/elements/pdf_shared.css b/chrome/browser/resources/pdf/elements/pdf_shared.css
+--- a/chrome/browser/resources/pdf/elements/pdf_shared.css
++++ b/chrome/browser/resources/pdf/elements/pdf_shared.css
+@@ -51,3 +51,49 @@
+   /* --cr-fallback-color-state-hover-on-subtle_ in dark mode */
+   background-color: rgba(253, 252, 251, .10);
+ }
++
++<if expr="is_win">
++@media screen {
++  cr-icon-button,
++  cr-icon-button:hover {
++    --cr-icon-button-hover-background-color: var(--pdf-hover);
++    border-radius: 8px;
++  }
++
++  cr-icon-button:hover:not([disabled]) {
++    background: var(--pdf-hover);
++  }
++
++  cr-action-menu,
++  viewer-bookmark {
++    --cr-menu-background-color: var(--pdf-surface);
++    --cr-primary-text-color: var(--pdf-ink);
++    --cr-menu-background-focus-color: var(--pdf-hover);
++    --cr-separator-line: 1px solid var(--pdf-rule);
++  }
++
++  .md-select {
++    --cr-fallback-color-neutral-outline: var(--pdf-rule);
++    --md-select-option-bg-color: var(--pdf-surface);
++    --md-select-text-color: var(--pdf-ink);
++    background-color: var(--pdf-surface);
++  }
++  @media (prefers-color-scheme: light) {
++    .md-select {
++      background-image: url(chrome://resources/images/arrow_down.svg);
++    }
++  }
++  .md-select:hover {
++    background-color: var(--pdf-hover);
++  }
++
++  @media (forced-colors: active) {
++    cr-icon-button[aria-selected='true'],
++    cr-icon-button[aria-pressed='true'],
++    :host([checked]) cr-icon-button {
++      outline: 1px solid Highlight;
++      outline-offset: -2px;
++    }
++  }
++}
++</if>
+diff --git a/chrome/browser/resources/pdf/elements/viewer_toolbar.css b/chrome/browser/resources/pdf/elements/viewer_toolbar.css
+--- a/chrome/browser/resources/pdf/elements/viewer_toolbar.css
++++ b/chrome/browser/resources/pdf/elements/viewer_toolbar.css
+@@ -238,3 +238,151 @@
+   border: none;
+   border-top: var(--cr-separator-line);
+ }
++
++<if expr="is_win">
++@media screen {
++  :host {
++    --viewer-pdf-toolbar-height: 52px;
++  }
++
++  #toolbar {
++    border-bottom: 1px solid var(--pdf-rule);
++    box-sizing: border-box;
++    color: var(--pdf-ink);
++    padding-inline: 12px;
++  }
++  #title {
++    margin-inline-start: 10px;
++    font-size: 14px;
++    font-weight: 580;
++  }
++  #start {
++    padding-inline-end: 10px;
++  }
++  #end {
++    padding-inline-start: 10px;
++  }
++
++  #center,
++  #end,
++  #annotate-controls {
++    gap: 2px;
++  }
++
++  #end > cr-icon-button,
++  #fit,
++  #annotate-controls {
++    margin-inline-start: 0;
++  }
++
++  #center .vertical-separator {
++    background-color: var(--pdf-rule);
++    margin-inline: 8px;
++    height: 18px;
++  }
++  #zoom-controls {
++    gap: 2px;
++    padding: 0;
++  }
++  viewer-page-selector {
++    height: 32px;
++    margin-inline-end: 0;
++  }
++
++  #zoom-controls input {
++    background-color: var(--pdf-field);
++    border-radius: 7px;
++    padding-inline: 6px;
++    margin-inline: 0;
++    height: 28px;
++    font-size: 13px;
++    font-variant-numeric: tabular-nums;
++    font-weight: 500;
++  }
++  #zoom-controls input:focus {
++    outline: 2px solid var(--pdf-accent);
++    outline-offset: -1px;
++  }
++  #zoom-controls input::selection {
++    color: HighlightText;
++  }
++  #sidenavToggle[aria-expanded='true'],
++  #annotate-controls .annotate-button.active,
++  :host([more-menu-open_]) #more {
++    --cr-icon-button-fill-color: var(--pdf-accent);
++    background-color: var(--pdf-selected);
++    border-radius: 8px;
++  }
++
++  .check-container {
++    width: 18px;
++    margin-inline-end: 10px;
++    display: inline-flex;
++    color: var(--pdf-muted);
++  }
++  .check-container cr-icon {
++    --iron-icon-width: 18px;
++    --iron-icon-height: 18px;
++  }
++  [aria-checked='true'] .check-container {
++    color: var(--pdf-accent);
++  }
++
++
++  @media (width < 800px) {
++    #toolbar {
++      padding-inline: 6px;
++    }
++    #start,
++    #end {
++      padding-inline: 0;
++    }
++    #start {
++      min-width: 34px;
++    }
++    #center .vertical-separator {
++      margin-inline: 3px;
++    }
++    #title {
++      display: none;
++    }
++  }
++
++  @media (width < 680px) {
++    #center,
++    #end,
++    #annotate-controls,
++    #zoom-controls {
++      gap: 0;
++    }
++    #center cr-icon-button {
++      --cr-icon-button-size: 28px;
++      --cr-icon-button-icon-size: 18px;
++    }
++  }
++  @media (prefers-reduced-motion: reduce) {
++    #center,
++    #end,
++    cr-progress {
++      transition: none;
++    }
++  }
++  cr-action-menu::part(dialog) {
++    border-radius: 12px;
++    box-shadow: 0 4px 22px rgba(0, 0, 0, .15), 0 0 0 1px var(--pdf-rule);
++  }
++  .dropdown-item {
++    font: inherit;
++    margin-inline: 5px;
++    width: calc(100% - 10px);
++    border-radius: 7px;
++  }
++  @media (forced-colors: active) {
++    #sidenavToggle[aria-expanded='true'] {
++      outline: 1px solid Highlight;
++      outline-offset: -2px;
++    }
++  }
++
++}
++</if>
+diff --git a/chrome/browser/resources/pdf/elements/viewer_page_selector.css b/chrome/browser/resources/pdf/elements/viewer_page_selector.css
+--- a/chrome/browser/resources/pdf/elements/viewer_page_selector.css
++++ b/chrome/browser/resources/pdf/elements/viewer_page_selector.css
+@@ -46,3 +46,34 @@
+ #divider {
+   margin: 0 var(--page-selector-spacing);
+ }
++
++<if expr="is_win">
++@media screen {
++  #content {
++    color: var(--pdf-muted);
++    font-size: 13px;
++    font-variant-numeric: tabular-nums;
++    --page-selector-spacing: 6px;
++  }
++  #pageSelector {
++    border-radius: 7px;
++    color: var(--pdf-ink);
++    background: var(--pdf-field);
++    font-weight: 500;
++    height: 28px;
++    min-width: 22px;
++  }
++  #pageSelector:focus {
++    outline: 2px solid var(--pdf-accent);
++    outline-offset: -1px;
++  }
++  #pageSelector::selection {
++    color: HighlightText;
++  }
++  #pagelength {
++    text-align: start;
++    width: auto;
++    min-width: 1ch;
++  }
++}
++</if>
+diff --git a/chrome/browser/resources/pdf/elements/viewer_pdf_sidenav.css b/chrome/browser/resources/pdf/elements/viewer_pdf_sidenav.css
+--- a/chrome/browser/resources/pdf/elements/viewer_pdf_sidenav.css
++++ b/chrome/browser/resources/pdf/elements/viewer_pdf_sidenav.css
+@@ -76,3 +76,34 @@
+ cr-icon-button {
+   margin: 0 auto;
+ }
++
++<if expr="is_win">
++@media screen {
++  :host {
++    --sidenav-selected-tab-color: var(--pdf-accent);
++  }
++  #icons {
++    min-width: 48px;
++    padding-top: 6px;
++  }
++  #icons:not([hidden]) + #content {
++    --viewer-thumbnail-bar-padding-inline-end: 12px;
++  }
++  #content {
++    color: var(--pdf-ink);
++    min-width: 0;
++    overflow-wrap: anywhere;
++  }
++  .button-wrapper {
++    --button-wrapper-margin: 6px;
++    --button-wrapper-height: 34px;
++  }
++  .cr-vertical-tab::before {
++    display: none;
++  }
++  .selected cr-icon-button {
++    background: var(--pdf-selected);
++    border-radius: 8px;
++  }
++}
++</if>
+diff --git a/chrome/browser/resources/pdf/elements/viewer_thumbnail_bar.css b/chrome/browser/resources/pdf/elements/viewer_thumbnail_bar.css
+--- a/chrome/browser/resources/pdf/elements/viewer_thumbnail_bar.css
++++ b/chrome/browser/resources/pdf/elements/viewer_thumbnail_bar.css
+@@ -32,3 +32,19 @@
+ viewer-thumbnail {
+   padding-top: 24px;
+ }
++
++<if expr="is_win">
++@media screen {
++  #thumbnails {
++    padding-bottom: 16px;
++    scrollbar-width: thin;
++  }
++  viewer-thumbnail {
++    padding-top: 18px;
++  }
++  :host(:focus-visible) #thumbnails {
++    outline: 2px solid var(--pdf-accent);
++    outline-offset: -2px;
++  }
++}
++</if>
+diff --git a/chrome/browser/resources/pdf/elements/viewer_thumbnail.css b/chrome/browser/resources/pdf/elements/viewer_thumbnail.css
+--- a/chrome/browser/resources/pdf/elements/viewer_thumbnail.css
++++ b/chrome/browser/resources/pdf/elements/viewer_thumbnail.css
+@@ -60,3 +60,54 @@
+ #pageNumber {
+   line-height: 1;
+ }
++
++<if expr="is_win">
++@media screen {
++  :host {
++    --focus-border-color: var(--pdf-accent);
++  }
++  #thumbnail {
++    margin-bottom: 8px;
++    box-shadow: 0 1px 3px rgba(0, 0, 0, .18);
++    border-radius: 2px;
++  }
++  :host([is-active]) #thumbnail {
++    box-shadow: 0 0 0 2px var(--viewer-side-background-color),
++        0 0 0 4px var(--pdf-accent);
++  }
++  :host(:focus-visible) #thumbnail,
++  :host([is-active]:focus-visible) #thumbnail {
++    outline: 2px solid var(--pdf-ink);
++    outline-offset: 6px;
++  }
++  :host([is-active]:focus-visible) #thumbnail {
++    box-shadow: 0 0 0 3px var(--pdf-accent);
++  }
++  canvas {
++    opacity: .8;
++  }
++  canvas:hover,
++  :host([is-active]) canvas:hover {
++    opacity: 1;
++  }
++  #pageNumber {
++    font-size: 12px;
++    font-variant-numeric: tabular-nums;
++    line-height: 1.5;
++    color: var(--pdf-muted);
++  }
++  :host([is-active]) #pageNumber {
++    color: var(--pdf-accent);
++    font-weight: 650;
++  }
++  @media (forced-colors: active) {
++    :host([is-active]) #thumbnail {
++      outline: 3px solid Highlight;
++      outline-offset: 1px;
++    }
++    :host(:focus-visible) #pageNumber {
++      text-decoration: underline;
++    }
++  }
++}
++</if>
+diff --git a/chrome/browser/resources/pdf/elements/viewer_bookmark.css b/chrome/browser/resources/pdf/elements/viewer_bookmark.css
+--- a/chrome/browser/resources/pdf/elements/viewer_bookmark.css
++++ b/chrome/browser/resources/pdf/elements/viewer_bookmark.css
+@@ -69,3 +69,32 @@
+ :host([children-shown_]) #expand {
+   transform: rotate(90deg);
+ }
++
++<if expr="is_win">
++@media screen {
++  #item {
++    border-radius: 7px;
++    padding-block: 7px;
++  }
++  #item:hover {
++    background: var(--pdf-hover);
++  }
++  #item:active {
++    background: var(--pdf-selected);
++  }
++  #title {
++    padding-inline-end: 6px;
++    overflow-wrap: anywhere;
++  }
++  #title:focus-visible {
++    outline: 2px solid var(--pdf-accent);
++    outline-offset: 1px;
++  }
++  #expand-container {
++    --expand-button-size: 24px;
++  }
++  #expand-container:has([hidden]) {
++    width: 8px;
++  }
++}
++</if>
+diff --git a/chrome/browser/resources/pdf/elements/viewer_document_outline.css b/chrome/browser/resources/pdf/elements/viewer_document_outline.css
+--- a/chrome/browser/resources/pdf/elements/viewer_document_outline.css
++++ b/chrome/browser/resources/pdf/elements/viewer_document_outline.css
+@@ -13,3 +13,12 @@
+   padding-inline-end: 20px;
+   padding-top: 20px;
+ }
++
++<if expr="is_win">
++@media screen {
++  :host {
++    padding-top: 10px;
++    padding-inline-end: 8px;
++  }
++}
++</if>
+diff --git a/chrome/browser/resources/pdf/elements/viewer_properties_dialog.css b/chrome/browser/resources/pdf/elements/viewer_properties_dialog.css
+--- a/chrome/browser/resources/pdf/elements/viewer_properties_dialog.css
++++ b/chrome/browser/resources/pdf/elements/viewer_properties_dialog.css
+@@ -50,3 +50,30 @@
+ #keywords {
+   white-space: normal;
+ }
++
++<if expr="is_win">
++@media screen {
++  table {
++    border-collapse: collapse;
++    font-variant-numeric: tabular-nums;
++    font-size: 13px;
++  }
++  td {
++    padding-block: 5px;
++  }
++  .break > td {
++    --break-color: var(--pdf-rule);
++  }
++  .value {
++    color: var(--pdf-ink);
++    min-width: 140px;
++    max-width: min(320px, 45vw);
++    overflow-wrap: anywhere;
++    white-space: normal;
++  }
++  .name {
++    color: var(--pdf-muted);
++    padding-inline-end: 20px;
++  }
++}
++</if>
+diff --git a/chrome/browser/resources/pdf/elements/side_panel_shared.css b/chrome/browser/resources/pdf/elements/side_panel_shared.css
+--- a/chrome/browser/resources/pdf/elements/side_panel_shared.css
++++ b/chrome/browser/resources/pdf/elements/side_panel_shared.css
+@@ -27,3 +27,30 @@
+   margin: 0;
+   margin-inline-start: 6px;
+ }
++
++<if expr="is_win">
++@media screen {
++  :host {
++    color: var(--pdf-ink);
++    width: 254px;
++  }
++  .side-panel-content {
++    padding: 16px 17px;
++  }
++  h2 {
++    font-size: 13px;
++    font-weight: 600;
++    color: var(--pdf-ink);
++    margin-inline-start: 4px;
++  }
++
++  @media (width <= 1340px) {
++    :host {
++      width: 230px;
++    }
++    .side-panel-content {
++      padding-inline: 15px;
++    }
++  }
++}
++</if>
+diff --git a/chrome/browser/resources/pdf/elements/viewer_side_panel.css b/chrome/browser/resources/pdf/elements/viewer_side_panel.css
+--- a/chrome/browser/resources/pdf/elements/viewer_side_panel.css
++++ b/chrome/browser/resources/pdf/elements/viewer_side_panel.css
+@@ -37,3 +37,20 @@
+ ink-size-selector {
+   margin: 16px 0 32px;
+ }
++
++<if expr="is_win">
++@media screen {
++  #brush-options {
++    padding-top: 18px;
++  }
++  ink-brush-selector {
++    --ink-brush-button-size: 36px;
++    --ink-brush-button-gap: 12px;
++    padding: 10px 0;
++  }
++  ink-color-selector,
++  ink-size-selector {
++    margin: 10px 0 22px;
++  }
++}
++</if>
+diff --git a/chrome/browser/resources/pdf/elements/ink_size_selector.css b/chrome/browser/resources/pdf/elements/ink_size_selector.css
+--- a/chrome/browser/resources/pdf/elements/ink_size_selector.css
++++ b/chrome/browser/resources/pdf/elements/ink_size_selector.css
+@@ -23,3 +23,23 @@
+   --selectable-icon-button-size: 36px;
+   --selectable-icon-button-icon-size: 24px;
+ }
++
++<if expr="is_win">
++@media screen {
++  cr-radio-group {
++    --cr-radio-group-item-padding: 5px;
++  }
++  selectable-icon-button {
++    --selectable-icon-button-size: 34px;
++    --selectable-icon-button-icon-size: 22px;
++  }
++  @media (width <= 1340px) {
++    cr-radio-group {
++      --cr-radio-group-item-padding: 4px;
++    }
++    selectable-icon-button {
++      --selectable-icon-button-size: 32px;
++    }
++  }
++}
++</if>
+diff --git a/chrome/browser/resources/pdf/elements/ink_color_selector.css b/chrome/browser/resources/pdf/elements/ink_color_selector.css
+--- a/chrome/browser/resources/pdf/elements/ink_color_selector.css
++++ b/chrome/browser/resources/pdf/elements/ink_color_selector.css
+@@ -50,3 +50,38 @@
+   outline: var(--viewer-icon-focus-outline-color) solid 2px;
+   outline-offset: 2px;
+ }
++
++<if expr="is_win">
++@media screen {
++  .color-item {
++    width: 44px;
++    height: 42px;
++  }
++  .color-chip[checked] {
++    width: 26px;
++    height: 26px;
++    box-shadow: 0 0 0 2px var(--viewer-side-background-color),
++        0 0 0 4px var(--pdf-accent);
++  }
++  .color-chip:focus-visible:focus {
++    outline: 2px solid var(--pdf-ink);
++    outline-offset: 5px;
++  }
++  @media (width <= 1340px) {
++    .color-item {
++      width: 40px;
++      height: 40px;
++    }
++  }
++  @media (forced-colors: active) {
++    .color-chip {
++      forced-color-adjust: none;
++      border-color: CanvasText;
++    }
++    .color-chip[checked] {
++      outline: 2px solid Highlight;
++      outline-offset: 2px;
++    }
++  }
++}
++</if>
+diff --git a/chrome/browser/resources/pdf/elements/bottom_toolbar_shared.css b/chrome/browser/resources/pdf/elements/bottom_toolbar_shared.css
+--- a/chrome/browser/resources/pdf/elements/bottom_toolbar_shared.css
++++ b/chrome/browser/resources/pdf/elements/bottom_toolbar_shared.css
+@@ -41,3 +41,16 @@
+   height: 20px;
+   width: 20px;
+ }
++
++<if expr="is_win">
++@media screen {
++  :host {
++    border: 1px solid var(--pdf-rule);
++    border-bottom: none;
++    border-radius: 14px 14px 0 0;
++    background: var(--pdf-surface);
++    padding: 9px 12px;
++    box-shadow: 0 2px 12px rgba(0, 0, 0, .12);
++  }
++}
++</if>
+diff --git a/chrome/browser/resources/pdf/elements/viewer_bottom_toolbar.css b/chrome/browser/resources/pdf/elements/viewer_bottom_toolbar.css
+--- a/chrome/browser/resources/pdf/elements/viewer_bottom_toolbar.css
++++ b/chrome/browser/resources/pdf/elements/viewer_bottom_toolbar.css
+@@ -26,3 +26,11 @@
+   --ink-brush-button-gap: 8px;
+   --ink-brush-button-size: 32px;
+ }
++
++<if expr="is_win">
++@media screen {
++  #vertical-separator {
++    background: var(--pdf-rule);
++  }
++}
++</if>
+diff --git a/chrome/browser/resources/pdf/elements/viewer_bottom_toolbar_dropdown.css b/chrome/browser/resources/pdf/elements/viewer_bottom_toolbar_dropdown.css
+--- a/chrome/browser/resources/pdf/elements/viewer_bottom_toolbar_dropdown.css
++++ b/chrome/browser/resources/pdf/elements/viewer_bottom_toolbar_dropdown.css
+@@ -40,3 +40,13 @@
+   position: absolute;
+   transform: translateX(-50%);
+ }
++
++<if expr="is_win">
++@media screen {
++  div:has(slot) {
++    border: 1px solid var(--pdf-rule);
++    border-radius: 12px;
++    box-shadow: 0 2px 12px rgba(0, 0, 0, .12);
++  }
++}
++</if>
+diff --git a/chrome/browser/resources/pdf/elements/viewer_save_controls_shared.css b/chrome/browser/resources/pdf/elements/viewer_save_controls_shared.css
+--- a/chrome/browser/resources/pdf/elements/viewer_save_controls_shared.css
++++ b/chrome/browser/resources/pdf/elements/viewer_save_controls_shared.css
+@@ -19,3 +19,12 @@
+   background-color: var(--active-button-bg);
+   border-radius: 50%;
+ }
++
++<if expr="is_win">
++@media screen {
++  :host([menu-open_]) #save {
++    --cr-icon-button-fill-color: var(--pdf-accent);
++    border-radius: 8px;
++  }
++}
++</if>
+diff --git a/chrome/browser/resources/pdf/elements/viewer_attachment.css b/chrome/browser/resources/pdf/elements/viewer_attachment.css
+--- a/chrome/browser/resources/pdf/elements/viewer_attachment.css
++++ b/chrome/browser/resources/pdf/elements/viewer_attachment.css
+@@ -45,3 +45,19 @@
+ #download:focus-visible {
+   outline: auto -webkit-focus-ring-color;
+ }
++
++<if expr="is_win">
++@media screen {
++  #item {
++    border-radius: 7px;
++    padding-inline-start: 8px;
++  }
++  #item:hover {
++    background: var(--pdf-hover);
++  }
++  #title {
++    white-space: normal;
++    overflow-wrap: anywhere;
++  }
++}
++</if>
+diff --git a/chrome/browser/resources/pdf/elements/viewer_text_side_panel.css b/chrome/browser/resources/pdf/elements/viewer_text_side_panel.css
+--- a/chrome/browser/resources/pdf/elements/viewer_text_side_panel.css
++++ b/chrome/browser/resources/pdf/elements/viewer_text_side_panel.css
+@@ -39,3 +39,15 @@
+   /* 8px + 24px bottom padding from first item to make 32px total spacing */
+   padding-top: 8px;
+ }
++
++<if expr="is_win">
++@media screen {
++  .md-select {
++    --md-select-width: 100%;
++    max-width: 100%;
++  }
++  .side-panel-content:not(:first-child) {
++    padding-top: 6px;
++  }
++}
++</if>
+diff --git a/chrome/browser/resources/pdf/elements/icons.html.ts b/chrome/browser/resources/pdf/elements/icons.html.ts
+--- a/chrome/browser/resources/pdf/elements/icons.html.ts
++++ b/chrome/browser/resources/pdf/elements/icons.html.ts
+@@ -167,6 +167,72 @@
+ `;
+ }
+ 
++// <if expr="is_win">
++// Install the same 20-unit paths for both Chromium icon variants before
++// connecting the iconsets to the document.
++const symbols = document.createElement('div');
++symbols.innerHTML = getTrustedHTML`
++<svg data-set="pdf"><defs>
++      <g id="menu" viewBox="0 0 20 20"><path d="M4.6 3.2h10.8q2.2 0 2.2 2.2v9.2q0 2.2-2.2 2.2H4.6q-2.2 0-2.2-2.2V5.4q0-2.2 2.2-2.2ZM7.4 3.5v13M4.7 6.4h.3m-.3 2.5h.3" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/></g>
++      <g id="add" viewBox="0 0 20 20"><path d="M4.2 10h11.6M10 4.2v11.6" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/></g>
++      <g id="remove" viewBox="0 0 20 20"><path d="M4.2 10h11.6" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/></g>
++      <g id="fit-page-height" viewBox="0 0 20 20"><path d="M5.2 2.1h9.6q1.4 0 1.4 1.5v12.8q0 1.5-1.4 1.5H5.2q-1.4 0-1.4-1.5V3.6q0-1.5 1.4-1.5ZM10 5.3v9.4M7.6 7.7 10 5.3l2.4 2.4m-4.8 4.6 2.4 2.4 2.4-2.4" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/></g>
++      <g id="fit-page-width" viewBox="0 0 20 20"><path d="M2 5.6q0-1.5 1.5-1.5h13Q18 4.1 18 5.6v8.8q0 1.5-1.5 1.5h-13Q2 15.9 2 14.4ZM5 10h10m-7.8-2.3L5 10l2.2 2.3m5.6-4.6L15 10l-2.2 2.3" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/></g>
++      <g id="rotate-90-degrees-ccw" viewBox="0 0 20 20"><path d="M2.5 2.3v4h4M2.8 6q2.2-3.8 7-3.8 5.4 0 7.3 4.4M6.5 9.1h9.7q1.3 0 1.3 1.3v6q0 1.3-1.3 1.3H6.5q-1.3 0-1.3-1.3v-6q0-1.3 1.3-1.3Z" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/></g>
++      <g id="undo" viewBox="0 0 20 20"><path d="M6.9 3.9 2.5 8.3l4.4 4.4M2.8 8.3h9.3q5 0 5 4.3 0 3.9-4.5 3.9H11" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/></g>
++      <g id="redo" viewBox="0 0 20 20"><path d="M13.1 3.9l4.4 4.4-4.4 4.4M17.2 8.3H7.9q-5 0-5 4.3 0 3.9 4.5 3.9H9" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/></g>
++      <g id="download" viewBox="0 0 20 20"><path d="M10 2.1v10.1m-4-4 4 4 4-4M2.6 12.7V15q0 2.2 2.2 2.2h10.4q2.2 0 2.2-2.2v-2.3" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/></g>
++      <g id="print" viewBox="0 0 20 20"><path d="M5.3 6V2.5h9.4V6M5 14H3.9q-1.7 0-1.7-1.7V8.1q0-1.9 1.9-1.9h11.8q1.9 0 1.9 1.9v4.2q0 1.7-1.7 1.7H15M5.3 11.6h9.4v5.9H5.3ZM14 8.9h.7" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/></g>
++      <g id="more-vert" viewBox="0 0 20 20"><path d="M4 10h.01M10 10h.01M16 10h.01" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g>
++      <g id="image" viewBox="0 0 20 20"><path d="M3 3h5.3v5.3H3ZM11.7 3H17v5.3h-5.3ZM3 11.7h5.3V17H3ZM11.7 11.7H17V17h-5.3Z" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/></g>
++      <g id="list-alt" viewBox="0 0 20 20"><path d="M3 4.4h.8m3.3 0H17M3 10h.8m3.3 0H17M3 15.6h.8m3.3 0H17" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/></g>
++      <g id="check-small" viewBox="0 0 20 20"><path d="m3.7 10.1 4.1 4.1 8.5-8.5" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/></g>
++      <g id="attach-file" viewBox="0 0 20 20"><path d="m7 10.7 5.6-5.6a2 2 0 1 1 2.8 2.8l-7.7 7.7a3.3 3.3 0 1 1-4.7-4.7l7.2-7.2a4.7 4.7 0 0 1 6.7 6.7l-6.7 6.7" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/></g>
++      <g id="fullscreen-exit" viewBox="0 0 20 20"><path d="M7.4 2.8v4.6H2.8m14.4 0h-4.6V2.8m0 14.4v-4.6h4.6m-14.4 0h4.6v4.6" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/></g>
++      <g id="present" viewBox="0 0 20 20"><path d="M2 3.4h16M3.3 3.4v10.3h13.4V3.4M10 14v3.3M7 17.3h6M8.6 6.5l3.3 2-3.3 2Z" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/></g>
++      <g id="info" viewBox="0 0 20 20"><path d="M2.2 10a7.8 7.8 0 1 0 15.6 0 7.8 7.8 0 1 0-15.6 0ZM10 6v.3m-1 3h1v4.5m-1.3 0h2.6" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/></g>
++      <g id="chevron" viewBox="0 0 20 20"><path d="M7.7 4.8 13 10l-5.3 5.2" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/></g>
++</defs></svg>
++<svg data-set="pdf-ink"><defs>
++      <g id="gesture" viewBox="0 0 20 20"><path d="M3 13.2 13.4 2.8a1.6 1.6 0 0 1 2.3 0l1.5 1.5a1.6 1.6 0 0 1 0 2.3L6.8 17l-4.6.8ZM11.7 4.5l3.8 3.8M3.4 13l3.7 3.7M11 17.6h6.4" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/></g>
++      <g id="text-fields" viewBox="0 0 20 20"><path d="M3.2 6.6V3.4h13.6v3.2M10 4v12.6M6.8 16.6h6.4" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/></g>
++      <g id="signature" viewBox="0 0 20 20"><path d="M1.7 14.8C8 11 11.4 2.3 8.4 2.4c-3.3.1-5.8 11.8-2.3 11.8 1.9 0 4.4-6.7 4.4-2.8 0 5.8 2.7-4.2 3.4-.2.5 3.1 2.3-.8 4.5-.8M10.8 17.5H18" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/></g>
++      <g id="format-align-left" viewBox="0 0 20 20"><path d="M3 4h14M3 8h9M3 12h14M3 16h9" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/></g>
++      <g id="format-align-right" viewBox="0 0 20 20"><path d="M3 4h14M8 8h9M3 12h14M8 16h9" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/></g>
++      <g id="format-align-center" viewBox="0 0 20 20"><path d="M3 4h14M5.5 8h9M3 12h14M5.5 16h9" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/></g>
++      <g id="format-bold" viewBox="0 0 20 20"><path d="M5.9 16.5v-13h4.7c4.9 0 4.9 6.1 0 6.1H6m4.7 0c5.8 0 5.8 6.9 0 6.9H5.9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></g>
++      <g id="format-italic" viewBox="0 0 20 20"><path d="M8.8 3.5h6.5m-10.6 13h6.5m.9-13-4.2 13" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/></g>
++      <g id="format-underlined" viewBox="0 0 20 20"><path d="M5.4 2.5v6.8a4.6 4.6 0 0 0 9.2 0V2.5M4.2 17.4h11.6" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/></g>
++      <g id="strikethrough-s" viewBox="0 0 20 20"><path d="M14 5.3c-.9-3.8-8.2-3.8-8.2.4 0 1.9 1.5 2.6 3.2 3M5.4 14c.8 4.6 9.4 4.3 9.1-.6 0-.6-.3-1.3-.8-1.8M2.8 10h14.4" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/></g>
++      <g id="ink-pen" viewBox="0 0 20 20"><path d="m2.4 17.6 1.9-7.4 6.4-4.9 4 4-4.9 6.4ZM11 5l2.7-2.7 4 4L15 9M3 17l4.6-4.6M7.6 12.4l.7-.7" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/></g>
++      <g id="ink-highlighter" viewBox="0 0 20 20"><path d="M2.3 17.6h7M4.5 14.7l-1.4-1.4 3.4-3.4-.5-1.8 6.3-6.3 5.9 5.9-6.3 6.3-1.8-.5-3.4 3.4ZM6.5 9.9l3.6 3.6" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/></g>
++      <g id="ink-eraser" viewBox="0 0 20 20"><path d="M6.7 16.8 2.5 12.6q-.9-.9 0-1.8l8.4-8.4q.9-.9 1.8 0l4.8 4.8q.9.9 0 1.8l-7.8 7.8ZM5.4 8l6.6 6.6m-3 2.2h8.5" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/></g>
++      <g id="ink-pen-filled" viewBox="0 0 20 20"><path d="m2.4 17.6 1.9-7.4 6.4-4.9 4 4-4.9 6.4ZM11 5l2.7-2.7 4 4L15 9M3 17l4.6-4.6M7.6 12.4l.7-.7M12.4 4.4l3.2 3.2" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/></g>
++      <g id="ink-highlighter-filled" viewBox="0 0 20 20"><path d="M2.3 17.6h7M4.5 14.7l-1.4-1.4 3.4-3.4-.5-1.8 6.3-6.3 5.9 5.9-6.3 6.3-1.8-.5-3.4 3.4ZM6.5 9.9l3.6 3.6M6.7 8.3l5.2 5.2" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/></g>
++      <g id="ink-eraser-filled" viewBox="0 0 20 20"><path d="M6.7 16.8 2.5 12.6q-.9-.9 0-1.8l8.4-8.4q.9-.9 1.8 0l4.8 4.8q.9.9 0 1.8l-7.8 7.8ZM5.4 8l6.6 6.6m-3 2.2h8.5M6.6 7l6.3 6.3" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/></g>
++      <g id="pen-size-1" viewBox="0 0 20 20"><path d="M4.6 15.4 15.4 4.6" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></g>
++      <g id="highlighter-size-1" viewBox="0 0 20 20"><path d="M4.6 15.4 15.4 4.6" fill="none" stroke="currentColor" stroke-width="1.74" stroke-linecap="round" stroke-linejoin="round"/></g>
++      <g id="pen-size-2" viewBox="0 0 20 20"><path d="M4.6 15.4 15.4 4.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></g>
++      <g id="highlighter-size-2" viewBox="0 0 20 20"><path d="M4.6 15.4 15.4 4.6" fill="none" stroke="currentColor" stroke-width="2.755" stroke-linecap="round" stroke-linejoin="round"/></g>
++      <g id="pen-size-3" viewBox="0 0 20 20"><path d="M4.6 15.4 15.4 4.6" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/></g>
++      <g id="highlighter-size-3" viewBox="0 0 20 20"><path d="M4.6 15.4 15.4 4.6" fill="none" stroke="currentColor" stroke-width="3.915" stroke-linecap="round" stroke-linejoin="round"/></g>
++      <g id="pen-size-4" viewBox="0 0 20 20"><path d="M4.6 15.4 15.4 4.6" fill="none" stroke="currentColor" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/></g>
++      <g id="highlighter-size-4" viewBox="0 0 20 20"><path d="M4.6 15.4 15.4 4.6" fill="none" stroke="currentColor" stroke-width="5.51" stroke-linecap="round" stroke-linejoin="round"/></g>
++      <g id="pen-size-5" viewBox="0 0 20 20"><path d="M4.6 15.4 15.4 4.6" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></g>
++      <g id="highlighter-size-5" viewBox="0 0 20 20"><path d="M4.6 15.4 15.4 4.6" fill="none" stroke="currentColor" stroke-width="7.25" stroke-linecap="round" stroke-linejoin="round"/></g>
++</defs></svg>`;
++for (const set of symbols.querySelectorAll('svg[data-set]')) {
++  const name = set.getAttribute('data-set');
++  const target = div.querySelector('cr-iconset[name="' + name + '"] defs');
++  if (target) {
++    for (const group of set.querySelectorAll('g')) {
++      target.querySelector('g[id="' + group.id + '"]')?.remove();
++      target.appendChild(group);
++    }
++  }
++}
++// </if>
++
+ const iconsets = div.querySelectorAll('cr-iconset');
+ for (const iconset of iconsets) {
+   document.head.appendChild(iconset);
+diff --git a/chrome/browser/resources/pdf/elements/viewer_download_controls.html.ts b/chrome/browser/resources/pdf/elements/viewer_download_controls.html.ts
+--- a/chrome/browser/resources/pdf/elements/viewer_download_controls.html.ts
++++ b/chrome/browser/resources/pdf/elements/viewer_download_controls.html.ts
+@@ -8,7 +8,12 @@
+ 
+ export function getHtml(this: ViewerDownloadControlsElement) {
+   return html`<!--_html_template_start_-->
++<if expr="is_win">
++<cr-icon-button id="save" iron-icon="pdf:download" part="button"
++</if>
++<if expr="not is_win">
+ <cr-icon-button id="save" iron-icon="cr:download" part="button"
++</if>
+     @click="${this.onSaveClick}" aria-label="$i18n{tooltipDownload}"
+     aria-haspopup="${this.getAriaHasPopup()}" title="$i18n{tooltipDownload}">
+ </cr-icon-button>
+diff --git a/chrome/browser/resources/pdf/elements/viewer_download_controls.ts b/chrome/browser/resources/pdf/elements/viewer_download_controls.ts
+--- a/chrome/browser/resources/pdf/elements/viewer_download_controls.ts
++++ b/chrome/browser/resources/pdf/elements/viewer_download_controls.ts
+@@ -3,6 +3,9 @@
+ // found in the LICENSE file.
+ 
+ import 'chrome://resources/cr_elements/cr_action_menu/cr_action_menu.js';
++// <if expr="is_win">
++import './icons.html.js';
++// </if>
+ import 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
+ import 'chrome://resources/cr_elements/icons.html.js';
+ 
+diff --git a/chrome/browser/resources/pdf/elements/viewer_bookmark.html.ts b/chrome/browser/resources/pdf/elements/viewer_bookmark.html.ts
+--- a/chrome/browser/resources/pdf/elements/viewer_bookmark.html.ts
++++ b/chrome/browser/resources/pdf/elements/viewer_bookmark.html.ts
+@@ -12,7 +12,12 @@
+ <div id="item" @click="${this.onClick_}"
+     .style="${this.getItemStartPaddingStyle_()}">
+   <div id="expand-container">
++<if expr="is_win">
++    <cr-icon-button id="expand" iron-icon="pdf:chevron"
++</if>
++<if expr="not is_win">
+     <cr-icon-button id="expand" iron-icon="cr:chevron-right"
++</if>
+         ?hidden="${this.getExpandHidden_()}"
+         aria-label="$i18n{bookmarkExpandIconAriaLabel}"
+         aria-expanded="${this.childrenShown_}" @click="${this.onExpandClick_}">
+diff --git a/chrome/browser/resources/pdf/elements/viewer_bookmark.ts b/chrome/browser/resources/pdf/elements/viewer_bookmark.ts
+--- a/chrome/browser/resources/pdf/elements/viewer_bookmark.ts
++++ b/chrome/browser/resources/pdf/elements/viewer_bookmark.ts
+@@ -3,6 +3,9 @@
+ // found in the LICENSE file.
+ 
+ import 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
++// <if expr="is_win">
++import './icons.html.js';
++// </if>
+ import 'chrome://resources/cr_elements/icons.html.js';
+ 
+ import type {CrIconButtonElement} from 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
+diff --git a/chrome/browser/resources/pdf/elements/viewer_attachment.html.ts b/chrome/browser/resources/pdf/elements/viewer_attachment.html.ts
+--- a/chrome/browser/resources/pdf/elements/viewer_attachment.html.ts
++++ b/chrome/browser/resources/pdf/elements/viewer_attachment.html.ts
+@@ -11,7 +11,12 @@
+ <div id="item">
+   <span id="title">${this.attachment.name}</span>
+   <cr-icon-button id="download" tabindex="0" ?hidden="${!this.saveAllowed_}"
++<if expr="is_win">
++      title="$i18n{tooltipDownloadAttachment}" iron-icon="pdf:download"
++</if>
++<if expr="not is_win">
+       title="$i18n{tooltipDownloadAttachment}" iron-icon="cr:download"
++</if>
+       @click="${this.onDownloadClick_}">
+   </cr-icon-button>
+ </div>
+diff --git a/chrome/browser/resources/pdf/elements/viewer_attachment.ts b/chrome/browser/resources/pdf/elements/viewer_attachment.ts
+--- a/chrome/browser/resources/pdf/elements/viewer_attachment.ts
++++ b/chrome/browser/resources/pdf/elements/viewer_attachment.ts
+@@ -3,6 +3,9 @@
+ // found in the LICENSE file.
+ 
+ import 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
++// <if expr="is_win">
++import './icons.html.js';
++// </if>
+ import 'chrome://resources/cr_elements/icons.html.js';
+ 
+ import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+diff --git a/chrome/browser/resources/pdf/elements/viewer_toolbar.html b/chrome/browser/resources/pdf/elements/viewer_toolbar.html
+--- a/chrome/browser/resources/pdf/elements/viewer_toolbar.html
++++ b/chrome/browser/resources/pdf/elements/viewer_toolbar.html
+@@ -11,7 +11,12 @@
+         aria-expanded="${this.getAriaExpanded_()}"
+         @click="${this.onSidenavToggleClick_}">
+     </cr-icon-button>
++<if expr="is_win">
++    <span id="title" title="${this.docTitle}">${this.docTitle}</span>
++</if>
++<if expr="not is_win">
+     <span id="title">${this.docTitle}</span>
++</if>
+   </div>
+   <div id="center">
+     <viewer-page-selector .docLength="${this.docLength}"
+@@ -131,6 +136,9 @@
+     </cr-icon-button>
+     <cr-icon-button id="more" iron-icon="pdf:more-vert"
+         title="$i18n{moreActions}" aria-label="$i18n{moreActions}"
++<if expr="is_win">
++        aria-haspopup="menu" aria-expanded="${this.moreMenuOpen_}"
++</if>
+         @click="${this.onMoreClick_}"></cr-icon-button>
+   </div>
+ </div>
+@@ -166,13 +174,27 @@
+   <button id="presentButton" class="dropdown-item"
+       @click="${this.onPresentClick_}"
+       ?disabled="${!this.presentationModeAvailable_()}">
++<if expr="is_win">
++    <span class="check-container" aria-hidden="true">
++      <cr-icon icon="pdf:present"></cr-icon>
++    </span>
++</if>
++<if expr="not is_win">
+     <span class="check-container" aria-hidden="true"></span>
++</if>
+     $i18n{present}
+   </button>
+ 
+   <button id="properties-button" class="dropdown-item"
+       @click="${this.onPropertiesClick_}">
++<if expr="is_win">
++    <span class="check-container" aria-hidden="true">
++      <cr-icon icon="pdf:info"></cr-icon>
++    </span>
++</if>
++<if expr="not is_win">
+     <span class="check-container" aria-hidden="true"></span>
++</if>
+     $i18n{propertiesDialogTitle}
+   </button>
+ </cr-action-menu>
+diff --git a/chrome/browser/resources/pdf/elements/viewer_page_selector.html.ts b/chrome/browser/resources/pdf/elements/viewer_page_selector.html.ts
+--- a/chrome/browser/resources/pdf/elements/viewer_page_selector.html.ts
++++ b/chrome/browser/resources/pdf/elements/viewer_page_selector.html.ts
+@@ -12,6 +12,9 @@
+   <input part="input" type="text" id="pageSelector"
+       .value="${this.pageNo.toString()}" @pointerup="${this.onPointerup_}"
+       @input="${this.onInput_}" @change="${this.onChange_}"
++<if expr="is_win">
++      aria-describedby="pagelength" inputmode="numeric"
++</if>
+       aria-label="$i18n{labelPageNumber}">
+   <span id="divider">/</span>
+   <span id="pagelength">${this.docLength}</span>
+diff --git a/chrome/browser/resources/pdf/elements/viewer_pdf_sidenav.html.ts b/chrome/browser/resources/pdf/elements/viewer_pdf_sidenav.html.ts
+--- a/chrome/browser/resources/pdf/elements/viewer_pdf_sidenav.html.ts
++++ b/chrome/browser/resources/pdf/elements/viewer_pdf_sidenav.html.ts
+@@ -9,6 +9,9 @@
+ export function getHtml(this: ViewerPdfSidenavElement) {
+   return html`
+ <div id="icons" ?hidden="${this.hideIcons_()}" role="tablist"
++<if expr="is_win">
++    aria-orientation="vertical"
++</if>
+     @keydown="${this.onKeydown_}">
+   ${this.tabs_.map(item => html`
+     <div
+@@ -16,6 +19,9 @@
+         ${this.getTabSelectedClass_(item.id)}">
+       <cr-icon-button .ironIcon="${item.icon}" role="tab" title="${item.title}"
+           data-tab-id="${item.id}"
++<if expr="is_win">
++          aria-label="${item.title}"
++</if>
+           aria-selected="${this.getTabAriaSelected_(item.id)}"
+           tabindex="${this.getTabIndex_(item.id)}" @click="${this.onTabClick_}">
+       </cr-icon-button>
+diff --git a/chrome/browser/resources/pdf/elements/viewer_side_panel.html.ts b/chrome/browser/resources/pdf/elements/viewer_side_panel.html.ts
+--- a/chrome/browser/resources/pdf/elements/viewer_side_panel.html.ts
++++ b/chrome/browser/resources/pdf/elements/viewer_side_panel.html.ts
+@@ -19,8 +19,18 @@
+         .currentType="${this.currentType}"
+         @current-size-changed="${this.onCurrentSizeChanged}">
+     </ink-size-selector>
++<if expr="is_win">
++    <h2>${document.documentElement.lang.startsWith('ru') ? 'Цвет' : '$i18n{ink2Color}'}</h2>
++</if>
++<if expr="not is_win">
+     <h2>$i18n{ink2Color}</h2>
++</if>
++<if expr="is_win">
++    <ink-color-selector label="${document.documentElement.lang.startsWith('ru') ? 'Цвет' : '$i18n{ink2Color}'}"
++</if>
++<if expr="not is_win">
+     <ink-color-selector label="$i18n{ink2Color}"
++</if>
+         .colors="${this.availableBrushColors()}"
+         .currentColor="${this.currentColor}"
+         @current-color-changed="${this.onCurrentColorChanged}">
+diff --git a/chrome/browser/resources/pdf/elements/viewer_bottom_toolbar.html.ts b/chrome/browser/resources/pdf/elements/viewer_bottom_toolbar.html.ts
+--- a/chrome/browser/resources/pdf/elements/viewer_bottom_toolbar.html.ts
++++ b/chrome/browser/resources/pdf/elements/viewer_bottom_toolbar.html.ts
+@@ -32,7 +32,12 @@
+   <viewer-bottom-toolbar-dropdown id="color" class="toolbar-icon"
+       .buttonTitle="${this.getColorTitle_()}">
+     <div slot="icon" class="color-chip"></div>
++<if expr="is_win">
++    <ink-color-selector slot="menu" label="${this.getColorTitle_()}"
++</if>
++<if expr="not is_win">
+     <ink-color-selector slot="menu" label="$i18n{ink2Color}"
++</if>
+         .colors="${this.availableBrushColors()}"
+         .currentColor="${this.currentColor}"
+         @current-color-changed="${this.onCurrentColorChanged}">
+diff --git a/chrome/browser/resources/pdf/elements/viewer_bottom_toolbar.ts b/chrome/browser/resources/pdf/elements/viewer_bottom_toolbar.ts
+--- a/chrome/browser/resources/pdf/elements/viewer_bottom_toolbar.ts
++++ b/chrome/browser/resources/pdf/elements/viewer_bottom_toolbar.ts
+@@ -77,6 +77,11 @@
+   }
+ 
+   protected getColorTitle_(): string {
++    // <if expr="is_win">
++    if (document.documentElement.lang.startsWith('ru')) {
++      return 'Цвет';
++    }
++    // </if>
+     return this.strings ? loadTimeData.getString('ink2Color') : '';
+   }
+ 
+diff --git a/chrome/browser/resources/pdf/pdf_viewer.ts b/chrome/browser/resources/pdf/pdf_viewer.ts
+--- a/chrome/browser/resources/pdf/pdf_viewer.ts
++++ b/chrome/browser/resources/pdf/pdf_viewer.ts
+@@ -433,6 +433,11 @@
+   override connectedCallback() {
+     super.connectedCallback();
+     this.tracker.add(window, 'beforeunload', this.onBeforeUnload_.bind(this));
++    // <if expr="is_win">
++    this.tracker.add(
++        window.matchMedia('(prefers-color-scheme: dark)'), 'change',
++        () => this.updateCanvasColor_());
++    // </if>
+     // <if expr="enable_pdf_ink2">
+     const mediaQuery = window.matchMedia('(min-width: 960px)');
+     this.useSidePanelForInk_ = mediaQuery.matches;
+@@ -490,6 +495,12 @@
+   }
+ 
+   getBackgroundColor(): number {
++    // <if expr="is_win">
++    if (this.browserApi?.getStreamInfo().embedded === false) {
++      return window.matchMedia('(prefers-color-scheme: dark)').matches ?
++          0xff1a1b1e : 0xffe1e4e9;
++    }
++    // </if>
+     return BACKGROUND_COLOR;
+   }
+ 
+@@ -929,6 +940,16 @@
+       this.closePasswordDialog_();
+     }
+   }
++
++  // <if expr="is_win">
++  // Only the surround of top-level documents changes. Keep embedded PDFs
++  // and the independent print-preview viewer on their existing backgrounds.
++  private updateCanvasColor_() {
++    if (!this.embedded_ && this.pluginController_.isActive) {
++      this.pluginController_.setBackgroundColor(this.getBackgroundColor());
++    }
++  }
++  // </if>
+ 
+   override updateProgress(progress: number) {
+     if (this.toolbarEnabled_) {

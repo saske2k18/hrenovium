@@ -1,0 +1,1599 @@
+diff --git a/chrome/browser/resources/hrenovium_sites/projects.html b/chrome/browser/resources/hrenovium_sites/projects.html
+new file mode 100644
+--- /dev/null
++++ b/chrome/browser/resources/hrenovium_sites/projects.html
+@@ -0,0 +1,115 @@
++<!doctype html>
++<html lang="ru">
++<head>
++  <meta charset="utf-8">
++  <meta name="viewport" content="width=device-width, initial-scale=1">
++  <meta name="color-scheme" content="light dark">
++  <meta name="referrer" content="no-referrer">
++  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' chrome://theme/colors.css; connect-src 'none'; img-src 'self'; base-uri 'none'; form-action 'none'">
++  <title>Проекты · HrenOvium</title>
++  <link id="hrenovium-palette" rel="stylesheet" href="chrome://theme/colors.css?sets=ui,chrome">
++  <link rel="stylesheet" href="projects.css">
++  <script defer src="projects.js"></script>
++</head>
++<body>
++  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
++    <symbol id="i-new" viewBox="0 0 20 20"><path d="M4.2 10h11.6M10 4.2v11.6"/></symbol>
++    <symbol id="i-search" viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5.6"/><path d="m13 13 4.1 4.1"/></symbol>
++    <symbol id="i-window" viewBox="0 0 20 20"><rect x="2" y="3.3" width="16" height="13.4" rx="2.7"/><path d="M2 7.3h16M8 3.3v4M12 3.3v4"/></symbol>
++    <symbol id="i-open" viewBox="0 0 20 20"><path d="M8.2 4H5A2.8 2.8 0 0 0 2.2 6.8V15A2.8 2.8 0 0 0 5 17.8h8.2A2.8 2.8 0 0 0 16 15v-3.2M9 11l8.4-8.4M11 2.6h6.4V9"/></symbol>
++    <symbol id="i-notes" viewBox="0 0 20 20"><path d="M6.5 2.2h7.6a2.7 2.7 0 0 1 2.7 2.7v10.2a2.7 2.7 0 0 1-2.7 2.7H6.5a2.7 2.7 0 0 1-2.7-2.7V4.9a2.7 2.7 0 0 1 2.7-2.7ZM2.2 6h3.2M2.2 10h3.2m-3.2 4h3.2M9 7h4M9 10.5h2.5"/></symbol>
++    <symbol id="i-edit" viewBox="0 0 20 20"><path d="m3.3 13 10-10a2.4 2.4 0 0 1 3.4 3.4l-10 10-4.4 1Zm8.6-8.6 3.4 3.4M10 17.2h7.3"/></symbol>
++    <symbol id="i-more" viewBox="0 0 20 20"><path stroke-width="2.8" d="M4 10h.1M10 10h.1M16 10h.1"/></symbol>
++    <symbol id="i-export" viewBox="0 0 20 20"><path d="M10 12V2.2M6.4 5.7 10 2.1l3.6 3.6M3.3 9.5V15a2.5 2.5 0 0 0 2.5 2.5h8.4a2.5 2.5 0 0 0 2.5-2.5V9.5"/></symbol>
++    <symbol id="i-remove" viewBox="0 0 20 20"><path d="M2.6 5.2h14.8M7 5.2l.6-2a1.2 1.2 0 0 1 1.1-.9h2.6a1.2 1.2 0 0 1 1.1.9l.6 2M4.3 5.2l.8 10.4a2.2 2.2 0 0 0 2.2 2.1h5.4a2.2 2.2 0 0 0 2.2-2.1l.8-10.4M8 8.6l.3 5.6M12 8.6l-.3 5.6"/></symbol>
++    <symbol id="i-pin" viewBox="0 0 20 20"><path d="m10.5 2.6 6.9 6.9m-6-5.8-4 3.6-2.7.2-1.6 1.6 7.8 7.8 1.6-1.6.2-2.7 3.6-4M7 13l-4.6 4.6"/></symbol>
++    <symbol id="i-split" viewBox="0 0 20 20"><rect x="2.1" y="3.5" width="15.8" height="13" rx="2.5"/><path d="M10 3.5v13"/></symbol>
++    <symbol id="i-back" viewBox="0 0 20 20"><path d="m12.4 3.6-6.3 6.4 6.3 6.4"/></symbol>
++    <symbol id="i-check" viewBox="0 0 20 20"><path d="m3 10 4.4 4.4L17 5.1"/></symbol>
++    <symbol id="i-empty" viewBox="0 0 64 56">
++      <path d="M9 37a5 5 0 0 1-5-5V10a6 6 0 0 1 6-6h31a6 6 0 0 1 6 6M4 13h22M13 4v9M20 4v9" opacity=".52"/>
++      <rect x="16" y="16" width="44" height="35" rx="6.5"/>
++      <path d="M16 25h44M32 25v26M22 32h4M22 37h4M38 32h14M38 37h8"/>
++    </symbol>
++  </svg>
++  <main id="app" hidden>
++    <aside aria-label="Список проектов">
++      <header>
++        <h1>Проекты</h1>
++        <button id="new" title="Выбрать вкладки этого окна для нового проекта" aria-label="Новый проект">
++          <svg aria-hidden="true"><use href="#i-new"/></svg>
++        </button>
++      </header>
++      <label id="filter">
++        <svg aria-hidden="true"><use href="#i-search"/></svg>
++        <input id="query" type="search" placeholder="Поиск проектов" aria-label="Поиск проектов" autocomplete="off">
++      </label>
++      <nav id="list" aria-label="Проекты"></nav>
++      <p id="nothing" hidden>Совпадений нет</p>
++    </aside>
++    <section id="blank" hidden>
++      <svg aria-hidden="true"><use href="#i-empty"/></svg>
++      <h2>Рабочее окно проекта</h2>
++      <p>Выберите вкладки этого окна, чтобы позже открыть их вместе с группами и парами. Проект останется в этом профиле.</p>
++      <button id="first" class="primary">Выбрать вкладки</button>
++    </section>
++    <section id="sheet" hidden aria-labelledby="heading">
++      <header id="tools">
++        <span id="section-name"><svg aria-hidden="true"><use href="#i-window"/></svg>Проекты</span>
++        <button id="back" aria-label="К списку проектов" title="К списку проектов"><svg aria-hidden="true"><use href="#i-back"/></svg></button>
++        <div id="view-actions">
++          <a id="notes" target="_blank" rel="noopener noreferrer" title="Открыть заметки проекта" aria-label="Заметки проекта">
++            <svg aria-hidden="true"><use href="#i-notes"/></svg><span>Заметки</span>
++          </a>
++          <button id="edit" title="Изменить проект" aria-label="Изменить проект">
++            <svg aria-hidden="true"><use href="#i-edit"/></svg><span>Изменить</span>
++          </button>
++          <div class="more-wrap">
++            <button id="more" aria-controls="menu" aria-expanded="false" aria-label="Другие действия" title="Другие действия">
++              <svg aria-hidden="true"><use href="#i-more"/></svg>
++            </button>
++            <div id="menu" hidden>
++              <button id="export"><svg aria-hidden="true"><use href="#i-export"/></svg>Экспорт ссылок (.txt)</button>
++              <button id="remove" class="danger"><svg aria-hidden="true"><use href="#i-remove"/></svg>Удалить проект…</button>
++            </div>
++          </div>
++          <button id="open" class="primary" title="Открыть в новом окне">
++            <svg aria-hidden="true"><use href="#i-open"/></svg>Открыть окно
++          </button>
++        </div>
++        <div id="edit-actions" hidden>
++          <button id="cancel">Отменить</button>
++          <button id="save" class="primary">Сохранить</button>
++        </div>
++      </header>
++      <div id="scroll">
++        <article>
++          <h2 id="heading" tabindex="-1"></h2>
++          <p id="meta"></p>
++          <div id="editor" hidden>
++            <label for="name">Название проекта</label>
++            <input id="name" aria-describedby="privacy" maxlength="80" autocomplete="off" spellcheck="false" placeholder="Название">
++            <p id="privacy">Проверьте адреса и названия групп. В проект попадут только отмеченные вкладки.</p>
++            <button id="append"><svg aria-hidden="true"><use href="#i-new"/></svg>Добавить из текущего окна</button>
++            <p id="omitted" hidden></p>
++          </div>
++          <div id="bulk" hidden>
++            <label><input id="all" type="checkbox" aria-label="Выбрать все вкладки"><span id="count" aria-live="polite"></span></label>
++            <span>Активная</span>
++          </div>
++          <p id="no-tabs" hidden>Подходящих вкладок в этом окне нет.</p>
++          <div id="rows"></div>
++          <p id="hint" hidden></p>
++        </article>
++      </div>
++    </section>
++  </main>
++  <p id="unavailable" hidden></p>
++  <p id="notice" role="status" aria-live="polite" hidden></p>
++  <dialog id="confirm" aria-labelledby="question" aria-describedby="reason">
++    <h2 id="question"></h2>
++    <p id="reason"></p>
++    <footer><button id="keep" autofocus>Отмена</button><button id="accept" class="danger"></button></footer>
++  </dialog>
++</body>
++</html>
+diff --git a/chrome/browser/resources/hrenovium_sites/projects.js b/chrome/browser/resources/hrenovium_sites/projects.js
+new file mode 100644
+--- /dev/null
++++ b/chrome/browser/resources/hrenovium_sites/projects.js
+@@ -0,0 +1,710 @@
++'use strict';
++
++(() => {
++  const ui = id => document.getElementById(id);
++  const local = chrome.storage.local;
++  const maxRows = 120, maxProjects = 256, maxBytes = 384 * 1024;
++  const colors = ['grey', 'blue', 'red', 'yellow', 'green', 'pink', 'purple', 'cyan', 'orange'];
++  const date = new Intl.DateTimeFormat('ru-RU', {day:'numeric', month:'long', year:'numeric',
++    hour:'2-digit', minute:'2-digit'});
++  const validId = id => typeof id === 'string' &&
++      /^[a-f\d]{8}-[a-f\d]{4}-4[a-f\d]{3}-[89ab][a-f\d]{3}-[a-f\d]{12}$/.test(id);
++  const key = id => 'project:' + id;
++  const fold = text => text.normalize('NFKC').toLocaleLowerCase('ru').replaceAll('ё', 'е');
++  const bytes = value => new TextEncoder().encode(JSON.stringify(value)).length;
++  const noun = n => n%100 >= 11 && n%100 <= 14 ? 'вкладок' :
++      n%10 === 1 ? 'вкладка' : [2,3,4].includes(n%10) ? 'вкладки' : 'вкладок';
++  let index = [], current, draft, busy = false, changeQueued = false, timer;
++  class Problem extends Error {}
++  function require(condition, message = 'Проект повреждён или создан в другой версии браузера.') {
++    if (!condition) throw new Problem(message);
++  }
++
++  // Never save page titles, favicons, tab identifiers, request data, or session state.
++  // Reject ambiguous links rather than attempting to reconstruct a private page.
++  const credentials = /(?:^|[\s./_:+?=&-])(?:auth(?:orize|entication)?|oauth2?|callback|logout|log[-_]?in|sign[-_]?(?:in|up)|sso|password|passcode|passwd|magic[-_]?link|reset|invite|join|verify|token|key|api[-_]?key|secret|sig(?:nature)?|shared?|private|guest|sess(?:ion(?:id)?)?|bearer|otp|jwt|temporary|temp|tmp|expires?|confirm|activation|access[-_]?token|redeem|recovery)(?:$|[\s./_:+?=&-])/iu;
++  const opaque = /(?:[a-f0-9]{20,}|[a-z0-9_-]{32,}|\b[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\b|(?:^|[^a-z0-9])(?=[a-z0-9_-]{16,}(?:[^a-z0-9_-]|$))(?=[a-z0-9_-]*\d)(?=[a-z0-9_-]*[a-z])[a-z0-9_-]+)/i;
++  const unsafeText = /[\p{Cc}\p{Cf}\p{Cs}]/u;
++  function label(value, limit = 80) {
++    if (typeof value !== 'string' || value.length > limit || unsafeText.test(value)) return '';
++    const s = value.trim().replace(/\s+/gu, ' ');
++    if (/(?:https?:|@|[?&#][^ ]+=|(?:token|secret|key|password|bearer)[\s=:]+)/i.test(s) ||
++        opaque.test(s)) return '';
++    return s;
++  }
++  function safeLink(text) {
++    if (typeof text !== 'string' || text.length > 2048 || !/^https?:\/\//i.test(text) ||
++        unsafeText.test(text) || /[\\\s]/u.test(text)) return '';
++    try {
++      const url = new URL(text);
++      const host = url.hostname;
++      if (url.username || url.password || url.port || !host.includes('.') ||
++          !/^[a-z0-9.-]+$/.test(host) ||
++          /(?:^|\.)(?:localhost|local|intranet|internal|localdomain|lan|home|onion|arpa|corp|localnet|testnet|\d+)$/i.test(host) ||
++          host.endsWith('.') || host.includes('..') || /@/.test(text.split('/')[2])) return '';
++      if (/(?:^|\.)(?:bit\.ly|clck\.ru|t\.co|tinyurl\.com|we\.tl|1drv\.ms|discord\.gg|meet\.google\.com|zoom\.us|teams\.microsoft\.com)$/i.test(host)) return '';
++      const path = decodeURIComponent(url.pathname);
++      if (unsafeText.test(path) || path.includes('/+') || /[\\@%;?&#=]/u.test(path) ||
++          credentials.test(host + path) || opaque.test(path) ||
++          host.split('.').some(part => !part.startsWith('xn--') && opaque.test(part))) return '';
++      // Keep public numeric page/article identifiers and YouTube video IDs.
++      // Tracking parameters are dropped. Other parameters, signed paths and
++      // authentication fragments make the entire URL ineligible.
++      const keep = new URLSearchParams();
++      for (const [k,v] of url.searchParams) {
++        if (/^(utm_[a-z_]+|gclid|fbclid|yclid)$/i.test(k)) continue;
++        if (keep.has(k)) return '';
++        if ((k === 'id' || k === 'page') && /^\d{1,12}$/.test(v) ||
++            k === 'v' && /^(?:www\.|m\.)?youtube\.com$/.test(host) &&
++            path === '/watch' && /^[a-z0-9_-]{11}$/i.test(v)) {
++          keep.set(k, v);
++        } else return '';
++      }
++      if (url.hash) {
++        const fragment = decodeURIComponent(url.hash.slice(1));
++        if (credentials.test(fragment) || opaque.test(fragment) ||
++            !/^[\p{L}\d._-]{1,60}$/u.test(fragment)) return '';
++      }
++      url.hash = '';
++      url.search = keep.toString();
++      return url.href.length <= 2048 ? url.href : '';
++    } catch { return ''; }
++  }
++
++  // A pair is stored on the first of two consecutive rows. Groups use local
++  // ordinal references. Neither identifier outlives the source browser window.
++  function validate(project) {
++    require(project?.version === 1 && validId(project.id) && validId(project.revision) &&
++        project.name && project.name === label(project.name) &&
++        Number.isSafeInteger(project.updated) && project.updated > 0 && project.updated <= 8640000000000000 &&
++        Array.isArray(project.tabs) && project.tabs.length > 0 && project.tabs.length <= maxRows &&
++        Array.isArray(project.groups) && project.groups.length <= project.tabs.length &&
++        Number.isInteger(project.active) && project.active >= 0 && project.active < project.tabs.length &&
++        bytes(project) <= maxBytes);
++    for (const g of project.groups) {
++      require(g && colors.includes(g.color) && g.title === label(g.title, 160) &&
++          typeof g.collapsed === 'boolean');
++    }
++    const seen = new Set();
++    project.tabs.forEach((tab,i,tabs) => {
++      require(tab?.url && safeLink(tab.url) === tab.url && typeof tab.pin === 'boolean' &&
++          typeof tab.pair === 'boolean' && Number.isInteger(tab.group) && tab.group >= -1 &&
++          tab.group < project.groups.length && (!tab.pin || tab.group === -1 && (!i || tabs[i-1].pin)));
++      if (tab.group >= 0 && tab.group !== tabs[i-1]?.group) {
++        require(!seen.has(tab.group));
++        seen.add(tab.group);
++      }
++      if (tab.pair) require(tabs[i+1] && !tabs[i+1].pair && tabs[i+1].pin === tab.pin &&
++          tabs[i+1].group === tab.group);
++    });
++    require(seen.size === project.groups.length && !project.groups[project.tabs[project.active].group]?.collapsed);
++    return project;
++  }
++
++  function inflate(project) {
++    const rows = project.tabs.map(tab => ({url:tab.url, pin:tab.pin, group:project.groups[tab.group], on:true}));
++    project.tabs.forEach((tab,i) => {
++      if (tab.pair) rows[i].pair = rows[i+1].pair = {};
++    });
++    return {rows, active:rows[project.active]};
++  }
++
++  function serialize() {
++    const name = label(ui('name').value);
++    if (!name) {
++      ui('name').setAttribute('aria-invalid','true');
++      ui('name').focus();
++      throw new Problem('Введите короткое название без адресов и личных данных.');
++    }
++    const rows = draft.rows.filter(r => r.on);
++    require(rows.length && rows.length <= maxRows, 'Выберите от 1 до ' + maxRows + ' вкладок.');
++    const groups = [...new Set(rows.map(r => r.group).filter(Boolean))];
++    const project = {
++      version:1, id:draft.original?.id || crypto.randomUUID(), revision:crypto.randomUUID(),
++      updated:Date.now(), name, active:rows.indexOf(draft.active),
++      groups:groups.map(g => ({title:g.title, color:g.color, collapsed:g.collapsed && draft.active.group !== g})),
++      tabs:rows.map((r,i) => ({url:r.url, pin:r.pin, group:groups.indexOf(r.group),
++        pair:!!r.pair && r.pair === rows[i+1]?.pair})),
++    };
++    return validate(project);
++  }
++
++  async function getIndex() {
++    const {projectIndex = []} = await local.get('projectIndex');
++    require(Array.isArray(projectIndex) && projectIndex.length <= maxProjects &&
++        projectIndex.every(p => p && validId(p.id) && p.name && p.name === label(p.name)) &&
++        new Set(projectIndex.map(p => p.id)).size === projectIndex.length,
++        'Не удалось прочитать список проектов. Данные не изменены.');
++    return projectIndex;
++  }
++
++  async function readProject(id) {
++    const item = (await local.get(key(id)))[key(id)];
++    require(item?.id === id, 'Проект уже удалён в другом окне.');
++    return validate(item);
++  }
++
++  async function checkRevision(original) {
++    const data = await readProject(original.id);
++    require(data.revision === original.revision,
++        'Проект изменён в другом окне. Откройте свежую версию.');
++  }
++
++  // One write updates both the notebook index and the window. A tombstone
++  // clears the body on deletion even if cleanup of the empty key is interrupted.
++  async function commit(original, item) {
++    await navigator.locks.request('hrenovium-projects-v1', async () => {
++      const all = await getIndex();
++      const id = original?.id || item.id;
++      if (original) {
++        require(all.some(p => p.id === id), 'Проект уже удалён в другом окне.');
++        await checkRevision(original);
++      } else {
++        require(all.length < maxProjects, 'Сохранено слишком много проектов. Удалите ненужные.');
++        require(!all.some(p => p.id === id));
++      }
++      const next = all.filter(p => p.id !== id);
++      if (item) next.unshift({id, name:item.name});
++      const data = {projectIndex:next, [key(id)]:item};
++      if (item) {
++        const size = await local.getBytesInUse(null);
++        const replacing = await local.getBytesInUse(Object.keys(data));
++        require(size-replacing+bytes(data) <= local.QUOTA_BYTES,
++            'В профиле не хватает места. Выберите меньше вкладок.');
++      }
++      await local.set(data);
++      if (!item) await local.remove(key(id)).catch(() => {});
++    });
++  }
++
++  async function ordinaryWindow(activeRequired) {
++    const self = await chrome.tabs.getCurrent();
++    const message = 'Проекты доступны только в обычном окне своего профиля.';
++    require(self && !self.incognito && !chrome.extension.inIncognitoContext &&
++        self.windowId >= 0 && self.id >= 0 && window.top === window, message);
++    const w = await chrome.windows.get(self.windowId, {populate:false});
++    require(!w.incognito && w.type === 'normal', message);
++    if (activeRequired) require(self.active && document.visibilityState === 'visible',
++        'Сначала перейдите на вкладку проекта.');
++    return self;
++  }
++
++  async function capture() {
++    const self = await ordinaryWindow(true);
++    const activeHint = new URLSearchParams(location.hash.slice(1)).get('active');
++    require(chrome.tabGroups?.query, 'Группы вкладок недоступны в этой версии.');
++    const [all,groups] = await Promise.all([
++      chrome.tabs.query({windowId:self.windowId, windowType:'normal'}),
++      chrome.tabGroups.query({windowId:self.windowId}),
++    ]);
++    const groupMap = new Map(groups.map(g => [g.id,
++      {title:label(g.title, 160), color:g.color, collapsed:g.collapsed}]));
++    const rows = [], pairs = new Map();
++    const old = new Set(draft?.rows.map(r => r.url));
++    let omitted = 0, repeated = 0, latest = -1, active, hinted, trimmed = 0;
++    for (const tab of all.sort((a,b) => a.index-b.index)) {
++      if (tab.id === self.id) continue;
++      const url = !tab.incognito && tab.windowId === self.windowId && !tab.pendingUrl && safeLink(tab.url);
++      if (!url) { ++omitted; continue; }
++      if (old.has(url)) { ++repeated; continue; }
++      if (tab.url !== url) ++trimmed;
++      const row = {url, pin:tab.pinned, group:groupMap.get(tab.groupId), on:rows.length < maxRows};
++      if (Number.isInteger(tab.splitViewId) && tab.splitViewId >= 0) {
++        if (!pairs.has(tab.splitViewId)) pairs.set(tab.splitViewId,{});
++        row.pair = pairs.get(tab.splitViewId);
++      }
++      rows.push(row);
++      if (String(tab.id) === activeHint) hinted = row;
++      if (!row.group?.collapsed && (tab.lastAccessed || 0) > latest) {
++        active = row;
++        latest = tab.lastAccessed || 0;
++      }
++    }
++    require((await ordinaryWindow(true)).windowId === self.windowId, 'Окно изменилось. Повторите выбор.');
++    const info = [];
++    if (omitted) info.push('Пропущено страниц: ' + omitted + '. Внутренние страницы, файлы и временные ссылки не добавляются.');
++    if (trimmed) info.push('Очищено адресов: ' + trimmed + '.');
++    if (repeated) info.push('Уже в проекте: ' + repeated + '.');
++    return {rows, active:hinted || active, info:info.join(' ')};
++  }
++
++  async function restore() {
++    const source = await ordinaryWindow(true);
++    const item = validate(current);
++    await checkRevision(item);
++    require(chrome.tabGroups?.update, 'Группы вкладок недоступны.');
++    const w = await chrome.windows.create({url:item.tabs.map(t => t.url), incognito:false, type:'normal'});
++    require(w && w.id >= 0 && w.id !== source.windowId && !w.incognito,
++        'Не удалось создать обычное окно.');
++    // Never close tabs or move anything out of an existing window on error.
++    try {
++      const tabs = w.tabs || await chrome.tabs.query({windowId:w.id});
++      tabs.sort((a,b) => a.index-b.index);
++      require(tabs.length === item.tabs.length &&
++          tabs.every((t,i) => t.id >= 0 && t.windowId === w.id && !t.incognito && t.index === i));
++      const ids = tabs.map(t => t.id), groupIds = [];
++      const live = async () => {
++        const list = (await chrome.tabs.query({windowId:w.id})).sort((a,b) => a.index-b.index);
++        require(list.length === ids.length && list.every((t,i) => t.id === ids[i]));
++        return list;
++      };
++      for (let i=0; i<ids.length && item.tabs[i].pin; ++i) {
++        const updated = await chrome.tabs.update(ids[i], {pinned:true});
++        require(updated?.windowId === w.id && updated.pinned);
++      }
++      await live();
++      for (const [j,g] of item.groups.entries()) {
++        const tabIds = ids.filter((id,i) => item.tabs[i].group === j);
++        const id = await chrome.tabs.group({createProperties:{windowId:w.id}, tabIds});
++        groupIds.push(id);
++        await chrome.tabGroups.update(id, {title:g.title, color:g.color, collapsed:false});
++      }
++      await live();
++      let partial = false;
++      for (const [i,t] of item.tabs.entries()) {
++        if (!t.pair) continue;
++        try {
++          await chrome.tabs.createSplit([ids[i], ids[i+1]]);
++        } catch { partial = true; }
++      }
++      const state = await live();
++      require(state[item.active].windowId === w.id);
++      await chrome.tabs.update(ids[item.active], {active:true});
++      for (const [i,g] of item.groups.entries()) {
++        if (g.collapsed) await chrome.tabGroups.update(groupIds[i], {collapsed:true});
++      }
++      const final = await live();
++      require(final[item.active].active);
++      for (const [i,t] of item.tabs.entries()) {
++        require(final[i].pinned === t.pin && final[i].groupId === (groupIds[t.group] ?? -1));
++        if (t.pair && !(final[i].splitViewId >= 0 && final[i].splitViewId === final[i+1].splitViewId)) partial = true;
++      }
++      const finalGroups = await chrome.tabGroups.query({windowId:w.id});
++      item.groups.forEach((g,i) => {
++        const actual = finalGroups.find(a => a.id === groupIds[i]);
++        require(actual && (actual.title || '') === g.title && actual.color === g.color && actual.collapsed === g.collapsed);
++      });
++      if (partial) notice('Окно открыто. Некоторые пары открылись отдельными вкладками.',true);
++    } catch {
++      throw new Problem('Окно открыто, но часть расположения восстановить не удалось. Проверьте вкладки в новом окне.');
++    }
++  }
++
++  async function exportLinks() {
++    await ordinaryWindow(true);
++    const project = validate(current);
++    await checkRevision(project);
++    const text = project.tabs.map(row => row.url).join('\r\n') + '\r\n';
++    const href = URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));
++    const a = document.createElement('a');
++    a.href = href;
++    a.download = 'HrenOvium-links.txt';
++    a.click();
++    setTimeout(() => URL.revokeObjectURL(href), 60000);
++  }
++
++  function el(tag, text, cls) {
++    const node = document.createElement(tag);
++    if (text !== undefined) node.textContent = text;
++    if (cls) node.className = cls;
++    return node;
++  }
++  function icon(id, description) {
++    const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
++    const use = document.createElementNS(svg.namespaceURI,'use');
++    use.setAttribute('href','#i-'+id);
++    svg.setAttribute('aria-hidden','true');
++    svg.append(use);
++    if (!description) return svg;
++    const wrapper = el('span',undefined,'flag');
++    wrapper.title = description;
++    wrapper.setAttribute('role','img');
++    wrapper.setAttribute('aria-label',description);
++    wrapper.append(svg);
++    return wrapper;
++  }
++  function notice(text, error = false) {
++    clearTimeout(timer);
++    const node = ui('notice');
++    node.classList.toggle('error',error);
++    node.hidden = false;
++    node.textContent = text;
++    timer = setTimeout(() => { node.hidden = true; }, error ? 8500 : 3600);
++  }
++  function warn(error) {
++    notice(error instanceof Problem ? error.message :
++        'Операцию не удалось завершить. Проверьте доступ к профилю и повторите попытку.', true);
++  }
++  function confirmAction(question, reason, action) {
++    ui('question').textContent = question;
++    ui('reason').textContent = reason;
++    ui('accept').textContent = action;
++    const dialog = ui('confirm');
++    return new Promise(resolve => {
++      dialog.addEventListener('close', () => resolve(dialog.returnValue === 'ok'), {once:true});
++      dialog.returnValue = '';
++      dialog.showModal();
++    });
++  }
++  function trusted(e) { return e.isTrusted && navigator.userActivation.isActive; }
++  async function run(task) {
++    if (busy) return;
++    busy = true;
++    ui('app').setAttribute('aria-busy','true');
++    ui('notice').hidden = true;
++    try { await task(); } catch(error) { warn(error); }
++    finally {
++      busy = false;
++      ui('app').removeAttribute('aria-busy');
++      if (changeQueued) {
++        changeQueued = false;
++        void run(refresh);
++      }
++    }
++  }
++  function action(id,task) {
++    ui(id).addEventListener('click', e => { if (trusted(e)) void run(task); });
++  }
++  function menu(open) {
++    ui('menu').hidden = !open;
++    ui('more').setAttribute('aria-expanded',String(open));
++    if (open) ui('export').focus();
++  }
++
++  function renderIndex() {
++    const query = fold(ui('query').value.trim());
++    const list = ui('list');
++    const nodes = [];
++    for (const item of index) {
++      if (!fold(item.name).includes(query)) continue;
++      const button = el('button');
++      button.title = item.name;
++      if (current?.id === item.id && !draft) button.setAttribute('aria-current','page');
++      const name = el('span');
++      name.append(el('strong',item.name));
++      button.append(icon('window'),name);
++      button.addEventListener('click', e => {
++        if (!trusted(e)) return;
++        void run(async () => {
++          const selected = await readProject(item.id);
++          current = selected;
++          ui('app').dataset.detail = '';
++          render();
++          ui('heading').focus();
++        });
++      });
++      nodes.push(button);
++    }
++    list.replaceChildren(...nodes);
++    ui('nothing').hidden = nodes.length > 0 || !query;
++    ui('filter').hidden = !index.length;
++    ui('new').hidden = !index.length;
++  }
++
++  function groupHeading(group) {
++    const node = el('div',undefined,'group');
++    node.dataset.color = group.color;
++    node.setAttribute('role','heading');
++    node.setAttribute('aria-level','3');
++    node.append(el('span',group.title || 'Без названия'));
++    if (group.collapsed) node.append(el('small','Свёрнута'));
++    return node;
++  }
++
++  function renderRows(model) {
++    const list = ui('rows');
++    const nodes = [];
++    let lastGroup;
++    const refs = [];
++    for (const [i,row] of model.rows.entries()) {
++      if (row.group && lastGroup !== row.group) nodes.push(groupHeading(row.group));
++      const block = el('div',undefined,'row');
++      if (!row.group && lastGroup) block.dataset.break = '';
++      lastGroup = row.group;
++      const url = new URL(row.url);
++      const line = el(draft?'label':'div',undefined,'url');
++      const address = el('span');
++      address.title = row.url;
++      address.dir = 'ltr';
++      address.append(el('strong',url.protocol === 'http:' ? 'http://' + url.hostname : url.hostname));
++      const path = url.pathname + url.search;
++      const visiblePath = decodeURI(path);
++      address.append(el('small',visiblePath));
++      if (draft) {
++        const check = el('input');
++        check.type = 'checkbox';
++        check.checked = row.on;
++        check.addEventListener('change', () => {
++          row.on = check.checked;
++          syncChoices();
++        });
++        line.append(check);
++      }
++      line.append(address);
++      block.append(line);
++      if (row.pin) block.append(icon('pin','Закреплена'));
++      if (row.pair) {
++        const first = row.pair === model.rows[i+1]?.pair;
++        if (first || row.pair === model.rows[i-1]?.pair) {
++          block.dataset.pair = first?'first':'second';
++          block.append(icon('split',first?'Левая панель':'Правая панель'));
++        }
++      }
++      if (draft) {
++        const radio = el('input');
++        radio.type = 'radio';
++        radio.name = 'active';
++        radio.title = 'Активная вкладка при открытии';
++        radio.setAttribute('aria-label','Открывать на вкладке ' + (i+1) + ', ' + url.hostname);
++        radio.addEventListener('change', () => {
++          if (radio.checked) { draft.active = row; syncChoices(); }
++        });
++        block.append(radio);
++        refs.push({row,block,radio,check:line.firstChild});
++      } else {
++        const marker = model.active === row ? icon('check','Активная') : el('span');
++        marker.classList.add('active');
++        block.append(marker);
++      }
++      nodes.push(block);
++    }
++    list.replaceChildren(...nodes);
++    if (draft) {
++      draft.refs = refs;
++      syncChoices();
++    }
++  }
++
++  function syncChoices() {
++    const picked = draft.rows.filter(r => r.on);
++    const n = picked.length;
++    if (!draft.active?.on) draft.active = picked.find(r => !r.group?.collapsed) || picked[0];
++    for (const {row,block,radio,check} of draft.refs) {
++      check.checked = row.on;
++      block.toggleAttribute('data-omitted',!row.on);
++      radio.disabled = !row.on;
++      radio.checked = row === draft.active;
++    }
++    ui('all').checked = n > 0 && n === draft.rows.length;
++    ui('all').indeterminate = n > 0 && n < draft.rows.length;
++    ui('count').textContent = 'Выбрано ' + n + ' из ' + draft.rows.length;
++    ui('save').disabled = !n || n > maxRows;
++    const hints = [];
++    if (draft.rows.length > maxRows) hints.push('Лимит проекта — ' + maxRows + ' вкладок.');
++    if (draft.active?.group?.collapsed) hints.push('Группа с активной вкладкой откроется развёрнутой.');
++    if (picked.some((r,i) => r.pair && picked[i+1]?.pair !== r.pair && picked[i-1]?.pair !== r.pair)) {
++      hints.push('Неполная пара откроется отдельной вкладкой.');
++    }
++    ui('hint').hidden = !hints.length;
++    ui('hint').textContent = hints.join(' ');
++  }
++
++  function render() {
++    const editing = Boolean(draft);
++    ui('app').hidden = false;
++    ui('app').toggleAttribute('data-single',!index.length);
++    ui('app').toggleAttribute('data-empty',!index.length && !editing);
++    ui('blank').hidden = !!current || editing || !!index.length;
++    ui('sheet').hidden = !current && !editing;
++    ui('editor').hidden = !editing;
++    ui('view-actions').hidden = editing;
++    ui('edit-actions').hidden = !editing;
++    ui('back').hidden = editing;
++    ui('bulk').hidden = !draft?.rows.length;
++    ui('no-tabs').hidden = !editing || draft.rows.length > 0;
++    ui('hint').hidden = true;
++    ui('scroll').scrollTop = 0;
++    document.querySelector('aside').inert = editing;
++    menu(false);
++    renderIndex();
++    if (editing) {
++      ui('app').dataset.detail = '';
++      ui('heading').textContent = draft.original ? 'Изменить проект' : 'Новый проект';
++      ui('meta').hidden = true;
++      ui('omitted').hidden = !draft.info;
++      ui('omitted').textContent = draft.info;
++      ui('save').textContent = draft.conflict?'Сохранить копию':'Сохранить';
++      renderRows(draft);
++    } else if (current) {
++      ui('heading').textContent = current.name;
++      const n = current.tabs.length;
++      ui('meta').hidden = false;
++      ui('meta').textContent = n + ' ' + noun(n) + ' · ' + date.format(current.updated);
++      ui('notes').href = 'notebook.html#project=' + current.id + '&name=' + encodeURIComponent(current.name);
++      renderRows(inflate(current));
++    } else {
++      delete ui('app').dataset.detail;
++      ui('rows').replaceChildren();
++    }
++  }
++
++  async function refresh() {
++    const next = await getIndex();
++    const selected = next.find(p => p.id === current?.id) || next[0];
++    let latest = null;
++    if (selected) {
++      try {
++        latest = await readProject(selected.id);
++      } catch (error) {
++        // A bad entry must not make all other projects inaccessible.
++        if (!(error instanceof Problem) || current || draft) throw error;
++        index = next;
++        render();
++        warn(error);
++        return;
++      }
++    }
++    const changed = latest?.revision !== current?.revision;
++    const sameIndex = JSON.stringify(index) === JSON.stringify(next);
++    index = next;
++    current = latest;
++    if (draft) {
++      if (draft.original && draft.original.revision !== current?.revision) {
++        draft.conflict = true;
++        ui('save').textContent = 'Сохранить копию';
++        notice('Проект изменён в другом окне. Вашу версию можно сохранить отдельно.',true);
++      }
++      renderIndex();
++    } else if (changed || ui('app').hidden) render();
++    else if (!sameIndex) renderIndex();
++  }
++
++  function begin(model, original) {
++    draft = {...model, original};
++    ui('name').value = original?.name || '';
++    ui('name').removeAttribute('aria-invalid');
++    render();
++    ui('name').focus();
++    ui('name').select();
++  }
++  async function abandon() {
++    if (!draft) return;
++    if (draft.dirty && !await confirmAction('Выйти без сохранения?',
++        'Изменения проекта не сохранятся. Открытые страницы останутся на месте.', 'Выйти')) return;
++    draft = null;
++    render();
++    ui(current?'edit':'first').focus();
++  }
++  async function create() { begin(await capture(),null); }
++  async function save() {
++    await ordinaryWindow(true);
++    const item = serialize();
++    if (draft.conflict) item.id = crypto.randomUUID();
++    ui('sheet').inert = true;
++    try {
++      await commit(draft.conflict ? null : draft.original, item);
++    } finally {
++      ui('sheet').inert = false;
++    }
++    draft = null;
++    current = item;
++    index = [{id:item.id, name:item.name}, ...index.filter(p => p.id !== item.id)];
++    ui('query').value = '';
++    ui('name').value = '';
++    render();
++    ui('heading').focus();
++    notice('Проект сохранён в этом профиле.');
++  }
++
++  action('first',create);
++  action('new',create);
++  action('open',restore);
++  action('edit',() => begin(inflate(current),current));
++  action('back',() => {
++    delete ui('app').dataset.detail;
++    (ui('list').querySelector('[aria-current]') || ui('query')).focus();
++  });
++  action('more',() => menu(ui('menu').hidden));
++  action('export',async () => {
++    menu(false);
++    ui('more').focus();
++    await exportLinks();
++  });
++  action('remove',async () => {
++    menu(false);
++    ui('more').focus();
++    const target = current;
++    if (!await confirmAction('Удалить «' + target.name + '»?',
++        'Список вкладок будет удалён из профиля. Заметки останутся в разделе «Все заметки».', 'Удалить')) return;
++    await ordinaryWindow(true);
++    await commit(target,null);
++    ui('query').value = '';
++    await refresh();
++    ui(current?'heading':'first').focus();
++    notice('Проект удалён.');
++  });
++  action('append',async () => {
++    const incoming = await capture();
++    draft.info = incoming.info;
++    ui('omitted').textContent = draft.info;
++    ui('omitted').hidden = !draft.info;
++    if (!incoming.rows.length) {
++      notice('Нет новых вкладок для добавления.');
++      return;
++    }
++    let count = draft.rows.filter(r => r.on).length;
++    for (const row of incoming.rows) row.on = count++ < maxRows;
++    draft.rows.push(...incoming.rows);
++    draft.rows.sort((a,b) => Number(b.pin)-Number(a.pin));
++    draft.dirty = true;
++    ui('bulk').hidden = false;
++    ui('no-tabs').hidden = true;
++    renderRows(draft);
++    notice('Добавлено вкладок: ' + incoming.rows.length + '.');
++  });
++  action('save',save);
++  action('cancel',abandon);
++  ui('keep').addEventListener('click',() => ui('confirm').close());
++  ui('accept').addEventListener('click',e => { if (trusted(e)) ui('confirm').close('ok'); });
++  ui('name').addEventListener('input',() => ui('name').removeAttribute('aria-invalid'));
++  ui('all').addEventListener('change',e => {
++    for (const row of draft.rows) row.on = e.target.checked;
++    syncChoices();
++  });
++  ui('query').addEventListener('input',renderIndex);
++  ui('sheet').addEventListener('input',() => { if (draft) draft.dirty = true; });
++  document.addEventListener('pointerdown',e => {
++    if (!e.target.closest('.more-wrap')) menu(false);
++  });
++  document.addEventListener('focusin',e => {
++    if (!e.target.closest('.more-wrap')) menu(false);
++  });
++  document.addEventListener('keydown',e => {
++    if (!e.isTrusted || e.isComposing || ui('confirm').open) return;
++    if (e.key === 'Escape' && !ui('menu').hidden) {
++      menu(false);
++      ui('more').focus();
++    } else if (e.key === 'Escape' && draft) {
++      // Do not let this same keystroke dismiss the confirmation we just opened.
++      e.preventDefault();
++      void run(abandon);
++    } else if (draft && trusted(e) && (e.ctrlKey && e.code === 'KeyS' || e.key === 'Enter' && e.target === ui('name'))) {
++      e.preventDefault();
++      if (!ui('save').disabled) void run(save);
++    }
++  });
++  window.addEventListener('beforeunload',event => {
++    if (draft?.dirty) {
++      event.preventDefault();
++      event.returnValue = true;
++    }
++  });
++
++  async function init() {
++    await ordinaryWindow(false);
++    require(navigator.locks && chrome.tabGroups, 'Для проектов нужны группы вкладок и локальное хранилище.');
++    chrome.storage.onChanged.addListener((changes,area) => {
++      if (area !== 'local' || !('projectIndex' in changes) &&
++          !(current && key(current.id) in changes)) return;
++      if (busy) changeQueued = true;
++      else void run(refresh);
++    });
++    await refresh();
++  }
++  init().catch(error => {
++    ui('app').hidden = true;
++    ui('unavailable').hidden = false;
++    ui('unavailable').textContent = error instanceof Problem ? error.message :
++        'Не удалось открыть хранилище проектов. Данные не изменены.';
++  });
++})();
+diff --git a/chrome/browser/resources/hrenovium_sites/projects.css b/chrome/browser/resources/hrenovium_sites/projects.css
+new file mode 100644
+--- /dev/null
++++ b/chrome/browser/resources/hrenovium_sites/projects.css
+@@ -0,0 +1,759 @@
++:root {
++  color-scheme: light dark;
++  --paper: light-dark(#fff, #202124);
++  --rail: var(--hr-panel-bg, light-dark(#f3f4f6, #292a2e));
++  --ink: light-dark(#1d1e22, #f5f5f6);
++  --muted: light-dark(#5c5e65, #bec0c8);
++  --line: light-dark(#1419281b, #ffffff21);
++  --field: light-dark(#161e2e0c, #ffffff0f);
++  --hover: light-dark(#121e310c, #fff1);
++  --link: var(--hr-accent-ink, light-dark(#34363b, #edeef0));
++  --primary: var(--hr-accent, light-dark(#37383d, #e3e3e7));
++  --on-primary: var(--hr-on-accent, light-dark(white, #212226));
++  --selection: color-mix(in srgb, var(--hr-tint, var(--link)) 13%, var(--paper));
++  --danger: light-dark(#af2720, #ff968e);
++  background: var(--paper);
++  color: var(--ink);
++  font: 14px/1.45 'Segoe UI Variable', 'Segoe UI', sans-serif;
++  accent-color: var(--primary);
++}
++
++* {
++  box-sizing: border-box;
++}
++
++[hidden],
++.symbols {
++  display: none !important;
++}
++
++body {
++  font: inherit;
++  color: inherit;
++}
++
++body,
++h1,
++h2,
++p {
++  margin: 0;
++}
++
++button,
++input,
++a {
++  color: inherit;
++  font: inherit;
++}
++
++button,
++a {
++  display: inline-flex;
++  align-items: center;
++  justify-content: center;
++  gap: 7px;
++  min-height: 34px;
++  min-width: 34px;
++  padding: 5px 9px;
++  color: var(--link);
++  cursor: pointer;
++  background: transparent;
++  border: 0;
++  border-radius: 8px;
++  text-decoration: none;
++  font-weight: 500;
++}
++
++button:enabled:hover,
++a:hover {
++  background-color: var(--hover);
++}
++
++button:disabled {
++  opacity: .58;
++  cursor: default;
++}
++
++.primary {
++  padding-inline: 14px;
++  background: var(--primary);
++  color: var(--on-primary);
++}
++
++.primary:enabled:hover {
++  background: color-mix(in srgb, var(--primary), var(--ink) 10%);
++}
++
++.danger {
++  color: var(--danger);
++}
++
++:focus-visible {
++  outline: 2px solid var(--link);
++  outline-offset: 1px;
++}
++
++svg {
++  flex: none;
++  width: 18px;
++  height: 18px;
++  stroke: currentColor;
++  stroke-width: 1.6;
++  stroke-linecap: round;
++  stroke-linejoin: round;
++  fill: none;
++  pointer-events: none;
++}
++
++#app {
++  display: grid;
++  grid-template-columns: clamp(228px, 22vw, 290px) minmax(0, 1fr);
++  height: 100dvh;
++}
++
++#app[data-single] {
++  grid-template-columns: minmax(0,1fr);
++}
++
++#app[data-single] aside {
++  display: none;
++}
++
++#app[data-empty] {
++  grid-template-rows: auto minmax(0,1fr);
++}
++
++#app[data-empty] aside {
++  display: block;
++  border: 0;
++  background: none;
++}
++
++#app[data-empty] #list {
++  display: none;
++}
++
++#app[data-single] #blank {
++  padding-bottom: 90px;
++}
++
++aside {
++  background: var(--rail);
++  border-inline-end: 1px solid var(--line);
++  display: flex;
++  flex-direction: column;
++  min-height: 0;
++  padding: 12px 10px 0;
++}
++
++header,
++#filter,
++#view-actions,
++#edit-actions,
++#bulk,
++#bulk label,
++.group,
++.row,
++.url,
++footer {
++  display: flex;
++  align-items: center;
++}
++
++header {
++  justify-content: space-between;
++  gap: 8px;
++}
++
++aside header {
++  margin: 0 2px 9px 9px;
++}
++
++h1,
++h2 {
++  font-size: 21px;
++  font-weight: 620;
++  line-height: 1.24;
++  letter-spacing: -.025em;
++}
++
++#new svg {
++  width: 21px;
++  height: 21px;
++}
++
++#filter {
++  gap: 8px;
++  margin: 0 4px 12px;
++  background: var(--field);
++  border-radius: 8px;
++  padding-inline: 10px;
++}
++
++#filter:focus-within {
++  outline: 2px solid var(--link);
++}
++
++#query {
++  background: transparent;
++  padding: 6px 0;
++  width: 100%;
++  min-width: 0;
++  border: 0;
++  outline: 0;
++}
++
++#query::placeholder,
++#filter svg,
++#meta,
++#privacy,
++#nothing,
++#hint,
++#omitted,
++#no-tabs {
++  color: var(--muted);
++}
++
++#list {
++  overflow: auto;
++  padding: 3px 4px 12px;
++  scrollbar-width: thin;
++}
++
++#list button {
++  display: flex;
++  justify-content: flex-start;
++  text-align: start;
++  width: 100%;
++  gap: 11px;
++  padding: 10px;
++  color: var(--ink);
++}
++
++#list button + button {
++  margin-top: 2px;
++}
++
++#list svg {
++  color: var(--link);
++}
++
++#list span {
++  min-width: 0;
++}
++
++#list :is(strong,small) {
++  display: block;
++  white-space: nowrap;
++  overflow: hidden;
++  text-overflow: ellipsis;
++}
++
++#list strong {
++  font-weight: 600;
++}
++
++#list small {
++  font-size: 12.5px;
++  font-weight: 400;
++  color: var(--muted);
++  margin-top: 1px;
++}
++
++#list button[aria-current] {
++  background: var(--selection);
++  box-shadow: inset 0 0 0 1px var(--line);
++}
++
++#list button[aria-current] svg {
++  stroke-width: 2;
++}
++
++#nothing {
++  margin: 4px 10px;
++}
++
++#blank {
++  display: flex;
++  flex-direction: column;
++  align-items: center;
++  justify-content: safe center;
++  overflow: auto;
++  text-align: center;
++  gap: 11px;
++  padding: 30px 20px;
++}
++
++#blank > svg {
++  width: 64px;
++  height: 56px;
++  stroke-width: 2.4;
++  color: var(--link);
++  margin-bottom: 5px;
++}
++
++#blank p {
++  max-width: 39ch;
++  color: var(--muted);
++  margin-block-end: 9px;
++  text-wrap: pretty;
++}
++
++#sheet {
++  display: flex;
++  flex-direction: column;
++  min-width: 0;
++  min-height: 0;
++}
++
++#tools {
++  border-bottom: 1px solid var(--line);
++  padding: 12px clamp(14px, 3vw, 36px);
++}
++
++#section-name {
++  display: none;
++  align-items: center;
++  gap: 9px;
++  color: var(--muted);
++  font-weight: 500;
++}
++
++@media (width > 760px) {
++  #app[data-single] #section-name {
++    display: inline-flex;
++  }
++
++  #app[data-single] #tools {
++    padding-inline: max(4vw, calc((100% - 724px) / 2));
++  }
++}
++
++#view-actions,
++#edit-actions {
++  margin-inline-start: auto;
++  flex-wrap: wrap;
++  justify-content: flex-end;
++  gap: 5px;
++}
++
++#back {
++  display: none;
++}
++
++#open {
++  margin-inline-start: 9px;
++}
++
++.more-wrap {
++  position: relative;
++}
++
++#more[aria-expanded=true] {
++  background: var(--hover);
++}
++
++#menu {
++  position: absolute;
++  z-index: 1;
++  inset-block-start: calc(100% + 5px);
++  inset-inline-end: 0;
++  background: var(--paper);
++  padding: 6px;
++  border-radius: 12px;
++  border: 1px solid var(--line);
++  box-shadow: 0 6px 24px #0002;
++  width: max-content;
++}
++
++#menu button {
++  width: 100%;
++  justify-content: flex-start;
++  display: flex;
++  gap: 10px;
++}
++
++#scroll {
++  overflow: auto;
++}
++
++article {
++  max-width: 820px;
++  margin-inline: auto;
++  padding: clamp(24px, 5vh, 60px) clamp(20px, 4vw, 48px) 90px;
++}
++
++#heading {
++  font-size: clamp(24px, 2.2vw, 30px);
++  overflow-wrap: anywhere;
++}
++
++#heading:focus {
++  outline: none;
++}
++
++#meta {
++  margin-top: 6px;
++}
++
++#editor {
++  margin-top: 24px;
++}
++
++#editor label {
++  display: block;
++  margin-bottom: 6px;
++  font-weight: 500;
++}
++
++#name {
++  border: 1px solid var(--line);
++  width: 100%;
++  background: var(--field);
++  padding: 8px 11px;
++  border-radius: 8px;
++}
++
++#name[aria-invalid=true] {
++  border-color: var(--danger);
++}
++
++#privacy,
++#omitted,
++#hint,
++#bulk {
++  font-size: 13px;
++}
++
++#privacy,
++#omitted {
++  margin-top: 9px;
++}
++
++#hint {
++  margin-top: 14px;
++}
++
++#append {
++  margin: 12px 0 0 -7px;
++}
++
++#no-tabs {
++  margin: 24px 0;
++}
++
++#bulk {
++  justify-content: space-between;
++  margin-block: 20px 2px;
++  font-weight: 600;
++}
++
++#bulk label {
++  gap: 12px;
++  min-height: 34px;
++  cursor: pointer;
++}
++
++input:is([type=checkbox],[type=radio]) {
++  width: 17px;
++  height: 17px;
++  margin: 0;
++  cursor: pointer;
++  flex: none;
++}
++
++input:disabled {
++  cursor: default;
++}
++
++#rows {
++  margin-top: 25px;
++}
++
++#bulk:not([hidden]) ~ #rows {
++  margin-top: 0;
++}
++
++.group {
++  gap: 9px;
++  margin-top: 22px;
++  min-height: 32px;
++  font-size: 14px;
++  font-weight: 600;
++  overflow-wrap: anywhere;
++}
++
++.group:first-child {
++  margin-top: 0;
++}
++
++.group small {
++  margin-inline-start: auto;
++  color: var(--muted);
++  font-weight: 400;
++  font-size: 12px;
++  flex: none;
++}
++
++.group::before {
++  content: '';
++  flex: none;
++  width: 10px;
++  height: 10px;
++  background: light-dark(#62646b, #b3b6bc);
++  border-radius: 50%;
++  box-shadow: inset 0 0 0 1px var(--line);
++}
++
++.group[data-color=blue]::before {
++  background: light-dark(#1967d2, #8ab4f8);
++}
++
++.group[data-color=red]::before {
++  background: light-dark(#c5221f, #f28b82);
++}
++
++.group[data-color=yellow]::before {
++  background: light-dark(#a86500, #fdd663);
++}
++
++.group[data-color=green]::before {
++  background: light-dark(#188038, #81c995);
++}
++
++.group[data-color=pink]::before {
++  background: light-dark(#b80672, #ff8bcb);
++}
++
++.group[data-color=purple]::before {
++  background: light-dark(#8430ce, #c58af9);
++}
++
++.group[data-color=cyan]::before {
++  background: light-dark(#007278, #78d9ec);
++}
++
++.group[data-color=orange]::before {
++  background: light-dark(#c2580d, #fcad70);
++}
++
++.row {
++  gap: 12px;
++  min-height: 48px;
++  padding: 7px 0;
++  border-bottom: 1px solid var(--line);
++}
++
++.row[data-break] {
++  margin-top: 15px;
++}
++
++.row .url {
++  gap: 10px;
++  flex: 1;
++  min-width: 0;
++}
++
++label.url {
++  cursor: pointer;
++}
++
++label.url:hover strong {
++  text-decoration: underline;
++  text-underline-offset: 3px;
++}
++
++.url > span {
++  min-width: 0;
++}
++
++.url strong,
++.url small {
++  display: block;
++  overflow-wrap: anywhere;
++}
++
++.url strong {
++  font-weight: 550;
++}
++
++.url small {
++  font-size: 13px;
++  color: var(--muted);
++}
++
++.row svg {
++  color: var(--link);
++}
++
++.row .flag {
++  line-height: 0;
++  flex: none;
++}
++
++.row[data-pair] {
++  position: relative;
++}
++
++.row[data-pair]::before {
++  content: '';
++  position: absolute;
++  inset: 0 auto -1px -11px;
++  border-inline-start: 2px solid var(--link);
++}
++
++.row[data-pair=first] {
++  border-bottom-style: dashed;
++}
++
++.row[data-omitted] :is(strong, .flag) {
++  color: var(--muted);
++}
++
++.row :is(.active,[type=radio]) {
++  margin-inline: 10px;
++}
++
++.row .active {
++  width: 18px;
++  flex: none;
++}
++
++#notice {
++  position: fixed;
++  inset-block-end: 22px;
++  inset-inline-start: 50%;
++  transform: translateX(-50%);
++  z-index: 4;
++  width: max-content;
++  max-width: min(460px, calc(100vw - 28px));
++  padding: 11px 15px;
++  border-radius: 11px;
++  border: 1px solid var(--line);
++  background: var(--paper);
++  box-shadow: 0 4px 24px #0002;
++  overflow-wrap: anywhere;
++}
++
++#notice.error {
++  color: var(--danger);
++}
++
++#unavailable {
++  max-width: 39em;
++  margin: 20vh auto;
++  padding: 22px;
++}
++
++dialog {
++  border: 1px solid var(--line);
++  padding: 22px;
++  background: var(--paper);
++  color: var(--ink);
++  border-radius: 16px;
++  max-width: min(400px, calc(100vw - 32px));
++}
++
++dialog h2 {
++  font-size: 18px;
++  overflow-wrap: anywhere;
++}
++
++dialog p {
++  color: var(--muted);
++  margin-block: 12px 20px;
++}
++
++dialog::backdrop {
++  background: #10111755;
++}
++
++footer {
++  justify-content: flex-end;
++  gap: 6px;
++  flex-wrap: wrap;
++}
++
++@media (width <= 760px) {
++  #app {
++    grid-template-columns: minmax(0,1fr);
++  }
++
++  #app[data-detail] aside,
++  #app:not([data-detail]) #sheet {
++    display: none;
++  }
++
++  #back:not([hidden]) {
++    display: inline-flex;
++  }
++
++  #tools {
++    padding: 9px 10px;
++    gap: 2px;
++    position: relative;
++  }
++
++  #view-actions,
++  #edit-actions {
++    gap: 2px;
++  }
++
++  #notes span,
++  #edit span,
++  #open svg {
++    display: none;
++  }
++
++  #open {
++    margin-inline-start: 3px;
++    padding-inline: 10px;
++  }
++
++  .more-wrap {
++    position: static;
++  }
++
++  #menu {
++    inset-inline-end: 14px;
++    inset-block-start: 46px;
++  }
++}
++
++@media (width <= 440px) {
++  .row,
++  .row .url {
++    gap: 7px;
++  }
++
++  .row :is(.active,[type=radio]) {
++    margin-inline: 3px;
++  }
++
++  .group {
++    flex-wrap: wrap;
++  }
++}
++
++@media (forced-colors: active) {
++  :is(button, a, #filter, #notice, dialog, #menu) {
++    border: 1px solid ButtonText;
++  }
++
++  #list button[aria-current] {
++    border: 2px solid Highlight;
++  }
++
++  .row[data-pair]::before {
++    border-color: Highlight;
++  }
++
++  .group::before {
++    border: 1px solid CanvasText;
++  }
++
++  button:disabled {
++    opacity: 1;
++    color: GrayText;
++  }
++}

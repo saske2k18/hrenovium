@@ -1,0 +1,111 @@
+diff --git a/chrome/browser/resources/hrenovium_sites/popup.html b/chrome/browser/resources/hrenovium_sites/popup.html
+--- a/chrome/browser/resources/hrenovium_sites/popup.html
++++ b/chrome/browser/resources/hrenovium_sites/popup.html
+@@ -136,7 +136,22 @@
+       border-radius: 9px;
+       min-height: 38px;
+     }
+-    .tools button { font-weight: 600; }
++    .tools {grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1px;}
++    .tools button {
++      font-size: 12px;
++      font-weight: 540;
++      letter-spacing: -.18px;
++      flex-direction: column;
++      padding: 6px 1px;
++      min-height: 55px;
++      gap: 5px;
++      background: transparent;
++      border-radius: 10px;
++    }
++    .tools button svg { width: 21px; height: 21px; }
++    @media (max-width: 324px) {
++      .tools button {font-size: 11px;}
++    }
+     .tools svg { color: var(--accent); }
+     .tools button:disabled {
+       border-color: var(--line);
+@@ -216,8 +231,8 @@
+     nav .next { width: 16px; height: 16px; margin-inline-start: auto; }
+     @media (280px <= width < 348px) {
+       main { width: 100%; padding: 10px; }
+-      .tools, #site-controls .links { gap: 4px; }
+-      .tools button, #site-controls button { padding-inline: 3px; gap: 4px; }
++      #site-controls .links { gap: 4px; }
++      #site-controls button { padding-inline: 3px; gap: 4px; }
+       label { gap: 7px; }
+     }
+     @media (width > 800px) {
+@@ -287,6 +302,12 @@
+       </symbol>
+       <symbol id="privacy" viewBox="0 0 20 20">
+         <path d="M6 8.35h8q2 0 2 2v5.25q0 2-2 2H6q-2 0-2-2v-5.25q0-2 2-2ZM6.5 8.15V6a3.5 3.5 0 0 1 7 0v2.15M10 12.1v1.7"/>
++      </symbol>
++      <symbol id="scan" viewBox="0 0 20 20">
++        <path d="M2.4 6V4.5q0-2 2-2H6m8 0h1.6q2 0 2 2V6M2.4 14v1.5q0 2 2 2H6m8 0h1.6q2 0 2-2V14M6.5 6.5h7m-3.5 0v7m-2 0h4"/>
++      </symbol>
++      <symbol id="projects" viewBox="0 0 20 20">
++        <path d="M2 6q0-2.25 2.25-2.25h3.8l2.2 2.35h5.5Q18 6.1 18 8.35v5.8q0 2.25-2.25 2.25H4.25Q2 16.4 2 14.15ZM2 9h16"/>
+       </symbol>
+       <symbol id="next" viewBox="0 0 20 20">
+         <path d="M7.85 4.9l5.1 5.1-5.1 5.1"/>
+@@ -311,13 +332,21 @@
+         <svg aria-hidden="true"><use href="#shot"/></svg>
+         Снимок
+       </button>
+-      <button type="button" id="site-record" title="Записать вкладку, окно или экран">
++      <button type="button" id="site-ocr" title="Распознать текст с изображения" aria-label="Распознать текст с изображения">
++        <svg aria-hidden="true"><use href="#scan"/></svg>
++        Текст
++      </button>
++      <button type="button" id="site-record" title="Запись экрана, обрезка и сжатие видео">
+         <svg aria-hidden="true"><use href="#record"/></svg>
+         Запись
+       </button>
+       <button type="button" id="site-notebook" title="Открыть блокнот">
+         <svg aria-hidden="true"><use href="#note"/></svg>
+         Блокнот
++      </button>
++      <button type="button" id="site-projects" title="Сохранить или открыть рабочее окно">
++        <svg aria-hidden="true"><use href="#projects"/></svg>
++        Проекты
+       </button>
+     </div>
+     <p id="shot-help">Снимок видимой части страницы доступен через щит на сайте в обычном окне.</p>
+diff --git a/chrome/browser/resources/hrenovium_sites/popup.js b/chrome/browser/resources/hrenovium_sites/popup.js
+--- a/chrome/browser/resources/hrenovium_sites/popup.js
++++ b/chrome/browser/resources/hrenovium_sites/popup.js
+@@ -55,14 +55,18 @@
+ 
+ async function openTool(file, target) {
+   const url = chrome.runtime.getURL(file);
++  const projects = file === 'projects.html';
+   const matches = (await chrome.tabs.query({windowType: 'normal'})).filter(tab => {
+     const destination = tab.pendingUrl || tab.url;
+-    return !tab.incognito && (destination === url ||
+-        (file === 'notebook.html' && destination === url + '?draft'));
++    return !tab.incognito && (!projects || tab.windowId === target.windowId) &&
++        (destination === url || (projects && destination?.startsWith(url + '#')) ||
++        (file === 'notebook.html' && (destination === url + '?draft' ||
++            destination?.startsWith(url + '#'))));
+   });
+   const existing = matches.find(tab => tab.windowId === target.windowId) || matches[0];
+   if (!existing) {
+-    await chrome.tabs.create({windowId: target.windowId, url});
++    const focus = projects && Number.isInteger(target.tabId) ? '#active=' + target.tabId : '';
++    await chrome.tabs.create({windowId: target.windowId, url: url + focus});
+     return;
+   }
+   // Focus the existing editor without reloading unsaved work or an active recording.
+@@ -74,7 +78,10 @@
+ 
+ function bindTools(target, status) {
+   void window.bindPageSnapshot(el('site-shot'), status, target);
+-  for (const [id, file] of [['site-record', 'record.html'], ['site-notebook', 'notebook.html']]) {
++  for (const [id, file] of [
++    ['site-record', 'record.html'], ['site-notebook', 'notebook.html'],
++    ['site-projects', 'projects.html'], ['site-ocr', 'shot.html#ocr'],
++  ]) {
+     const command = el(id);
+     command.disabled = target.privateWindow || !Number.isInteger(target.windowId);
+     if (command.disabled) {

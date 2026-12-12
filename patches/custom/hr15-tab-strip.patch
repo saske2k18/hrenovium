@@ -1,0 +1,258 @@
+diff --git a/chrome/browser/ui/views/frame/browser_view.cc b/chrome/browser/ui/views/frame/browser_view.cc
+--- a/chrome/browser/ui/views/frame/browser_view.cc
++++ b/chrome/browser/ui/views/frame/browser_view.cc
+@@ -929,7 +929,7 @@
+  public:
+   PersonalTopBarAnimator(BrowserView* browser_view, bool initial_revealed)
+       : AnimationDelegateViews(browser_view), browser_view_(browser_view) {
+-    animation_.SetSlideDuration(base::Milliseconds(500));
++    animation_.SetSlideDuration(base::Milliseconds(215));
+     animation_.SetTweenType(gfx::Tween::LINEAR);
+     animation_.Reset(initial_revealed ? 1.0 : 0.0);
+   }
+diff --git a/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc b/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
+--- a/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
++++ b/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
+@@ -33,7 +33,7 @@
+ #include "third_party/skia/include/core/SkPath.h"
+ #include "third_party/skia/include/core/SkPathBuilder.h"
+ #include "third_party/skia/include/core/SkRRect.h"
+-#include "ui/native_theme/translucent_surfaces.h"
++#include "ui/gfx/color_utils.h"
+ #include "ui/base/theme_provider.h"
+ #include "ui/gfx/animation/tween.h"
+ #include "ui/gfx/canvas.h"
+@@ -392,56 +392,82 @@
+   auto* theme = browser
+                     ? ThemeServiceFactory::GetForProfile(browser->GetProfile())
+                     : nullptr;
+-  // Preserve the original joined split/group states and their colour marks.
++  // A solid tab works even when Windows transparency is disabled. Preserve
++  // group indicators, split seams, external themes and contrast overrides.
+   if (!theme || !theme->AllowsPersonalGlass(theme->GetThemeSupplier()) ||
+-      theme->GetUserColor() || delegate_->IsSplit() || delegate_->GetGroup() ||
+-      !ui::AllowsTranslucentSurfaces(native_theme)) {
++      delegate_->IsSplit() || !native_theme ||
++      native_theme->preferred_contrast() !=
++          ui::NativeTheme::PreferredContrast::kNoPreference ||
++      native_theme->forced_colors() != ui::ColorProviderKey::ForcedColors::kNone) {
+     return false;
+   }
+ 
+-  gfx::Rect card = view->GetLocalBounds();
+-  card.Inset(gfx::Insets::VH(3, tab_style()->GetTabOverlap() / 2 + 1));
+-  if (card.width() < 12 || card.height() < 12) {
+-    return false;
+-  }
+-  constexpr int kRadius = 10;
++  const auto* colors = view->GetColorProvider();
+   const auto state = GetSelectionState();
+   const bool active = state == TabStyle::TabSelectionState::kActive;
+-  const bool hovered = IsHoverAnimationActive();
+-  const bool prominent = active || hovered ||
+-                         state == TabStyle::TabSelectionState::kSelected;
+-  if (!prominent) {
+-    return true;  // Inactive tabs share the site-tinted frame surface.
+-  }
++  const bool selected = state == TabStyle::TabSelectionState::kSelected;
++  const bool pinned = delegate_->IsPinned();
++  const SkColor frame = colors->GetColor(kColorToolbar);
++  const SkColor ink = color_utils::IsDark(frame) ? SK_ColorWHITE : SK_ColorBLACK;
++  const float hover = IsHoverAnimationActive()
++      ? std::clamp(static_cast<float>(GetHoverAnimationValue()), 0.f, 1.f)
++      : 0.f;
++  const float side = tab_style()->GetTabOverlap() * .5f;
++  gfx::RectF bounds(view->GetLocalBounds());
++  bounds.Inset(gfx::InsetsF::VH(4.f, side + 1.5f));
++  if (bounds.width() < 4 || bounds.height() < 4) {
++    return false;
++  }
++
++  cc::PaintFlags brush;
++  brush.setAntiAlias(true);
++  if (!active && !selected && !pinned && hover == 0.f) {
++    // Separate idle titles with one short hairline, leaving open space
++    // around the selected tab. No per-tab frame or baseline.
++    if (GetSeparatorOpacity(false, false) > 0) {
++      const float x = base::i18n::IsRTL() ? bounds.x() - 2.f
++                                           : bounds.right() + 1.f;
++      brush.setColor(SkColorSetA(ink, 42));
++      canvas->DrawRoundRect(gfx::RectF(x, bounds.CenterPoint().y() - 6, 1, 12),
++                            .5f, brush);
++    }
++    return true;
++  }
++  const float radius = std::min(bounds.height() * .5f,
++                                std::min(bounds.width() * .5f,
++                                         pinned ? 10.f : 11.f));
++  SkColor fill;
+   if (active) {
+-    // A one-pixel lift separates the current tab from its neighbours.
+-    gfx::Rect shadow = card;
+-    shadow.Offset(0, 1);
+-    cc::PaintFlags shade;
+-    shade.setAntiAlias(true);
+-    shade.setColor(SkColorSetA(SK_ColorBLACK, 30));
+-    canvas->DrawRoundRect(shadow, kRadius, shade);
+-  }
+-  const SkColor base = GetCurrentTabBackgroundColor(state, hovered);
+-  const SkColor highlight =
+-      gfx::Tween::ColorValueBetween(active ? 0.09 : 0.04, base, SK_ColorWHITE);
+-  const SkColor shade =
+-      gfx::Tween::ColorValueBetween(0.015, base, SK_ColorBLACK);
+-  cc::PaintFlags paint;
+-  paint.setAntiAlias(true);
+-  paint.setShader(gfx::CreateGradientShader(
+-      card.origin(), gfx::Point(card.x(), card.bottom()), highlight, shade));
+-  canvas->DrawRoundRect(card, kRadius, paint);
+-
+-  paint.setShader(nullptr);
+-  paint.setStyle(cc::PaintFlags::kStroke_Style);
+-  paint.setStrokeWidth(1.0f);
+-  paint.setColor(SkColorSetA(
+-      gfx::Tween::ColorValueBetween(0.55, base, SK_ColorWHITE),
+-      active ? 72 : 30));
+-  gfx::RectF rim(card);
+-  rim.Inset(0.5f);
+-  canvas->DrawRoundRect(rim, kRadius - 0.5f, paint);
++    const SkColor active_fill = GetCurrentTabBackgroundColor(state, false);
++    fill = color_utils::GetResultingPaintColor(active_fill, frame);
++    if (!native_theme->prefers_reduced_transparency()) {
++      gfx::RectF shadow(bounds);
++      shadow.Offset(0, 1);
++      brush.setColor(SkColorSetA(SK_ColorBLACK, 29));
++      canvas->DrawRoundRect(shadow, radius, brush);
++    }
++  } else {
++    fill = color_utils::AlphaBlend(
++        ink, frame, selected ? .18f : (pinned ? .06f : 0.f) + .09f * hover);
++  }
++  brush.setColor(fill);
++  canvas->DrawRoundRect(bounds, radius, brush);
++  if (active || selected) {
++    const SkColor edge = color_utils::IsDark(fill) ? SK_ColorWHITE : SK_ColorBLACK;
++    brush.setStyle(cc::PaintFlags::kStroke_Style);
++    brush.setStrokeWidth(1.f / canvas->image_scale());
++    brush.setColor(SkColorSetA(edge, color_utils::IsDark(fill) ? 42 : 29));
++    bounds.Inset(.5f / canvas->image_scale());
++    canvas->DrawRoundRect(bounds, radius - .5f, brush);
++  }
++  if (const auto group = delegate_->GetGroupColor(); group && active) {
++    brush.setStyle(cc::PaintFlags::kFill_Style);
++    brush.setColor(*group);
++    const float width = std::min(28.f, bounds.width() * .52f);
++    canvas->DrawRoundRect(
++        gfx::RectF(bounds.CenterPoint().x() - width * .5f,
++                   bounds.bottom() - 2, width, 2), 1.f, brush);
++  }
+   return true;
+ #else
+   return false;
+diff --git a/chrome/browser/ui/views/tabs/tab.cc b/chrome/browser/ui/views/tabs/tab.cc
+--- a/chrome/browser/ui/views/tabs/tab.cc
++++ b/chrome/browser/ui/views/tabs/tab.cc
+@@ -317,9 +317,7 @@
+   void OnViewFocused(views::View* observed_view) override {
+     controller_->UpdateHoverCard(
+         tab_, TabSlotController::HoverCardUpdateType::kFocus);
+-    if (features::IsTabStripDeclutterEnabled()) {
+-      tab_->InvalidateLayout();
+-    }
++    tab_->InvalidateLayout();
+   }
+ 
+   void OnViewBlurred(views::View* observed_view) override {
+@@ -328,9 +326,7 @@
+       controller_->UpdateHoverCard(
+           nullptr, TabSlotController::HoverCardUpdateType::kFocus);
+     }
+-    if (features::IsTabStripDeclutterEnabled()) {
+-      tab_->InvalidateLayout();
+-    }
++    tab_->InvalidateLayout();
+   }
+ 
+   base::ScopedObservation<views::View, views::ViewObserver>
+@@ -862,6 +858,7 @@
+     return;
+   }
+   mouse_hovered_ = false;
++  InvalidateLayout();
+   controller_->HideHover(this, TabStyle::HideHoverStyle::kGradual);
+ }
+ 
+@@ -962,9 +959,7 @@
+   UpdateAccessibleName();
+   controller_->UpdateHoverCard(this,
+                                TabSlotController::HoverCardUpdateType::kFocus);
+-  if (features::IsTabStripDeclutterEnabled()) {
+-    InvalidateLayout();
+-  }
++  InvalidateLayout();
+ }
+ 
+ void Tab::OnBlur() {
+@@ -976,9 +971,7 @@
+     controller_->UpdateHoverCard(
+         nullptr, TabSlotController::HoverCardUpdateType::kFocus);
+   }
+-  if (features::IsTabStripDeclutterEnabled()) {
+-    InvalidateLayout();
+-  }
++  InvalidateLayout();
+ }
+ 
+ void Tab::OnThemeChanged() {
+@@ -1433,12 +1426,12 @@
+       available_width -= favicon_width;
+     }
+ 
++    // Give inactive titles room. Keep the existing close target when the
++    // pointer or keyboard enters the tab, and keep it visible on touch.
+     showing_close_button_ =
+         should_show_close_button && large_enough_for_close_button &&
+-        !(declutter_eligible &&
+-          features::kTabStripDeclutterInactiveTabCloseHideEnabled.Get() &&
+-          available_width <=
+-              features::kTabStripDeclutterMaxTabWidthForCloseHide.Get());
++        (touch_ui || IsHovering() || HasFocus() ||
++         (close_button_ && close_button_->HasFocus()));
+     if (showing_close_button_) {
+       available_width -= close_button_width;
+     }
+@@ -1536,6 +1529,7 @@
+ #endif
+ 
+   mouse_hovered_ = true;
++  InvalidateLayout();
+   controller_->ShowHover(this, TabStyle::ShowHoverStyle::kSubtle);
+   if (g_show_hover_card_on_mouse_hover) {
+     controller_->UpdateHoverCard(
+diff --git a/chrome/browser/ui/tabs/tab_data.cc b/chrome/browser/ui/tabs/tab_data.cc
+--- a/chrome/browser/ui/tabs/tab_data.cc
++++ b/chrome/browser/ui/tabs/tab_data.cc
+@@ -24,6 +24,8 @@
+ #include "components/tabs/public/tab_alert.h"
+ #include "components/tabs/public/tab_interface.h"
+ #include "content/public/browser/web_contents.h"
++#include "chrome/grit/theme_resources.h"
++#include "ui/base/models/image_model.h"
+ 
+ namespace tabs {
+ 
+@@ -53,6 +55,15 @@
+   tab_data.network_state = tab_ui_helper->GetTabNetworkState();
+   tab_data.is_tab_discarded = tab_ui_helper->IsDiscarded();
+   tab_data.last_committed_url = tab_ui_helper->GetLastCommittedURL();
++  const GURL& page = tab_data.last_committed_url;
++  if (page.SchemeIs("chrome") &&
++      (page.host() == "newtab" || page.host() == "new-tab-page" ||
++       page.host() == "new-tab-page-third-party")) {
++    tab_data.favicon = ui::ImageModel::FromResourceId(IDR_PRODUCT_LOGO_16);
++    tab_data.should_themify_favicon = false;
++    tab_data.is_monochrome_favicon = false;
++    tab_data.should_display_favicon = true;
++  }
+   tab_data.alert_state = tab_alert_controller->GetAlertToShow();
+   tab_data.pinned = tab_interface->IsPinned();
+   tab_data.blocked = tab_interface->IsBlocked();

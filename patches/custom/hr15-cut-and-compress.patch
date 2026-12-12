@@ -1,0 +1,1084 @@
+diff --git a/chrome/browser/resources/hrenovium_sites/record.html b/chrome/browser/resources/hrenovium_sites/record.html
+--- a/chrome/browser/resources/hrenovium_sites/record.html
++++ b/chrome/browser/resources/hrenovium_sites/record.html
+@@ -31,12 +31,38 @@
+       <symbol id="bin" viewBox="0 0 20 20">
+         <path d="M3 5.15h14M7.35 5.1V3.9q0-1.5 1.5-1.5h2.3q1.5 0 1.5 1.5v1.2M4.6 5.3l.7 10.25q.13 2 2.1 2h5.2q1.97 0 2.1-2l.7-10.25M8.25 8.55l.15 5.45m3.35-5.45L11.6 14"/>
+       </symbol>
++      <symbol id="openMovie" viewBox="0 0 20 20">
++        <path d="M2.1 12.9V5.3q0-2 2-2h3l2.2 2.4h6.6q2 0 2 2v1.1M2.3 15.1l1.5-5.3q.3-1 1.5-1H17q1.6 0 1.2 1.5l-1.6 5.2q-.35 1.2-1.55 1.2H3.5q-1.6 0-1.2-1.6Z"/>
++      </symbol>
++      <symbol id="cut" viewBox="0 0 20 20">
++        <circle cx="4.8" cy="5.1" r="2.6"/><circle cx="4.8" cy="14.9" r="2.6"/>
++        <path d="m6.8 6.7 10.1 9.2m-10.1-2.6L16.9 4.1"/>
++      </symbol>
++      <symbol id="back" viewBox="0 0 20 20"><path d="m12.2 3.8-6 6.2 6 6.2"/></symbol>
++      <symbol id="markIn" viewBox="0 0 20 20">
++        <path d="M6 3.3H3.3v13.4H6m1-6.7h10m-3.8-3.8L17 10l-3.8 3.8"/>
++      </symbol>
++      <symbol id="markOut" viewBox="0 0 20 20">
++        <path d="M14 3.3h2.7v13.4H14M3 10h10M9.2 6.2 13 10l-3.8 3.8"/>
++      </symbol>
++      <symbol id="play" viewBox="0 0 20 20"><path d="M5 4.1q0-1.8 1.6-.95l10 5.9q1.6.95 0 1.9l-10 5.9Q5 17.7 5 15.9Z"/></symbol>
++      <symbol id="preview" viewBox="0 0 20 20">
++        <rect x="2.1" y="3.7" width="15.8" height="12.6" rx="2.7"/>
++        <path d="m8.6 7.5 4 2.5-4 2.5Z"/>
++      </symbol>
++      <symbol id="close" viewBox="0 0 20 20"><path d="m5 5 10 10M5 15 15 5"/></symbol>
++      <symbol id="undo" viewBox="0 0 20 20">
++        <path d="M3.3 8a6.8 6.8 0 1 1 .6 5.2M3.1 3.6v4.7H8"/>
++      </symbol>
+     </defs>
+   </svg>
+   <main>
+     <header>
+-      <svg aria-hidden="true"><use href="#screen"/></svg>
++      <button id="backEdit" class="quiet" aria-label="Назад" title="Назад" hidden><svg aria-hidden="true"><use href="#back"/></svg></button>
++      <svg id="screenIcon" aria-hidden="true"><use href="#screen"/></svg>
+       <h1>Запись экрана</h1>
++      <button id="pickVideo" class="quiet" title="Открыть MP4 или WebM для обрезки и сжатия" hidden><svg aria-hidden="true"><use href="#openMovie"/></svg>Открыть видео</button>
++      <input id="localVideo" type="file" accept="video/mp4,video/webm,.webm,.mp4" hidden>
+     </header>
+     <section id="waiting">
+       <h2 id="pending" tabindex="-1">Проверяем черновик…</h2>
+@@ -94,7 +120,83 @@
+       <p id="warning" role="status" hidden></p>
+       <div class="actions">
+         <button id="discard"><svg aria-hidden="true"><use href="#bin"/></svg>Удалить черновик</button>
++        <button id="editDraft"><svg aria-hidden="true"><use href="#cut"/></svg>Обрезать и сжать</button>
+         <button id="save" class="primary"><svg aria-hidden="true"><use href="#download"/></svg>Скачать WebM</button>
++      </div>
++    </section>
++    <section id="editor" aria-labelledby="editTitle" hidden>
++      <div id="footage">
++        <h2 id="editTitle" tabindex="-1" dir="auto"></h2>
++        <p id="fileInfo"></p>
++        <video id="monitor" controls playsinline preload="auto" disablepictureinpicture
++            controlslist="nodownload noremoteplayback" aria-label="Исходное видео"></video>
++        <fieldset id="timeline" aria-label="Границы отрывка" disabled>
++          <div id="strip">
++            <canvas id="frames" width="1280" height="96" aria-hidden="true"></canvas>
++            <div id="selection" aria-hidden="true"></div>
++            <i id="playhead" aria-hidden="true"></i>
++            <input id="fromHandle" type="range" min="0" max="1" value="0" aria-label="Сдвинуть начало">
++            <input id="toHandle" type="range" min="0" max="1" value="1" aria-label="Сдвинуть конец">
++          </div>
++          <div id="ruler">
++            <time id="fromLabel"></time>
++            <time id="toLabel"></time>
++          </div>
++          <div id="transport">
++            <button id="watch"><svg aria-hidden="true"><use href="#play"/></svg><span>Смотреть отрывок</span></button>
++            <time id="clipNow" aria-label="Текущее время"></time>
++          </div>
++        </fieldset>
++      </div>
++      <div id="inspector">
++        <fieldset id="editFields" disabled>
++          <div class="row"><h3>Границы</h3>
++            <button id="resetRange" class="quiet" title="Выбрать всё видео" aria-label="Выбрать всё видео"><svg aria-hidden="true"><use href="#undo"/></svg></button>
++          </div>
++          <div class="point">
++            <label for="clipFrom">Начало, с</label>
++            <input id="clipFrom" type="number" min="0" step="0.001" required autocomplete="off">
++            <button id="setFrom" title="Начать с текущего кадра" aria-label="Начать с текущего кадра"><svg aria-hidden="true"><use href="#markIn"/></svg></button>
++          </div>
++          <div class="point">
++            <label for="clipTo">Конец, с</label>
++            <input id="clipTo" type="number" min="0" step="0.001" required autocomplete="off">
++            <button id="setTo" title="Закончить на текущем кадре" aria-label="Закончить на текущем кадре"><svg aria-hidden="true"><use href="#markOut"/></svg></button>
++          </div>
++          <div class="row duration"><span>Длительность</span><time id="clipSpan"></time></div>
++          <label for="clipLimit">Размер копии</label>
++          <select id="clipLimit" autocomplete="off">
++            <option value="0">Без лимита</option>
++            <option value="10">До 10 МБ</option>
++            <option value="25">До 25 МБ</option>
++            <option value="50">До 50 МБ</option>
++            <option value="other">Другой лимит</option>
++          </select>
++          <div id="limitRow" class="point" hidden>
++            <label for="limitMb">Лимит, МБ</label>
++            <input id="limitMb" type="number" step="1" min="1" max="500" required value="15" autocomplete="off">
++          </div>
++          <p id="limitHint"></p>
++        </fieldset>
++        <div id="exportButtons">
++          <div id="sampleControls">
++            <button id="trial" disabled title="Проверить качество с выбранного кадра"><svg aria-hidden="true"><use href="#preview"/></svg>Пример качества</button>
++            <select id="sampleSeconds" aria-label="Длительность примера" autocomplete="off">
++              <option value="1">1 с</option>
++              <option value="2">2 с</option>
++              <option value="4" selected>4 с</option>
++            </select>
++          </div>
++          <button id="exportClip" class="primary" disabled><svg aria-hidden="true"><use href="#download"/></svg><span>Сохранить отрывок</span></button>
++        </div>
++        <div id="work" hidden>
++          <progress id="clipProgress" max="100" aria-label="Подготовка видео"></progress>
++          <button id="cancelClip">Отменить</button>
++        </div>
++      </div>
++      <div id="feedback">
++        <p id="editInfo" role="status" aria-live="polite"></p>
++        <button id="components" hidden>Открыть настройки видео</button>
+       </div>
+     </section>
+     <p id="notice" role="status" aria-live="polite"></p>
+@@ -108,5 +210,13 @@
+       <button id="confirm" class="red">Удалить</button>
+     </div>
+   </dialog>
++  <dialog id="trialDialog" aria-labelledby="trialTitle">
++    <div class="row">
++      <h2 id="trialTitle">Пример качества</h2>
++      <button id="closeTrial" autofocus class="quiet" aria-label="Закрыть пример"><svg aria-hidden="true"><use href="#close"/></svg></button>
++    </div>
++    <video id="trialPlayer" controls playsinline disablepictureinpicture controlslist="nodownload noremoteplayback" aria-label="Пример с выбранным качеством"></video>
++    <p id="trialInfo"></p>
++  </dialog>
+ </body>
+ </html>
+diff --git a/chrome/browser/resources/hrenovium_sites/record.css b/chrome/browser/resources/hrenovium_sites/record.css
+--- a/chrome/browser/resources/hrenovium_sites/record.css
++++ b/chrome/browser/resources/hrenovium_sites/record.css
+@@ -86,9 +86,9 @@
+ .options svg { color: var(--muted); }
+ strong { font-weight: 600; }
+ small { display: block; margin-top: 2px; }
+-input, .options div > span { margin-inline-start: auto; }
++.options input, .options div > span { margin-inline-start: auto; }
+ .options div > span { text-align: end; }
+-input {
++.options input {
+   cursor: pointer;
+   appearance: none;
+   position: relative;
+@@ -101,10 +101,10 @@
+   margin-block: 0;
+   margin-inline-end: 0;
+ }
+-input:checked { background: var(--primary); }
++.options input:checked { background: var(--primary); }
+ input:disabled { opacity: .6; cursor: default; }
+ .options div > input { margin-inline-start: 0; }
+-input::after {
++.options input::after {
+   content: '';
+   position: absolute;
+   background: #fff;
+@@ -115,7 +115,7 @@
+   left: 2px;
+   box-shadow: 0 1px 3px #0002;
+ }
+-input:checked::after { left: 17px; background: var(--on-primary); }
++.options input:checked::after { left: 17px; background: var(--on-primary); }
+ .actions { gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+ #limits, #used, #discard { margin-inline-end: auto; }
+ button {
+@@ -136,8 +136,8 @@
+ button.primary { background: var(--primary); color: var(--on-primary); }
+ button.red { background: var(--red); color: white; }
+ button:disabled { opacity: .58; cursor: default; }
+-button:not(.primary):enabled:hover, label:hover input:not(:checked) { filter: brightness(1.07); }
+-button.primary:enabled:hover, label:hover input:checked { background: color-mix(in srgb, var(--primary), var(--ink) 10%); }
++button:not(.primary):enabled:hover, .options label:hover input:not(:checked) { filter: brightness(1.07); }
++button.primary:enabled:hover, .options label:hover input:checked { background: color-mix(in srgb, var(--primary), var(--ink) 10%); }
+ button:not(.primary):enabled:active { filter: brightness(.9); }
+ :is(button, input, video):focus-visible {
+   outline: 3px solid var(--focus);
+@@ -237,9 +237,201 @@
+ }
+ @media (forced-colors: active) {
+   main, dialog, button, .options { border: 1px solid ButtonText; }
+-  input { appearance: auto; width: 20px; height: 20px; }
+-  input::after { display: none; }
++  .options input { appearance: auto; width: 20px; height: 20px; }
++  .options input::after { display: none; }
+   button:disabled { color: GrayText; opacity: 1; }
+   :is(button, input, video):focus-visible { outline-color: Highlight; }
+   #state::before, #stop i { background: CanvasText; }
+ }
++
++/* Video editing shares the recorder's paper, tint and control sizes. */
++header { flex-wrap: wrap; }
++button.quiet { background: transparent; padding: 6px; min-height: 34px; }
++button.quiet:hover:enabled { background: var(--well); }
++#pickVideo { margin-inline-start: auto; color: var(--focus); gap: 6px; }
++#backEdit { margin-inline-start: -7px; }
++body:has(#editor:not([hidden])) { padding-block: 15px; }
++main:has(#editor:not([hidden])) { width: min(100%, 1040px); }
++#editor {
++  display: grid;
++  grid-template-columns: minmax(0, 1fr) 286px;
++  column-gap: var(--inset);
++  align-items: start;
++}
++#footage, #inspector { min-width: 0; }
++#editTitle { font-size: 17px; }
++#fileInfo { margin-top: 3px; }
++#monitor, #trialPlayer {
++  display: block;
++  width: 100%;
++  aspect-ratio: 16 / 9;
++  max-height: min(52dvh, 410px);
++  object-fit: contain;
++  background: #101113;
++  border-radius: 11px;
++  margin: 14px 0;
++}
++fieldset { min-inline-size: 0; border: 0; padding: 0; margin: 0; }
++#strip {
++  --left-edge: 0%;
++  --right-edge: 100%;
++  position: relative;
++  height: 48px;
++  margin: 0 7px;
++  cursor: crosshair;
++  isolation: isolate;
++  user-select: none;
++  border-radius: 7px;
++  background: var(--well);
++}
++#frames { display: block; width: 100%; height: 100%; border-radius: inherit; }
++#selection {
++  position: absolute;
++  inset: 0 0 0 0;
++  overflow: hidden;
++  border-radius: inherit;
++  pointer-events: none;
++}
++#selection::before {
++  content: '';
++  position: absolute;
++  inset: 0 calc(100% - var(--right-edge)) 0 var(--left-edge);
++  box-shadow: 0 0 0 1200px #070d18a3, inset 0 0 0 2px var(--primary), inset 0 0 0 3px var(--on-primary);
++}
++#playhead {
++  position: absolute;
++  left: var(--play, 0%);
++  top: -3px;
++  bottom: -3px;
++  width: 2px;
++  background: white;
++  border-radius: 4px;
++  box-shadow: 0 0 2px 1px #000b;
++  pointer-events: none;
++}
++#strip input {
++  position: absolute;
++  inset: 0 -7px;
++  width: calc(100% + 14px);
++  height: 100%;
++  padding: 0;
++  margin: 0;
++  border: none;
++  pointer-events: none;
++  background: transparent;
++  appearance: none;
++  border-radius: 6px;
++}
++#strip input::-webkit-slider-thumb {
++  appearance: none;
++  width: 14px;
++  height: 48px;
++  pointer-events: auto;
++  cursor: ew-resize;
++  background: linear-gradient(var(--on-primary) 0 0) center / 2px 17px no-repeat var(--primary);
++  border-radius: 5px;
++  border: 1px solid var(--on-primary);
++  box-shadow: 0 1px 3px #0003;
++}
++#strip input:focus-visible { z-index: 1; }
++#strip input:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--focus); outline-offset: 2px; }
++#timeline:disabled { pointer-events: none; }
++#ruler, #transport, .row, .point { display: flex; align-items: center; gap: 8px; }
++#ruler, #transport, .row { justify-content: space-between; }
++#ruler { font-size: 12px; color: var(--muted); margin-top: 5px; }
++#transport { margin-top: 11px; flex-wrap: wrap; }
++#editor time, #editor input { font-variant-numeric: tabular-nums; }
++#clipNow { font-size: 13px; font-weight: 550; }
++#inspector { border-inline-start: 1px solid var(--line); padding-inline-start: var(--inset); }
++h3, #editFields > label { font-size: 15px; font-weight: 600; margin: 0; }
++#resetRange { margin-inline-end: -5px; }
++#editFields > label { padding: 0 0 10px; }
++#editor .point label { padding: 0; cursor: text; }
++.point { margin-top: 10px; }
++#editor input[type=number], #clipLimit {
++  border-radius: 8px;
++  color: inherit;
++  font: inherit;
++  padding: 5px 8px;
++  min-height: 36px;
++  border: 1px solid var(--line);
++  background: var(--well);
++}
++#editor input[type=number] {
++  margin-inline-start: auto;
++  width: 110px;
++  cursor: text;
++  text-align: end;
++  min-width: 0;
++}
++#editor input[aria-invalid=true] { border-color: var(--signal); }
++#editor select:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
++.point button { padding: 6px; min-height: 36px; width: 36px; }
++.duration {
++  color: var(--muted);
++  font-size: 13px;
++  padding: 13px 0 17px;
++  margin-bottom: 17px;
++  border-bottom: 1px solid var(--line);
++}
++#clipLimit { width: 100%; cursor: pointer; }
++#limitHint { padding-block-start: 9px; }
++#limitHint[data-error], #editInfo[data-error] { color: var(--signal); }
++#exportButtons, #work { display: grid; gap: 9px; margin-top: 18px; }
++#sampleControls { display: flex; gap: 1px; }
++#trial { flex: 1; padding-inline: 8px; border-radius: 9px 0 0 9px; }
++#sampleSeconds {
++  background: var(--control);
++  color: inherit;
++  font: inherit;
++  cursor: pointer;
++  padding-inline: 7px;
++  min-height: 38px;
++  border: none;
++  border-radius: 0 9px 9px 0;
++}
++#sampleSeconds:enabled:hover { background: color-mix(in srgb, var(--control), var(--ink) 6%); }
++#sampleSeconds:disabled { opacity: .58; cursor: default; }
++#work progress { accent-color: var(--primary); width: 100%; height: 9px; }
++#feedback { grid-column: 1 / -1; }
++#editInfo:not(:empty) { font-size: 14px; padding-top: 16px; color: var(--ink); }
++#editInfo[data-error]:not(:empty) { color: var(--signal); }
++#components { margin-top: 9px; }
++#trialDialog { width: min(100% - 32px, 780px); padding: var(--inset); }
++#trialPlayer { max-height: 65dvh; }
++@media (width <= 790px) {
++  #editor { grid-template-columns: minmax(0, 1fr); }
++  #inspector {
++    padding: 12px 0 0;
++    margin-top: 15px;
++    border-inline: none;
++    border-top: 1px solid var(--line);
++  }
++  #editFields { display: grid; column-gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
++  #editFields > :not(.point), #limitRow { grid-column: 1 / -1; }
++  .point:not(#limitRow) { display: grid; grid-template-columns: minmax(0, 1fr) 36px; }
++  #editor input[type=number]:not(#limitMb) { width: 100%; }
++  .point:not(#limitRow) label { grid-column: 1 / -1; }
++  #exportButtons { grid-template-columns: repeat(auto-fit, minmax(min(246px, 100%), 1fr)); }
++}
++@media (width <= 420px) {
++  #pickVideo { padding-inline: 3px; font-size: 13px; }
++  header { gap: 6px; }
++  #screenIcon { display: none; }
++  #editFields { column-gap: 10px; }
++  #editor .point { gap: 6px; }
++  #editor input[type=number] { padding-inline: 5px; font-size: 13px; }
++  #watch { padding-inline: 10px; }
++}
++@media (width <= 390px) {
++  #editor .point label { white-space: nowrap; }
++  #editFields { display: block; }
++  .point:not(#limitRow) { display: flex; }
++  #editor input[type=number]:not(#limitMb) { width: 104px; }
++}
++@media (forced-colors: active) {
++  #strip input::-webkit-slider-thumb { background: Highlight; border-color: CanvasText; }
++  #selection::before { border: 2px solid Highlight; }
++  #playhead { background: CanvasText; }
++  #editor input[type=number], #clipLimit, #sampleSeconds { border: 1px solid ButtonText; }
++}
+diff --git a/chrome/browser/resources/hrenovium_sites/record.js b/chrome/browser/resources/hrenovium_sites/record.js
+--- a/chrome/browser/resources/hrenovium_sites/record.js
++++ b/chrome/browser/resources/hrenovium_sites/record.js
+@@ -24,6 +24,7 @@
+   let release;
+   let current = null;
+   let clip = null;
++  let recordingBlob = null;
+   let clipUrl = '';
+   let page = 'waiting';
+   let downloadId = null;
+@@ -35,16 +36,25 @@
+ 
+   function show(view) {
+     page = view;
+-    for (const id of ['waiting', 'setup', 'live', 'review']) $(id).hidden = view !== id;
++    for (const id of ['waiting', 'setup', 'live', 'review', 'editor']) $(id).hidden = view !== id;
+     $('privacy').hidden = view === 'waiting';
+-    if (view === 'review') {
++    const editing = view === 'editor';
++    $('pickVideo').hidden = !['setup','review'].includes(view) || !editingHere();
++    $('editDraft').hidden = !editingHere();
++    if (view === 'setup') $('pickVideo').disabled = false;
++    $('screenIcon').querySelector('use').setAttribute('href', editing ? '#cut' : '#screen');
++    $('backEdit').hidden = !editing;
++    document.querySelector('h1').textContent = editing ? 'Обрезка и сжатие' : 'Запись экрана';
++    if (editing) {
++      $('privacy').textContent = 'Папка для MP4 — «Загрузки → HrenOvium». Обработка на компьютере, исходник останется целым.';
++    } else if (view === 'review') {
+       $('privacy').textContent = 'Чтобы начать новую запись, скачайте видео и удалите черновик из профиля.';
+     } else if (view === 'live') {
+       $('privacy').textContent = 'Остановите запись здесь или завершите показ в браузере. С учётом пауз сеанс длится до 10 минут.';
+     } else {
+       $('privacy').textContent = 'В профиле хранится один черновик, пока вы его не удалите.';
+     }
+-    if (view !== 'live') document.title = 'Запись экрана';
++    if (view !== 'live') document.title = document.querySelector('h1').textContent;
+     message();
+   }
+ 
+@@ -183,6 +193,7 @@
+     if (clipUrl) URL.revokeObjectURL(clipUrl);
+     clipUrl = '';
+     clip = null;
++    recordingBlob = null;
+   }
+ 
+   function warning(text = '', error = true) {
+@@ -206,6 +217,7 @@
+     const blob = await playbackBlob(parts, meta.ms);
+     if (leaving) return;
+     clip = meta;
++    recordingBlob = blob;
+     clipUrl = URL.createObjectURL(blob);
+     $('draft').textContent = (meta.done ? 'Запись от ' : 'Восстановленная запись · ') +
+         new Date(meta.created).toLocaleString('ru', {day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit'});
+@@ -225,7 +237,7 @@
+     } else {
+       warning(reasons[meta.reason], ['storage', 'stalled', 'failure'].includes(meta.reason));
+     }
+-    $('save').disabled = $('discard').disabled = false;
++    $('editDraft').disabled = $('pickVideo').disabled = $('save').disabled = $('discard').disabled = false;
+     show('review');
+     player.src = clipUrl;
+     $('draft').focus({preventScroll: true});
+@@ -552,14 +564,14 @@
+   $('confirm').addEventListener('click', async event => {
+     if (!trusted(event) || !dialog.open || !clip || $('discard').disabled) return;
+     dialog.close();
+-    $('save').disabled = $('discard').disabled = true;
++    $('editDraft').disabled = $('pickVideo').disabled = $('save').disabled = $('discard').disabled = true;
+     try {
+       await transact(true, (store, old) => {
+         if (old?.id !== clip.id) throw new Error('Draft changed');
+         store.clear();
+       });
+     } catch {
+-      $('save').disabled = $('discard').disabled = false;
++      $('editDraft').disabled = $('pickVideo').disabled = $('save').disabled = $('discard').disabled = false;
+       message('Не удалось удалить черновик. Обновите страницу и повторите попытку.', true);
+       return;
+     }
+@@ -571,7 +583,7 @@
+   function downloadState(id, state) {
+     if (id !== downloadId || state === 'in_progress') return;
+     downloadId = null;
+-    $('save').disabled = $('discard').disabled = false;
++    $('editDraft').disabled = $('pickVideo').disabled = $('save').disabled = $('discard').disabled = false;
+     const ok = state === 'complete';
+     if (ok) $('privacy').textContent = 'Чтобы начать новую запись, удалите черновик. Скачанный файл останется на диске.';
+     message(ok ? 'Файл сохранён.' :
+@@ -580,7 +592,7 @@
+ 
+   $('save').addEventListener('click', async event => {
+     if (!trusted(event) || page !== 'review' || !clipUrl || $('save').disabled) return;
+-    $('save').disabled = $('discard').disabled = true;
++    $('editDraft').disabled = $('pickVideo').disabled = $('save').disabled = $('discard').disabled = true;
+     message('Скачиваем файл…');
+     try {
+       const date = new Date(clip.created);
+@@ -596,6 +608,574 @@
+     } catch {
+       downloadState(downloadId, 'interrupted');
+     }
++  });
++
++  // A local file never enters the recording database. Both inputs use the
++  // same isolated editor; the exact original WebM remains downloadable.
++  const monitor = $('monitor');
++  const trial = $('trialDialog');
++  const MAX_IMPORT = 512 * MiB;
++  const MIN_CUT = 250;
++  const UPLOAD_CHUNK = 192 * 1024;
++  const msLabel = ms => clock(ms) + '.' + String(ms % 1000).padStart(3, '0');
++  const seconds = ms => (ms / 1000).toFixed(3);
++  const number = new Intl.NumberFormat('ru');
++  const mb = bytes => (bytes/1000000).toLocaleString('ru', {maximumFractionDigits:2}) + ' МБ';
++  const position = () => Math.round(monitor.currentTime * 1000);
++  let editor = null;
++  let trialUrl = '';
++  let operation = null;
++  let watching = false;
++  let animation = 0;
++
++  function editingHere() {
++    return top === self && location.href === chrome.runtime.getURL('record.html') &&
++        !chrome.extension.inIncognitoContext;
++  }
++
++  function activeClick(event) {
++    return trusted(event) && editingHere() && document.hasFocus() &&
++        navigator.userActivation.isActive && !operation;
++  }
++
++  function feedback(text = '', error = false, components = false) {
++    $('editInfo').textContent = text;
++    $('editInfo').toggleAttribute('data-error', error);
++    $('components').hidden = !components;
++  }
++
++  function releaseSample() {
++    $('trialPlayer').pause();
++    $('trialPlayer').removeAttribute('src');
++    $('trialPlayer').load();
++    if (trialUrl) URL.revokeObjectURL(trialUrl);
++    trialUrl = '';
++  }
++  $('closeTrial').onclick = () => trial.close();
++  trial.addEventListener('close', () => {
++    releaseSample();
++    if (editor && !leaving) $('trial').focus({preventScroll:true});
++  });
++  $('trialPlayer').addEventListener('error', () => {
++    if (trialUrl) $('trialInfo').textContent = 'Пример не воспроизводится. Попробуйте выбрать другой отрывок.';
++  });
++
++  function stopWatching() {
++    watching = false;
++    cancelAnimationFrame(animation);
++    $('watch').querySelector('span').textContent = 'Смотреть отрывок';
++  }
++
++  function cursor() {
++    if (!editor?.duration) return;
++    const now = Math.min(editor.duration, position());
++    $('clipNow').textContent = msLabel(now);
++    $('strip').style.setProperty('--play', now * 100 / editor.duration + '%');
++    if (watching && now >= editor.end) {
++      monitor.pause();
++      monitor.currentTime = editor.end / 1000;
++      stopWatching();
++    }
++  }
++
++  function animate() {
++    cursor();
++    if (watching) animation = requestAnimationFrame(animate);
++  }
++  monitor.addEventListener('timeupdate', cursor);
++  monitor.addEventListener('seeking', cursor);
++  monitor.addEventListener('seeked', cursor);
++  monitor.addEventListener('pause', stopWatching);
++  monitor.addEventListener('ended', stopWatching);
++  $('watch').onclick = async event => {
++    if (!activeClick(event) || !editor?.valid) return;
++    if (watching) {
++      monitor.pause();
++      return;
++    }
++    const source = editor;
++    monitor.currentTime = source.start / 1000;
++    try {
++      await monitor.play();
++      if (source !== editor || monitor.paused) return;
++      watching = true;
++      $('watch').querySelector('span').textContent = 'Остановить просмотр';
++      animate();
++    } catch {
++      if (source === editor) feedback('Не удалось воспроизвести отрывок.', true);
++    }
++  };
++
++  function stopFrames(source) {
++    if (!source?.thumbs) return;
++    const video = source.thumbs;
++    source.thumbs = null;
++    video.onloadedmetadata = video.onseeked = video.onerror = null;
++    video.removeAttribute('src');
++    video.load();
++  }
++
++  // Seek a muted, detached video. At most one thumbnail decode is in flight.
++  function filmstrip(source) {
++    const canvas = $('frames');
++    const ctx = canvas.getContext('2d');
++    if (!ctx) return;
++    const thumbs = source.thumbs = document.createElement('video');
++    thumbs.muted = true;
++    const cells = Math.min(12, Math.max(4, Math.round(canvas.clientWidth / 82)));
++    const width = canvas.width / cells;
++    let index = 0;
++    const seek = () => {
++      thumbs.currentTime = source.duration * (index + 0.5) / cells / 1000;
++    };
++    thumbs.onloadedmetadata = seek;
++    thumbs.onerror = () => stopFrames(source);
++    thumbs.onseeked = () => {
++      if (source !== editor || !thumbs.videoWidth) return;
++      const scale = Math.max(width / thumbs.videoWidth, canvas.height / thumbs.videoHeight);
++      const w = width / scale, h = canvas.height / scale;
++      // Backfill the strip on slow files, then replace each cell with its
++      // actual frame as the seek completes.
++      for (let i=index; i < (index ? index+1 : cells); ++i) {
++        ctx.drawImage(thumbs, (thumbs.videoWidth-w)/2, (thumbs.videoHeight-h)/2,
++            w, h, width*i, 0, width + 1, canvas.height);
++      }
++      if (++index < cells) seek();
++      else stopFrames(source);
++    };
++    thumbs.src = source.url;
++  }
++
++  function updateEditor() {
++    if (!editor) return;
++    const {duration, start, end} = editor;
++    const custom = $('clipLimit').value === 'other';
++    $('limitRow').hidden = !custom;
++    const limit = custom ? $('limitMb').valueAsNumber : Number($('clipLimit').value);
++    const badLimit = custom && (!Number.isInteger(limit) || limit < 1 || limit > 500);
++    const badStart = !Number.isInteger(start) || start < 0 || start > duration - MIN_CUT;
++    const badEnd = !Number.isInteger(end) || end > duration || end < MIN_CUT;
++    const short = end-start < MIN_CUT;
++    const valid = duration && !badStart && !badEnd && !short;
++    const busy = !!operation;
++    editor.valid = !!valid;
++    editor.limit = limit;
++    $('timeline').disabled = $('editFields').disabled = !duration || busy;
++    $('watch').disabled = !valid;
++    $('clipFrom').setAttribute('aria-invalid', String(!!duration && badStart));
++    $('clipTo').setAttribute('aria-invalid', String(!!duration && (badEnd || short)));
++    $('limitMb').setAttribute('aria-invalid', String(badLimit));
++    $('clipSpan').textContent = valid ? msLabel(end-start) : '—';
++    if (valid) {
++      $('fromHandle').value = start;
++      $('toHandle').value = end;
++      $('fromHandle').setAttribute('aria-valuetext', seconds(start) + ' с');
++      $('toHandle').setAttribute('aria-valuetext', seconds(end) + ' с');
++      $('strip').style.setProperty('--left-edge', start*100/duration + '%');
++      $('strip').style.setProperty('--right-edge', end*100/duration + '%');
++      $('fromLabel').textContent = msLabel(start);
++      $('toLabel').textContent = msLabel(end);
++    }
++    const bad = badLimit || (!!duration && !valid);
++    $('limitHint').toggleAttribute('data-error', bad);
++    $('limitHint').textContent = (duration && !valid) ?
++        'Укажите начало и конец в пределах видео. Минимум 0,25 с.' :
++        badLimit ? 'Введите целое число от 1 до 500 МБ.' :
++        limit ? 'Включая звук. Чтобы уложиться в лимит, разрешение может снизиться.' :
++        'MP4 со звуком, если он есть в исходнике. До 30 кадров/с.';
++    $('exportClip').querySelector('span').textContent = limit && !badLimit ?
++        'Уместить в ' + limit + ' МБ' : 'Сохранить отрывок';
++    $('sampleSeconds').disabled = $('trial').disabled = $('exportClip').disabled = !valid || bad || busy;
++    $('backEdit').disabled = busy;
++    $('exportButtons').hidden = busy;
++    $('work').hidden = !busy;
++  }
++
++  function setRange(start, end) {
++    editor.start = start;
++    editor.end = end;
++    $('clipFrom').value = seconds(start);
++    $('clipTo').value = seconds(end);
++    feedback();
++    updateEditor();
++  }
++
++  function mark(isStart, value, drag = false) {
++    if (!editor?.duration || operation) return;
++    const start = Number($('fromHandle').value), end = Number($('toHandle').value);
++    const clamped = isStart ? Math.min(value, end-MIN_CUT) : Math.max(value, start+MIN_CUT);
++    if (!drag && clamped !== value) {
++      feedback('Границы слишком близко или перепутаны. Выберите другой кадр.', true);
++      return;
++    }
++    monitor.pause();
++    setRange(isStart ? clamped : start, isStart ? end : clamped);
++    monitor.currentTime = clamped / 1000;
++  }
++  for (const isStart of [true, false]) {
++    const handle = $(isStart ? 'fromHandle' : 'toHandle');
++    const input = $(isStart ? 'clipFrom' : 'clipTo');
++    handle.oninput = () => mark(isStart, handle.valueAsNumber, true);
++    handle.onkeydown = event => {
++      if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)) return;
++      event.preventDefault();
++      const direction = ['ArrowLeft','ArrowDown'].includes(event.key) ? -1 : 1;
++      const value = handle.valueAsNumber + (event.shiftKey ? 1000 : 100)*direction;
++      mark(isStart, Math.min(editor.duration, Math.max(0, value)), true);
++    };
++    input.oninput = () => {
++      if (!editor || operation) return;
++      monitor.pause();
++      editor[isStart ? 'start' : 'end'] = Math.round(input.valueAsNumber * 1000);
++      updateEditor();
++      feedback();
++    };
++    input.onchange = () => {
++      if (!editor?.valid) return;
++      const ms = isStart ? editor.start : editor.end;
++      input.value = seconds(ms);
++      monitor.currentTime = ms/1000;
++    };
++    $(isStart ? 'setFrom' : 'setTo').onclick = event => {
++      if (activeClick(event)) mark(isStart, Math.min(position(), editor.duration));
++    };
++  }
++  $('strip').onclick = event => {
++    if (!editor?.duration || operation || event.target.tagName === 'INPUT') return;
++    const box = $('strip').getBoundingClientRect();
++    monitor.currentTime = (event.clientX-box.left)/box.width * editor.duration/1000;
++  };
++  $('resetRange').onclick = event => {
++    if (!activeClick(event) || !editor?.duration) return;
++    monitor.pause();
++    setRange(0, editor.duration);
++    monitor.currentTime = 0;
++  };
++  for (const key of ['clipLimit','limitMb']) {
++    $(key).oninput = () => {
++      feedback();
++      updateEditor();
++      if (editor && Number.isInteger(editor.limit) && editor.limit >= 0 &&
++          editor.limit <= 500 && !$('limitHint').hasAttribute('data-error')) {
++        // Retain just the output preference, never a path, frame or file.
++        chrome.storage?.local.set({recordLimitMb:editor.limit}).catch(()=>{});
++      }
++    };
++  }
++  $('sampleSeconds').onchange = () => {
++    chrome.storage?.local.set({recordSampleSeconds:Number($('sampleSeconds').value)}).catch(()=>{});
++  };
++  $('clipLimit').onchange = () => {
++    if (!$('limitRow').hidden) $('limitMb').focus();
++  };
++
++  async function beginEdit(blob, title) {
++    if (!blob?.size || blob.size > MAX_IMPORT) {
++      message('Выберите непустое видео MP4 или WebM до 512 МиБ.', true);
++      return;
++    }
++    const source = editor = {blob, parent:page, duration:0, url:URL.createObjectURL(blob),
++        returnFocus:blob === recordingBlob ? 'editDraft' : 'pickVideo'};
++    player.pause();
++    show('editor');
++    $('editTitle').textContent = title;
++    $('fileInfo').textContent = mb(blob.size);
++    $('editTitle').focus({preventScroll:true});
++    $('frames').getContext('2d')?.clearRect(0,0,$('frames').width,$('frames').height);
++    $('clipFrom').value = $('clipTo').value = '';
++    for (const key of ['clipNow','fromLabel','toLabel']) $(key).textContent = '';
++    $('strip').style.setProperty('--left-edge','0%');
++    $('strip').style.setProperty('--right-edge','100%');
++    $('strip').style.setProperty('--play','0%');
++    updateEditor();
++    feedback('Открываем видео…');
++    const saved = await chrome.storage?.local.get(['recordLimitMb','recordSampleSeconds']).catch(()=>({}));
++    if (editor !== source) return;
++    if ([1,2,4].includes(saved?.recordSampleSeconds)) {
++      $('sampleSeconds').value = String(saved.recordSampleSeconds);
++    }
++    const limit = saved?.recordLimitMb;
++    if (Number.isInteger(limit) && limit >= 0 && limit <= 500) {
++      $('clipLimit').value = [0,10,25,50].includes(limit) ? String(limit) : 'other';
++      if (limit) $('limitMb').value = limit;
++    }
++    monitor.onerror = () => {
++      if (source !== editor) return;
++      source.duration = 0;
++      updateEditor();
++      feedback('Видео не воспроизводится. Выберите MP4 или WebM с поддерживаемой видеодорожкой.', true);
++    };
++    monitor.onloadedmetadata = () => {
++      if (source !== editor) return;
++      const duration = Math.round(monitor.duration*1000);
++      if (!monitor.videoWidth || Math.max(monitor.videoWidth, monitor.videoHeight) > 4096 ||
++          !Number.isFinite(duration) || duration < MIN_CUT ||
++          duration > 1800000 || monitor.videoWidth*monitor.videoHeight > 9437184) {
++        feedback('Выберите видео от 0,25 секунды до 30 минут с разрешением до 4096 × 2304.', true);
++        return;
++      }
++      source.duration = duration;
++      $('fileInfo').textContent = [monitor.videoWidth + ' × ' + monitor.videoHeight,
++          msLabel(duration),mb(blob.size)].join(' · ');
++      $('clipFrom').max = $('clipTo').max = seconds(duration);
++      $('fromHandle').max = $('toHandle').max = duration;
++      setRange(0, duration);
++      cursor();
++      filmstrip(source);
++    };
++    monitor.src = source.url;
++  }
++
++  function closeEditor() {
++    if (!editor) return;
++    stopWatching();
++    if (trial.open) trial.close();
++    releaseSample();
++    stopFrames(editor);
++    monitor.onerror = monitor.onloadedmetadata = null;
++    monitor.pause();
++    monitor.removeAttribute('src');
++    monitor.load();
++    URL.revokeObjectURL(editor.url);
++    $('frames').getContext('2d')?.clearRect(0,0,$('frames').width,$('frames').height);
++    $('editTitle').textContent = $('fileInfo').textContent = $('trialInfo').textContent = '';
++    feedback();
++    const {parent,returnFocus} = editor;
++    editor = null;
++    if (!leaving) {
++      show(parent);
++      $(returnFocus).focus();
++    }
++  }
++  $('backEdit').onclick = event => {
++    if (activeClick(event)) closeEditor();
++  };
++  $('editDraft').onclick = event => {
++    if (activeClick(event) && page === 'review' && recordingBlob && !$('save').disabled) {
++      void beginEdit(recordingBlob, $('draft').textContent);
++    }
++  };
++  $('pickVideo').onclick = event => {
++    if (activeClick(event) && (page === 'setup' || (page === 'review' && !$('save').disabled))) {
++      $('localVideo').click();
++    }
++  };
++  $('localVideo').onchange = event => {
++    const file = $('localVideo').files[0];
++    $('localVideo').value = '';
++    if (!event.isTrusted || !file || !editingHere() || operation || leaving ||
++        !(page === 'setup' || (page === 'review' && !$('save').disabled))) return;
++    if (!/\.(mp4|webm)$/i.test(file.name)) {
++      message('Выберите видео в формате MP4 или WebM.', true);
++      return;
++    }
++    void beginEdit(file, file.name);
++  };
++  $('components').onclick = event => {
++    if (activeClick(event)) void chrome.tabs.create({url:chrome.runtime.getURL('options.html#studio')});
++  };
++
++  function issue(text, components = false) {
++    return Object.assign(new Error(text), {friendly:true, components});
++  }
++
++  // This port is never routed through a web page, a content script or the
++  // general media queue. Upload one acknowledged chunk at a time; the only
++  // bytes returned to the browser are a bounded optional sample.
++  function openPort() {
++    const id = crypto.randomUUID();
++    let port;
++    const missing = () => issue('Установите свежую версию HrenOvium и включите компонент «Видео и музыка».', true);
++    try {
++      port = chrome.runtime.connectNative('org.hrenovium.studio');
++    } catch {
++      throw missing();
++    }
++    let ended;
++    const closedSignal = new Promise(resolve => { ended = resolve; });
++    let pending = null, timer = 0, closed = false, begun = false;
++    const job = {
++      cancelled:false, saving:false, closedSignal,
++      request(action, fields, kind) {
++        if (closed || job.cancelled) throw issue('Обработка остановлена.');
++        return new Promise((resolve,reject) => {
++          pending = {resolve,reject,kind};
++          refreshTimer();
++          try {
++            port.postMessage({id,action,...fields});
++          } catch {
++            fail(issue('Связь с видеомодулем прервана. Повторите попытку.'));
++          }
++        });
++      },
++      cancel() {
++        if (closed || job.saving || job.cancelled) return;
++        job.cancelled = true;
++        $('cancelClip').disabled = true;
++        feedback('Отменяем обработку…');
++        try { port.postMessage({id,action:'cancel'}); } catch {}
++        clearTimeout(timer);
++        timer = setTimeout(() => fail(issue('Обработка остановлена.')), 5000);
++      },
++      close() {
++        closed = true;
++        clearTimeout(timer);
++        try { port.disconnect(); } catch {}
++      },
++    };
++    function fail(error) {
++      ended();
++      closed = true;
++      clearTimeout(timer);
++      pending?.reject(error);
++      pending = null;
++    }
++    function refreshTimer() {
++      clearTimeout(timer);
++      timer = setTimeout(() => fail(issue('Видеомодуль не ответил вовремя. Повторите попытку.')), 90000);
++    }
++    port.onDisconnect.addListener(() => {
++      const reason = chrome.runtime.lastError?.message || '';
++      if (closed) return;
++      fail(!begun && /not found|forbidden|not registered/i.test(reason) ? missing() :
++          issue(job.saving ? 'Связь прервана. Проверьте папку «Загрузки → HrenOvium».' :
++                'Связь с видеомодулем прервана. Повторите попытку.', !begun));
++    });
++    port.onMessage.addListener(data => {
++      if (closed) return;
++      if (job.cancelled && !data?.cancelled && !data?.error) return;
++      if (data?.cancelled) return fail(issue('Обработка остановлена.'));
++      if (data?.id !== id || !pending) return fail(issue('Неожиданный ответ видеомодуля.'));
++      if (data.error) {
++        if (!begun && data.error === 'Команда не поддерживается.') return fail(missing());
++        return fail(issue(String(data.error).slice(0,200), !!data.components));
++      }
++      if (typeof data.progress === 'string') {
++        refreshTimer();
++        progress(data.progress, data.percent);
++        return;
++      }
++      if (data.kind !== pending.kind) return fail(issue('Обновите видеомодуль HrenOvium.', true));
++      begun = true;
++      clearTimeout(timer);
++      pending.resolve(data);
++      pending = null;
++    });
++    return job;
++  }
++
++  function progress(label, value) {
++    if (Number.isFinite(value)) $('clipProgress').value = value;
++    else $('clipProgress').removeAttribute('value');
++    if ($('editInfo').textContent !== label) feedback(label);
++  }
++
++  function encodeChunk(buffer) {
++    const view = new Uint8Array(buffer);
++    if (view.toBase64) return view.toBase64();
++    let binary = '';
++    for (let offset=0; offset<view.length; offset+=8192) {
++      binary += String.fromCharCode(...view.subarray(offset,offset+8192));
++    }
++    return btoa(binary);
++  }
++
++  function checkResult(result, cap, ms) {
++    if (![result.bytes,result.ms,result.width,result.height].every(n=>Number.isSafeInteger(n) && n>0) ||
++        result.bytes > cap || Math.abs(result.ms - ms)>120 || typeof result.audio !== 'boolean') {
++      throw issue('Не удалось подтвердить размер или длительность копии.');
++    }
++  }
++
++  async function exportVideo(event, preview) {
++    if (!activeClick(event) || page !== 'editor' || !editor?.valid ||
++        (preview ? $('trial') : $('exportClip')).disabled) return;
++    const {blob,start,end,limit} = editor;
++    const cursorMs = position();
++    const sample = preview ? (cursorMs >= start && cursorMs <= end-MIN_CUT ? cursorMs : start) : -1;
++    const sampleMs = preview ? Number($('sampleSeconds').value)*1000 : 0;
++    const length = preview ? Math.min(sampleMs,end-sample) : end-start;
++    const cap = preview ? 8000000 : limit ? limit*1000000 : MAX_IMPORT;
++    monitor.pause();
++    stopFrames(editor);
++    $('cancelClip').disabled = false;
++    let job;
++    try {
++      job = operation = openPort();
++      updateEditor();
++      $('cancelClip').focus({preventScroll:true});
++      progress('Подключаем видеомодуль…');
++      const hello = await job.request('clip.begin',{bytes:blob.size,start,end,limit,sample,sampleMs},'ready');
++      if (hello.chunk !== UPLOAD_CHUNK) throw issue('Обновите видеомодуль HrenOvium.', true);
++      for (let offset=0; offset<blob.size; offset+=UPLOAD_CHUNK) {
++        const last = Math.min(blob.size,offset+UPLOAD_CHUNK);
++        const data = encodeChunk(await blob.slice(offset,last).arrayBuffer());
++        const ack = await job.request('clip.chunk',{offset,data},'ack');
++        if (ack.received !== last) throw issue('Передана только часть файла. Попробуйте ещё раз.');
++        progress('Читаем видео на компьютере', last*100/blob.size);
++      }
++      progress('Проверяем дорожки…');
++      const result = await job.request('clip.finish',{},preview ? 'sample' : 'verified');
++      checkResult(result,cap,length);
++      const details = [msLabel(result.ms), result.width + ' × ' + result.height,
++          number.format(result.bytes) + ' байт', result.audio ? 'со звуком' : 'без звука'].join(' · ');
++      if (preview) {
++        const chunks = [];
++        for (let offset=0; offset<result.bytes; offset+=UPLOAD_CHUNK) {
++          const block = await job.request('clip.pull',{offset},'block');
++          if (block.offset !== offset || typeof block.data !== 'string' ||
++              block.data.length > UPLOAD_CHUNK*4/3) throw issue('Повреждён пример видео.');
++          const bytes = Uint8Array.fromBase64 ? Uint8Array.fromBase64(block.data) :
++              Uint8Array.from(atob(block.data), c=>c.charCodeAt(0));
++          if (bytes.length !== Math.min(result.bytes-offset,UPLOAD_CHUNK)) throw issue('Пример получен не полностью.');
++          chunks.push(bytes);
++        }
++        trialUrl = URL.createObjectURL(new Blob(chunks,{type:'video/mp4'}));
++        $('trialPlayer').src = trialUrl;
++        $('trialInfo').textContent = 'С ' + msLabel(sample) + ' · ' + details + '. Пример не сохранён.';
++        feedback();
++        trial.showModal();
++        void $('trialPlayer').play().catch(()=>{});
++      } else {
++        job.saving = true;
++        $('cancelClip').disabled = true;
++        progress('Сохраняем копию…',100);
++        const saved = await job.request('clip.save',{},'saved');
++        if (saved.bytes !== result.bytes || typeof saved.file !== 'string' ||
++            !/^Отрывок [\d -]+(?: \(\d+\))?\.mp4$/.test(saved.file)) {
++          throw issue('Проверьте готовую копию в папке «Загрузки → HrenOvium».');
++        }
++        feedback('Сохранено · ' + saved.file + ' · ' + details);
++      }
++    } catch (error) {
++      if (job?.cancelled) feedback('Обработка отменена. Исходник не изменён.');
++      else if (error?.friendly) feedback(error.message, true, error.components);
++      else feedback('Не удалось прочитать видео. Откройте файл заново и повторите попытку.', true);
++    } finally {
++      if (job?.cancelled) await job.closedSignal;
++      job?.close();
++      operation = null;
++      if (!leaving && editor) {
++        updateEditor();
++        if (!trial.open) {
++          $(preview ? 'trial' : 'exportClip').focus({preventScroll:true});
++          $('feedback').scrollIntoView({block:'nearest'});
++        }
++      }
++    }
++  }
++
++  $('trial').onclick = event => void exportVideo(event,true);
++  $('exportClip').onclick = event => void exportVideo(event,false);
++  $('cancelClip').onclick = event => {
++    if (trusted(event)) operation?.cancel();
++  };
++  document.addEventListener('keydown', event => {
++    if (event.key !== 'Escape' || !trusted(event) || page !== 'editor' || trial.open ||
++        document.fullscreenElement || event.repeat) return;
++    if (operation) operation.cancel();
++    else if (watching) monitor.pause();
++    else closeEditor();
+   });
+ 
+   async function init() {
+@@ -638,12 +1218,15 @@
+ 
+   window.addEventListener('pagehide', () => {
+     leaving = true;
++    operation?.cancel();
++    closeEditor();
+     if (current) finish(current);
+     releasePreview();
+     database?.close();
+     release?.();
+   });
+   document.addEventListener('freeze', () => {
++    operation?.cancel();
+     if (current) finish(current, 'failure');
+   });
+   window.addEventListener('pageshow', event => {

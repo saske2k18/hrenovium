@@ -1,0 +1,88 @@
+diff --git a/chrome/browser/resources/hrenovium_sites/popup.html b/chrome/browser/resources/hrenovium_sites/popup.html
+--- a/chrome/browser/resources/hrenovium_sites/popup.html
++++ b/chrome/browser/resources/hrenovium_sites/popup.html
+@@ -5,6 +5,7 @@
+   <meta name="color-scheme" content="light dark">
+   <title>Защита сайта · HrenOvium</title>
+   <link id="hrenovium-palette" rel="stylesheet" href="chrome://theme/colors.css?sets=ui,chrome">
++  <script defer src="palette.js"></script>
+   <style>
+     :root {
+       color-scheme: light dark;
+diff --git a/chrome/browser/resources/hrenovium_sites/options.html b/chrome/browser/resources/hrenovium_sites/options.html
+--- a/chrome/browser/resources/hrenovium_sites/options.html
++++ b/chrome/browser/resources/hrenovium_sites/options.html
+@@ -3,6 +3,7 @@
+ <meta charset="utf-8"><meta name="viewport" content="width=device-width">
+ <title>Сайты и видео · HrenOvium</title>
+ <link id="hrenovium-palette" rel="stylesheet" href="chrome://theme/colors.css?sets=ui,chrome">
++  <script defer src="palette.js"></script>
+ <link rel="stylesheet" href="options.css">
+ <main><h1>Сайты и видео</h1>
+ <nav aria-label="Разделы настроек">
+diff --git a/chrome/browser/resources/hrenovium_sites/import.html b/chrome/browser/resources/hrenovium_sites/import.html
+--- a/chrome/browser/resources/hrenovium_sites/import.html
++++ b/chrome/browser/resources/hrenovium_sites/import.html
+@@ -1,6 +1,7 @@
+ <!DOCTYPE html>
+ <html lang="ru"><meta charset="utf-8"><title>Перенос данных · HrenOvium</title>
+ <link id="hrenovium-palette" rel="stylesheet" href="chrome://theme/colors.css?sets=ui,chrome">
++  <script defer src="palette.js"></script>
+ <link rel="stylesheet" href="options.css"><main><h1>Перенос данных</h1>
+ <section><h2>Откуда перенести данные</h2>
+ <label for="source">Браузер</label>
+diff --git a/chrome/browser/resources/hrenovium_sites/research.html b/chrome/browser/resources/hrenovium_sites/research.html
+--- a/chrome/browser/resources/hrenovium_sites/research.html
++++ b/chrome/browser/resources/hrenovium_sites/research.html
+@@ -4,6 +4,7 @@
+ <meta name="viewport" content="width=device-width">
+ <title>Поиск по тексту вкладок · HrenOvium</title>
+ <link id="hrenovium-palette" rel="stylesheet" href="chrome://theme/colors.css?sets=ui,chrome">
++  <script defer src="palette.js"></script>
+ <style>
+   :root {
+     color-scheme: light dark;
+diff --git a/chrome/browser/resources/hrenovium_sites/notebook.html b/chrome/browser/resources/hrenovium_sites/notebook.html
+--- a/chrome/browser/resources/hrenovium_sites/notebook.html
++++ b/chrome/browser/resources/hrenovium_sites/notebook.html
+@@ -8,6 +8,7 @@
+   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' chrome://theme/colors.css; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+   <title>Блокнот · HrenOvium</title>
+   <link id="hrenovium-palette" rel="stylesheet" href="chrome://theme/colors.css?sets=ui,chrome">
++  <script defer src="palette.js"></script>
+   <link rel="stylesheet" href="notebook.css">
+   <script defer src="notebook.js"></script>
+ </head>
+diff --git a/chrome/browser/resources/hrenovium_sites/shot.html b/chrome/browser/resources/hrenovium_sites/shot.html
+--- a/chrome/browser/resources/hrenovium_sites/shot.html
++++ b/chrome/browser/resources/hrenovium_sites/shot.html
+@@ -6,6 +6,7 @@
+   <meta name="referrer" content="no-referrer">
+   <title>Снимок страницы · HrenOvium</title>
+   <link id="hrenovium-palette" rel="stylesheet" href="chrome://theme/colors.css?sets=ui,chrome">
++  <script defer src="palette.js"></script>
+   <link rel="stylesheet" href="shot.css">
+   <script defer src="shot.js"></script>
+ </head>
+diff --git a/chrome/browser/resources/hrenovium_sites/record.html b/chrome/browser/resources/hrenovium_sites/record.html
+--- a/chrome/browser/resources/hrenovium_sites/record.html
++++ b/chrome/browser/resources/hrenovium_sites/record.html
+@@ -7,6 +7,7 @@
+   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' chrome://theme/colors.css; media-src blob:; img-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+   <title>Запись экрана</title>
+   <link id="hrenovium-palette" rel="stylesheet" href="chrome://theme/colors.css?sets=ui,chrome">
++  <script defer src="palette.js"></script>
+   <link rel="stylesheet" href="record.css">
+   <script defer src="record.js"></script>
+ </head>
+diff --git a/chrome/browser/resources/hrenovium_sites/projects.html b/chrome/browser/resources/hrenovium_sites/projects.html
+--- a/chrome/browser/resources/hrenovium_sites/projects.html
++++ b/chrome/browser/resources/hrenovium_sites/projects.html
+@@ -8,6 +8,7 @@
+   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' chrome://theme/colors.css; connect-src 'none'; img-src 'self'; base-uri 'none'; form-action 'none'">
+   <title>Проекты · HrenOvium</title>
+   <link id="hrenovium-palette" rel="stylesheet" href="chrome://theme/colors.css?sets=ui,chrome">
++  <script defer src="palette.js"></script>
+   <link rel="stylesheet" href="projects.css">
+   <script defer src="projects.js"></script>
+ </head>

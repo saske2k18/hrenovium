@@ -8,14 +8,23 @@ import {join, resolve} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
 import {connect, evaluate, waitFor} from './chromium-test-cdp.mjs';
 
-const [exe, expected, manifestFile] = process.argv.slice(2);
+const [exe, expected, ...args] = process.argv.slice(2);
+const lang = args.includes('--lang=en') ? 'en' : 'ru';
+const stable = args.includes('--stable-candidate');
+const positional = args.filter(arg => arg !== '--lang=en' && arg !== '--stable-candidate');
+const [manifestFile] = positional;
+assert(positional.length <= 1 && (!stable || (expected === 'current' && manifestFile)));
 assert(exe && ['available', 'current'].includes(expected),
-       'Usage: node verify-public-update.mjs CHROME_EXE available|current [SIGNED_MANIFEST]');
+       'Usage: node verify-public-update.mjs CHROME_EXE available|current [SIGNED_MANIFEST] [--stable-candidate] [--lang=en]');
 const profile = await mkdtemp(join(tmpdir(), 'hrenovium-public-update-'));
 const switches = [];
-let server;
+let server, revision;
 if (manifestFile) {
   const contents = await readFile(manifestFile);
+  revision = JSON.parse(contents.toString('utf8').replace(/^\uFEFF/, '')).build_revision;
+  assert(Number.isSafeInteger(revision) && revision > 0);
+  switches.push('--disable-background-networking', '--no-proxy-server',
+      '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1');
   server = createServer((req, res) => {
     if (req.url !== '/release-manifest.json') return res.writeHead(404).end();
     res.writeHead(200, {'Content-Type':'application/json', 'Cache-Control':'no-store'});
@@ -27,7 +36,7 @@ if (manifestFile) {
   server.unref();
 }
 const child = spawn(resolve(exe), [
-  '--headless=new', '--lang=ru', ...switches, '--user-data-dir=' + profile, '--remote-debugging-port=0',
+  '--headless=new', '--lang=' + lang, ...switches, '--user-data-dir=' + profile, '--remote-debugging-port=0',
   '--no-first-run', '--no-default-browser-check', 'chrome://newtab/',
 ], {stdio: 'ignore', windowsHide: true});
 const exited = once(child, 'exit');
@@ -46,14 +55,15 @@ try {
   let automatic;
   if (expected === 'available') {
     automatic = await waitFor(() => evaluate(page,
-        'document.querySelector("#update-notice")?.hidden === false'),
+        'document.querySelector("#update-notice")?.hidden === false && ({release:document.querySelector("#update-release")?.innerText.trim()})'),
     'automatic notice from the public update channel', 42000).catch(() => false);
   }
 
+  const prefix = lang === 'ru' ? 'Текущая: ' : 'Current version: ';
   await page.send('Page.navigate', {url: 'chrome://personal-settings/'});
   await waitFor(() => evaluate(page, `
       document.readyState === 'complete' &&
-      document.querySelector('#update-summary')?.textContent.startsWith('Текущая:') &&
+      document.querySelector('#update-summary')?.textContent.startsWith(${JSON.stringify(prefix)}) &&
       document.querySelector('#check-update-btn')?.disabled === false`),
   'manual update check', 42000);
   await evaluate(page, 'document.querySelector("#check-update-btn").click()');
@@ -64,6 +74,7 @@ try {
       return null;
     }
     return {
+      build: document.querySelector('#build-link')?.textContent.trim(),
       summary: document.querySelector('#update-summary').textContent,
       confirmationEnabled: !document.querySelector('#confirm-local-update').disabled,
     };
@@ -72,7 +83,30 @@ try {
   if (expected === 'available') assert(automatic, 'No automatic notice');
   assert.equal(result.confirmationEnabled, expected === 'available', result.summary);
   if (expected === 'current') {
-    assert.match(result.summary, /актуальн|новых сборок нет|обновлений нет|уже установлен/i);
+    assert.match(result.summary, lang === 'ru' ?
+        /актуальн|новых сборок нет|обновлений нет|уже установлен/i : /up to date|already installed|no updates/i);
+  }
+  if (expected === 'current' && revision >= 15) {
+    const allowed = ['HrenOvium Stable 1.' + revision];
+    if (!stable) allowed.push('HrenOvium Preview 1.' + revision);
+    assert(allowed.includes(result.build), 'Candidate channel or revision mismatch: ' + result.build);
+  }
+  // Old browsers intentionally retain the engine tag and their original notification.
+  if (/^HrenOvium (Stable|Preview) 1\.\d+$/.test(result.build)) {
+    const offered = revision ? 'HrenOvium Stable 1.' + revision : automatic?.release;
+    if (expected === 'available') {
+      assert.match(automatic.release, /^HrenOvium Stable 1\.\d+$/);
+      assert.equal(automatic.release, offered);
+    }
+    const message = expected === 'available' ?
+        (lang === 'ru' ? 'Доступно обновление до ' : 'Update available to ') + offered + '.' :
+        (lang === 'ru' ? 'Установлена актуальная версия HrenOvium.' : 'HrenOvium is up to date.');
+    assert.equal(result.summary, prefix + result.build + '. ' + message);
+    await page.send('Page.navigate', {url: 'chrome://version/'});
+    const modifier = await waitFor(() => evaluate(page,
+        'document.querySelector("#version #copy-content > span:nth-of-type(3)")?.textContent.trim()'),
+    'version modifier');
+    assert.equal(modifier.split(' · ').at(-1), result.build);
   }
   console.log('PASS', manifestFile ? 'signed package fixture' : 'public channel', expected);
 } finally {

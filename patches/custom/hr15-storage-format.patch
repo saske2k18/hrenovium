@@ -1,0 +1,37 @@
+diff --git a/content/browser/resources/indexed_db/indexeddb_list.html.ts b/content/browser/resources/indexed_db/indexeddb_list.html.ts
+--- a/content/browser/resources/indexed_db/indexeddb_list.html.ts
++++ b/content/browser/resources/indexed_db/indexeddb_list.html.ts
+@@ -5,16 +5,7 @@
+ import {html} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+ 
+ import type {IdbPartitionMetadata} from './indexed_db_internals.mojom-webui.js';
+-import {origin as mojoOriginToString, schemefulSite, time} from './mojo_utils.js';
+-
+-// On Windows Mojo transports FilePath as UTF-16 code units. Passing
+-// the array directly to Lit renders a run of decimal numbers.
+-function displayPath(path: string|number[]): string {
+-  if (typeof path === 'string') {
+-    return path;
+-  }
+-  return path.map(unit => String.fromCharCode(unit)).join('');
+-}
++import {displayPath, origin as mojoOriginToString, schemefulSite, time} from './mojo_utils.js';
+ 
+ export function getHtml(
+     partitions: IdbPartitionMetadata[], originFilter: string) {
+diff --git a/content/browser/resources/indexed_db/mojo_utils.ts b/content/browser/resources/indexed_db/mojo_utils.ts
+--- a/content/browser/resources/indexed_db/mojo_utils.ts
++++ b/content/browser/resources/indexed_db/mojo_utils.ts
+@@ -41,3 +41,12 @@
+ export function schemefulSite(mojoSite: SchemefulSite): string {
+   return origin(mojoSite.siteAsOrigin);
+ }
++
++// On Windows Mojo transports FilePath as UTF-16 code units. Passing
++// the array directly to Lit renders a run of decimal numbers.
++export function displayPath(path: string|number[]): string {
++  if (typeof path === 'string') {
++    return path;
++  }
++  return path.map(unit => String.fromCharCode(unit)).join('');
++}

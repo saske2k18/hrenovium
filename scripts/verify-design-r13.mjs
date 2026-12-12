@@ -47,9 +47,10 @@ try {
      const visible=buttons.filter(b=>{const r=b.getBoundingClientRect();return b.title && r.x>=0 && r.right<=innerWidth && r.bottom<=innerHeight && b.querySelector('svg')});
      return [visible.length,nav.scrollWidth-nav.clientWidth,document.documentElement.scrollWidth-innerWidth];
    })()`);
-   assert.deepEqual(layout,[11,0,0],'Navigation at '+w+'px '+layout);
+   const hasHomeGrid = await read("!!document.querySelector('#manage-shortcuts')");
+   assert.deepEqual(layout,[hasHomeGrid ? 10 : 11,0,0],'Navigation at '+w+'px '+layout);
  }
- console.log('PASS Help opens import, all 11 destinations fit at 11 widths');
+ console.log('PASS Help opens import, all destinations fit at 11 widths');
  await go(ext+'options.html');
  await waitFor(()=>read("!!document.querySelector('#slower')?.value"),'video key');
  await read("document.querySelector('#adExceptSites').value='bad://host';document.querySelector('form').requestSubmit()");

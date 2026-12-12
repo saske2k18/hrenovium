@@ -1,0 +1,34 @@
+diff --git a/components/webui/chrome_urls/resources/app.ts b/components/webui/chrome_urls/resources/app.ts
+--- a/components/webui/chrome_urls/resources/app.ts
++++ b/components/webui/chrome_urls/resources/app.ts
+@@ -66,7 +66,7 @@
+ 
+   protected readonly isRussian_ = document.documentElement.lang.startsWith('ru');
+ 
+-  protected get visiblePages_(): WebuiUrlInfo[] {
++  protected getVisiblePages_(): WebuiUrlInfo[] {
+     return this.webuiUrlInfos_.filter(
+         info => info.url.toLowerCase().includes(this.query_));
+   }
+diff --git a/components/webui/chrome_urls/resources/app.html.ts b/components/webui/chrome_urls/resources/app.html.ts
+--- a/components/webui/chrome_urls/resources/app.html.ts
++++ b/components/webui/chrome_urls/resources/app.html.ts
+@@ -18,14 +18,14 @@
+         placeholder="${this.isRussian_ ? 'Поиск по адресам' : 'Filter page URLs'}"
+         aria-label="${this.isRussian_ ? 'Поиск по адресам' : 'Filter page URLs'}"
+         aria-controls="directory" @input="${this.onFilterInput_}">
+-    <output for="filter">${this.visiblePages_.length} / ${this.webuiUrlInfos_.length}</output>
++    <output for="filter">${this.getVisiblePages_().length} / ${this.webuiUrlInfos_.length}</output>
+   </label>
+ </header>
+-<p id="empty" ?hidden="${!this.query_ || this.visiblePages_.length > 0}">
++<p id="empty" ?hidden="${!this.query_ || this.getVisiblePages_().length > 0}">
+   ${this.isRussian_ ? 'Совпадений нет' : 'No matching pages'}
+ </p>
+-<ul id="directory" ?hidden="${this.visiblePages_.length === 0}">
+-  ${this.visiblePages_.map(info => html`
++<ul id="directory" ?hidden="${this.getVisiblePages_().length === 0}">
++  ${this.getVisiblePages_().map(info => html`
+ </if>
+ <if expr="not is_win">
+ <h2>List of Chrome URLs</h2>

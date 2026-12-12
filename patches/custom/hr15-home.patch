@@ -1,0 +1,1265 @@
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
+@@ -34,7 +34,6 @@
+     <section aria-labelledby="shortcuts-title">
+       <nav class="collections" aria-label="$i18n{personalNewTabCollections}">
+         <button type="button" data-collection="home" aria-pressed="true" title="$i18n{personalHome}" aria-label="$i18n{personalHome}"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 9.7 10 3.2l7.4 6.5M4.2 8.6V15q0 1.8 1.8 1.8h2.3v-4.9h3.4v4.9H14q1.8 0 1.8-1.8V8.6"></path></svg><span>$i18n{personalHome}</span></button>
+-        <button type="button" data-collection="pinned" aria-pressed="false" title="$i18n{personalPinned}" aria-label="$i18n{personalPinned}"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.7h8M7 3.7l-.6 5-2.2 2.8v.8h11.6v-.8l-2.2-2.8-.6-5M10 12.3v5"></path></svg><span>$i18n{personalPinned}</span></button>
+         <button type="button" data-collection="overview" aria-pressed="false" title="$i18n{personalOverview}" aria-label="$i18n{personalOverview}"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3.6h10q2.2 0 2.2 2.2v8.4q0 2.2-2.2 2.2H5q-2.2 0-2.2-2.2V5.8q0-2.2 2.2-2.2ZM8 4v12m.4-6h8.4"></path></svg><span>$i18n{personalOverview}</span></button>
+         <button type="button" data-collection="bookmarks" aria-pressed="false" title="$i18n{personalBookmarks}" aria-label="$i18n{personalBookmarks}"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M5 16.9V5.4q0-2.2 2.2-2.2h5.6q2.2 0 2.2 2.2v11.5l-5-3.1Z"></path></svg><span>$i18n{personalBookmarks}</span></button>
+         <button type="button" data-collection="recent" aria-pressed="false" title="$i18n{personalRecent}" aria-label="$i18n{personalRecent}"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9a7 7 0 1 1 1.5 5.3M3 5.5V9h3.5M10 6.4v4l2.9 1.6"></path></svg><span>$i18n{personalRecent}</span></button>
+@@ -58,12 +57,8 @@
+       <div id="home-tools" hidden>
+         <button id="restore-hidden" type="button"></button>
+       </div>
+-      <section id="quick-pins" aria-labelledby="edit-quick-pins" hidden>
+-        <h2><button id="edit-quick-pins" type="button" title="$i18n{personalMySites}">
+-          $i18n{personalPinned} <svg aria-hidden="true" width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="m8 5 5 5-5 5"></path></svg>
+-        </button></h2>
+-        <ol class="mini-tile-grid bookmark-tiles"></ol>
+-      </section>
++      <button id="manage-shortcuts" type="button" data-collection="shortcuts"
++          aria-pressed="false" hidden>$i18n{personalMySites}</button>
+       <div id="home-three-cols" class="three-col-grid"></div>
+       <div id="overview-columns" class="three-col-grid" hidden></div>
+       <p id="collection-status" role="status"></p>
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+@@ -207,7 +207,10 @@
+   scheduleClock();
+ }
+ 
+-document.addEventListener('visibilitychange', syncVisibleTimers);
++document.addEventListener('visibilitychange', () => {
++  syncVisibleTimers();
++  if (!document.hidden) void refreshHomeThreeCols();
++});
+ syncVisibleTimers();
+ 
+ callbackRouter.setTheme.addListener(theme => {
+@@ -353,7 +356,11 @@
+   gridStatus.textContent = '';
+   renderGrid();
+   void mirrorNtpStateToBrowser();
+-  grid.children[focusIndex]?.querySelector<HTMLElement>('a, button')?.focus();
++  if (activeCollection === 'home') {
++    void refreshHomeThreeCols();
++  } else {
++    grid.children[focusIndex]?.querySelector<HTMLElement>('a, button')?.focus();
++  }
+   return true;
+ }
+ 
+@@ -864,7 +871,7 @@
+   }
+ });
+ window.addEventListener('storage', event => {
+-  if (event.key === hiddenHomeKey || event.key === null) {
++  if (event.key === hiddenHomeKey || event.key === storageKey || event.key === null) {
+     void refreshHomeThreeCols();
+   }
+   if (event.key === storageKey || event.key === groupVisibilityKey ||
+@@ -940,6 +947,7 @@
+       localStorage.setItem(syncVersionKey, String(state.syncVersion));
+       syncGroupSwitch();
+       renderGrid();
++      void refreshHomeThreeCols();
+     }
+     if (mirrorLocal && (!applySavedGrid || !state.presentationJson)) {
+       await mirrorNtpStateToBrowser();
+@@ -1091,28 +1099,6 @@
+   });
+ }
+ 
+-function pinSiteFromHome(title: string, url: string): void {
+-  const cells = readGrid();
+-  if (cells.some(c => c && 'url' in c && c.url === url)) {
+-    collectionStatus.textContent =
+-        loadTimeData.getStringF('personalAlreadyPinned', title);
+-    return;
+-  }
+-  const emptyIndex = freeCell(cells);
+-  if (emptyIndex === -1) {
+-    collectionStatus.textContent = loadTimeData.getString('personalNoFreeCellsInPinned');
+-    return;
+-  }
+-  cells[emptyIndex] = {name: title, url};
+-  if (!commitGrid(cells, emptyIndex)) {
+-    collectionStatus.textContent = gridStatus.textContent;
+-    return;
+-  }
+-  collectionStatus.textContent = loadTimeData.getStringF('personalPinnedLabel', title);
+-  const links = homeThreeColsEl.querySelectorAll<HTMLAnchorElement>('.bookmark-tiles a');
+-  refreshQuickPins(readHiddenHomeUrls(), new Set(Array.from(links, a => a.href)));
+-}
+-
+ function createSiteCardLink(
+     site: {title: string, url: string}): HTMLAnchorElement {
+   const link = document.createElement('a');
+@@ -1170,159 +1156,257 @@
+   document.querySelector<HTMLButtonElement>('[data-collection=home]')?.focus();
+ });
+ 
+-function showHomeStart() {
+-  const panel = document.createElement('section');
+-  panel.className = 'home-start';
++type HomeSite = {title: string, url: string};
++
++interface HomeSection {
++  source: PersonalSiteSource;
++  label: string;
++  sites: HomeSite[];
++  list: HTMLOListElement;
++  previous: HTMLButtonElement;
++  next: HTMLButtonElement;
++  page: HTMLElement;
++  start: number;
++  count: number;
++  columns: number;
++}
++
++const homeSections = new Map<PersonalSiteSource, HomeSection>();
++const homeStarts = new Map<PersonalSiteSource, number>();
++let homeRequest = 0;
++
++function mergeSavedLinks(sites: HomeSite[], hidden = new Set<string>()): HomeSite[] {
++  // Preserve shortcuts from previous versions without changing the bookmark
++  // database. Show the real bookmark once when the same URL is in both places.
++  const seen = new Set(hidden);
++  const links: HomeSite[] = [];
++  const append = (site: HomeSite) => {
++    if (site.url && !seen.has(site.url)) {
++      links.push(site);
++      seen.add(site.url);
++    }
++  };
++  sites.forEach(append);
++  for (const cell of readGrid()) {
++    if (cell && 'url' in cell) {
++      append({title: cell.name, url: cell.url});
++    }
++  }
++  return links;
++}
++
++function homeItem(site: HomeSite): HTMLLIElement {
++  const item = document.createElement('li');
++  const link = document.createElement('a');
++  const host = new URL(site.url).hostname.replace(/^www\./, '');
++  const title = site.title.trim() || host;
++  link.href = site.url;
++  link.title = title === host ? host : title + '\n' + host;
++  const name = document.createElement('span');
++  name.className = 'home-name';
++  name.textContent = title;
++  link.append(siteIcon(site.url, title), name);
++  const hide = button('', loadTimeData.getStringF('personalHide', title));
++  hide.title = loadTimeData.getString('personalHideFromHome');
++  hide.className = 'home-remove';
++  hide.append(drawMark('M5.2 5.2l9.6 9.6m-9.6 0 9.6-9.6', 14));
++  hide.addEventListener('click', () => hideHomeUrl(site.url));
++  item.append(link, hide);
++  return item;
++}
++
++function renderHomePage(section: HomeSection, start: number): void {
++  const {sites, list, source, previous, next, page, count} = section;
++  const last = Math.max(0, Math.ceil(sites.length / count) - 1);
++  const index = Math.max(0, Math.min(last, Math.floor(start / count)));
++  section.start = index * count;
++  homeStarts.set(source, section.start);
++  const slice = sites.slice(section.start, section.start + count);
++  list.replaceChildren(...slice.map(homeItem));
++  // Scrollbars and gradients conceal links on light wallpapers. Make each
++  // column a paged, keyboard-operable list with all rows in the viewport.
++  previous.hidden = next.hidden = page.hidden = !last;
++  previous.disabled = !index;
++  next.disabled = index === last;
++  page.textContent = (index + 1) + ' / ' + (last + 1);
++}
++
++function sizeHomeSection(section: HomeSection): void {
++  const {list, sites} = section;
++  const w = list.clientWidth;
++  const h = list.clientHeight;
++  if (!w || !h || !sites.length) {
++    return;
++  }
++  const short = h < 205;
++  const minCell = short || w < 220 ? 72 : 80;
++  const minRow = short ? 58 : 78;
++  const maxCols = Math.max(1, Math.floor(w / minCell));
++  const maxRows = Math.max(1, Math.floor(h / minRow));
++  const visible = Math.min(maxCols * maxRows, sites.length);
++  const few = Math.ceil(w / 136);
++  const columns = Math.min(visible, maxCols, Math.max(
++      few, Math.ceil(visible / maxRows),
++      Math.round(Math.sqrt(visible * w / h * .99))));
++  const rows = Math.ceil(visible / columns);
++  const stride = Math.max(1, Math.min(132, Math.floor(h / rows),
++      Math.round(Math.max(minRow, w / columns * 1.04))));
++  const mark = Math.max(16, Math.min(48, Math.floor(w / columns * .47),
++      stride - (short ? 25 : 43)));
++  list.style.setProperty('--home-columns', String(columns));
++  list.style.setProperty('--home-row', stride + 'px');
++  list.style.setProperty('--home-icon', mark + 'px');
++  list.toggleAttribute('data-small', short || stride < 72);
++  if (section.count === visible && section.columns === columns) {
++    return;
++  }
++  const active = document.activeElement;
++  const item = active?.closest('li');
++  const target = item && list.contains(item) ?
++      [...list.children].indexOf(item) + section.start : -1;
++  section.count = visible;
++  section.columns = columns;
++  renderHomePage(section, target < 0 ? section.start : target);
++  if (target >= 0) {
++    list.children[target - section.start]?.querySelector<HTMLElement>(
++        active?.matches('button') ? 'button' : 'a')?.focus({preventScroll:true});
++  }
++}
++
++const homeResize = new ResizeObserver(changes => {
++  for (const entry of changes) {
++    for (const section of homeSections.values()) {
++      if (section.list === entry.target) {
++        sizeHomeSection(section);
++      }
++    }
++  }
++});
++
++function homeEmpty(source: PersonalSiteSource): HTMLElement {
++  const empty = document.createElement('div');
++  empty.className = 'home-quiet';
++  const hint = document.createElement('p');
++  if (source === PersonalSiteSource.kBookmarks) {
++    hint.textContent = loadTimeData.getString('personalSaveFirstBookmark');
++    const add = button(loadTimeData.getString('personalAddSite'),
++                       loadTimeData.getString('personalAddSite'));
++    add.onclick = () => {
++      const index = freeCell(readGrid());
++      if (index >= 0) {
++        grid.children[index]?.querySelector<HTMLButtonElement>('.add')?.click();
++      } else {
++        void selectCollection('shortcuts');
++      }
++    };
++    const importLink = document.createElement('a');
++    importLink.href = 'chrome://settings/#import-title';
++    importLink.textContent = loadTimeData.getString('personalHomeImport');
++    empty.append(hint, add, importLink);
++  } else {
++    hint.textContent = loadTimeData.getString(
++        source === PersonalSiteSource.kFrequent ?
++        'personalFrequentEmpty' : 'personalRecentEmpty');
++    empty.append(hint);
++  }
++  return empty;
++}
++
++function addHomeSection(
++    source: PersonalSiteSource, label: string, sites: HomeSite[]) {
++  const box = document.createElement('section');
++  box.className = 'home-column';
++  const head = document.createElement('header');
+   const heading = document.createElement('h2');
+-  heading.textContent = loadTimeData.getString('personalHomeStart');
+-  const hint = document.createElement('p');
+-  hint.textContent = loadTimeData.getString('personalHomeStartHint');
+-  const add = document.createElement('button');
+-  add.type = 'button';
+-  const hasPinned = readGrid().some(cell => Boolean(cell));
+-  add.textContent = loadTimeData.getString(
+-      hasPinned ? 'personalPinned' : 'personalAddSite');
+-  add.addEventListener('click', () => {
+-    void selectCollection('pinned');
+-    if (hasPinned) {
+-      document.querySelector<HTMLButtonElement>('[data-collection=pinned]')?.focus();
+-      return;
+-    }
+-    const index = freeCell(readGrid());
+-    if (index >= 0) {
+-      grid.children[index]?.querySelector<HTMLButtonElement>('.add')?.click();
+-    } else {
+-      gridStatus.textContent =
+-          loadTimeData.getString('personalNoFreeCellsInPinned');
+-    }
++  const title = button(label, label);
++  const collection = source === PersonalSiteSource.kBookmarks ? 'bookmarks' :
++      source === PersonalSiteSource.kFrequent ? 'frequent' : 'recent';
++  title.onclick = () => void selectCollection(collection);
++  heading.id = 'home-' + collection;
++  heading.append(title);
++  box.setAttribute('aria-labelledby', heading.id);
++  const previous = button('', loadTimeData.getString('personalPreviousPage') + ' · ' + label);
++  const next = button('', loadTimeData.getString('personalNextPage') + ' · ' + label);
++  previous.append(drawMark('M12.4 4.5 6.9 10l5.5 5.5', 17));
++  next.append(drawMark('M7.6 4.5 13.1 10l-5.5 5.5', 17));
++  const page = document.createElement('span');
++  page.setAttribute('role', 'status');
++  previous.hidden = next.hidden = page.hidden = true;
++  head.append(heading, previous, page, next);
++  box.append(head);
++  homeThreeColsEl.append(box);
++  if (!sites.length) {
++    box.append(homeEmpty(source));
++    return;
++  }
++  const list = document.createElement('ol');
++  list.className = 'home-sites';
++  box.append(list);
++  const section: HomeSection = {
++    label, source, sites, list, previous, next, page,
++    count: 0, columns: 0, start: homeStarts.get(source) || 0,
++  };
++  homeSections.set(source, section);
++  const turn = (step: number) => {
++    renderHomePage(section, section.start + section.count * step);
++    if (step > 0 && next.disabled) previous.focus({preventScroll:true});
++    if (step < 0 && previous.disabled) next.focus({preventScroll:true});
++  };
++  previous.onclick = () => turn(-1);
++  next.onclick = () => turn(1);
++  list.addEventListener('keydown', event => {
++    if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
++    const target = event.target as HTMLElement;
++    if (!target.matches('a')) return;
++    const item = target.closest('li')!;
++    const index = [...list.children].indexOf(item) + section.start;
++    const rtl = getComputedStyle(list).direction === 'rtl';
++    const step: Record<string, number> = {
++      ArrowRight: rtl ? -1 : 1, ArrowLeft: rtl ? 1 : -1,
++      ArrowUp: -section.columns, ArrowDown: section.columns,
++      PageDown: section.count, PageUp: -section.count,
++      Home: -index, End: sites.length - 1 - index,
++    };
++    if (!Object.hasOwn(step, event.key)) return;
++    event.preventDefault();
++    const to = Math.max(0, Math.min(index + step[event.key]!, sites.length - 1));
++    if (to < section.start || to >= section.start + section.count) {
++      renderHomePage(section, to);
++    }
++    list.children[to - section.start]?.querySelector('a')?.focus({preventScroll:true});
+   });
+-  const importLink = document.createElement('a');
+-  importLink.href = 'chrome://settings/#import-title';
+-  importLink.textContent = loadTimeData.getString('personalHomeImport');
+-  panel.append(heading, hint, add, importLink);
+-  homeThreeColsEl.append(panel);
+-}
+-
+-// Pinned links stay within one click on Home, alongside the full editor.
+-// Omit duplicates already in the visible bookmarks grid and respect Hide.
+-function refreshQuickPins(hidden: Set<string>, bookmarks: Set<string>): void {
+-  const section = document.querySelector<HTMLElement>('#quick-pins')!;
+-  const list = section.querySelector<HTMLOListElement>('ol')!;
+-  list.replaceChildren();
+-  const shown = new Set([...hidden, ...bookmarks]);
+-  for (const cell of readGrid()) {
+-    if (!cell || !('url' in cell) || shown.has(cell.url)) {
+-      continue;
+-    }
+-    shown.add(cell.url);
+-    const li = document.createElement('li');
+-    li.className = 'slot site-card mini-slot';
+-    const link = createSiteCardLink({title: cell.name, url: cell.url});
+-    link.title = cell.url;
+-    li.append(link);
+-    list.append(li);
+-    if (list.childElementCount === 8) {
+-      break;
+-    }
+-  }
+-  section.hidden = !list.childElementCount;
+-}
+-
+-document.querySelector<HTMLButtonElement>('#edit-quick-pins')!
+-    .addEventListener('click', () => {
+-      void selectCollection('pinned');
+-      customizeTilesBtn.focus();
+-    });
+-
+-
+-let homeRequest = 0;
++  homeResize.observe(list);
++}
++
+ async function refreshHomeThreeCols() {
+-  if (activeCollection !== 'home') {
+-    return;
+-  }
++  if (activeCollection !== 'home') return;
+   const request = ++homeRequest;
+   try {
+     const defs: Array<[string, PersonalSiteSource]> = [
+       [loadTimeData.getString('personalBookmarks'), PersonalSiteSource.kBookmarks],
++      [loadTimeData.getString('personalFrequentlyVisited'), PersonalSiteSource.kFrequent],
+       [loadTimeData.getString('personalRecent'), PersonalSiteSource.kRecent],
+-      [loadTimeData.getString('personalFrequentlyVisited'), PersonalSiteSource.kFrequent],
+     ];
+     const hidden = readHiddenHomeUrls();
+-    const pages = await Promise.all(
+-        defs.map(async ([label, source]) => {
+-          const {sites} = await handler.getPersonalSitesPage(source, 0);
+-          return {label, source, sites: sites.filter(s => !hidden.has(s.url))};
+-        }));
+-    if (activeCollection !== 'home' || request !== homeRequest) {
+-      return;
+-    }
++    const pages = await Promise.all(defs.map(async ([label, source]) => {
++      const {sites} = await handler.getPersonalSitesPage(source, 0);
++      return {label, source, sites: source === PersonalSiteSource.kBookmarks ?
++          mergeSavedLinks(sites, hidden) : sites.filter(s => !hidden.has(s.url))};
++    }));
++    if (activeCollection !== 'home' || request !== homeRequest) return;
+     homeTools.hidden = !hidden.size;
+     restoreHidden.textContent =
+         loadTimeData.getStringF('personalHomeRestore', hidden.size);
++    homeResize.disconnect();
++    homeSections.clear();
+     homeThreeColsEl.replaceChildren();
+-    refreshQuickPins(hidden, new Set(pages[0]!.sites.map(item => item.url)));
+-    if (pages.every(col => !col.sites.length)) {
+-      if (document.querySelector<HTMLElement>('#quick-pins')!.hidden) {
+-        showHomeStart();
+-      }
+-      return;
+-    }
+-    for (const col of pages) {
+-      const box = document.createElement('section');
+-      box.className = 'home-grid-col';
+-      const h = document.createElement('h2');
+-      h.textContent = col.label;
+-      const ol = document.createElement('ol');
+-      const isBookmarks = col.source === PersonalSiteSource.kBookmarks;
+-      const items = isBookmarks ? col.sites : col.sites.slice(0, 10);
+-      ol.className = isBookmarks ?
+-          'mini-tile-grid bookmark-tiles' : 'mini-tile-grid';
+-      for (const s of items) {
+-        const li = document.createElement('li');
+-        li.className = 'slot site-card mini-slot';
+-        const a = createSiteCardLink(s);
+-        const labelText = a.title;
+-
+-        const actions = document.createElement('div');
+-        actions.className = 'mini-slot-actions';
+-        const pinBtn = document.createElement('button');
+-        pinBtn.type = 'button';
+-        pinBtn.title = loadTimeData.getString('personalPin');
+-        pinBtn.setAttribute('aria-label', loadTimeData.getStringF('personalPinLabel', labelText));
+-        pinBtn.append(drawMark('M6 3.7h8M7 3.7l-.6 5-2.2 2.8v.8h11.6v-.8l-2.2-2.8-.6-5M10 12.3v5'));
+-        pinBtn.addEventListener('click', (e) => {
+-          e.preventDefault();
+-          e.stopPropagation();
+-          pinSiteFromHome(labelText, s.url);
+-        });
+-        const hideBtn = document.createElement('button');
+-        hideBtn.type = 'button';
+-        hideBtn.title = loadTimeData.getString('personalHideFromHome');
+-        hideBtn.setAttribute('aria-label', loadTimeData.getStringF('personalHide', labelText));
+-        hideBtn.append(drawMark('m5 5 10 10M5 15 15 5'));
+-        hideBtn.addEventListener('click', (e) => {
+-          e.preventDefault();
+-          e.stopPropagation();
+-          hideHomeUrl(s.url);
+-        });
+-        actions.append(pinBtn, hideBtn);
+-
+-        li.append(a, actions);
+-        ol.append(li);
+-      }
+-      box.append(h, ol);
+-      if (!items.length) {
+-        const empty = document.createElement('p');
+-        empty.className = 'home-empty';
+-        empty.textContent = loadTimeData.getString('personalNothingHereYetLabel');
+-        box.append(empty);
+-      }
+-      homeThreeColsEl.append(box);
+-    }
++    for (const {source, label, sites} of pages) {
++      addHomeSection(source, label, sites);
++    }
++    for (const section of homeSections.values()) sizeHomeSection(section);
+   } catch {
+     if (request === homeRequest && activeCollection === 'home') {
+-      collectionStatus.textContent =
+-          loadTimeData.getString('personalCouldNotOpenTheCollection');
++      collectionStatus.textContent = loadTimeData.getString('personalCouldNotOpenTheCollection');
+     }
+   }
+ }
+@@ -1391,29 +1475,37 @@
+   }
+   gridStatus.textContent = '';
+   homeTools.hidden = true;
+-  document.querySelector<HTMLElement>('#quick-pins')!.hidden = true;
++  const editor = document.querySelector<HTMLButtonElement>('#manage-shortcuts')!;
++  editor.hidden = key !== 'bookmarks' && key !== 'shortcuts';
++  if (key !== 'home') {
++    homeResize.disconnect();
++    homeSections.clear();
++  }
+   activeCollection = key;
+   currentCollectionOffset = 0;
+   const serial = ++pendingCollection;
+   for (const b of collectionButtons) {
+     b.setAttribute('aria-pressed', String(b.dataset['collection'] === key));
+   }
++  document.querySelector<HTMLElement>('nav [data-collection="bookmarks"]')!
++      .setAttribute('aria-pressed', String(key === 'bookmarks' || key === 'shortcuts'));
+   const current = collectionNav.querySelector<HTMLElement>(
+       '[aria-pressed="true"]');
+   if (current && collectionNav.scrollWidth > collectionNav.clientWidth) {
+     current.scrollIntoView({block: 'nearest', inline: 'nearest'});
+   }
+   const isHome = key === 'home';
+-  const isPinned = key === 'pinned';
++  const isEditingSites = key === 'shortcuts';
++  editor.textContent = loadTimeData.getString(isEditingSites ? 'personalBookmarks' : 'personalMySites');
+   const gridHeading = document.querySelector<HTMLElement>('#grid-heading')!;
+-  gridHeading.hidden = !isPinned;
+-  grid.hidden = !isPinned;
++  gridHeading.hidden = !isEditingSites;
++  grid.hidden = !isEditingSites;
+   homeThreeColsEl.hidden = !isHome;
+-  gridDensityBtn.hidden = !isPinned;
+-  customizeTilesBtn.hidden = !isPinned;
+-  showGroups.hidden = !isPinned;
++  gridDensityBtn.hidden = !isEditingSites;
++  customizeTilesBtn.hidden = !isEditingSites;
++  showGroups.hidden = !isEditingSites;
+   overviewColumnsEl.hidden = key !== 'overview';
+-  collectionList.hidden = isHome || isPinned || key === 'overview';
++  collectionList.hidden = isHome || isEditingSites || key === 'overview';
+   collectionMoreWrap.hidden = true;
+   collectionMoreBtn.disabled = false;
+   collectionList.replaceChildren();
+@@ -1423,7 +1515,7 @@
+     void refreshHomeThreeCols();
+     return;
+   }
+-  if (isPinned) {
++  if (isEditingSites) {
+     return;
+   }
+   collectionStatus.textContent = loadTimeData.getString('personalLoading');
+@@ -1444,8 +1536,10 @@
+     const {sites, hasMore} = await handler.getPersonalSitesPage(source, 0);
+     if (serial !== pendingCollection) return;
+     currentCollectionOffset = sites.length;
+-    collectionStatus.textContent = sites.length ? '' : loadTimeData.getString('personalNothingHereYetLabel');
+-    appendCollectionSites(sites);
++    const visible = source === PersonalSiteSource.kBookmarks ?
++        mergeSavedLinks(sites).map(site => ({...site, downloadGuid: null})) : sites;
++    collectionStatus.textContent = visible.length ? '' : loadTimeData.getString('personalNothingHereYetLabel');
++    appendCollectionSites(visible);
+     collectionMoreWrap.hidden = !hasMore;
+   } catch {
+     if (serial === pendingCollection) {
+@@ -1551,7 +1645,10 @@
+   }
+ });
+ for (const button of collectionButtons) {
+-  button.addEventListener('click', () => void selectCollection(button.dataset['collection']!));
++  button.addEventListener('click', () => {
++    const key = button.dataset['collection']!;
++    void selectCollection(key === 'shortcuts' && activeCollection === key ? 'bookmarks' : key);
++  });
+ }
+ 
+ const welcome = document.querySelector<HTMLDialogElement>('#welcome')!;
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+@@ -698,57 +698,6 @@
+   align-items: stretch;
+ }
+ 
+-#home-three-cols {
+-  min-height: 0;
+-  width: 100%;
+-  margin: 8px 0 0;
+-  max-width: 900px;
+-  margin-inline: auto;
+-  flex: none;
+-  align-items: start;
+-  grid-template-columns: repeat(auto-fit, minmax(min(345px, 100%), 1fr));
+-  gap: 26px;
+-}
+-
+-.home-grid-col {
+-  display: flex;
+-  flex-direction: column;
+-  gap: 7px;
+-  min-width: 0;
+-  min-height: 0;
+-}
+-
+-.home-grid-col h2 {
+-  margin: 0;
+-  letter-spacing: -.015em;
+-  line-height: 1.25;
+-  color: #fff;
+-  text-shadow: 0 1px 5px #121327;
+-  font-size: 19px;
+-  font-weight: 600;
+-  padding-inline: 8px;
+-  margin-bottom: 6px;
+-}
+-
+-.mini-tile-grid {
+-  display: grid;
+-  grid-template-columns: repeat(var(--bm-cols, 2), minmax(0, 1fr));
+-  gap: var(--bm-gap, 8px);
+-  list-style: none;
+-  padding: 0;
+-  margin: 0;
+-  overflow: hidden;
+-}
+-
+-.mini-tile-grid.bookmark-tiles {
+-  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+-  grid-auto-rows: minmax(62px, auto);
+-  align-content: start;
+-  max-height: min(460px, 60dvh);
+-  overflow: auto;
+-  padding: 2px;
+-}
+-
+ .slot.site-card {
+   border-radius: 14px;
+ }
+@@ -761,10 +710,6 @@
+   min-block-size: var(--bm-min-h, 64px);
+   gap: var(--bm-link-gap, 10px);
+   padding: var(--bm-pad-y, 8px) var(--bm-pad-x, 10px);
+-}
+-
+-.slot.mini-slot > a.site-card-link:first-child {
+-  padding-inline-end: var(--bm-pad-x, 10px);
+ }
+ 
+ .slot .site-card-link .site-mark {
+@@ -812,55 +757,6 @@
+   line-height: 1.25;
+ }
+ 
+-.mini-slot-actions {
+-  position: absolute;
+-  inset-block-start: 6px;
+-  inset-inline-end: 6px;
+-  display: flex;
+-  gap: 3px;
+-  opacity: 0;
+-  transition: opacity 0.14s ease;
+-}
+-
+-@media (hover: none) {
+-  .mini-slot-actions {
+-    opacity: 1;
+-  }
+-}
+-
+-@media (max-width: 840px) {
+-  #home-three-cols {
+-    grid-template-columns: 1fr;
+-    max-width: 550px;
+-    gap: 22px;
+-  }
+-}
+-
+-.mini-slot:hover .mini-slot-actions,
+-.mini-slot:focus-within .mini-slot-actions {
+-  opacity: 1;
+-}
+-
+-.mini-slot-actions button {
+-  width: 24px;
+-  height: 24px;
+-  display: grid;
+-  place-items: center;
+-  padding: 0;
+-  border: 1px solid rgba(255, 255, 255, 0.35);
+-  border-radius: 50%;
+-  background: light-dark(rgba(255, 255, 255, 0.85), rgba(32, 32, 36, 0.85));
+-  color: var(--ink);
+-  font-size: 13px;
+-  line-height: 1;
+-}
+-
+-.mini-slot-actions button:hover {
+-  background: var(--accent);
+-  color: #fff;
+-}
+-
+-#overview-columns[hidden],
+ .three-col-grid[hidden] {
+   display: none;
+ }
+@@ -1723,10 +1619,6 @@
+ 
+ /* Keep destinations anchored when switching collections. */
+ 
+-main:has(.home-start):not(:has(#home-three-cols[hidden])) {
+-  padding-top: clamp(50px, 29vh, 360px);
+-}
+-
+ nav.collections {
+   position: fixed;
+   bottom: clamp(12px, 3vh, 26px);
+@@ -1763,50 +1655,11 @@
+   pointer-events: none;
+ }
+ 
+-.home-grid-col:has(.home-empty),
+ #overview-columns:has(a) .overview-col:not(:has(a)),
+ #welcome-import-section:not(:has(#welcome-enable-import:checked)) #welcome-import-options,
+ #welcome-import-status:empty,
+ #welcome-default-status:empty {
+   display: none;
+-}
+-
+-.home-grid-col:has(.bookmark-tiles) {
+-  grid-column: 1 / -1;
+-}
+-
+-.home-grid-col .bookmark-tiles {
+-  grid-template-columns: repeat(auto-fill, minmax(min(94px, 100%), 1fr));
+-  gap: 10px 6px;
+-  padding: 4px;
+-}
+-
+-.bookmark-tiles .slot.mini-slot > a.site-card-link:first-child {
+-  display: flex;
+-  padding: 5px 2px;
+-  flex-direction: column;
+-  align-items: center;
+-  gap: 8px;
+-}
+-
+-.bookmark-tiles .site-card .site-mark {
+-  width: 54px;
+-  height: 54px;
+-  border-radius: 15px;
+-}
+-
+-.bookmark-tiles .site-card-link .site-name {
+-  text-align: center;
+-  font-size: 13px;
+-  font-weight: 500;
+-}
+-
+-.bookmark-tiles .site-domain {
+-  display: none;
+-}
+-
+-.bookmark-tiles .site-labels {
+-  max-width: 100%;
+ }
+ 
+ .home-start :is(h2, p) {
+@@ -2018,26 +1871,6 @@
+   #welcome .primary-btn:hover,
+   #pin-dialog button[type='submit']:hover {
+     background: #0054bb;
+-  }
+-  #home-three-cols .home-start,
+-  #home-three-cols .bookmark-tiles .slot {
+-    box-shadow: none;
+-    border: none;
+-    background: transparent;
+-    backdrop-filter: none;
+-  }
+-  #home-three-cols .bookmark-tiles .site-name {
+-    color: white;
+-    text-shadow: 0 1px 3px #000c, 0 1px 8px #000b;
+-  }
+-  #home-three-cols .bookmark-tiles .site-mark {
+-    background: #fafbfd;
+-    box-shadow: 0 3px 8px #07193133;
+-  }
+-  #home-three-cols .bookmark-tiles .mini-slot-actions button {
+-    background: var(--paper);
+-    color: var(--type);
+-    box-shadow: 0 1px 5px #0003;
+   }
+   #grid-heading .heading-controls button,
+   .home-start :is(button, a),
+@@ -2136,73 +1969,6 @@
+   width: 24px;
+ }
+ 
+-#home-three-cols .mini-slot-actions {
+-  pointer-events: none;
+-}
+-
+-#home-three-cols .mini-slot:hover .mini-slot-actions,
+-#home-three-cols .mini-slot:focus-within .mini-slot-actions {
+-  pointer-events: auto;
+-}
+-@media (hover: none) {
+-  #home-three-cols .mini-slot-actions {
+-    pointer-events: auto;
+-  }
+-}
+-
+-#quick-pins:not([hidden]) {
+-  align-self: center;
+-  display: flex;
+-  flex-direction: column;
+-  gap: 7px;
+-  margin: 8px auto 16px;
+-  max-width: 900px;
+-  width: 100%;
+-}
+-
+-#quick-pins h2 {
+-  align-items: center;
+-  display: flex;
+-  font-size: 19px;
+-  font-weight: 600;
+-  gap: 10px;
+-  letter-spacing: -.015em;
+-  line-height: 1.25;
+-  margin: 0 0 6px;
+-  padding-inline: 8px;
+-}
+-
+-#edit-quick-pins {
+-  align-items: center;
+-  background: none;
+-  border: 0;
+-  border-radius: 6px;
+-  box-shadow: none;
+-  color: inherit;
+-  display: inline-flex;
+-  font: inherit;
+-  gap: 3px;
+-  margin: 0;
+-  padding: 0 2px;
+-  text-shadow: inherit;
+-}
+-
+-#edit-quick-pins:hover {
+-  text-decoration: underline;
+-  text-underline-offset: 3px;
+-}
+-
+-#quick-pins .bookmark-tiles {
+-  gap: 10px 6px;
+-  grid-template-columns: repeat(auto-fill, minmax(min(94px, 100%), 1fr));
+-  padding: 4px;
+-}
+-
+-#quick-pins .site-initial,
+-.bookmark-tiles .site-initial {
+-  font-size: 24px;
+-}
+-
+ :is(#grid, #collection-list, #home-three-cols) button svg {
+   display: block;
+   flex: none;
+@@ -2233,25 +1999,6 @@
+     background: #f4dce8;
+     color: #723354;
+   }
+-  #quick-pins h2,
+-  #quick-pins .site-name {
+-    color: white;
+-    text-shadow: 0 1px 3px #000c, 0 1px 8px #000b;
+-  }
+-  #quick-pins .bookmark-tiles .slot {
+-    backdrop-filter: none;
+-    background: transparent;
+-    border: none;
+-    box-shadow: none;
+-  }
+-  #quick-pins .site-mark {
+-    background: #fafbfd;
+-    box-shadow: 0 3px 8px #07193133;
+-  }
+-  #quick-pins a:hover .site-mark,
+-  #home-three-cols .bookmark-tiles a:hover .site-mark {
+-    box-shadow: 0 1px 4px #07193145, 0 0 0 3px #fffa;
+-  }
+   nav.collections :is(button, a) {
+     font-family: 'Segoe UI Variable', 'Segoe UI', sans-serif;
+   }
+@@ -2259,12 +2006,347 @@
+     stroke-width: 1.9;
+   }
+ }
++
++/* The home tab uses a fixed viewport. Other collections can scroll. */
++html:has(#home-three-cols:not([hidden])) {
++  overflow: clip;
++}
++
++main:has(#home-three-cols:not([hidden])) {
++  height: 100dvh;
++  min-height: 0;
++  padding: clamp(18px, 6dvh, 68px) clamp(20px, 3.2vw, 84px) clamp(99px, 12dvh, 136px);
++  gap: clamp(14px, 4dvh, 44px);
++}
++
++main:has(#home-three-cols:not([hidden])) > section {
++  max-width: none;
++  min-height: 0;
++  gap: 8px;
++}
++
++main:has(#home-three-cols:not([hidden])) #search {
++  width: min(660px, 100%);
++  min-height: clamp(41px, 6dvh, 54px);
++  margin: 0;
++}
++
++main:has(#home-three-cols:not([hidden])) #ntp-clock {
++  margin-block: 0 -2dvh;
++  line-height: 1;
++}
++
++main :is(#search-status, #grid-status, #collection-status):empty {
++  display: none;
++}
++
++#home-three-cols:not([hidden]) {
++  align-items: stretch;
++  grid-template-rows: minmax(0, 1fr);
++  flex: 1 1 0;
++  gap: 0;
++  grid-template-columns: repeat(3, minmax(0, 1fr));
++  min-height: 0;
++  margin: 0;
++  max-width: none;
++  width: 100%;
++  color: white;
++  text-shadow: 0 1px 3px #000b, 0 0 8px #0815297d;
++}
++
++.home-column {
++  display: flex;
++  flex-direction: column;
++  min-width: 0;
++  min-height: 0;
++  padding-inline: clamp(12px, 2vw, 42px);
++  container-type: inline-size;
++}
++
++.home-column:first-child {
++  padding-inline-start: 0;
++}
++
++.home-column:last-child {
++  padding-inline-end: 0;
++}
++
++.home-column + .home-column {
++  border-inline-start: 1px solid #fff4;
++}
++
++.home-column header {
++  align-items: center;
++  display: flex;
++  flex: none;
++  gap: 4px;
++  min-height: 34px;
++  margin: 0 0 clamp(8px, 2dvh, 24px);
++}
++
++.home-column h2 {
++  flex: 1;
++  font: 600 clamp(17px, 1.22vw, 22px)/1.2 'Segoe UI Variable', 'Segoe UI', sans-serif;
++  letter-spacing: -.025em;
++  margin: 0;
++  min-width: 0;
++}
++
++.home-column :is(button, a) {
++  appearance: none;
++  background: none;
++  border: none;
++  border-radius: 9px;
++  color: inherit;
++  font: inherit;
++  text-shadow: inherit;
++  padding: 0;
++  text-decoration: none;
++  cursor: pointer;
++}
++
++.home-column h2 button {
++  text-align: start;
++  padding: 5px 8px;
++  letter-spacing: inherit;
++  overflow: hidden;
++  text-overflow: ellipsis;
++  white-space: nowrap;
++  width: 100%;
++}
++
++.home-column header > button {
++  display: grid;
++  place-items: center;
++  width: 30px;
++  height: 30px;
++  filter: drop-shadow(0 1px 2px #0006);
++}
++
++.home-column header span {
++  font-size: 13px;
++  font-variant-numeric: tabular-nums;
++  white-space: nowrap;
++}
++
++.home-column header [hidden] {
++  display: none;
++}
++
++.home-column header > button:disabled {
++  opacity: .43;
++  cursor: default;
++}
++
++.home-column header > button:dir(rtl) {
++  transform: scaleX(-1);
++}
++
++.home-column header > button:enabled:hover,
++.home-column h2 button:hover {
++  background: #080e211c;
++}
++
++.home-column :is(button, a):focus-visible {
++  outline: 2px solid currentColor;
++  outline-offset: -2px;
++  box-shadow: inset 0 0 0 3px #0007;
++}
++
++.home-sites {
++  flex: 1 1 0;
++  padding: 0;
++  margin: 0;
++  min-height: 0;
++  min-width: 0;
++  list-style: none;
++  display: grid;
++  grid-template-columns: repeat(var(--home-columns, 1), minmax(0, 1fr));
++  grid-auto-rows: var(--home-row, 0);
++  align-content: start;
++}
++
++.home-sites li {
++  position: relative;
++  min-width: 0;
++  min-height: 0;
++}
++
++.home-sites li > a {
++  align-items: center;
++  display: flex;
++  flex-direction: column;
++  gap: min(9px, calc(var(--home-row) * .075));
++  height: 100%;
++  padding: 4px 3px 1px;
++  font: 500 13px/1.14 'Segoe UI Variable', 'Segoe UI', sans-serif;
++  text-align: center;
++}
++
++.home-sites .home-name {
++  display: -webkit-box;
++  overflow: hidden;
++  overflow-wrap: anywhere;
++  -webkit-box-orient: vertical;
++  -webkit-line-clamp: 2;
++  max-width: 100%;
++  padding-inline: 2px;
++}
++
++.home-sites[data-small] .home-name {
++  -webkit-line-clamp: 1;
++  font-size: 12px;
++}
++
++.home-sites :is(.site-icon, .site-initial) {
++  flex: none;
++  object-fit: contain;
++  width: var(--home-icon);
++  height: var(--home-icon);
++  padding: 0;
++  border: none;
++  border-radius: 0;
++  box-shadow: none;
++  background: transparent;
++  font-size: calc(var(--home-icon) * .88);
++  font-weight: 600;
++  color: inherit;
++}
++@media (forced-colors: none) {
++  /* Draw along the logo alpha, never fill its transparent pixels. */
++  .home-sites .site-icon,
++  #collection-list .site-icon,
++  #grid .site-icon {
++    filter: drop-shadow(0 0 1px #ffffff90) drop-shadow(0 1px 1px #10101ad9)
++        drop-shadow(0 2px 3px #0e162859);
++  }
++  .home-sites .site-initial[data-tone] {
++    background: transparent;
++    text-shadow: 0 1px 4px #071326aa;
++    color: #fff;
++  }
++  #collection-list .site-mark:has(.site-icon),
++  #grid .site-mark:has(.site-icon) {
++    background: transparent;
++    border-radius: 0;
++    border: 0;
++    box-shadow: none;
++    overflow: visible;
++  }
++}
++@media (prefers-reduced-motion: no-preference) {
++  .home-sites :is(.site-icon, .site-initial) {
++    transition: transform 140ms ease;
++  }
++  .home-sites a:hover :is(.site-icon, .site-initial) {
++    transform: translateY(-2px) scale(1.05);
++  }
++}
++
++.home-sites .home-remove {
++  display: grid;
++  place-items: center;
++  position: absolute;
++  inset-block-start: 0;
++  inset-inline-end: max(0px, calc(50% - var(--home-icon) / 2 - 16px));
++  width: 22px;
++  height: 22px;
++  border-radius: 50%;
++  color: white;
++  background: #20232fce;
++  box-shadow: 0 0 0 1px #fff3;
++  opacity: 0;
++  pointer-events: none;
++}
++
++.home-sites li:hover .home-remove,
++.home-sites li:focus-within .home-remove {
++  opacity: 1;
++  pointer-events: auto;
++}
++
++.home-sites .home-remove:hover {
++  background: #101015;
++}
++
++.home-quiet {
++  font: 400 14px/1.4 'Segoe UI Variable', 'Segoe UI', sans-serif;
++  padding: 4px 8px;
++  max-width: 29em;
++}
++
++.home-quiet p { margin: 0 0 12px; }
++
++.home-quiet :is(a, button) {
++  margin: 0 14px 5px 0;
++  font-weight: 600;
++  text-decoration: underline;
++  text-underline-offset: 3px;
++  text-decoration-color: #fff7;
++}
++
++#manage-shortcuts:not([hidden]) {
++  align-self: flex-end;
++  background-color: var(--pane);
++  border: none;
++  border-radius: 10px;
++  color: var(--type);
++  font: 500 14px 'Segoe UI', sans-serif;
++  padding: 8px 14px;
++  cursor: pointer;
++}
++
++#manage-shortcuts[aria-pressed='true'] {
++  color: var(--blue);
++}
++@container (width < 280px) {
++  .home-column header { flex-wrap: wrap;
++ gap: 0; }
++  .home-column header h2 { flex-basis: 100%;
++ font-size: 15px; }
++  .home-column header h2 button { padding: 3px;
++ white-space: normal; }
++  .home-column header > button { width: 23px;
++ height: 24px; }
++  .home-column header span { font-size: 11px; }
++  .home-quiet { font-size: 13px;
++ padding: 0 2px;
++ overflow-wrap: anywhere; }
++}
++@media (width <= 760px) {
++  main:has(#home-three-cols:not([hidden])) {
++    padding-inline: 10px;
++  }
++  .home-column {
++    padding-inline: 7px;
++  }
++}
+ @media (width <= 560px) {
+-  #quick-pins .bookmark-tiles {
+-    grid-template-columns: repeat(4, minmax(0, 1fr));
+-  }
+-}
+-
+-main:has(#quick-pins:not([hidden])) {
+-  padding-top: clamp(26px, 8vh, 105px);
+-}
++  nav.collections { grid-template-columns: repeat(5, minmax(0, 1fr)); }
++  .home-column header span { display: none; }
++  .home-column h2 button { overflow-wrap: anywhere; }
++}
++@media (height < 550px) {
++  main:has(#home-three-cols:not([hidden])) {
++    gap: 10px;
++    padding-block: 10px 87px;
++  }
++  main:has(#home-three-cols:not([hidden])) #ntp-clock {
++    display: none;
++  }
++  .home-column header { margin-bottom: 4px; }
++  .home-quiet p { display: none; }
++}
++@media (forced-colors: active) {
++  #home-three-cols:not([hidden]) {
++    background-color: Canvas;
++    color: CanvasText;
++    text-shadow: none;
++  }
++  .home-column + .home-column { border-color: GrayText; }
++  .home-sites .site-initial[data-tone] {
++    color: CanvasText;
++    background: transparent;
++    text-shadow: none;
++  }
++}
+diff --git a/chrome/browser/ui/webui/personal_ui_strings.cc b/chrome/browser/ui/webui/personal_ui_strings.cc
+--- a/chrome/browser/ui/webui/personal_ui_strings.cc
++++ b/chrome/browser/ui/webui/personal_ui_strings.cc
+@@ -78,7 +78,12 @@
+       {"personalPinned", "Закреплённое", "Pinned"},
+       {"personalOverview", "Обзор", "Overview"},
+       {"personalBookmarks", "Закладки", "Bookmarks"},
+-      {"personalRecent", "Недавнее", "Recent"},
++      {"personalRecent", "Недавние", "Recent"},
++      {"personalPreviousPage", "Предыдущая страница", "Previous page"},
++      {"personalNextPage", "Следующая страница", "Next page"},
++      {"personalSaveFirstBookmark", "Сохраните первую закладку с помощью Ctrl + D.", "Press Ctrl + D to bookmark a page."},
++      {"personalFrequentEmpty", "Здесь появятся сайты, которые вы открываете чаще других.", "The sites you visit often will appear here."},
++      {"personalRecentEmpty", "Здесь появятся недавно открытые страницы.", "Pages you open will appear here."},
+       {"personalFrequent", "Частое", "Frequent"},
+       {"personalGroups", "Группы", "Groups"},
+       {"personalDownloads", "Загрузки", "Downloads"},

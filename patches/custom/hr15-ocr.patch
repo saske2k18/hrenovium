@@ -1,0 +1,1242 @@
+diff --git a/chrome/browser/resources/hrenovium_sites/shot.css b/chrome/browser/resources/hrenovium_sites/shot.css
+--- a/chrome/browser/resources/hrenovium_sites/shot.css
++++ b/chrome/browser/resources/hrenovium_sites/shot.css
+@@ -15,45 +15,83 @@
+   color: var(--ink);
+   background: var(--canvas);
+ }
++
+ * { box-sizing: border-box; }
+-body, h1, p { margin: 0; }
++
++body,
++h1,
++p { margin: 0; }
++
++body { font: inherit; }
++
+ [hidden] { display: none !important; }
+-.symbols, .sr {
++
++.symbols,
++.sr {
+   position: absolute;
+   width: 1px;
+   height: 1px;
+   clip-path: inset(50%);
+   overflow: hidden;
+ }
+-h1 { font-size: 18px; font-weight: 600; letter-spacing: -.02em; }
++
++h1 {
++  font-size: 18px;
++  font-weight: 600;
++  letter-spacing: -.02em;
++}
++
+ #message {
+   max-width: 430px;
+   margin: 12vh auto 0;
+   padding: 22px;
+ }
+-#reason { margin-top: 6px; color: var(--muted); }
++
++#reason {
++  margin-top: 6px;
++  color: var(--muted);
++}
++
+ #editor {
+   height: 100dvh;
+   min-height: 340px;
+   display: grid;
+   grid-template-rows: auto minmax(120px, 1fr) auto;
+ }
+-header, footer {
++
++header,
++footer {
+   background: var(--paper);
+   padding: 10px var(--gap);
+   display: flex;
+   align-items: center;
+   gap: var(--gap);
+ }
+-header { border-bottom: 1px solid var(--line); justify-content: space-between; }
++
++header {
++  border-bottom: 1px solid var(--line);
++  justify-content: space-between;
++}
++
+ #heading { min-width: 0; }
+-#size { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+-#commands, #output, .segmented, button {
++
++#size {
++  color: var(--muted);
++  font-size: 13px;
++  font-variant-numeric: tabular-nums;
++}
++
++#commands,
++#output,
++.segmented,
++button {
+   display: flex;
+   align-items: center;
+   justify-content: center;
+ }
++
+ #commands { gap: 4px; }
++
+ .segmented {
+   border-radius: 11px;
+   padding: 3px;
+@@ -61,7 +99,9 @@
+   gap: 2px;
+   margin-inline-end: 4px;
+ }
++
+ #output { gap: 8px; }
++
+ button {
+   background: transparent;
+   color: inherit;
+@@ -77,6 +117,7 @@
+   cursor: pointer;
+   white-space: nowrap;
+ }
++
+ button svg {
+   width: 18px;
+   height: 18px;
+@@ -87,22 +128,49 @@
+   stroke-linecap: round;
+   stroke-linejoin: round;
+ }
++
+ #redo svg { transform: scaleX(-1); }
++
+ button.icon { padding-inline: 7px; }
++
+ button:not(:disabled):hover { background-color: var(--hover); }
+-button:focus-visible, canvas:focus-visible {
++
++button:focus-visible,
++canvas:focus-visible {
+   outline: 2px solid var(--accent);
+   outline-offset: 2px;
+ }
+-button:disabled { opacity: .43; cursor: default; }
++
++button:disabled {
++  opacity: .43;
++  cursor: default;
++}
++
+ .segmented button[aria-pressed=true] {
+   background-color: var(--pressed);
+   color: var(--accent);
+   box-shadow: 0 1px 3px #13203326;
+ }
++
+ #copy { border-color: var(--line); }
+-.primary { background-color: var(--primary); color: var(--hr-on-accent, light-dark(white, #212226)); }
++
++.primary {
++  background-color: var(--primary);
++  color: var(--hr-on-accent, light-dark(white, #212226));
++}
++
+ .primary:not(:disabled):hover { background-color: color-mix(in srgb, var(--primary), var(--ink) 10%); }
++
++#workspace {
++  display: grid;
++  min-height: 0;
++  grid-template-columns: minmax(0, 1fr);
++}
++
++#workspace:has(#recognition:not([hidden])) {
++  grid-template-columns: minmax(0, 1fr) clamp(315px, 30vw, 430px);
++}
++
+ #viewport {
+   overflow: auto;
+   display: flex;
+@@ -110,6 +178,7 @@
+   container-type: size;
+   overscroll-behavior: contain;
+ }
++
+ canvas {
+   display: block;
+   margin: auto;
+@@ -120,7 +189,12 @@
+   touch-action: none;
+   cursor: crosshair;
+ }
+-canvas.actual { max-width: none; max-height: none; }
++
++canvas.actual {
++  max-width: none;
++  max-height: none;
++}
++
+ footer {
+   border-top: 1px solid var(--line);
+   padding-block: 6px;
+@@ -128,49 +202,356 @@
+   color: var(--muted);
+   gap: 12px;
+ }
+-#zoom { color: var(--ink); min-width: 80px; font-variant-numeric: tabular-nums; }
+-#hint { flex: 1; text-wrap: pretty; }
+-#result { color: var(--accent); overflow-wrap: anywhere; max-width: 40%; }
++
++#zoom {
++  color: var(--ink);
++  min-width: 80px;
++  font-variant-numeric: tabular-nums;
++}
++
++#hint {
++  flex: 1;
++  text-wrap: pretty;
++}
++
++#result {
++  color: var(--accent);
++  overflow-wrap: anywhere;
++  max-width: 40%;
++}
++
+ #result:empty { display: none; }
+-@media (max-width: 980px) {
++
++#message:has(#import:not([hidden])) {
++  max-width: 492px;
++  margin-top: clamp(24px, 19vh, 185px);
++  line-height: 1.55;
++}
++
++#scan-mark {
++  display: block;
++  width: 40px;
++  height: 40px;
++  stroke: var(--accent);
++  stroke-width: 1.45;
++  stroke-linecap: round;
++  stroke-linejoin: round;
++  fill: none;
++  margin: 0 0 12px -4px;
++}
++
++#scan-mark + h1 { font-size: clamp(22px, 4vw, 27px); }
++
++#scan-mark[hidden] + h1 { font-size: 18px; }
++
++#import { color: var(--muted); }
++
++#import p {
++  margin: 12px 0 0;
++  text-wrap: pretty;
++}
++
++#open {
++  padding: 9px 16px;
++  margin: 23px 0 20px;
++}
++
++.keys { white-space: nowrap; }
++
++kbd {
++  border-radius: 4px;
++  background: var(--paper);
++  border: 1px solid var(--line);
++  padding: 0 4px;
++  white-space: nowrap;
++  font: 500 12px/1.5 'Segoe UI', sans-serif;
++  color: var(--ink);
++}
++
++#file-error { color: light-dark(#9e2b23, #ffaaa3); }
++
++#message.drop {
++  outline: 2px dashed var(--accent);
++  outline-offset: -6px;
++  border-radius: 14px;
++}
++
++#recognition {
++  min-height: 0;
++  padding: 14px 18px;
++  border-inline-start: 1px solid var(--line);
++  background: var(--paper);
++  display: flex;
++  flex-direction: column;
++  gap: 10px;
++  overflow-y: auto;
++  font-size: 13px;
++}
++
++h2 {
++  font-size: 16px;
++  font-weight: 600;
++  margin: 0;
++  letter-spacing: -.01em;
++}
++
++.ocr-row {
++  display: flex;
++  align-items: center;
++  gap: 8px;
++  justify-content: space-between;
++}
++
++.region {
++  min-height: 28px;
++  margin-block: -6px -2px;
++  color: var(--muted);
++}
++
++#whole {
++  padding: 2px 6px;
++  min-height: 28px;
++  color: var(--accent);
++}
++
++#ocr-status,
++#ocr-count {
++  color: var(--muted);
++  text-wrap: pretty;
++}
++
++#ocr-count {
++  font-variant-numeric: tabular-nums;
++  white-space: nowrap;
++}
++
++#language,
++#ocr-text {
++  min-width: 0;
++  border-radius: 8px;
++  color: var(--ink);
++  background: var(--paper);
++  border: 1px solid var(--line);
++  font: inherit;
++}
++
++#language {
++  flex: 1;
++  height: 34px;
++  padding-inline: 8px;
++}
++
++#ocr-text {
++  flex: 1;
++  resize: none;
++  width: 100%;
++  min-height: 118px;
++  background: var(--pressed);
++  padding: 11px 13px;
++  line-height: 1.55;
++  font-size: 15px;
++}
++
++#ocr-text::placeholder { color: var(--muted); }
++
++#ocr-text:focus-visible,
++#language:focus-visible {
++  outline: 2px solid var(--accent);
++  outline-offset: 1px;
++}
++
++#copy-text {
++  color: var(--accent);
++  border-color: var(--line);
++}
++
++#copy-text:disabled {
++  color: var(--muted);
++  opacity: .8;
++}
++
++dialog {
++  max-width: min(390px, 92vw);
++  border-radius: 16px;
++  border: 1px solid var(--line);
++  box-shadow: 0 10px 40px #0002;
++  background: var(--paper);
++  color: var(--ink);
++  padding: 20px;
++}
++
++dialog p {
++  color: var(--muted);
++  margin: 8px 0 20px;
++}
++
++dialog .ocr-row { justify-content: end; }
++
++dialog::backdrop { background: #080c123d; }
++
++@media (max-width: 1060px) {
+   header {
+     display: grid;
+     grid-template-columns: 1fr auto;
+     gap: 8px;
+   }
+-  #commands { grid-column: 1/-1; grid-row: 2; }
+-  #output { grid-column: 2; grid-row: 1; }
+-}
++
++  #commands {
++    grid-column: 1/-1;
++    grid-row: 2;
++  }
++
++  #output {
++    grid-column: 2;
++    grid-row: 1;
++  }
++}
++
++@media (max-width: 750px) {
++  #workspace:has(#recognition:not([hidden])) {
++    grid-template-columns: minmax(0, 1fr);
++    grid-template-rows: minmax(104px, 1fr) min(44dvh, 350px);
++  }
++
++  #recognition {
++    gap: 6px;
++    padding: 6px 12px;
++    border-inline-start: 0;
++    border-top: 1px solid var(--line);
++  }
++
++  #recognition .ocr-row:first-child {
++    position: absolute;
++    inset-inline-end: 10px;
++  }
++
++  #ocr-title {
++    position: absolute;
++    clip-path: inset(50%);
++    width: 1px;
++    overflow: hidden;
++  }
++
++  .region {
++    margin: 0;
++    padding-inline-end: 40px;
++  }
++
++  #open-next {
++    min-height: 26px;
++    padding-block: 4px;
++  }
++
++  #ocr-text {
++    min-height: 76px;
++    padding: 6px 10px;
++  }
++
++  #editor:has(#recognition:not([hidden])) { min-height: 604px; }
++}
++
+ @media (max-width: 560px) {
+   #editor { min-height: 394px; }
+-  header { grid-template-columns: minmax(0, 1fr); padding-block: 8px; }
+-  #heading { display: flex; justify-content: space-between; align-items: baseline; gap: 4px; }
++
++  header {
++    grid-template-columns: minmax(0, 1fr);
++    padding-block: 8px;
++  }
++
++  #heading {
++    display: flex;
++    justify-content: space-between;
++    align-items: baseline;
++    gap: 4px;
++  }
++
+   h1 { font-size: 16px; }
+-  #output { grid-column: 1; grid-row: 3; }
++
++  #output {
++    grid-column: 1;
++    grid-row: 3;
++  }
++
+   #output button { flex: 1; }
+-  .segmented { flex: 1; margin: 0; }
+-  .segmented button { padding-inline: 5px; gap: 4px; flex: 1; }
++
++  .segmented {
++    flex: 1;
++    margin: 0;
++  }
++
++  .segmented button {
++    padding-inline: 5px;
++    gap: 4px;
++    flex: 1;
++  }
++
+   button.icon { padding-inline: 6px; }
+-  footer { flex-wrap: wrap; gap: 4px; }
+-  #result { width: 100%; max-width: none; text-align: center; }
+-}
+-@media (max-width: 410px) {
++
++  footer {
++    flex-wrap: wrap;
++    gap: 4px;
++  }
++
++  #result {
++    width: 100%;
++    max-width: none;
++    text-align: center;
++  }
++}
++
++@media (max-width: 465px) {
+   .segmented svg { display: none; }
++
++  .segmented button { padding-inline: 4px; }
++
++  #commands button { font-size: 12px; }
++
++  #output button {
++    padding-inline: 5px;
++    gap: 5px;
++  }
++
+   #commands { gap: 1px; }
++
+   #size { font-size: 12px; }
+ }
++
+ @media (max-width: 344px) {
+-  button { padding-inline: 5px; gap: 4px; }
++  button {
++    padding-inline: 5px;
++    gap: 4px;
++  }
++
+   #heading h1 { font-size: 15px; }
+-  #commands .icon { padding-inline: 4px; min-width: 30px; }
++
++  #output button { font-size: 12px; }
++
++  #commands .icon {
++    padding-inline: 4px;
++    min-width: 30px;
++  }
++
+   .segmented button { padding-inline: 3px; }
+ }
++
+ @media (forced-colors: active) {
++  #ocr-text:focus-visible,
++  #language:focus-visible { outline: 2px solid Highlight; }
++
+   button { border-color: ButtonText; }
+-  button:disabled { opacity: 1; color: GrayText; border-color: GrayText; }
+-  .segmented button[aria-pressed=true], button:focus-visible, canvas:focus-visible {
++
++  button:disabled {
++    opacity: 1;
++    color: GrayText;
++    border-color: GrayText;
++  }
++
++  .segmented button[aria-pressed=true],
++  button:focus-visible,
++  canvas:focus-visible {
+     outline: 2px solid Highlight;
+     outline-offset: -2px;
+   }
++
+   canvas { outline: 1px solid CanvasText; }
+ }
+diff --git a/chrome/browser/resources/hrenovium_sites/shot.html b/chrome/browser/resources/hrenovium_sites/shot.html
+--- a/chrome/browser/resources/hrenovium_sites/shot.html
++++ b/chrome/browser/resources/hrenovium_sites/shot.html
+@@ -19,11 +19,21 @@
+     <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></symbol>
+     <symbol id="i-zoom" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5M7 10.5h7m-3.5-3.5v7"/></symbol>
+     <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
++    <symbol id="i-ocr" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3M7 9h10m-10 3h10m-10 3h6"/></symbol>
++    <symbol id="i-open" viewBox="0 0 24 24"><path d="M2.5 8v-1a2.5 2.5 0 0 1 2.5-2.5h4L11.5 7H18a2 2 0 0 1 2 2v1.5M2.5 8v9a2 2 0 0 0 2 2h14a2 2 0 0 0 2-1.6l1-5a1.5 1.5 0 0 0-1.5-1.9H7a2 2 0 0 0-2 1.6L3.7 18"/></symbol>
+   </svg>
+ 
+   <section id="message" aria-live="polite">
++    <svg id="scan-mark" hidden aria-hidden="true"><use href="#i-ocr"/></svg>
+     <h1>Снимок страницы</h1>
+     <p id="reason">Загружаем снимок…</p>
++    <div id="import" hidden>
++      <input id="file" type="file" accept="image/png,image/jpeg" hidden>
++      <button id="open" class="primary" hidden><svg><use href="#i-open"/></svg>Выбрать изображение</button>
++      <p>Перетащите PNG или JPEG до 20 МБ либо нажмите <span class="keys"><kbd>Ctrl</kbd> + <kbd>V</kbd></span>, чтобы вставить снимок.</p>
++      <p>Для скана PDF откройте нужную страницу, нажмите <span class="keys"><kbd>Win</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd></span> и вставьте фрагмент сюда.</p>
++      <p id="file-error" role="alert"></p>
++    </div>
+   </section>
+   <main id="editor" hidden>
+     <header>
+@@ -36,18 +46,41 @@
+           <button data-tool="crop" aria-pressed="true" title="Обрезать (1)"><svg><use href="#i-crop"/></svg>Обрезать</button>
+           <button data-tool="hide" aria-pressed="false" title="Закрыть сплошным цветом (2)"><svg><use href="#i-hide"/></svg>Скрыть</button>
+           <button data-tool="arrow" aria-pressed="false" title="Нарисовать стрелку (3)"><svg><use href="#i-arrow"/></svg>Стрелка</button>
++          <button data-tool="ocr" aria-pressed="false" aria-controls="recognition" title="Распознать текст в области (4)"><svg><use href="#i-ocr"/></svg>Текст</button>
+         </div>
+         <button id="undo" class="icon" title="Отменить последнее действие (Ctrl+Z)" aria-label="Отменить последнее действие" disabled><svg><use href="#i-undo"/></svg></button>
+         <button id="redo" class="icon" title="Повторить действие (Ctrl+Y)" aria-label="Повторить действие" disabled><svg><use href="#i-undo"/></svg></button>
+       </div>
+       <div id="output" role="group" aria-label="Готовый снимок">
+-        <button id="copy" title="Скопировать изображение (Ctrl+C)"><svg><use href="#i-copy"/></svg>Копировать</button>
++        <button id="copy" title="Скопировать изображение (Ctrl+C)"><svg><use href="#i-copy"/></svg><span>Копировать</span></button>
+         <button id="save" class="primary" title="Сохранить PNG (Ctrl+S)"><svg><use href="#i-save"/></svg>Сохранить PNG</button>
+       </div>
+     </header>
+-    <section id="viewport" aria-label="Редактирование снимка">
+-      <canvas id="image" tabindex="0" aria-label="Снимок. Стрелками выберите точку, Enter начинает или завершает выделение." aria-describedby="hint"></canvas>
+-    </section>
++    <div id="workspace">
++      <section id="viewport" aria-label="Редактирование снимка">
++        <canvas id="image" tabindex="0" aria-label="Снимок. Стрелками выберите точку, Enter начинает или завершает выделение." aria-describedby="hint"></canvas>
++      </section>
++      <aside id="recognition" hidden aria-labelledby="ocr-title">
++        <div class="ocr-row">
++          <h2 id="ocr-title">Текст на снимке</h2>
++          <button id="open-next" class="icon" title="Открыть другое изображение" aria-label="Открыть другое изображение" hidden><svg><use href="#i-open"/></svg></button>
++        </div>
++        <div class="ocr-row region">
++          <span id="region" aria-live="polite"></span>
++          <button id="whole" hidden>Снять выделение</button>
++        </div>
++        <div class="ocr-row">
++          <select id="language" aria-label="Язык текста" disabled></select>
++          <button id="read" class="primary" hidden>Распознать</button>
++        </div>
++        <p id="ocr-status" role="status"></p>
++        <textarea id="ocr-text" aria-label="Распознанный текст" placeholder="Здесь можно проверить и исправить текст." spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" dir="auto" maxlength="64000"></textarea>
++        <div class="ocr-row">
++          <span id="ocr-count"></span>
++          <button id="copy-text" hidden disabled><svg><use href="#i-copy"/></svg><span>Копировать текст</span></button>
++        </div>
++      </aside>
++    </div>
+     <footer>
+       <button id="zoom" class="icon" title="Исходный размер" aria-pressed="false"><svg><use href="#i-zoom"/></svg><span id="scale"></span></button>
+       <p id="hint"></p>
+@@ -55,5 +88,13 @@
+       <span class="sr" id="position" aria-live="polite"></span>
+     </footer>
+   </main>
++  <dialog id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-body">
++    <h2 id="confirm-title"></h2>
++    <p id="confirm-body"></p>
++    <div class="ocr-row">
++      <button id="keep" hidden autofocus>Отмена</button>
++      <button id="replace" class="primary" hidden>Продолжить</button>
++    </div>
++  </dialog>
+ </body>
+ </html>
+diff --git a/chrome/browser/resources/hrenovium_sites/shot.js b/chrome/browser/resources/hrenovium_sites/shot.js
+--- a/chrome/browser/resources/hrenovium_sites/shot.js
++++ b/chrome/browser/resources/hrenovium_sites/shot.js
+@@ -13,6 +13,7 @@
+     crop: 'Выделите часть снимка, которую хотите оставить. Сохраните результат до закрытия вкладки.',
+     hide: 'Обведите личные данные. На готовом изображении их закроет сплошной цвет.',
+     arrow: 'Проведите линию к месту, на которое хотите указать.',
++    ocr: 'Выделите фрагмент или оставьте весь снимок. Нажмите «Распознать».',
+   };
+   let bitmap;
+   let tool = 'crop';
+@@ -21,6 +22,387 @@
+   let keyboardPoint;
+   let frame = 0;
+   let busy = false;
++
++  // Channel is separate from the capture handshake. One request per port.
++  const standalone = location.hash === '#ocr';
++  const language = byId('language');
++  const text = byId('ocr-text');
++  const read = byId('read');
++  const note = byId('ocr-status');
++  const confirmDialog = byId('confirm');
++  let selection;
++  let recognition;
++  let operation;
++  let importing = false;
++  let disposed = false;
++  let maxSide = 4096;
++  const messages = {
++    host: 'Компонент распознавания недоступен. Проверьте установку HrenOvium.',
++    engine: 'Не удалось запустить распознавание Windows. Проверьте языковые пакеты OCR.',
++    language: 'Язык недоступен. Проверьте пакеты OCR в параметрах языка Windows.',
++    timeout: 'Распознавание заняло слишком много времени. Выделите меньшую область.',
++    size: 'Выделите меньшую область снимка.',
++    small: 'Выделите область побольше, чтобы в неё вошла хотя бы одна строка.',
++    tooMuchText: 'Слишком много текста. Выделите часть страницы.',
++    cancelled: 'Распознавание отменено.',
++  };
++
++  function native(message, signal) {
++    return new Promise((resolve, reject) => {
++      let port;
++      let done = false;
++      const timer = setTimeout(() => finish('timeout'), 21000);
++      function finish(error, reply) {
++        if (done) return;
++        done = true;
++        clearTimeout(timer);
++        signal.removeEventListener('abort', stop);
++        port?.disconnect();
++        if (error) reject(new Error(error));
++        else resolve(reply);
++      }
++      const stop = () => finish('cancelled');
++      signal.addEventListener('abort', stop, {once: true});
++      try {
++        port = chrome.runtime.connectNative('org.hrenovium.ocr');
++        port.onMessage.addListener(reply => {
++          if (reply?.ok === true) finish(null, reply);
++          else finish(Object.hasOwn(messages, reply?.error) ? reply.error : 'engine');
++        });
++        port.onDisconnect.addListener(() => {
++          void chrome.runtime.lastError;
++          finish('host');
++        });
++        port.postMessage(message);
++      } catch {
++        finish('host');
++      }
++    });
++  }
++
++  function cancelOcr() {
++    operation?.abort();
++    operation = null;
++  }
++
++  function edited() {
++    return text.value !== (recognition?.text || '');
++  }
++
++  function refreshText() {
++    const n = text.selectionEnd - text.selectionStart;
++    byId('ocr-count').textContent = text.value ? (n || text.value.length) + ' зн.' : '';
++    byId('copy-text').disabled = Boolean(operation) || !text.value;
++    byId('copy-text').querySelector('span').textContent =
++        n ? 'Копировать выделенное' : 'Копировать текст';
++  }
++
++  function refreshOcr() {
++    const visible = tool === 'ocr' && Boolean(bitmap);
++    byId('recognition').hidden = !visible;
++    byId('copy').querySelector('span').textContent = visible ? 'Копировать PNG' : 'Копировать';
++    byId('copy').title = visible ? 'Копировать снимок целиком' : 'Скопировать изображение (Ctrl+C)';
++    byId('open-next').hidden = !visible || !standalone;
++    byId('open-next').disabled = Boolean(operation);
++    byId('whole').hidden = !visible || !selection;
++    byId('whole').disabled = Boolean(operation || draft);
++    byId('region').textContent = selection ? dimensions(selection) : 'Весь снимок';
++    byId('copy-text').hidden = read.hidden = !visible;
++    read.disabled = Boolean(draft || busy);
++    read.textContent = operation ? 'Отменить' : language.value ? 'Распознать' : 'Проверить';
++    language.disabled = !language.value || Boolean(operation || draft);
++    text.readOnly = Boolean(operation);
++    refreshText();
++  }
++
++  function resetOcr() {
++    cancelOcr();
++    selection = null;
++    recognition = null;
++    text.value = '';
++    note.textContent = language.value ? 'Распознавание работает на этом компьютере.' : '';
++  }
++
++  function selectRegion(rect) {
++    selection = rect;
++    keyboardPoint = null;
++    if (text.value) note.textContent = 'Область изменена. В поле остался предыдущий текст.';
++    updateControls();
++    draw();
++  }
++
++  function lineBounds() {
++    if (!recognition || !recognition.boxes.length || document.activeElement !== text ||
++        edited() || recognition.region !== (selection || area) || Math.abs(recognition.angle) > 1) {
++      return [];
++    }
++    const start = text.value.slice(0, text.selectionStart).split('\n').length - 1;
++    const end = text.value.slice(0, Math.max(text.selectionStart, text.selectionEnd - 1)).split('\n').length;
++    return recognition.boxes.slice(start, end);
++  }
++
++  function paintTextLines(unit) {
++    for (const [x, y, w, h] of lineBounds()) {
++      ctx.fillStyle = 'rgba(255, 202, 44, .23)';
++      ctx.fillRect(x, y, w, h);
++      ctx.strokeStyle = '#b27100';
++      ctx.lineWidth = unit;
++      ctx.strokeRect(x, y, w, h);
++    }
++  }
++
++  function pixels(region) {
++    const {x, y, w, h} = region;
++    if (w < 10 || h < 10) throw new Error('small');
++    if (w * h > 24 * 1024 * 1024) throw new Error('size');
++    // Keep fine text legible. Never sample outside the selected rectangle,
++    // even when a resampling filter would otherwise read adjacent pixels.
++    const scale = Math.min(2, 1800 / Math.max(w, h));
++    const fit = Math.min(Math.max(1, scale), maxSide / Math.max(w, h),
++                         Math.sqrt(6 * 1024 * 1024 / (w * h)));
++    const width = Math.floor(w * fit);
++    const height = Math.floor(h * fit);
++    if (width < 10 || height < 10) throw new Error('small');
++    const clipped = new OffscreenCanvas(w, h);
++    try {
++      draw(false);
++      clipped.getContext('2d').drawImage(canvas, x - area.x, y - area.y, w, h, 0, 0, w, h);
++    } finally {
++      draw();
++    }
++    const raster = new OffscreenCanvas(width, height);
++    const dest = raster.getContext('2d', {willReadFrequently: true});
++    dest.imageSmoothingQuality = 'high';
++    dest.drawImage(clipped, 0, 0, width, height);
++    clipped.width = 1;
++    const {data} = dest.getImageData(0, 0, width, height);
++    raster.width = 1;
++    const gray = new Uint8Array(width * height);
++    let sum = 0;
++    for (let i = 0, n = 0; i < gray.length; i++, n += 4) {
++      gray[i] = (77 * data[n] + 150 * data[n + 1] + 29 * data[n + 2] + 128) >> 8;
++      sum += gray[i];
++    }
++    if (sum < 106 * gray.length) {
++      for (let i = 0; i < gray.length; i++) gray[i] = 255 - gray[i];
++    }
++    return {width, height, gray: gray.toBase64()};
++  }
++
++  async function recognize() {
++    if (operation || !bitmap || draft || busy || tool !== 'ocr' || disposed) return;
++    const request = new AbortController();
++    operation = request;
++    const list = !language.value;
++    note.textContent = list ? 'Проверяем языки Windows…' : 'Распознаём на этом компьютере…';
++    updateControls();
++    try {
++      if (list) {
++        const response = await native(['languages'], request.signal);
++        if (request !== operation) return;
++        if (!Array.isArray(response.languages)) throw new Error('engine');
++        const options = response.languages.filter(item => /^[A-Za-z0-9-]{1,48}$/.test(item.tag) &&
++            typeof item.name === 'string').map(item => new Option(item.name, item.tag));
++        language.replaceChildren(...options);
++        if (!options.length) throw new Error('language');
++        if (Number.isInteger(response.maxSide)) maxSide = clamp(response.maxSide, 1, 4096);
++        const locale = navigator.language.split('-')[0];
++        const preferred = options.find(o => o.value.split('-')[0] === locale);
++        if (preferred) language.value = preferred.value;
++        note.textContent = 'Распознавание работает на этом компьютере.';
++        return;
++      }
++      const region = selection || area;
++      const {width, height, gray} = pixels(region);
++      const response = await native(['read', language.value, width, height, gray], request.signal);
++      if (request !== operation) return;
++      if (typeof response.text !== 'string' || response.text.length > 64000 ||
++          !Array.isArray(response.boxes) || response.boxes.length > 1500) throw new Error('engine');
++      const boxes = response.boxes.map(([l, t, r, b]) => {
++        if (![l, t, r, b].every(Number.isFinite)) throw new Error('engine');
++        return [region.x + l * region.w / width, region.y + t * region.h / height,
++                (r - l) * region.w / width, (b - t) * region.h / height];
++      });
++      if (!response.text.trim()) {
++        note.textContent = 'Текст не найден. Проверьте язык и границы.' +
++            (text.value ? ' В поле остался предыдущий текст.' : '');
++        return;
++      }
++      recognition = {text: response.text, angle: response.angle || 0, boxes, region};
++      text.value = recognition.text;
++      text.setSelectionRange(0, 0);
++      text.scrollTop = 0;
++      note.textContent = width < region.w ?
++          'Снимок уменьшен. Для мелкого шрифта выделите часть страницы.' :
++          Math.abs(recognition.angle) > 1 ?
++          'Текст под наклоном. Сверьте строки и цифры со снимком.' :
++          'Выберите строку для сверки. Проверьте цифры и пробелы в таблицах.';
++      text.focus({preventScroll: true});
++    } catch (error) {
++      if (request !== operation) return;
++      if (error.message === 'language') language.replaceChildren();
++      note.textContent = (messages[error.message] || messages.engine) +
++          (text.value ? ' В поле остался предыдущий текст.' : '');
++    } finally {
++      if (request === operation) {
++        operation = null;
++        updateControls();
++        draw();
++      }
++    }
++  }
++
++  function confirmChange(startOver) {
++    byId('confirm-title').textContent = startOver ? 'Открыть другой снимок?' : 'Заменить исправленный текст?';
++    byId('confirm-body').textContent = startOver ?
++        'Текущий снимок и текст удалятся из редактора.' :
++        'После распознавания ваши правки будут потеряны. Скопируйте нужные строки заранее.';
++    byId('replace').textContent = startOver ? 'Открыть другой' : 'Распознать';
++    byId('replace').hidden = byId('keep').hidden = false;
++    confirmDialog.onclose = () => {
++      byId('replace').hidden = byId('keep').hidden = true;
++      if (confirmDialog.returnValue !== 'yes' || disposed) return;
++      if (startOver) {
++        releaseImage();
++        showImport();
++      } else {
++        recognize();
++      }
++    };
++    confirmDialog.returnValue = '';
++    confirmDialog.showModal();
++  }
++  byId('replace').onclick = () => confirmDialog.close('yes');
++  byId('keep').onclick = () => confirmDialog.close('no');
++  byId('open-next').onclick = () => confirmChange(true);
++  byId('whole').onclick = () => selectRegion(null);
++  read.onclick = () => {
++    if (operation) {
++      cancelOcr();
++      note.textContent = messages.cancelled;
++      updateControls();
++    } else if (language.value && edited()) {
++      confirmChange(false);
++    } else {
++      recognize();
++    }
++  };
++  byId('copy-text').onclick = async () => {
++    const part = text.value.slice(text.selectionStart, text.selectionEnd);
++    try {
++      await navigator.clipboard.writeText(part || text.value);
++      note.textContent = part ? 'Выделенный фрагмент скопирован.' : 'Текст скопирован.';
++    } catch {
++      if (!part) text.select();
++      text.focus();
++      note.textContent = 'Нажмите Ctrl+C, чтобы скопировать выделенный текст.';
++    }
++  };
++  function textChanged() {
++    refreshText();
++    if (!frame) frame = requestAnimationFrame(() => draw());
++  }
++  text.onfocus = text.onblur = text.onselectionchange = textChanged;
++  text.oninput = () => {
++    note.textContent = 'Скопируйте правки перед изменением снимка или закрытием вкладки.';
++    textChanged();
++  };
++
++  function showImport() {
++    document.title = 'Текст из снимка · HrenOvium';
++    byId('message').querySelector('h1').textContent = 'Текст из снимка';
++    byId('reason').textContent = 'Распознавание выполняется на этом компьютере. Снимок и текст не сохраняются автоматически.';
++    byId('scan-mark').removeAttribute('hidden');
++    byId('import').hidden = byId('open').hidden = false;
++    byId('editor').hidden = true;
++    byId('message').hidden = false;
++    byId('file-error').textContent = '';
++  }
++
++  // Read just image dimensions before invoking a decoder. MIME types and
++  // extensions alone are insufficient, e.g. for renamed files or oversized PNG.
++  function imageHeader(bytes) {
++    const view = new DataView(bytes);
++    if (view.byteLength < 24) return null;
++    if (view.getUint32(0) === 0x89504e47 && view.getUint32(4) === 0x0d0a1a0a &&
++        view.getUint32(8) === 13 && view.getUint32(12) === 0x49484452) {
++      return {type: 'image/png', w: view.getUint32(16), h: view.getUint32(20)};
++    }
++    if (view.getUint16(0) !== 0xffd8) return null;
++    let p = 2;
++    while (p + 4 < view.byteLength) {
++      if (view.getUint8(p++) !== 0xff) return null;
++      while (p < view.byteLength && view.getUint8(p) === 0xff) p++;
++      if (p + 3 > view.byteLength) return null;
++      const marker = view.getUint8(p++);
++      const length = view.getUint16(p);
++      if (length < 2 || p + length > view.byteLength || marker === 0xda || marker === 0xd9) break;
++      if (marker >= 0xc0 && marker <= 0xc2 && length >= 8) {
++        return {type: 'image/jpeg', w: view.getUint16(p + 5), h: view.getUint16(p + 3)};
++      }
++      p += length;
++    }
++    return null;
++  }
++
++  async function importFile(file) {
++    if (!standalone || disposed || bitmap || importing || byId('import').hidden) return;
++    const failure = byId('file-error');
++    const invalid = 'Не удалось прочитать изображение. Выберите PNG или JPEG.';
++    if (!file || file.size > 20 * 1024 * 1024 || file.size < 24) {
++      failure.textContent = file?.size > 20 * 1024 * 1024 ? 'Выберите файл до 20 МБ.' : invalid;
++      return;
++    }
++    importing = byId('open').disabled = true;
++    failure.textContent = 'Открываем изображение…';
++    try {
++      const bytes = await file.arrayBuffer();
++      const info = imageHeader(bytes);
++      if (!info || !info.w || !info.h) throw new Error();
++      if (Math.max(info.w, info.h) > 8192 || info.w * info.h > 16 * 1024 * 1024) {
++        failure.textContent = 'Снимок слишком большой. Вставьте фрагмент до 16 Мп и 8192 пикселей по стороне.';
++        return;
++      }
++      const image = await createImageBitmap(new Blob([bytes], {type: info.type}));
++      if (disposed || image.width * image.height !== info.w * info.h ||
++          Math.max(image.width, image.height) > 8192) {
++        image.close();
++        throw new Error();
++      }
++      failure.textContent = '';
++      showImage(image);
++    } catch {
++      failure.textContent = invalid;
++    } finally {
++      importing = byId('open').disabled = false;
++    }
++  }
++
++  byId('open').onclick = () => byId('file').click();
++  byId('file').onchange = event => {
++    const file = event.target.files[0];
++    event.target.value = '';
++    if (file) importFile(file);
++  };
++  document.addEventListener('paste', event => {
++    if (!standalone || bitmap || byId('import').hidden) return;
++    event.preventDefault();
++    importFile(event.clipboardData?.files[0]);
++  });
++  document.addEventListener('dragover', event => {
++    if (!event.dataTransfer.types.includes('Files')) return;
++    event.preventDefault();
++    if (standalone && !bitmap && !byId('import').hidden) byId('message').classList.add('drop');
++  });
++  document.addEventListener('dragleave', event => {
++    if (!event.relatedTarget) byId('message').classList.remove('drop');
++  });
++  document.addEventListener('drop', event => {
++    if (!event.dataTransfer.types.includes('Files')) return;
++    event.preventDefault();
++    byId('message').classList.remove('drop');
++    importFile(event.dataTransfer.files[0]);
++  });
+ 
+   async function receive() {
+     // The popup checks this tab's identity on every part. Never put pixels
+@@ -93,6 +475,10 @@
+     frame = 0;
+     if (!bitmap) return;
+     const {x, y, w, h} = area;
++    if (standalone) {
++      ctx.fillStyle = 'white';
++      ctx.fillRect(0, 0, w, h);
++    }
+     ctx.drawImage(bitmap, x, y, w, h, 0, 0, w, h);
+     ctx.save();
+     ctx.translate(-x, -y);
+@@ -106,8 +492,10 @@
+       if (item.tool === 'arrow') line(item.a, item.b);
+     }
+     const unit = w / (canvas.getBoundingClientRect().width || w);
+-    if (guides && draft?.tool === 'crop') {
+-      const r = box(draft);
++    const guide = draft ? (['crop', 'ocr'].includes(draft.tool) ? box(draft) : null) :
++        (tool === 'ocr' ? selection : null);
++    if (guides && guide) {
++      const r = guide;
+       ctx.beginPath();
+       ctx.rect(x, y, w, h);
+       ctx.rect(r.x, r.y, r.w, r.h);
+@@ -120,6 +508,7 @@
+       ctx.lineWidth = unit;
+       ctx.strokeRect(r.x, r.y, r.w, r.h);
+     }
++    if (guides && tool === 'ocr' && !draft) paintTextLines(unit);
+     if (guides && keyboardPoint && document.activeElement === canvas) {
+       const p = keyboardPoint;
+       ctx.beginPath();
+@@ -138,12 +527,16 @@
+   }
+ 
+   function updateControls() {
+-    byId('undo').disabled = !actions.length && !draft;
+-    byId('redo').disabled = !redo.length || Boolean(draft);
++    refreshOcr();
++    byId('undo').disabled = Boolean(operation) || (!actions.length && !draft);
++    byId('redo').disabled = !redo.length || Boolean(draft || operation);
+     byId('save').disabled = byId('copy').disabled = busy || Boolean(draft);
+     hint.textContent = draft ? (draft.id === 'key' ?
+         'Стрелки меняют границу. Enter применяет, Esc отменяет.' :
+         'Отпустите, чтобы применить. Esc отменяет выделение.') : help[tool];
++    if (tool !== 'ocr' && edited()) {
++      hint.textContent = 'При изменении снимка исправленный текст удалится. Скопируйте его заранее.';
++    }
+     byId('size').textContent = dimensions(area);
+   }
+ 
+@@ -195,7 +588,9 @@
+     const rect = box({a, b});
+     const valid = tool === 'arrow' ? Math.hypot(b.x - a.x, b.y - a.y) >= 3 :
+         Math.abs(b.x - a.x) >= 1 && Math.abs(b.y - a.y) >= 1;
++    if (tool === 'ocr') return selectRegion(valid ? rect : selection);
+     if (valid && !(tool === 'crop' && rect.w === area.w && rect.h === area.h)) {
++      resetOcr();
+       actions.push({tool, a, b, rect});
+       redo.length = 0;
+     }
+@@ -205,18 +600,26 @@
+   for (const button of tools) {
+     button.onclick = () => {
+       cancel();
++      if (button.dataset.tool !== tool) {
++        if (operation) note.textContent = messages.cancelled;
++        cancelOcr();
++      }
+       tool = button.dataset.tool;
+       for (const el of tools) el.setAttribute('aria-pressed', String(el === button));
+       result.value = '';
+       updateControls();
++      draw();
++      if (tool === 'ocr' && !operation && !language.value) recognize();
+     };
+   }
+   byId('undo').onclick = () => {
+     if (draft) return cancel();
++    resetOcr();
+     if (actions.length) redo.push(actions.pop());
+     apply();
+   };
+   byId('redo').onclick = () => {
++    resetOcr();
+     if (redo.length) actions.push(redo.pop());
+     apply();
+   };
+@@ -231,7 +634,7 @@
+   };
+ 
+   canvas.onpointerdown = event => {
+-    if (!event.isPrimary || event.button !== 0 || !bitmap || draft || busy) return;
++    if (!event.isPrimary || event.button !== 0 || !bitmap || draft || busy || operation) return;
+     keyboardPoint = null;
+     canvas.setPointerCapture(event.pointerId);
+     begin(event.pointerId, point(event));
+@@ -251,7 +654,7 @@
+   };
+ 
+   canvas.onkeydown = event => {
+-    if (busy || (draft && draft.id !== 'key') || event.altKey || event.ctrlKey || event.metaKey) return;
++    if (busy || operation || (draft && draft.id !== 'key') || event.altKey || event.ctrlKey || event.metaKey) return;
+     if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', ' '].includes(event.key)) return;
+     event.preventDefault();
+     let {x, y} = keyboardPoint || {
+@@ -323,19 +726,24 @@
+   byId('save').onclick = () => exportImage(false);
+   byId('copy').onclick = () => exportImage(true);
+   document.addEventListener('keydown', event => {
++    if (event.target === text || event.target === language || confirmDialog.open) return;
+     if (!bitmap || event.altKey || event.defaultPrevented || event.isComposing) return;
+-    if (event.key === 'Escape') return cancel();
++    if (event.key === 'Escape') {
++      if (operation) return read.click();
++      if (!draft && !keyboardPoint && tool === 'ocr') return selectRegion(null);
++      return cancel();
++    }
+     if (event.ctrlKey || event.metaKey) {
+       const action = {
+         KeyZ: event.shiftKey ? 'redo' : 'undo',
+-        KeyY: 'redo', KeyC: 'copy', KeyS: 'save',
++        KeyY: 'redo', KeyC: tool === 'ocr' ? 'copy-text' : 'copy', KeyS: 'save',
+       }[event.code];
+       if (!action) return;
+       event.preventDefault();
+       if (!event.repeat) byId(action).click();
+       return;
+     }
+-    if (['1', '2', '3'].includes(event.key)) tools[Number(event.key) - 1].click();
++    if (['1', '2', '3', '4'].includes(event.key)) tools[Number(event.key) - 1].click();
+   });
+ 
+   function expired() {
+@@ -346,23 +754,53 @@
+   const observer = new ResizeObserver(() => {
+     if (bitmap) updateScale();
+   });
+-  window.addEventListener('pagehide', () => {
++  function releaseImage() {
+     observer.disconnect();
+     cancelAnimationFrame(frame);
++    frame = 0;
+     bitmap?.close();
+     bitmap = null;
++    keyboardPoint = draft = null;
+     actions.length = redo.length = 0;
+     canvas.width = canvas.height = 1;
++    canvas.classList.remove('actual');
++    byId('zoom').title = 'Исходный размер';
++    byId('zoom').setAttribute('aria-pressed', 'false');
++    byId('zoom').querySelector('use').setAttribute('href', '#i-zoom');
++    resetOcr();
++    refreshOcr();
+     for (const href of downloads) URL.revokeObjectURL(href);
+     downloads.clear();
+-    expired();
+-  });
+-  receive().then(image => {
++  }
++
++  function showImage(image) {
++    if (disposed) {
++      image.close();
++      return;
++    }
+     bitmap = image;
++    byId('import').hidden = byId('open').hidden = true;
+     byId('message').hidden = true;
+     byId('editor').hidden = false;
+     if (!navigator.clipboard?.write || !window.ClipboardItem) byId('copy').hidden = true;
+     apply();
+     observer.observe(canvas);
+-  }).catch(expired);
++    if (standalone) {
++      byId('heading').querySelector('h1').textContent = 'Текст из снимка';
++      document.querySelector('[data-tool=ocr]').click();
++      canvas.focus({preventScroll: true});
++    }
++  }
++  window.addEventListener('pagehide', () => {
++    disposed = true;
++    releaseImage();
++    expired();
++  });
++  if (chrome.extension.inIncognitoContext) {
++    byId('reason').textContent = 'Откройте редактор в обычном окне.';
++  } else if (standalone) {
++    showImport();
++  } else {
++    receive().then(showImage).catch(expired);
++  }
+ })();

@@ -1,0 +1,3479 @@
+diff --git a/chrome/browser/resources/component_extension_resources.grd b/chrome/browser/resources/component_extension_resources.grd
+--- a/chrome/browser/resources/component_extension_resources.grd
++++ b/chrome/browser/resources/component_extension_resources.grd
+@@ -88,6 +88,16 @@
+       <if expr="is_win">
+         <include name="IDR_HRENOVIUM_RESEARCH_HTML" file="hrenovium_sites/research.html" type="BINDATA" />
+         <include name="IDR_HRENOVIUM_RESEARCH_JS" file="hrenovium_sites/research.js" type="BINDATA" />
++        <include name="IDR_HRENOVIUM_NOTEBOOK_HTML" file="hrenovium_sites/notebook.html" type="BINDATA" />
++        <include name="IDR_HRENOVIUM_NOTEBOOK_CSS" file="hrenovium_sites/notebook.css" type="BINDATA" />
++        <include name="IDR_HRENOVIUM_NOTEBOOK_JS" file="hrenovium_sites/notebook.js" type="BINDATA" />
++        <include name="IDR_HRENOVIUM_SHOT_HTML" file="hrenovium_sites/shot.html" type="BINDATA" />
++        <include name="IDR_HRENOVIUM_SHOT_CSS" file="hrenovium_sites/shot.css" type="BINDATA" />
++        <include name="IDR_HRENOVIUM_SHOT_JS" file="hrenovium_sites/shot.js" type="BINDATA" />
++        <include name="IDR_HRENOVIUM_RECORD_HTML" file="hrenovium_sites/record.html" type="BINDATA" />
++        <include name="IDR_HRENOVIUM_RECORD_CSS" file="hrenovium_sites/record.css" type="BINDATA" />
++        <include name="IDR_HRENOVIUM_RECORD_JS" file="hrenovium_sites/record.js" type="BINDATA" />
++        <include name="IDR_HRENOVIUM_SHOT_START_JS" file="hrenovium_sites/shot-start.js" type="BINDATA" />
+       </if>
+     </includes>
+ 
+diff --git a/chrome/browser/resources/hrenovium_sites/manifest.json b/chrome/browser/resources/hrenovium_sites/manifest.json
+--- a/chrome/browser/resources/hrenovium_sites/manifest.json
++++ b/chrome/browser/resources/hrenovium_sites/manifest.json
+@@ -11,6 +11,7 @@
+     "scripting",
+     "contentSettings",
+     "tabs",
++    "activeTab",
+     "browsingData",
+     "downloads",
+     "nativeMessaging",
+diff --git a/chrome/browser/resources/hrenovium_sites/notebook.css b/chrome/browser/resources/hrenovium_sites/notebook.css
+new file mode 100644
+--- /dev/null
++++ b/chrome/browser/resources/hrenovium_sites/notebook.css
+@@ -0,0 +1,226 @@
++:root {
++  color-scheme: light dark;
++  --paper: light-dark(#fff, #202124);
++  --rail: light-dark(#f3f4f6, #292a2e);
++  --ink: light-dark(#1d1e22, #f5f5f6);
++  --muted: light-dark(#61646c, #bec0c8);
++  --line: light-dark(#1419281b, #ffffff21);
++  --field: light-dark(#161e2e0c, #ffffff0f);
++  --hover: light-dark(#121e310c, #ffffff11);
++  --blue: light-dark(#065fbe, #80bcff);
++  --selection: light-dark(#dceafb, #293f59);
++  --danger: light-dark(#b32920, #ff968e);
++  background: var(--paper);
++  color: var(--ink);
++  font: 14px/1.45 'Segoe UI Variable', 'Segoe UI', sans-serif;
++}
++* { box-sizing: border-box; }
++[hidden], .symbols { display: none !important; }
++body { font: inherit; }
++body, h1, h2, p, ul { margin: 0; }
++button, input, textarea { color: inherit; font: inherit; }
++button, a {
++  display: inline-flex;
++  align-items: center;
++  justify-content: center;
++  gap: 7px;
++  min-height: 34px;
++  min-width: 34px;
++  padding: 5px 8px;
++  color: var(--blue);
++  cursor: pointer;
++  background: transparent;
++  border: 0;
++  border-radius: 8px;
++  text-decoration: none;
++  font-weight: 500;
++}
++button:enabled:hover, a:hover { background-color: var(--hover); }
++button:disabled { color: var(--muted); cursor: default; }
++:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
++svg {
++  flex: none;
++  width: 19px;
++  height: 19px;
++  stroke: currentColor;
++  stroke-width: 1.75;
++  stroke-linecap: round;
++  stroke-linejoin: round;
++  fill: none;
++}
++::placeholder { color: var(--muted); opacity: 1; }
++input, textarea { min-width: 0; width: 100%; }
++#notebook {
++  display: grid;
++  height: 100dvh;
++  grid-template-columns: clamp(284px, 26vw, 346px) minmax(0, 1fr);
++}
++aside, #editor {
++  display: flex;
++  flex-direction: column;
++  height: 100%;
++  min-width: 0;
++  min-height: 0;
++}
++aside { background: var(--rail); border-inline-end: 1px solid var(--line); }
++header, footer {
++  display: flex;
++  flex: none;
++  align-items: center;
++  padding: 14px 18px 10px;
++  gap: 8px;
++}
++h1 { font-size: 22px; font-weight: 650; letter-spacing: -.035em; }
++#count, #modified { font-size: 13px; color: var(--muted); }
++#modified { font-variant-numeric: tabular-nums; }
++#create, #export-list, #save { margin-inline-start: auto; }
++#create svg { width: 21px; height: 21px; }
++#filter {
++  display: flex;
++  align-items: center;
++  margin: 0 16px 10px;
++  gap: 6px;
++  border-radius: 9px;
++  background: var(--field);
++  color: var(--muted);
++  padding: 0 10px;
++}
++#filter svg { width: 16px; height: 16px; stroke-width: 2; }
++#filter:focus-within { outline: 2px solid var(--blue); }
++#search { padding: 7px 0; background: none; border: 0; color: var(--ink); outline: none; }
++#list, #page { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
++#notes { list-style: none; padding: 4px 10px 12px; }
++#notes li + li { margin-top: 2px; }
++#notes button {
++  position: relative;
++  display: grid;
++  grid-template-columns: minmax(0, 1fr);
++  text-align: start;
++  width: 100%;
++  padding: 11px 12px;
++  border-radius: 10px;
++  gap: 4px;
++  color: var(--ink);
++  line-height: 1.35;
++}
++#notes button strong, #notes button span {
++  white-space: nowrap;
++  text-overflow: ellipsis;
++  overflow: hidden;
++}
++#notes button strong { font-weight: 600; }
++#notes button span { font-size: 13px; color: var(--muted); font-weight: 400; }
++#notes time { margin-inline-end: 8px; color: var(--ink); }
++#notes button[aria-current] { background: var(--selection); }
++#notes li:not(:has([aria-current])) + li button:not([aria-current])::before {
++  content: '';
++  position: absolute;
++  inset: -2px 12px auto;
++  border-top: 1px solid var(--line);
++}
++#no-results { padding: 28px 20px; text-align: center; color: var(--muted); }
++footer { border-top: 1px solid var(--line); padding: 10px 14px 10px 20px; flex-wrap: wrap; }
++footer button { font-size: 13px; }
++footer svg { width: 17px; height: 17px; }
++#workspace { min-height: 0; min-width: 0; }
++#blank {
++  display: flex;
++  flex-direction: column;
++  align-items: center;
++  justify-content: safe center;
++  overflow: auto;
++  height: 100%;
++  text-align: center;
++  gap: 10px;
++  padding: 24px;
++}
++#blank > svg { width: 52px; height: 52px; color: var(--muted); }
++#blank h2 { font-size: 21px; font-weight: 600; letter-spacing: -.025em; }
++#blank p { max-width: 34ch; color: var(--muted); margin-block-end: 10px; }
++#unavailable { max-width: 36em; text-align: center; margin: 22vh auto; padding: 20px; }
++.actions { border-bottom: 1px solid var(--line); padding: 13px clamp(12px, 3vw, 36px); gap: 6px; }
++#back { display: none; }
++.primary { padding-inline: 14px; background: #0866ca; color: white; }
++.primary:enabled:hover { background: #0656af; }
++#save:disabled { background: transparent; padding-inline: 6px; font-weight: 400; font-size: 13px; }
++#remove:enabled:hover { color: var(--danger); }
++article { max-width: 760px; padding: clamp(26px, 6vh, 68px) clamp(20px, 5vw, 52px) 140px; margin-inline: auto; }
++textarea {
++  field-sizing: content;
++  resize: none;
++  display: block;
++  background: transparent;
++  border: 0;
++  border-radius: 4px;
++  padding: 0 0 3px;
++  font: 16px/26px 'Segoe UI Variable', 'Segoe UI', sans-serif;
++  overflow-wrap: anywhere;
++  white-space: pre-wrap;
++  caret-color: var(--blue);
++}
++textarea:focus-visible { outline-offset: 5px; }
++@media (forced-colors: none) {
++  body:not(.keyboard) textarea:focus-visible { outline: none; }
++}
++#title { font-size: clamp(24px, 2.4vw, 30px); line-height: round(up, 1.26em, 1px); font-weight: 650; letter-spacing: -.025em; }
++.reference { display: flex; flex-wrap: wrap; gap: 2px 6px; margin: 12px -7px 18px; }
++.reference :is(a, button) { font-size: 13px; overflow-wrap: anywhere; max-width: 100%; }
++.reference svg { width: 16px; height: 16px; }
++#toggle-source { color: var(--muted); }
++#source-fields {
++  display: grid;
++  gap: 12px;
++  margin-block-end: 22px;
++  padding: 16px;
++  background: var(--field);
++  border-radius: 12px;
++}
++#source-fields label { color: var(--muted); font-size: 13px; }
++#source-fields input {
++  display: block;
++  margin-top: 5px;
++  padding: 7px 9px;
++  border: 1px solid var(--line);
++  border-radius: 7px;
++  background: var(--paper);
++  color: var(--ink);
++  font-size: 14px;
++}
++#url-error { color: var(--danger); }
++#citation { border-inline-start: 3px solid var(--blue); padding-inline-start: 18px; margin-block-end: 26px; }
++#quote { font: 18px/28px Georgia, serif; }
++#thought { min-height: max(140px, 30vh); }
++#notice {
++  position: fixed;
++  inset: auto auto 18px 50%;
++  transform: translateX(-50%);
++  display: flex;
++  align-items: center;
++  flex-wrap: wrap;
++  gap: 6px;
++  background: var(--ink);
++  color: var(--paper);
++  width: max-content;
++  max-width: calc(100vw - 24px);
++  border-radius: 12px;
++  padding: 8px 8px 8px 16px;
++  box-shadow: 0 3px 16px #0002;
++}
++#notice span { flex: 1 1 120px; }
++#notice button { color: inherit; text-decoration: underline; }
++#notice button:focus-visible { outline-color: currentColor; }
++#dismiss svg { width: 16px; height: 16px; }
++@media (width <= 720px) {
++  #notebook { grid-template-columns: minmax(0, 1fr); }
++  #notebook.show-editor aside, #notebook:not(.show-editor) #workspace { display: none; }
++  #back { display: inline-flex; }
++  .actions { padding: 9px 8px; gap: 2px; }
++  #save { padding-inline: 8px; }
++  #modified { font-size: 12px; }
++  article { padding-block: 24px 52px; }
++}
++@media (forced-colors: active) {
++  button, #filter, #notice { border: 1px solid ButtonText; }
++  #notes button[aria-current] { border: 2px solid Highlight; }
++  #notice { background: Canvas; color: CanvasText; }
++}
+diff --git a/chrome/browser/resources/hrenovium_sites/notebook.html b/chrome/browser/resources/hrenovium_sites/notebook.html
+new file mode 100644
+--- /dev/null
++++ b/chrome/browser/resources/hrenovium_sites/notebook.html
+@@ -0,0 +1,96 @@
++<!doctype html>
++<html lang="ru">
++<head>
++  <meta charset="utf-8">
++  <meta name="viewport" content="width=device-width, initial-scale=1">
++  <meta name="color-scheme" content="light dark">
++  <meta name="referrer" content="no-referrer">
++  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
++  <title>Блокнот · HrenOvium</title>
++  <link rel="stylesheet" href="notebook.css">
++  <script defer src="notebook.js"></script>
++</head>
++<body>
++  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
++    <symbol id="pen" viewBox="0 0 24 24"><path d="M12 5H6a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-6M9 15l.7-3L19 2.7a1.6 1.6 0 0 1 2.3 2.3L12 14.3zM17.5 4.2l2.3 2.3"/></symbol>
++    <symbol id="upload" viewBox="0 0 24 24"><path d="M12 15V2m-4 4 4-4 4 4M7 10H5a1 1 0 0 0-1 1v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a1 1 0 0 0-1-1h-2"/></symbol>
++    <symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 13a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-13M10 10v7m4-7v7"/></symbol>
++    <symbol id="link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7L11.8 5m2.2 6a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.6"/></symbol>
++    <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
++    <symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
++  </svg>
++  <p id="unavailable" role="alert" hidden></p>
++  <main id="notebook" hidden spellcheck="false">
++    <aside aria-label="Список заметок">
++      <header>
++        <h1>Блокнот</h1>
++        <button id="create" title="Новая заметка" aria-label="Новая заметка">
++          <svg aria-hidden="true"><use href="#pen"/></svg>
++        </button>
++      </header>
++      <label id="filter">
++        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
++        <input id="search" type="search" placeholder="Поиск по заметкам" aria-label="Поиск по заметкам" autocomplete="off" spellcheck="false">
++      </label>
++      <div id="list">
++        <ul id="notes"></ul>
++        <p id="no-results" role="status" hidden></p>
++      </div>
++      <footer>
++        <span id="count"></span>
++        <button id="export-list"><svg aria-hidden="true"><use href="#upload"/></svg><span>Экспорт всех</span></button>
++      </footer>
++    </aside>
++    <section id="workspace" aria-label="Заметка">
++      <div id="blank" hidden>
++        <svg aria-hidden="true" viewBox="0 0 52 52"><rect x="9" y="5" width="34" height="42" rx="6"/><path d="M17 5v42m7-30h12m-12 7h12m-12 7h7"/></svg>
++        <h2>Пока нет заметок</h2>
++        <p>Пишите здесь или добавляйте цитаты из меню выделенного текста.</p>
++        <button id="first" class="primary">Создать заметку</button>
++      </div>
++      <div id="editor" hidden>
++        <header class="actions">
++          <button id="back" title="К списку заметок" aria-label="К списку заметок">
++            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8"/></svg>
++          </button>
++          <time id="modified"></time>
++          <button id="save" class="primary" title="Сохранить (Ctrl+S)">Сохранить</button>
++          <button id="export-one" title="Экспорт заметки в Markdown" aria-label="Экспорт заметки в Markdown">
++            <svg aria-hidden="true"><use href="#upload"/></svg>
++          </button>
++          <button id="remove" title="Удалить заметку" aria-label="Удалить заметку">
++            <svg aria-hidden="true"><use href="#trash"/></svg>
++          </button>
++        </header>
++        <div id="page">
++          <article>
++            <textarea rows="1" id="title" aria-label="Заголовок" placeholder="Заголовок"></textarea>
++            <div class="reference">
++              <a id="open-source" hidden target="_blank" rel="noopener noreferrer">
++                <svg aria-hidden="true"><use href="#arrow"/></svg><span></span>
++              </a>
++              <button id="toggle-source" aria-expanded="false" aria-controls="source-fields">
++                <svg aria-hidden="true"><use href="#link"/></svg><span>Добавить источник</span>
++              </button>
++            </div>
++            <div id="source-fields" hidden>
++              <label>Название источника<input id="source" type="text" autocomplete="off"></label>
++              <label>Ссылка<input id="url" type="url" placeholder="https://" autocomplete="off" spellcheck="false" aria-describedby="url-error"></label>
++              <p id="url-error" role="alert" hidden>Нужна ссылка HTTP или HTTPS без логина и пароля.</p>
++            </div>
++            <div id="citation" hidden>
++              <textarea rows="1" id="quote" aria-label="Цитата" placeholder="Цитата"></textarea>
++            </div>
++            <textarea rows="4" id="thought" aria-label="Текст заметки" placeholder="Запишите мысль…"></textarea>
++          </article>
++        </div>
++      </div>
++    </section>
++    <div id="notice" hidden>
++      <span id="message" role="status"></span>
++      <button id="undo" hidden>Отменить</button>
++      <button id="dismiss" aria-label="Закрыть сообщение"><svg aria-hidden="true"><use href="#close"/></svg></button>
++    </div>
++  </main>
++</body>
++</html>
+diff --git a/chrome/browser/resources/hrenovium_sites/notebook.js b/chrome/browser/resources/hrenovium_sites/notebook.js
+new file mode 100644
+--- /dev/null
++++ b/chrome/browser/resources/hrenovium_sites/notebook.js
+@@ -0,0 +1,475 @@
++'use strict';
++
++(() => {
++  const ui = id => document.getElementById(id);
++  const fields = ['title', 'source', 'url', 'quote', 'thought'];
++  const date = new Intl.DateTimeFormat('ru-RU', {day:'numeric', month:'long', year:'numeric',
++    hour:'2-digit', minute:'2-digit'});
++  const shortDate = new Intl.DateTimeFormat('ru-RU', {day:'numeric', month:'short'});
++  const clock = new Intl.DateTimeFormat('ru-RU', {hour:'2-digit', minute:'2-digit'});
++  const compact = matchMedia('(width <= 720px)');
++  const clean = text => text.replace(/\s+/gu, ' ').trim();
++  const fold = text => text.normalize('NFKC').toLocaleLowerCase('ru').replaceAll('ё', 'е');
++  let db, channel, current, saving, debounce;
++  let notes = [], undoStack = [], dirty = false, navigating = false, refreshId = 0;
++  let draftKey = '';
++
++  function openDatabase() {
++    return new Promise((resolve, reject) => {
++      const request = indexedDB.open('hrenovium-notebook', 1);
++      request.onupgradeneeded = () => request.result.createObjectStore('notes', {keyPath: 'id'});
++      request.onsuccess = () => resolve(request.result);
++      request.onerror = () => reject(request.error);
++      request.onblocked = () => reject(new Error('blocked'));
++    });
++  }
++
++  // Read and compare in the same readwrite transaction. Notifications only
++  // refresh the list. They are never used as a lock.
++  function access(mode, item) {
++    return new Promise((resolve, reject) => {
++      const tx = db.transaction('notes', mode === 'list' ? 'readonly' : 'readwrite');
++      const store = tx.objectStore('notes');
++      const read = mode === 'list' ? store.getAll() : store.get(item.id);
++      let result;
++      tx.oncomplete = () => resolve(result);
++      tx.onabort = () => reject(tx.error || new Error('transaction aborted'));
++      read.onsuccess = () => {
++        if (mode === 'list') {
++          result = read.result.sort((a,b) => b.updated - a.updated || a.id.localeCompare(b.id));
++          return;
++        }
++        const previous = read.result;
++        if (mode === 'remove') {
++          if (previous?.version !== item.version) return;
++          store.delete(item.id);
++          result = previous;
++          return;
++        }
++        const fork = previous?.version !== item.version;
++        const now = Date.now();
++        const note = {...item, id: fork ? crypto.randomUUID() : item.id,
++          version: crypto.randomUUID(), created: fork ? now : item.created, updated: now};
++        if (fork) note.title = 'Копия · ' + heading(item);
++        store.put(note);
++        result = {note, fork};
++      };
++    });
++  }
++
++  function sourceURL(value) {
++    if (!value.trim()) return null;
++    try {
++      const link = new URL(value.trim());
++      if (['https:', 'http:'].includes(link.protocol) && !link.username && !link.password) return link;
++    } catch {}
++    return null;
++  }
++
++  function heading(note) {
++    return clean(note.title) || clean(note.quote || note.thought).slice(0, 100) ||
++        clean(note.source) || sourceURL(note.url)?.hostname || 'Без названия';
++  }
++
++  function readableDate(value) {
++    const d = new Date(value);
++    return d.toDateString() === new Date().toDateString() ? clock.format(d) : shortDate.format(d);
++  }
++
++  function show(message) {
++    ui('message').textContent = message;
++    ui('undo').hidden = !undoStack.length;
++    ui('notice').hidden = false;
++  }
++
++  function renderSource(expanded) {
++    if (expanded !== undefined) ui('source-fields').hidden = !expanded;
++    const editing = !ui('source-fields').hidden;
++    ui('toggle-source').setAttribute('aria-expanded', String(editing));
++    const link = sourceURL(ui('url').value);
++    const anchor = ui('open-source');
++    anchor.hidden = !link;
++    if (link) {
++      anchor.href = link.href;
++      anchor.title = link.href;
++      const label = clean(ui('source').value);
++      anchor.querySelector('span').textContent = label && label !== link.hostname &&
++          label !== clean(ui('title').value) ?
++          label + ' · ' + link.hostname : link.hostname;
++    } else {
++      anchor.removeAttribute('href');
++      anchor.removeAttribute('title');
++    }
++    const cited = ui('quote').value.trim() || ui('source').value.trim() || link;
++    ui('toggle-source').querySelector('span').textContent = editing ? 'Свернуть' :
++        (cited ? 'Изменить источник' : 'Добавить цитату или ссылку');
++    ui('citation').hidden = !editing && !ui('quote').value.trim();
++  }
++
++  function matches() {
++    const terms = fold(ui('search').value).split(/\s+/u).filter(Boolean);
++    return !terms.length ? notes : notes.filter(note => {
++      const all = fold(fields.map(key => note[key]).join('\n'));
++      return terms.every(term => all.includes(term));
++    });
++  }
++
++  function renderList() {
++    const rows = matches();
++    const list = ui('notes');
++    const focused = list.contains(document.activeElement) && document.activeElement.dataset.id;
++    const fragment = document.createDocumentFragment();
++    for (const note of rows) {
++      const li = document.createElement('li');
++      const button = document.createElement('button');
++      button.dataset.id = note.id;
++      if (current?.id === note.id) button.setAttribute('aria-current', 'true');
++      const title = document.createElement('strong');
++      title.textContent = heading(note);
++      const preview = document.createElement('span');
++      const time = document.createElement('time');
++      time.dateTime = new Date(note.updated).toISOString();
++      time.textContent = readableDate(note.updated);
++      const detail = [note.thought, note.quote, note.source, sourceURL(note.url)?.hostname]
++        .find(text => text?.trim() && clean(text) !== title.textContent);
++      preview.append(time, clean(detail || '').slice(0, 180));
++      button.title = [title.textContent, date.format(note.updated)].join('\n');
++      button.append(title, preview);
++      li.append(button);
++      fragment.append(li);
++    }
++    list.replaceChildren(fragment);
++    if (focused) list.querySelector('[data-id="' + CSS.escape(focused) + '"]')?.focus({preventScroll:true});
++    const filtering = !!ui('search').value.trim();
++    ui('no-results').hidden = !!rows.length;
++    ui('no-results').textContent = filtering ? 'Ничего не найдено' : 'Пока нет заметок';
++    ui('count').textContent = filtering ? 'Найдено: ' + rows.length : 'Заметок: ' + rows.length;
++    ui('export-list').disabled = !rows.length;
++    ui('export-list').querySelector('span').textContent = filtering ? 'Экспорт найденных' : 'Экспорт всех';
++    ui('export-list').title = 'Экспорт в Markdown';
++  }
++
++  function updateHeader() {
++    if (!current) return;
++    const stored = !!current.version;
++    ui('modified').textContent = stored ? date.format(current.updated) : 'Новая заметка';
++    if (stored) ui('modified').dateTime = new Date(current.updated).toISOString();
++    else ui('modified').removeAttribute('datetime');
++    ui('save').disabled = !dirty;
++    ui('save').textContent = dirty || !stored ? 'Сохранить' : 'Сохранено';
++    ui('remove').disabled = !stored;
++    ui('export-one').disabled = !stored && !dirty;
++  }
++
++  function select(note) {
++    current = note;
++    dirty = false;
++    ui('blank').hidden = !!note;
++    ui('editor').hidden = !note;
++    ui('url-error').hidden = true;
++    ui('url').removeAttribute('aria-invalid');
++    for (const key of fields) ui(key).value = note?.[key] || '';
++    if (note) {
++      renderSource(!!note.source && !note.url);
++      updateHeader();
++      ui('page').scrollTop = 0;
++    }
++    renderList();
++  }
++
++  async function refresh() {
++    const sequence = ++refreshId;
++    const rows = await access('list');
++    if (sequence !== refreshId) return;
++    notes = rows;
++    renderList();
++  }
++
++  async function synchronize() {
++    await refresh();
++    if (navigating || saving || dirty || !current?.version) return;
++    const remote = notes.find(n => n.id === current.id);
++    if (remote?.version === current.version) return;
++    if (ui('editor').contains(document.activeElement)) {
++      show('Заметка изменилась в другой вкладке. Ваши правки сохранятся отдельной копией.');
++    } else {
++      select(remote || notes[0]);
++      if (!current) ui('notebook').classList.remove('show-editor');
++    }
++  }
++
++  function snapshot() {
++    return {...current, ...Object.fromEntries(fields.map(key => [key, ui(key).value]))};
++  }
++
++  function isEmpty(item) {
++    return !fields.some(key => item[key].trim());
++  }
++
++  function changed() {
++    dirty = true;
++    updateHeader();
++    clearTimeout(debounce);
++    debounce = setTimeout(() => persist(false), 350);
++  }
++
++  async function flush(interactive) {
++    clearTimeout(debounce);
++    while (dirty) {
++      const item = snapshot();
++      if (item.url.trim() && !sourceURL(item.url)) {
++        if (interactive) {
++          renderSource(true);
++          ui('url').setAttribute('aria-invalid', 'true');
++          ui('url-error').hidden = false;
++          ui('url').focus();
++        }
++        return false;
++      }
++      if (isEmpty(item)) {
++        if (!current.version) {
++          dirty = false;
++          updateHeader();
++          return true;
++        }
++        show('Заметка пуста. Верните текст или удалите её кнопкой с корзиной.');
++        return false;
++      }
++      const {note, fork} = await access('put', item);
++      current = note;
++      if (fork) {
++        if (ui('title').value === item.title) ui('title').value = note.title;
++        show('Заметка изменилась в другой вкладке. Ваши правки сохранены отдельной копией.');
++      }
++      dirty = fields.some(key => ui(key).value !== note[key]);
++      updateHeader();
++      channel.postMessage(note.id);
++      if (draftKey) {
++        const key = draftKey;
++        draftKey = '';
++        history.replaceState(null, '', location.pathname);
++        await chrome.storage.session.remove(key).catch(() => {
++          show('Заметка сохранена. Не удалось очистить временную цитату.');
++        });
++      }
++      await refresh();
++    }
++    return true;
++  }
++
++  function persist(interactive = true) {
++    if (!saving) saving = flush(interactive).catch(() => {
++      show('Не удалось сохранить заметку. Проверьте свободное место и повторите попытку.');
++      return false;
++    }).finally(() => { saving = null; });
++    return saving;
++  }
++
++  async function navigate(action) {
++    if (navigating) return;
++    navigating = true;
++    try {
++      // Deleting an emptied note must still allow restoring its last saved text.
++      const emptyRemoval = action === remove && !saving && isEmpty(snapshot());
++      if (!emptyRemoval && !await persist()) return;
++      clearTimeout(debounce);
++      for (const key of fields) ui(key).readOnly = true;
++      await action();
++    } catch {
++      show('Не удалось выполнить действие. Повторите попытку.');
++    } finally {
++      for (const key of fields) ui(key).readOnly = false;
++      navigating = false;
++    }
++  }
++
++  function open(note, focus) {
++    ui('notebook').classList.add('show-editor');
++    select(note);
++    if (focus) ui(focus).focus({preventScroll:true});
++  }
++
++  function blank() {
++    return {id:crypto.randomUUID(), created:Date.now(), title:'', quote:'', thought:'', source:'', url:''};
++  }
++
++  async function remove() {
++    if (!current?.version) return;
++    const removed = await access('remove', current);
++    if (!removed) {
++      await refresh();
++      select(notes.find(note => note.id === current.id) || notes[0]);
++      if (!current) ui('notebook').classList.remove('show-editor');
++      show('Заметка изменилась в другой вкладке. Удаление отменено.');
++      return;
++    }
++    undoStack.push(removed);
++    channel.postMessage(removed.id);
++    await refresh();
++    select(matches()[0] || notes[0]);
++    ui('notebook').classList.remove('show-editor');
++    show('Заметка удалена');
++    ui('undo').focus();
++  }
++
++  async function undo() {
++    const item = undoStack.at(-1);
++    if (!item) return;
++    const {note} = await access('put', {...item, version:undefined});
++    undoStack.pop();
++    channel.postMessage(note.id);
++    await refresh();
++    ui('search').value = '';
++    open(note, 'thought');
++    if (undoStack.length) show('Заметка восстановлена. Можно вернуть предыдущую.');
++    else ui('notice').hidden = true;
++  }
++
++  // Treat all user and website text as literal Markdown text.
++  function literal(value) {
++    return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
++        .replace(/[\\`*_{}[\]()#+.!|~-]/g, '\\$&');
++  }
++
++  function markdown(note) {
++    const lines = ['## ' + literal(heading(note)), '', date.format(note.updated), ''];
++    const link = sourceURL(note.url);
++    if (link) {
++      const label = literal(clean(note.source) || link.hostname);
++      lines.push('[' + label + '](<' + link.href + '>)', '');
++    } else if (note.source.trim()) lines.push(literal(clean(note.source)), '');
++    if (note.quote.trim()) {
++      lines.push(literal(note.quote).replace(/^/gm, '> '), '');
++    }
++    if (note.thought.trim()) lines.push(literal(note.thought), '');
++    return lines.join('\n');
++  }
++
++  function download(rows) {
++    if (!rows.length) return;
++    const data = rows.map(markdown).join('\n---\n\n');
++    const blob = URL.createObjectURL(new Blob([data], {type:'text/markdown;charset=utf-8'}));
++    const a = document.createElement('a');
++    a.href = blob;
++    a.download = 'Блокнот-' + new Date().toISOString().slice(0,10) + '.md';
++    a.click();
++    setTimeout(() => URL.revokeObjectURL(blob), 60000);
++  }
++
++  function bind() {
++    ui('first').onclick = ui('create').onclick = () => navigate(() => {
++      ui('search').value = '';
++      open(blank(), 'title');
++    });
++    ui('back').onclick = () => navigate(() => {
++      ui('notebook').classList.remove('show-editor');
++      (ui('notes').querySelector('[aria-current]') || ui('search')).focus();
++    });
++    ui('search').oninput = renderList;
++    ui('search').onkeydown = event => {
++      if (event.key === 'Enter') ui('notes').querySelector('button')?.click();
++    };
++    ui('notes').onclick = event => {
++      const id = event.target.closest('button')?.dataset.id;
++      if (id) navigate(() => {
++        const note = notes.find(n => n.id === id);
++        if (note) open(note, 'thought');
++      });
++    };
++    ui('toggle-source').onclick = () => {
++      if (!ui('source-fields').hidden && ui('url').value.trim() && !sourceURL(ui('url').value)) {
++        void persist();
++        return;
++      }
++      renderSource(ui('source-fields').hidden);
++      if (!ui('source-fields').hidden) ui('url').focus();
++    };
++    for (const key of fields) ui(key).oninput = () => {
++      if (key === 'source' || key === 'url') {
++        ui('url').removeAttribute('aria-invalid');
++        ui('url-error').hidden = true;
++        renderSource();
++      }
++      if (key === 'title') renderSource();
++      changed();
++    };
++    ui('save').onclick = () => persist();
++    ui('remove').onclick = () => navigate(remove);
++    ui('undo').onclick = () => navigate(undo);
++    ui('dismiss').onclick = () => {
++      undoStack = [];
++      ui('notice').hidden = true;
++    };
++    ui('export-one').onclick = () => navigate(() => {
++      if (current?.version) download([current]);
++    });
++    ui('export-list').onclick = () => navigate(() => download(matches()));
++    document.addEventListener('pointerdown', () => document.body.classList.remove('keyboard'));
++    document.addEventListener('keydown', event => {
++      if (event.key === 'Tab') document.body.classList.add('keyboard');
++      if (event.ctrlKey && event.code === 'KeyS') {
++        event.preventDefault();
++        void persist();
++      }
++      if (event.key === 'Escape' && compact.matches && ui('notebook').classList.contains('show-editor')) {
++        ui('back').click();
++      }
++    });
++    document.addEventListener('visibilitychange', () => {
++      if (document.hidden) void persist(false);
++      else synchronize().catch(() => show('Не удалось обновить список заметок.'));
++    });
++    window.addEventListener('beforeunload', event => {
++      if (dirty || navigating) {
++        event.preventDefault();
++        event.returnValue = true;
++      }
++    });
++    channel.onmessage = () => synchronize().catch(() => show('Не удалось обновить список заметок.'));
++  }
++
++  function block(text) {
++    ui('notebook').hidden = true;
++    ui('unavailable').hidden = false;
++    ui('unavailable').textContent = text;
++  }
++
++  async function init() {
++    if (window !== window.top) return;
++    const tab = await chrome.tabs.getCurrent();
++    if (!tab || tab.incognito || chrome.extension.inIncognitoContext) {
++      block('Блокнот доступен только в обычном окне.');
++      return;
++    }
++    let draft;
++    if (location.search === '?draft') {
++      draftKey = 'fragment-tab:' + tab.id;
++      draft = (await chrome.storage.session.get(draftKey))[draftKey];
++      if (draft?.incognito) {
++        block('Цитаты из приватного окна не сохраняются.');
++        return;
++      }
++      if (!draft || typeof draft.quote !== 'string' || !draft.quote.trim() ||
++          typeof draft.url !== 'string' || !sourceURL(draft.url)) {
++        draftKey = '';
++        draft = null;
++      }
++    }
++    db = await openDatabase();
++    channel = new BroadcastChannel('hrenovium-notebook');
++    await refresh();
++    bind();
++    ui('notebook').hidden = false;
++    if (draft) {
++      const title = typeof draft.title === 'string' ? draft.title : '';
++      open({...blank(), title, source:title, url:draft.url, quote:draft.quote}, 'thought');
++      changed();
++      await persist();
++    } else {
++      select(notes[0]);
++      if (location.search === '?draft') show('Цитата недоступна. Выделите текст на странице ещё раз.');
++    }
++  }
++
++  init().catch(() => block('Блокнот недоступен. Проверьте доступ к локальному хранилищу и откройте страницу ещё раз.'));
++})();
+diff --git a/chrome/browser/resources/hrenovium_sites/popup.html b/chrome/browser/resources/hrenovium_sites/popup.html
+--- a/chrome/browser/resources/hrenovium_sites/popup.html
++++ b/chrome/browser/resources/hrenovium_sites/popup.html
+@@ -2,163 +2,387 @@
+ <html lang="ru">
+ <head>
+   <meta charset="utf-8">
++  <meta name="color-scheme" content="light dark">
+   <title>Защита сайта · HrenOvium</title>
+-  <link rel="stylesheet" href="options.css">
+   <style>
+-    body {
+-      min-height: auto;
+-      background: var(--dusk-bg);
+-    }
++    :root {
++      color-scheme: light dark;
++      --paper: light-dark(#fcfdff, #26292e);
++      --control: light-dark(#ebeff4, #363b43);
++      --line: light-dark(#192e4b22, #f0f7ff26);
++      --ink: light-dark(#171b22, #f3f5f8);
++      --secondary: light-dark(#505c6b, #bfc8d3);
++      --accent: light-dark(#0759ae, #8ec6ff);
++      --hover: light-dark(#113b7010, #ffffff12);
++      --good: light-dark(#13663c, #84d9ae);
++      --partial: light-dark(#87510c, #f0bf78);
++      --danger: light-dark(#ac242d, #ff989a);
++      font: 13px/1.4 'Segoe UI Variable', 'Segoe UI', sans-serif;
++      color: var(--ink);
++      background: var(--paper);
++    }
++    * { box-sizing: border-box; }
++    body, h1, h2, p { margin: 0; }
++    body { color: inherit; font: inherit; }
+     main {
+-      max-width: 360px;
+-      min-width: 320px;
+-      margin: 0;
+-      padding: 14px;
++      display: flex;
++      flex-direction: column;
++      width: 348px;
++      margin-inline: auto;
++      padding: 12px;
++    }
++    header {
+       display: grid;
+-      gap: 10px;
+-    }
+-    .header-row {
++      grid-template-columns: minmax(0, 1fr) auto;
++      align-items: center;
++      gap: 1px 8px;
++      padding-inline: 5px;
++      margin-bottom: 12px;
++    }
++    h1 {
++      font-size: 17px;
++      line-height: 23px;
++      letter-spacing: -.025em;
++      font-weight: 600;
++    }
++    #site-host {
++      grid-column: 1 / -1;
++      color: var(--secondary);
++      overflow-wrap: anywhere;
++      unicode-bidi: isolate;
++    }
++    svg {
++      flex: none;
++      width: 18px;
++      height: 18px;
++      fill: none;
++      stroke: currentColor;
++      stroke-width: 1.55;
++      stroke-linejoin: round;
++      stroke-linecap: round;
++    }
++    .symbols, h2 {
++      position: absolute;
++      width: 1px;
++      height: 1px;
++      overflow: hidden;
++      clip-path: inset(50%);
++    }
++    .shield-badge {
+       display: flex;
+-      align-items: flex-start;
+-      justify-content: space-between;
+-      gap: 8px;
+-    }
+-    h1 { font-size: 16px; margin: 0 0 6px; }
+-    .host-pill {
+-      display: inline-block;
+-      padding: 4px 10px;
+-      border-radius: 999px;
+-      background: light-dark(rgba(0, 0, 0, 0.06), rgba(255, 255, 255, 0.1));
+-      border: 1px solid var(--dusk-border);
++      align-items: center;
++      gap: 4px;
++      color: var(--good);
+       font-size: 12px;
+       font-weight: 600;
+-      word-break: break-all;
+-    }
+-    .shield-badge {
+-      flex: 0 0 auto;
+-      padding: 4px 10px;
+-      border-radius: 999px;
+-      font-size: 11px;
+-      font-weight: 650;
+-      background: light-dark(rgba(46, 155, 95, 0.16), rgba(92, 214, 148, 0.2));
+-      color: light-dark(#15693b, #90f2bd);
+-      border: 1px solid light-dark(rgba(46, 155, 95, 0.26), rgba(144, 242, 189, 0.28));
+-    }
+-    .shield-badge .badge-off { display: none; }
+-    main:has(#site-ads:not(:checked)) .shield-badge,
+-    main:has(#site-consent:not(:checked)) .shield-badge,
+-    main:has(#site-ads:disabled) .shield-badge {
+-      background: light-dark(rgba(214, 140, 36, 0.16), rgba(255, 193, 94, 0.18));
+-      color: light-dark(#8a5205, #ffd085);
+-      border-color: light-dark(rgba(214, 140, 36, 0.28), rgba(255, 208, 133, 0.28));
+-    }
+-    main:has(#site-ads:not(:checked)) .shield-badge .badge-on,
+-    main:has(#site-consent:not(:checked)) .shield-badge .badge-on,
+-    main:has(#site-ads:disabled) .shield-badge .badge-on { display: none; }
+-    main:has(#site-ads:not(:checked)) .shield-badge .badge-off,
+-    main:has(#site-consent:not(:checked)) .shield-badge .badge-off,
+-    main:has(#site-ads:disabled) .shield-badge .badge-off { display: inline; }
+-    section {
+-      margin: 0;
+-      padding: 12px 14px;
++    }
++    .badge-off, .not-site, .both-off,
++    main[data-not-site] :is(#site-controls, #reading) {
++      display: none;
++    }
++    main:has(:is(#site-ads, #site-consent):not(:checked)) .shield-badge {
++      color: var(--partial);
++    }
++    main:has(:is(#site-ads, #site-consent):not(:checked)) .badge-on,
++    main[data-not-site] .badge-on {
++      display: none;
++    }
++    main:not([data-not-site]):has(#site-ads:checked):has(#site-consent:not(:checked)) .badge-off,
++    main:not([data-not-site]):has(#site-consent:checked):has(#site-ads:not(:checked)) .badge-off,
++    main:not([data-not-site]):has(#site-ads:not(:checked)):has(#site-consent:not(:checked)) .both-off,
++    main[data-not-site] .not-site {
++      display: inline;
++    }
++    main[data-not-site] .shield-badge,
++    main:has(#site-ads:not(:checked)):has(#site-consent:not(:checked)) .shield-badge {
++      color: var(--secondary);
++    }
++    button, label {
++      display: flex;
++      gap: 10px;
++      align-items: center;
++      font: inherit;
++      color: inherit;
++      min-height: 34px;
++      cursor: pointer;
++      border-radius: 7px;
++    }
++    button {
++      background: transparent;
++      border: 1px solid transparent;
++      font-weight: 500;
++      padding: 5px;
++    }
++    button:enabled:hover, label:has(input:enabled):hover { background: var(--hover); }
++    button:enabled:active { background: var(--line); }
++    button:disabled, label:has(input:disabled) {
++      color: var(--secondary);
++      cursor: default;
++    }
++    button:focus-visible, label:has(input:focus-visible) {
++      outline: 2px solid var(--accent);
++      outline-offset: -2px;
++    }
++    .tools, #site-controls .links {
+       display: grid;
+-      gap: 9px;
+-    }
+-    section h2 { font-size: 13px; margin: 0 0 2px; color: var(--dusk-muted); }
+-    label.switch { margin: 0; font-size: 13px; gap: 10px; }
+-    .links {
+-      display: grid;
+-      grid-template-columns: 1fr;
+-      gap: 8px;
+-      margin-top: 2px;
+-    }
+-    .links button {
++      gap: 6px;
++      grid-template-columns: repeat(3, minmax(0, 1fr));
++    }
++    .tools button, #site-controls button {
++      justify-content: center;
++      gap: 6px;
++      background: var(--control);
++      border-radius: 9px;
++      min-height: 38px;
++    }
++    .tools button { font-weight: 600; }
++    .tools svg { color: var(--accent); }
++    .tools button:disabled {
++      border-color: var(--line);
++      background: transparent;
++    }
++    .tools button:disabled svg { color: inherit; }
++    .tools button:enabled:hover, #site-controls button:enabled:hover {
++      background: color-mix(in srgb, var(--accent) 10%, var(--control));
++    }
++    .tools button:enabled:active, #site-controls button:enabled:active {
++      background: color-mix(in srgb, var(--accent) 18%, var(--control));
++    }
++    #shot-help, output {
++      display: block;
++      margin: 8px 5px 0;
++      color: var(--secondary);
++      font-size: 12px;
++      text-wrap: pretty;
++      overflow-wrap: anywhere;
++    }
++    #shot-help, output:empty { display: none; }
++    main:has(#site-shot:disabled):has(output:empty) #shot-help { display: block; }
++    /* Keep switch targets stationary when their feedback arrives. */
++    main:not([data-not-site]) output:not(:empty) {
++      order: 1;
++      border-top: 1px solid var(--line);
++      padding-top: 8px;
++    }
++    section, nav {
++      padding-top: 6px;
++      margin-top: 7px;
++      border-top: 1px solid var(--line);
++    }
++    #site-controls { border-top: none; padding-top: 0; }
++    label {
++      padding: 3px 6px;
++      min-height: 35px;
++    }
++    label svg, nav svg { color: var(--secondary); }
++    input[type=checkbox] {
++      flex: none;
++      position: relative;
++      appearance: none;
++      margin: 0 0 0 auto;
++      outline: none;
++      width: 34px;
++      height: 20px;
++      border-radius: 12px;
++      background: light-dark(#818a96, #7a8492);
++      cursor: inherit;
++    }
++    input:checked { background: light-dark(#0867cc, #237ed7); }
++    input::after {
++      content: '';
++      position: absolute;
++      width: 16px;
++      height: 16px;
++      border-radius: 50%;
++      left: 2px;
++      top: 2px;
++      background: white;
++      box-shadow: 0 1px 2px #12192130;
++    }
++    input:checked::after { left: 16px; }
++    input:disabled { opacity: .46; }
++    #site-controls .links {
++      grid-template-columns: repeat(2, minmax(0, 1fr));
++      margin-top: 6px;
++    }
++    #site-controls button { min-height: 34px; }
++    #clear-site-data:enabled { color: var(--danger); }
++    #site-controls button svg { width: 17px; height: 17px; }
++    nav button {
+       width: 100%;
+-      font-size: 12.5px;
+-      padding: 8px 12px;
+-      border-radius: 12px;
+-      background: light-dark(rgba(0, 0, 0, 0.06), rgba(255, 255, 255, 0.1));
+-      border: 1px solid var(--dusk-border);
+-      color: var(--dusk-ink);
+-      font-weight: 550;
+-      text-align: center;
+-    }
+-    .links button:hover:not(:disabled) {
+-      background: light-dark(rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.16));
+-    }
+-    output { font-size: 12px; color: var(--dusk-muted); min-height: 1.2em; }
+-    main { gap: 8px; padding: 12px; width: 348px; min-width: 316px; }
+-    .host-pill { border: 0; background: none; padding: 0; color: var(--dusk-muted); }
+-    section { gap: 0; padding: 10px 12px; }
+-    label.switch { min-height: 36px; line-height: 1.25; }
+-    label.switch + label.switch { border-top: 1px solid var(--dusk-border); }
+-    #site-controls .links { grid-template-columns: repeat(2, 1fr); margin-top: 7px; }
+-    #site-controls .links button { font-size: 12px; padding: 6px 3px; border-radius: 8px; }
+-    main > .links { gap: 0; background: var(--dusk-card); border-radius: 12px; padding-inline: 12px; border: 1px solid var(--dusk-border); }
+-    main > .links button { text-align: start; border: 0; background: none; border-radius: 6px; padding-inline: 2px; }
+-    main > .links button::after { content: '›'; float: right; color: var(--dusk-muted); }
+-    output:empty { display: none; }
+-    output { overflow-wrap: anywhere; }
+-    .not-site, main[data-not-site]:has(#site-ads) .shield-badge .badge-off { display: none; }
+-    main[data-not-site]:has(#site-ads) .shield-badge .not-site { display: inline; }
+-    main[data-not-site]:has(#site-ads) .shield-badge { background: var(--dusk-input); color: var(--dusk-muted); border: 0; }
+-    main[data-not-site]:has(#site-ads) #site-controls, main[data-not-site]:has(#site-ads) section:has(#site-reader) { display: none; }
+-    .header-row h1 { font-size: 17px; }
+-    .header-row .host-pill { overflow-wrap: anywhere; }
+-    .header-row > div { min-width: 0; }
+-    .header-row .shield-badge { white-space: nowrap; }
+-    section .switch + .switch { padding-top: 8px; border-top: 1px solid var(--dusk-border); }
++      text-align: start;
++    }
++    nav .next { width: 16px; height: 16px; margin-inline-start: auto; }
++    @media (280px <= width < 348px) {
++      main { width: 100%; padding: 10px; }
++      .tools, #site-controls .links { gap: 4px; }
++      .tools button, #site-controls button { padding-inline: 3px; gap: 4px; }
++      label { gap: 7px; }
++    }
++    @media (width > 800px) {
++      :root { background: light-dark(#edf0f4, #191b1e); }
++      main {
++        width: 372px;
++        background: var(--paper);
++        border-radius: 16px;
++        border: 1px solid var(--line);
++        margin-block: clamp(24px, 10vh, 110px) 24px;
++        padding: 16px;
++        box-shadow: 0 6px 24px #1728410c;
++      }
++    }
++    @media (forced-colors: active) {
++      button { border-color: ButtonText; }
++      nav button + button { margin-top: 3px; }
++      button:disabled, label:has(input:disabled) { color: GrayText; }
++      label:has(input:focus-visible), button:focus-visible { outline-color: Highlight; }
++      input[type=checkbox] { appearance: auto; opacity: 1; width: 20px; }
++      input::after { display: none; }
++    }
+   </style>
+ </head>
+ <body>
+-  <main>
+-    <div class="header-row">
+-      <div>
+-        <h1>Защита сайта</h1>
+-        <div id="site-host" class="host-pill">...</div>
+-      </div>
++  <svg class="symbols" aria-hidden="true">
++    <defs>
++      <symbol id="shield" viewBox="0 0 20 20">
++        <path d="M10 2.05c2.35 1.2 4.1 1.9 6.45 2.35v4.65c0 3.8-2.35 6.65-6.45 8.85-4.1-2.2-6.45-5.05-6.45-8.85V4.4C5.9 3.95 7.65 3.25 10 2.05Z"/>
++      </symbol>
++      <symbol id="shot" viewBox="0 0 20 20">
++        <path d="M2.1 8.65q0-2.95 2.95-2.95h1.2l1.2-2q.3-.45.95-.45h3.2q.65 0 .95.45l1.2 2h1.2q2.95 0 2.95 2.95v5.1q0 2.95-2.95 2.95h-9.9q-2.95 0-2.95-2.95ZM6.45 10.85a3.55 3.55 0 1 1 7.1 0 3.55 3.55 0 1 1-7.1 0Z"/>
++      </symbol>
++      <symbol id="record" viewBox="0 0 20 20">
++        <path d="M2.55 10a7.45 7.45 0 1 1 14.9 0 7.45 7.45 0 1 1-14.9 0Z"/>
++        <circle cx="10" cy="10" r="3.5" stroke="none" fill="currentColor"/>
++      </symbol>
++      <symbol id="note" viewBox="0 0 20 20">
++        <path d="M15.9 10.95v4.15q0 2.35-2.35 2.35H5q-2.35 0-2.35-2.35V6.55Q2.65 4.2 5 4.2h4.1M7.05 12.95l.8-3.25L15 2.55a1.75 1.75 0 0 1 2.45 2.5L10.3 12.2Z"/>
++      </symbol>
++      <symbol id="ads" viewBox="0 0 20 20">
++        <path d="M6.85 2.5h6.3l4.35 4.35v6.3l-4.35 4.35h-6.3L2.5 13.15v-6.3ZM6.4 10h7.2"/>
++      </symbol>
++      <symbol id="consent" viewBox="0 0 20 20">
++        <path d="M2.3 5.85q0-2 2-2h11.4q2 0 2 2v8.3q0 2-2 2H4.3q-2 0-2-2ZM2.5 7.45h15m-4.9 3 2.7 2.7m0-2.7-2.7 2.7M5.2 11.7H9"/>
++      </symbol>
++      <symbol id="cookies" viewBox="0 0 20 20">
++        <path d="M10.45 2.4a7.55 7.55 0 1 0 7.1 7.1c-2.3.15-3.45-1.05-3.65-3.45-2.4-.2-3.6-1.35-3.45-3.65ZM6.4 8.25v.25m2.8 4.55v.25m3.55-2.05v.25"/>
++      </symbol>
++      <symbol id="dark" viewBox="0 0 20 20">
++        <path d="M12 2.55A7.55 7.55 0 1 0 17.45 12a6.8 6.8 0 0 1-8.7-8.7A7.15 7.15 0 0 1 12 2.55Z"/>
++      </symbol>
++      <symbol id="reader" viewBox="0 0 20 20">
++        <path d="M10 5.35Q6.6 3.1 2.15 4.25V15Q6.55 13.8 10 16.25q3.45-2.45 7.85-1.25V4.25Q13.4 3.1 10 5.35Zm0 .1V16"/>
++      </symbol>
++      <symbol id="clear" viewBox="0 0 20 20">
++        <path d="M3 5.15h14M7.35 5.1V3.9q0-1.5 1.5-1.5h2.3q1.5 0 1.5 1.5v1.2M4.6 5.3l.7 10.25q.13 2 2.1 2h5.2q1.97 0 2.1-2l.7-10.25M8.25 8.55l.15 5.45m3.35-5.45L11.6 14"/>
++      </symbol>
++      <symbol id="incognito" viewBox="0 0 20 20">
++        <path d="M1.9 9.2h16.2M4.1 9.05l1.4-5.3q.3-1.1 1.5-.85l3 .75 3-.75q1.2-.25 1.5.85l1.4 5.3M3.3 14.4a2.45 2.45 0 1 1 4.9 0 2.45 2.45 0 1 1-4.9 0ZM11.8 14.4a2.45 2.45 0 1 1 4.9 0 2.45 2.45 0 1 1-4.9 0ZM8.2 14q1.8-1 3.6 0"/>
++      </symbol>
++      <symbol id="research" viewBox="0 0 20 20">
++        <path d="M17.5 9V5.45a2 2 0 0 0-2-2h-11a2 2 0 0 0-2 2v8.4a2 2 0 0 0 2 2H8M2.6 7.6H8q1.55 0 1.55-1.55v-2.5M10 12.95a3.15 3.15 0 1 1 6.3 0 3.15 3.15 0 1 1-6.3 0Zm5.55 2.25 2.35 2.35"/>
++      </symbol>
++      <symbol id="options" viewBox="0 0 20 20">
++        <path d="M2.6 6h2.25m4.8 0h7.75M2.6 14h7.75m4.8 0h2.25M4.85 6a2.4 2.4 0 1 1 4.8 0 2.4 2.4 0 1 1-4.8 0Zm5.5 8a2.4 2.4 0 1 1 4.8 0 2.4 2.4 0 1 1-4.8 0Z"/>
++      </symbol>
++      <symbol id="privacy" viewBox="0 0 20 20">
++        <path d="M6 8.35h8q2 0 2 2v5.25q0 2-2 2H6q-2 0-2-2v-5.25q0-2 2-2ZM6.5 8.15V6a3.5 3.5 0 0 1 7 0v2.15M10 12.1v1.7"/>
++      </symbol>
++      <symbol id="next" viewBox="0 0 20 20">
++        <path d="M7.85 4.9l5.1 5.1-5.1 5.1"/>
++      </symbol>
++    </defs>
++  </svg>
++  <main data-not-site>
++    <header class="header-row">
++      <h1>Защита сайта</h1>
+       <span class="shield-badge" aria-live="polite">
++        <svg aria-hidden="true"><use href="#shield"/></svg>
+         <span class="badge-on">Активна</span>
+-        <span class="badge-off">Частичная</span><span class="not-site">Вне сайта</span>
++        <span class="badge-off">Частичная</span>
++        <span class="both-off">Выключена</span>
++        <span class="not-site">Недоступна</span>
+       </span>
++      <div id="site-host" class="host-pill" dir="ltr">…</div>
++    </header>
++    <div class="tools" role="group" aria-label="Инструменты">
++      <button type="button" id="site-shot" disabled aria-describedby="shot-help"
++          title="Откройте щит на сайте в обычном окне">
++        <svg aria-hidden="true"><use href="#shot"/></svg>
++        Снимок
++      </button>
++      <button type="button" id="site-record" title="Записать вкладку, окно или экран">
++        <svg aria-hidden="true"><use href="#record"/></svg>
++        Запись
++      </button>
++      <button type="button" id="site-notebook" title="Открыть блокнот">
++        <svg aria-hidden="true"><use href="#note"/></svg>
++        Блокнот
++      </button>
+     </div>
+-    <section id="site-controls">
+-      <h2>Приватность</h2>
++    <p id="shot-help">Снимок видимой части страницы доступен через щит на сайте в обычном окне.</p>
++    <output id="status" aria-live="polite"></output>
++    <section id="site-controls" aria-labelledby="privacy-title">
++      <h2 id="privacy-title">Приватность</h2>
+       <label class="switch">
+-        <input id="site-ads" type="checkbox">
++        <svg aria-hidden="true"><use href="#ads"/></svg>
+         <span>Блокировать рекламу и трекеры</span>
++        <input id="site-ads" type="checkbox" role="switch">
+       </label>
+       <label class="switch">
+-        <input id="site-consent" type="checkbox">
++        <svg aria-hidden="true"><use href="#consent"/></svg>
+         <span>Отклонять необязательные cookie</span>
+-      </label>
+-      <label class="switch">
+-        <input id="site-cookies-allow" type="checkbox">
+-        <span>Разрешить cookie на этом сайте</span>
++        <input id="site-consent" type="checkbox" role="switch">
++      </label>
++      <label class="switch" title="Если отключить, cookie сайта будут храниться только до конца сеанса">
++        <svg aria-hidden="true"><use href="#cookies"/></svg>
++        <span>Сохранять cookie между сеансами</span>
++        <input id="site-cookies-allow" type="checkbox" role="switch">
+       </label>
+       <div class="links">
+-        <button id="clear-site-data" type="button">Очистить данные</button>
+-        <button id="open-isolated" type="button">Открыть изолированно</button>
++        <button id="open-isolated" type="button" title="Открыть сайт в приватном окне"
++            aria-label="Приватное окно для этого сайта">
++          <svg aria-hidden="true"><use href="#incognito"/></svg>
++          Приватное окно
++        </button>
++        <button id="clear-site-data" type="button" title="Удалить cookie и данные сайта, затем обновить страницу"
++            aria-label="Очистить данные сайта и обновить страницу">
++          <svg aria-hidden="true"><use href="#clear"/></svg>
++          Очистить данные
++        </button>
+       </div>
+     </section>
+-    <section>
+-      <h2>Чтение и вид</h2>
++    <section id="reading" aria-labelledby="view">
++      <h2 id="view">Чтение и вид</h2>
+       <label class="switch">
+-        <input id="site-dark" type="checkbox">
++        <svg aria-hidden="true"><use href="#dark"/></svg>
+         <span>Тёмный фильтр</span>
++        <input id="site-dark" type="checkbox" role="switch">
+       </label>
+       <label class="switch">
+-        <input id="site-reader" type="checkbox">
++        <svg aria-hidden="true"><use href="#reader"/></svg>
+         <span>Режим чтения</span>
++        <input id="site-reader" type="checkbox" role="switch">
+       </label>
+     </section>
+-    <output id="status" aria-live="polite"></output>
+-    <div class="links">
+-      <button id="open-research" type="button">Поиск по вкладкам</button>
+-      <button id="open-options" type="button">Фильтры и видео</button>
+-      <button id="open-privacy" type="button">Настроить cookie</button>
+-    </div>
++    <nav class="links" aria-label="Поиск и настройки">
++      <button type="button" id="open-research">
++        <svg aria-hidden="true"><use href="#research"/></svg>
++        Поиск по вкладкам
++        <svg aria-hidden="true" class="next"><use href="#next"/></svg>
++      </button>
++      <button type="button" id="open-options">
++        <svg aria-hidden="true"><use href="#options"/></svg>
++        Фильтры и видео
++        <svg aria-hidden="true" class="next"><use href="#next"/></svg>
++      </button>
++      <button type="button" id="open-privacy">
++        <svg aria-hidden="true"><use href="#privacy"/></svg>
++        Настроить cookie
++        <svg aria-hidden="true" class="next"><use href="#next"/></svg>
++      </button>
++    </nav>
+   </main>
++  <script src="shot-start.js"></script>
+   <script src="popup.js"></script>
+ </body>
+-</html>
+\ No newline at end of file
++</html>
+diff --git a/chrome/browser/resources/hrenovium_sites/popup.js b/chrome/browser/resources/hrenovium_sites/popup.js
+--- a/chrome/browser/resources/hrenovium_sites/popup.js
++++ b/chrome/browser/resources/hrenovium_sites/popup.js
+@@ -1,30 +1,106 @@
+ const el = id => document.getElementById(id);
++
++function httpPage(value) {
++  try {
++    const url = new URL(value);
++    if (['http:', 'https:'].includes(url.protocol) && !url.username && !url.password) {
++      return url;
++    }
++  } catch {}
++  return null;
++}
+ 
+ async function resolveTarget() {
+   const params = new URLSearchParams(location.search);
+-  let host = (params.get('host') || '').trim().toLowerCase();
+-  let origin = (params.get('origin') || '').trim();
+-  let tabId = null;
+-  let tabUrl = '';
++  const supplied = params.has('host') || params.has('origin');
++  const requestedHost = (params.get('host') || '').trim().toLowerCase();
++  const requestedOrigin = params.get('origin') || '';
++  const parsed = httpPage(requestedOrigin);
++  const validHost = requestedHost && httpPage('https://' + requestedHost)?.hostname === requestedHost;
++  const validOrigin = parsed && parsed.origin === requestedOrigin && parsed.hostname === requestedHost;
++  const target = {
++    host: validHost && (!requestedOrigin || validOrigin) ? requestedHost : '',
++    origin: validOrigin ? parsed.origin : '',
++    tabId: null, tabUrl: '', windowId: null, privateWindow: true,
++  };
++
+   try {
+-    const [tab] = await chrome.tabs.query({active: true, currentWindow: true});
+-    if (tab) {
+-      tabId = tab.id ?? null;
+-      tabUrl = tab.url || '';
+-      if (!host && tabUrl) {
+-        const parsed = new URL(tabUrl);
+-        if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+-          host = parsed.hostname.toLowerCase();
+-          origin = parsed.origin;
+-        }
+-      }
+-    }
++    const [self, win] = await Promise.all([chrome.tabs.getCurrent(), chrome.windows.getCurrent()]);
++    target.windowId = win.id;
++    target.privateWindow = !!(self?.incognito || win.incognito || chrome.extension.inIncognitoContext);
++    // A standalone page may represent a site, but it never owns the current
++    // window's active tab, even if another tab happens to have the same host.
++    if (self) return target;
++    const [tab] = await chrome.tabs.query({active: true, windowId: win.id});
++    const page = httpPage(tab?.url);
++    if (!page || !Number.isInteger(tab.id) || tab.pendingUrl || tab.discarded ||
++        (supplied && (!validOrigin || page.origin !== target.origin))) {
++      return target;
++    }
++    target.host = page.hostname;
++    target.origin = page.origin;
++    target.tabId = tab.id;
++    target.tabUrl = tab.url;
++    target.privateWindow ||= !!tab.incognito;
+   } catch {}
+-  return {host, origin, tabId, tabUrl: tabUrl || (origin ? origin + '/' : '')};
++  return target;
++}
++
++async function stillCurrent(target) {
++  if (target.tabId === null) return false;
++  const tab = await chrome.tabs.get(target.tabId).catch(() => null);
++  return !!tab && tab.windowId === target.windowId && tab.active &&
++      !tab.pendingUrl && !tab.discarded && tab.url === target.tabUrl;
++}
++
++async function openTool(file, target) {
++  const url = chrome.runtime.getURL(file);
++  const matches = (await chrome.tabs.query({windowType: 'normal'})).filter(tab => {
++    const destination = tab.pendingUrl || tab.url;
++    return !tab.incognito && (destination === url ||
++        (file === 'notebook.html' && destination === url + '?draft'));
++  });
++  const existing = matches.find(tab => tab.windowId === target.windowId) || matches[0];
++  if (!existing) {
++    await chrome.tabs.create({windowId: target.windowId, url});
++    return;
++  }
++  // Focus the existing editor without reloading unsaved work or an active recording.
++  await chrome.tabs.update(existing.id, {active: true});
++  if (existing.windowId !== target.windowId) {
++    await chrome.windows.update(existing.windowId, {focused: true});
++  }
++}
++
++function bindTools(target, status) {
++  void window.bindPageSnapshot(el('site-shot'), status, target);
++  for (const [id, file] of [['site-record', 'record.html'], ['site-notebook', 'notebook.html']]) {
++    const command = el(id);
++    command.disabled = target.privateWindow || !Number.isInteger(target.windowId);
++    if (command.disabled) {
++      command.title = 'Доступно только в обычном окне';
++      continue;
++    }
++    command.addEventListener('click', async () => {
++      if (command.disabled) return;
++      command.disabled = true;
++      try {
++        await openTool(file, target);
++      } catch {
++        status.value = 'Не удалось открыть инструмент. Повторите попытку.';
++      } finally {
++        command.disabled = false;
++      }
++    });
++  }
++  el('open-research').onclick = () => chrome.tabs.create({url: chrome.runtime.getURL('research.html')});
++  el('open-options').onclick = () => chrome.tabs.create({url: chrome.runtime.getURL('options.html')});
++  el('open-privacy').onclick = () => chrome.tabs.create({url: 'chrome://personal-settings#privacy-title'});
+ }
+ 
+ async function init() {
+-  const {host, origin, tabId, tabUrl} = await resolveTarget();
++  const target = await resolveTarget();
++  const {host, origin, tabId, tabUrl} = target;
+   document.querySelector('main').toggleAttribute('data-not-site', !host);
+   const hostEl = el('site-host');
+   const adsEl = el('site-ads');
+@@ -35,6 +111,14 @@
+   const clearBtn = el('clear-site-data');
+   const isolatedBtn = el('open-isolated');
+   const statusEl = el('status');
++  bindTools(target, statusEl);
++  clearBtn.disabled = !origin || !chrome.browsingData?.remove;
++  isolatedBtn.disabled = tabId === null || !chrome.windows?.create;
++  readerEl.disabled = tabId === null;
++  if (tabId === null) {
++    clearBtn.title = 'Удалить cookie и данные сайта';
++    clearBtn.setAttribute('aria-label', clearBtn.title);
++  }
+ 
+   if (!host) {
+     hostEl.textContent = 'Системная или локальная страница';
+@@ -68,7 +152,7 @@
+     darkEl.checked = darkSites.includes(host);
+ 
+     if (tabId !== null) {
+-      chrome.tabs.sendMessage(tabId, {type: 'queryReaderState'}, res => {
++      chrome.tabs.sendMessage(tabId, {type: 'queryReaderState'}, {frameId: 0}, res => {
+         if (!chrome.runtime.lastError && res) {
+           readerEl.checked = Boolean(res.open);
+         }
+@@ -142,14 +226,22 @@
+           : 'Тёмный фильтр выключен';
+     });
+ 
+-    readerEl.addEventListener('change', () => {
+-      if (tabId === null) return;
+-      chrome.tabs.sendMessage(tabId, {type: 'toggleReader', force: readerEl.checked}, res => {
+-        if (!chrome.runtime.lastError && res) {
+-          readerEl.checked = Boolean(res.open);
+-          statusEl.value = res.open ? 'Режим чтения открыт' : 'Режим чтения закрыт';
+-        }
+-      });
++    readerEl.addEventListener('change', async () => {
++      const enable = readerEl.checked;
++      readerEl.disabled = true;
++      try {
++        if (!await stillCurrent(target)) throw new Error();
++        const result = await chrome.tabs.sendMessage(
++            tabId, {type: 'toggleReader', force: enable}, {frameId: 0});
++        if (!result) throw new Error();
++        readerEl.checked = Boolean(result.open);
++        statusEl.value = result.open ? 'Режим чтения открыт' : 'Режим чтения закрыт';
++      } catch {
++        readerEl.checked = !enable;
++        statusEl.value = 'Режим чтения недоступен. Откройте щит на странице ещё раз.';
++      } finally {
++        readerEl.disabled = tabId === null;
++      }
+     });
+ 
+     clearBtn.addEventListener('click', () => {
+@@ -172,25 +264,19 @@
+               return;
+             }
+             statusEl.value = 'Данные ' + host + ' очищены';
+-            if (tabId !== null) chrome.tabs.reload(tabId);
++            void stillCurrent(target).then(current => {
++              if (current) return chrome.tabs.reload(tabId);
++            }).catch(() => {});
+           });
+     });
+ 
+-    isolatedBtn.addEventListener('click', () => {
+-      if (tabUrl && chrome.windows?.create) {
+-        chrome.windows.create({url: tabUrl, incognito: true});
+-      }
+-    });
+-  }
+-
+-  el('open-options').addEventListener('click', () => {
+-    chrome.tabs.create({url: chrome.runtime.getURL('options.html')});
+-  });
+-  el('open-privacy').addEventListener('click', () => {
+-    chrome.tabs.create({url: 'chrome://personal-settings#privacy-title'});
+-  });
++    isolatedBtn.addEventListener('click', async () => {
++      if (!tabUrl || !await stillCurrent(target)) return;
++      await chrome.windows.create({url: tabUrl, incognito: true}).catch(() => {
++        statusEl.value = 'Не удалось открыть приватное окно.';
++      });
++    });
++  }
+ }
+ 
+ void init();
+-
+-el('open-research').onclick = () => chrome.tabs.create({url: chrome.runtime.getURL('research.html')});
+diff --git a/chrome/browser/resources/hrenovium_sites/record.css b/chrome/browser/resources/hrenovium_sites/record.css
+new file mode 100644
+--- /dev/null
++++ b/chrome/browser/resources/hrenovium_sites/record.css
+@@ -0,0 +1,244 @@
++:root {
++  color-scheme: light dark;
++  --canvas: light-dark(#edf0f4, #191b1e);
++  --paper: light-dark(#fff, #282b30);
++  --well: light-dark(#f2f4f7, #33373d);
++  --control: light-dark(#e8ecf1, #414750);
++  --ink: light-dark(#181b21, #f3f5f8);
++  --muted: light-dark(#505c6b, #bfc8d3);
++  --line: light-dark(#10294322, #f0f7ff26);
++  --blue: #0867cc;
++  --red: #bf2c32;
++  --signal: light-dark(#c12d32, #ff7779);
++  --focus: light-dark(#0563c6, #8ec6ff);
++  --inset: clamp(16px, 4vw, 26px);
++  font: 14px/1.45 'Segoe UI Variable', 'Segoe UI', sans-serif;
++  color: var(--ink);
++  background: var(--canvas);
++}
++* { box-sizing: border-box; }
++[hidden] { display: none !important; }
++body, h1, h2, p { margin: 0; }
++body {
++  font: inherit;
++  color: inherit;
++  min-height: 100dvh;
++  display: grid;
++  padding: clamp(10px, 4vmin, 32px);
++  align-items: center;
++  justify-items: center;
++}
++main, dialog {
++  background: var(--paper);
++  color: inherit;
++  border-radius: 17px;
++  border: 1px solid var(--line);
++  overflow-wrap: anywhere;
++  box-shadow: 0 8px 26px #1625380b, 0 1px 3px #1625380c;
++}
++main {
++  width: min(100%, 560px);
++  min-width: 0;
++}
++main:has(#review:not([hidden])) { width: min(100%, 900px); }
++header, .actions, label, .options > div, button {
++  display: flex;
++  align-items: center;
++}
++header {
++  gap: 10px;
++  padding: 14px var(--inset);
++  border-bottom: 1px solid var(--line);
++}
++svg {
++  flex: none;
++  width: 20px;
++  height: 20px;
++  fill: none;
++  stroke: currentColor;
++  stroke-linecap: round;
++  stroke-linejoin: round;
++  stroke-width: 1.55;
++}
++.symbols { position: absolute; width: 0; height: 0; }
++header svg { width: 23px; height: 23px; }
++h1, h2 { font-weight: 600; letter-spacing: -.02em; }
++h1 { font-size: 16px; }
++h2 { font-size: 20px; line-height: 1.3; }
++h2:focus { outline: none; }
++section { padding: var(--inset); }
++p, small, footer, #limits, #used, .options div > span {
++  color: var(--muted);
++  font-size: 13px;
++}
++h2 + p { margin-top: 6px; }
++#setup > p { font-size: 14px; }
++.options {
++  background: var(--well);
++  border-radius: 12px;
++  padding-inline: 15px;
++  margin-block: 20px;
++}
++label, .options > div { gap: 13px; padding-block: 14px; }
++label { cursor: pointer; }
++.options > * + * { border-top: 1px solid var(--line); }
++.options svg { color: var(--muted); }
++strong { font-weight: 600; }
++small { display: block; margin-top: 2px; }
++input, .options div > span { margin-inline-start: auto; }
++.options div > span { text-align: end; }
++input {
++  cursor: pointer;
++  appearance: none;
++  position: relative;
++  flex: none;
++  width: 38px;
++  height: 23px;
++  border: 1px solid transparent;
++  background: light-dark(#7d8794, #767e8a);
++  border-radius: 14px;
++  margin-block: 0;
++  margin-inline-end: 0;
++}
++input:checked { background: var(--blue); }
++input:disabled { opacity: .6; cursor: default; }
++.options div > input { margin-inline-start: 0; }
++input::after {
++  content: '';
++  position: absolute;
++  background: #fff;
++  border-radius: 50%;
++  width: 17px;
++  height: 17px;
++  top: 2px;
++  left: 2px;
++  box-shadow: 0 1px 3px #0002;
++}
++input:checked::after { left: 17px; }
++.actions { gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
++#limits, #used, #discard { margin-inline-end: auto; }
++button {
++  background: var(--control);
++  color: inherit;
++  border: 1px solid transparent;
++  font: inherit;
++  font-weight: 550;
++  padding: 8px 15px;
++  min-height: 38px;
++  line-height: 20px;
++  cursor: pointer;
++  justify-content: center;
++  border-radius: 9px;
++  gap: 7px;
++}
++button svg { width: 18px; height: 18px; }
++button.primary, button.red { color: white; }
++button.primary { background: var(--blue); }
++button.red { background: var(--red); }
++button:disabled { opacity: .58; cursor: default; }
++button:enabled:hover, label:hover input { filter: brightness(1.07); }
++button:enabled:active { filter: brightness(.9); }
++:is(button, input, video):focus-visible {
++  outline: 3px solid var(--focus);
++  outline-offset: 3px;
++}
++#cancel { margin-top: 18px; }
++#notice:not(:empty) { padding: 0 var(--inset) 20px; }
++#notice[data-error], #warning[data-error] { color: var(--signal); }
++#warning { margin-bottom: 16px; }
++footer {
++  border-top: 1px solid var(--line);
++  padding: 13px var(--inset);
++  text-wrap: pretty;
++}
++.transport { text-align: center; }
++#state { font-size: 16px; }
++#state::before {
++  content: '';
++  display: inline-block;
++  background: var(--signal);
++  margin-inline-end: 9px;
++  width: 10px;
++  height: 10px;
++  border-radius: 50%;
++}
++.paused #state::before { background: var(--muted); }
++#clock {
++  font-size: clamp(42px, 8vw, 64px);
++  line-height: 1.36;
++  letter-spacing: -.035em;
++  font-weight: 520;
++  font-variant-numeric: tabular-nums;
++}
++#used { font-variant-numeric: tabular-nums; }
++#stop i, #pause i {
++  display: block;
++  width: 11px;
++  height: 12px;
++}
++#stop i {
++  background: currentColor;
++  height: 11px;
++  border-radius: 2px;
++}
++#pause i { border-inline: 4px solid; }
++.paused #pause i {
++  width: 0;
++  height: 0;
++  border: 6px solid transparent;
++  border-inline-end: none;
++  border-inline-start: 10px solid;
++}
++#player {
++  display: block;
++  width: 100%;
++  aspect-ratio: 16 / 9;
++  max-height: max(180px, 100dvh - 350px);
++  background: #101113;
++  border-radius: 10px;
++  margin-block: 16px;
++}
++#review:has(#warning:not([hidden])) #player,
++main:has(#notice:not(:empty)) #player {
++  max-height: max(180px, 100dvh - 402px);
++}
++main:has(#notice:not(:empty)) #review:has(#warning:not([hidden])) #player {
++  max-height: max(180px, 100dvh - 444px);
++}
++#discard { background: transparent; padding-inline: 4px; color: var(--signal); }
++#discard:hover { text-decoration: underline; text-underline-offset: 3px; }
++dialog { width: min(100% - 32px, 388px); padding: 22px; }
++dialog::backdrop { background: #10141a66; }
++dialog .actions { margin-top: 22px; }
++@media (width <= 520px) {
++  #setup button, #limits, #used { width: 100%; }
++  #used, #limits { text-align: center; }
++  .actions button { flex: 1 1 auto; }
++  #review .actions { flex-direction: column-reverse; align-items: stretch; }
++  #discard { margin: 0; }
++  .options { padding-inline: 12px; }
++  label, .options > div { gap: 8px; }
++  #live .options > div { flex-wrap: wrap; }
++  #live .options div > input { margin-inline-start: auto; }
++  #live button { padding-inline: 9px; font-size: 13px; }
++  #live .options div:has(input:not([hidden])) {
++    display: grid;
++    grid-template-columns: 20px minmax(0, 1fr) 38px;
++    gap: 1px 9px;
++  }
++  #live .options div:has(input:not([hidden])) > svg { grid-area: 1 / 1 / 3; }
++  #live .options div:has(input:not([hidden])) > span {
++    grid-area: 2 / 2;
++    margin: 0;
++    text-align: start;
++  }
++  #live .options div:has(input:not([hidden])) > input { grid-area: 1 / 3 / 3; }
++}
++@media (forced-colors: active) {
++  main, dialog, button, .options { border: 1px solid ButtonText; }
++  input { appearance: auto; width: 20px; height: 20px; }
++  input::after { display: none; }
++  button:disabled { color: GrayText; opacity: 1; }
++  :is(button, input, video):focus-visible { outline-color: Highlight; }
++  #state::before, #stop i { background: CanvasText; }
++}
+diff --git a/chrome/browser/resources/hrenovium_sites/record.html b/chrome/browser/resources/hrenovium_sites/record.html
+new file mode 100644
+--- /dev/null
++++ b/chrome/browser/resources/hrenovium_sites/record.html
+@@ -0,0 +1,111 @@
++<!doctype html>
++<html lang="ru" dir="ltr">
++<head>
++  <meta charset="utf-8">
++  <meta name="viewport" content="width=device-width, initial-scale=1">
++  <meta name="color-scheme" content="light dark">
++  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; media-src blob:; img-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
++  <title>Запись экрана</title>
++  <link rel="stylesheet" href="record.css">
++  <script defer src="record.js"></script>
++</head>
++<body>
++  <svg class="symbols" aria-hidden="true" width="0" height="0">
++    <defs>
++      <symbol id="screen" viewBox="0 0 24 24">
++        <rect x="2.1" y="3.3" width="19.8" height="14.6" rx="3"/>
++        <path d="M12 18v2.9m-4.1.1h8.2"/>
++        <circle cx="12" cy="10.6" r="3.35" fill="currentColor" stroke="none"/>
++      </symbol>
++      <symbol id="speaker" viewBox="0 0 20 20">
++        <path d="M3.55 7H6l4.8-3.85v13.7L6 13H3.55q-1.2 0-1.2-1.2V8.2Q2.35 7 3.55 7ZM14 7.25a4.3 4.3 0 0 1 0 5.5m2.35-8a8.1 8.1 0 0 1 0 10.5"/>
++      </symbol>
++      <symbol id="mic" viewBox="0 0 20 20">
++        <rect x="7.15" y="2.1" width="5.7" height="9.5" rx="2.85"/>
++        <path d="M4.25 9.2a5.75 5.75 0 0 0 11.5 0M10 15v2.75m-2.45 0h4.9"/>
++      </symbol>
++      <symbol id="download" viewBox="0 0 20 20">
++        <path d="M10 2.55v10m-3.95-4 3.95 4 3.95-4M3 13v2q0 2 2 2h10q2 0 2-2v-2"/>
++      </symbol>
++      <symbol id="bin" viewBox="0 0 20 20">
++        <path d="M3 5.15h14M7.35 5.1V3.9q0-1.5 1.5-1.5h2.3q1.5 0 1.5 1.5v1.2M4.6 5.3l.7 10.25q.13 2 2.1 2h5.2q1.97 0 2.1-2l.7-10.25M8.25 8.55l.15 5.45m3.35-5.45L11.6 14"/>
++      </symbol>
++    </defs>
++  </svg>
++  <main>
++    <header>
++      <svg aria-hidden="true"><use href="#screen"/></svg>
++      <h1>Запись экрана</h1>
++    </header>
++    <section id="waiting">
++      <h2 id="pending" tabindex="-1">Проверяем черновик…</h2>
++      <p id="detail"></p>
++      <button id="cancel" hidden>Отменить</button>
++    </section>
++    <section id="setup" hidden>
++      <h2>Вкладка, окно или весь экран</h2>
++      <p>Запись начнётся после подтверждения в системном окне.</p>
++      <div class="options">
++        <label>
++          <svg aria-hidden="true"><use href="#speaker"/></svg>
++          <span><strong>Звук вкладки</strong><small id="tabHint">Разрешите звук в окне выбора вкладки.</small></span>
++          <input type="checkbox" id="sound" role="switch" aria-label="Звук вкладки" aria-describedby="tabHint" autocomplete="off">
++        </label>
++        <label>
++          <svg aria-hidden="true"><use href="#mic"/></svg>
++          <span><strong>Микрофон</strong><small id="micHint">Для голосового комментария.</small></span>
++          <input type="checkbox" id="micOn" role="switch" aria-label="Микрофон" aria-describedby="micHint" autocomplete="off">
++        </label>
++      </div>
++      <div class="actions">
++        <span id="limits">До 5 минут или 192 МиБ</span>
++        <button id="start" class="primary" aria-describedby="privacy limits">Выбрать источник</button>
++      </div>
++    </section>
++    <section id="live" hidden>
++      <div class="transport">
++        <h2 id="state" role="status">Идёт запись</h2>
++        <time id="clock" role="timer">00:00</time>
++        <p id="source"></p>
++      </div>
++      <div class="options">
++        <div>
++          <svg aria-hidden="true"><use href="#speaker"/></svg>
++          <strong>Звук вкладки</strong><span id="soundState"></span>
++          <input type="checkbox" id="soundLive" role="switch" aria-label="Звук вкладки в записи" hidden>
++        </div>
++        <div>
++          <svg aria-hidden="true"><use href="#mic"/></svg>
++          <strong>Микрофон</strong><span id="micState"></span>
++          <input type="checkbox" id="micLive" role="switch" aria-label="Микрофон в записи" hidden>
++        </div>
++      </div>
++      <div class="actions">
++        <span id="used"></span>
++        <button id="pause"><i aria-hidden="true"></i><span>Пауза</span></button>
++        <button id="stop" class="red"><i aria-hidden="true"></i>Остановить</button>
++      </div>
++    </section>
++    <section id="review" hidden>
++      <h2 id="draft" tabindex="-1">Черновик</h2>
++      <p id="summary"></p>
++      <video id="player" controls preload="auto" playsinline disablepictureinpicture controlslist="nodownload noremoteplayback" aria-label="Просмотр записи"></video>
++      <p id="warning" role="status" hidden></p>
++      <div class="actions">
++        <button id="discard"><svg aria-hidden="true"><use href="#bin"/></svg>Удалить черновик</button>
++        <button id="save" class="primary"><svg aria-hidden="true"><use href="#download"/></svg>Скачать WebM</button>
++      </div>
++    </section>
++    <p id="notice" role="status" aria-live="polite"></p>
++    <footer id="privacy" hidden>В профиле хранится один черновик, пока вы его не удалите.</footer>
++  </main>
++  <dialog aria-labelledby="question" aria-describedby="consequence">
++    <h2 id="question">Удалить черновик?</h2>
++    <p id="consequence">Отменить удаление нельзя. Если вы скачали файл, он останется на диске.</p>
++    <div class="actions">
++      <button id="keep" autofocus>Отмена</button>
++      <button id="confirm" class="red">Удалить</button>
++    </div>
++  </dialog>
++</body>
++</html>
+diff --git a/chrome/browser/resources/hrenovium_sites/record.js b/chrome/browser/resources/hrenovium_sites/record.js
+new file mode 100644
+--- /dev/null
++++ b/chrome/browser/resources/hrenovium_sites/record.js
+@@ -0,0 +1,644 @@
++'use strict';
++
++(() => {
++  const $ = id => document.getElementById(id);
++  const dialog = document.querySelector('dialog');
++  const player = $('player');
++  const MiB = 1024 * 1024;
++  const MAX_BYTES = 192 * MiB;
++  const MAX_QUEUE = 16 * MiB;
++  const MAX_MS = 5 * 60 * 1000;
++  const LOCK = 'hrenovium-screen-recording';
++  const surfaces = {browser: 'Вкладка', window: 'Окно', monitor: 'Экран'};
++  const reasons = {
++    duration: 'Достигнут предел времени записи.',
++    size: 'Достигнут предел размера файла.',
++    stalled: 'Сохранение не успевало за записью. Последние секунды могут отсутствовать.',
++    storage: 'Не хватило места для сохранения. Последние секунды могут отсутствовать.',
++    device: 'Источник завершил передачу видео или звука.',
++    failure: 'Запись прервалась. Проверьте сохранённую часть.',
++    timeout: 'Захват остановлен через 10 минут с учётом пауз.',
++  };
++  let database;
++  let leaving = false;
++  let release;
++  let current = null;
++  let clip = null;
++  let clipUrl = '';
++  let page = 'waiting';
++  let downloadId = null;
++
++  function message(text = '', error = false) {
++    $('notice').textContent = text;
++    $('notice').toggleAttribute('data-error', error);
++  }
++
++  function show(view) {
++    page = view;
++    for (const id of ['waiting', 'setup', 'live', 'review']) $(id).hidden = view !== id;
++    $('privacy').hidden = view === 'waiting';
++    if (view === 'review') {
++      $('privacy').textContent = 'Чтобы начать новую запись, скачайте видео и удалите черновик из профиля.';
++    } else if (view === 'live') {
++      $('privacy').textContent = 'Остановите запись здесь или завершите показ в браузере. С учётом пауз сеанс длится до 10 минут.';
++    } else {
++      $('privacy').textContent = 'В профиле хранится один черновик, пока вы его не удалите.';
++    }
++    if (view !== 'live') document.title = 'Запись экрана';
++    message();
++  }
++
++  function waiting(title, detail = '', cancellable = false) {
++    $('pending').textContent = title;
++    $('detail').textContent = detail;
++    $('cancel').hidden = !cancellable;
++    show('waiting');
++    if (cancellable) $('cancel').focus({preventScroll: true});
++  }
++
++  const clock = ms => [Math.floor(ms / 60000), Math.floor(ms / 1000) % 60]
++      .map(n => String(n).padStart(2, '0')).join(':');
++  const size = bytes => (bytes / MiB).toLocaleString('ru', {maximumFractionDigits: 1});
++  const fileSize = bytes => bytes < MiB ?
++      Math.max(1, Math.round(bytes / 1024)) + ' КиБ' : size(bytes) + ' МиБ';
++  const elapsed = session => session.ms + (session.since === null ? 0 : performance.now() - session.since);
++  const source = meta => [surfaces[meta.surface] || 'Видео',
++      meta.width && meta.height ? meta.width + ' × ' + meta.height : ''].filter(Boolean).join(' · ');
++
++  function openDatabase() {
++    return new Promise((resolve, reject) => {
++      const request = indexedDB.open(LOCK, 1);
++      request.onupgradeneeded = () => request.result.createObjectStore('recording');
++      request.onerror = () => reject(request.error);
++      request.onblocked = () => waiting('Хранилище занято', 'Закройте другую вкладку записи.');
++      request.onsuccess = () => resolve(request.result);
++    });
++  }
++
++  // Key 0 is the only manifest. Each positive key holds one sequential Blob.
++  // A committed manifest always describes a complete prefix, even after a crash.
++  function transact(write, action) {
++    return new Promise((resolve, reject) => {
++      const tx = database.transaction('recording', write ? 'readwrite' : 'readonly');
++      const store = tx.objectStore('recording');
++      let value;
++      tx.oncomplete = () => resolve(value);
++      tx.onabort = () => reject(tx.error || new Error('Transaction aborted'));
++      const read = write ? store.get(0) : store.getAll();
++      read.onsuccess = () => {
++        try {
++          value = action(store, read.result);
++        } catch {
++          tx.abort();
++        }
++      };
++    });
++  }
++
++  async function available() {
++    const {quota, usage} = await navigator.storage.estimate();
++    if (!Number.isFinite(quota) || !Number.isFinite(usage)) return 0;
++    return Math.max(0, Math.min(MAX_BYTES, quota - usage - 32 * MiB));
++  }
++
++  function storageError() {
++    waiting('Не удалось открыть черновик',
++        'Проверьте свободное место и обновите страницу. Новая запись заблокирована, чтобы сохранить предыдущую.');
++  }
++
++  async function setup() {
++    const capacity = await available();
++    if (capacity < 16 * MiB) {
++      waiting('Недостаточно места', 'Освободите место в профиле и обновите эту страницу.');
++      return;
++    }
++    $('limits').textContent = 'До 5 минут или ' + Math.floor(capacity / MiB) + ' МиБ';
++    $('micOn').checked = false;
++    $('sound').checked = false;
++    show('setup');
++  }
++
++  // Chromium streams WebM without Duration when it is asked for timeslices.
++  // Add Duration to the leading Info only for that exact layout. No media
++  // payload is copied, parsed or rewritten, and unfamiliar layouts pass through.
++  async function playbackBlob(parts, ms) {
++    const raw = new Blob(parts, {type: 'video/webm'});
++    if (!(ms > 0)) return raw;
++    const h = new Uint8Array(await raw.slice(0, 4096).arrayBuffer());
++    function element(start) {
++      if (!h[start]) return null;
++      const idLength = Math.clz32(h[start]) - 23;
++      if (idLength > 4) return null;
++      const index = start + idLength;
++      if (!h[index]) return null;
++      const length = Math.clz32(h[index]) - 23;
++      const data = index + length;
++      if (data > h.length) return null;
++      let id = 0;
++      for (let i = start; i < index; ++i) id = id * 256 + h[i];
++      let size = h[index] & (255 >> length);
++      let unknown = size === (255 >> length);
++      for (let i = index + 1; i < data; ++i) {
++        size = size * 256 + h[i];
++        unknown &&= h[i] === 255;
++      }
++      return {id, index, length, size, data, end: data + size, unknown};
++    }
++    const ebml = element(0);
++    if (ebml?.id !== 0x1a45dfa3) return raw;
++    const segment = element(ebml.end);
++    if (segment?.id !== 0x18538067 || !segment.unknown) return raw;
++    const info = element(segment.data);
++    if (info?.id !== 0x1549a966 || info.unknown || info.end > h.length ||
++        info.length > 4 || info.size + 11 >= 2 ** (7 * info.length) - 1) return raw;
++    let scale = 1000000;
++    for (let i = info.data; i < info.end;) {
++      const item = element(i);
++      if (!item || item.unknown || item.end > info.end ||
++          item.id === 0x4489 || item.id === 0xbf) return raw;
++      if (item.id === 0x2ad7b1) {
++        scale = 0;
++        for (let j = item.data; j < item.end; ++j) scale = scale * 256 + h[j];
++        if (!scale) return raw;
++      }
++      i = item.end;
++    }
++    const extra = new Uint8Array(11);
++    extra.set([0x44, 0x89, 0x88]);
++    new DataView(extra.buffer).setFloat64(3, ms * 1000000 / scale);
++    let value = info.size + extra.length;
++    for (let i = info.data - 1; i >= info.index; --i) {
++      h[i] = value % 256;
++      value = Math.floor(value / 256);
++    }
++    h[info.index] |= 1 << (8 - info.length);
++    return new Blob([h.subarray(0, info.end), extra, raw.slice(info.end)], {type: raw.type});
++  }
++
++  function releasePreview() {
++    player.pause();
++    player.removeAttribute('src');
++    player.load();
++    if (clipUrl) URL.revokeObjectURL(clipUrl);
++    clipUrl = '';
++    clip = null;
++  }
++
++  function warning(text = '', error = true) {
++    $('warning').textContent = text;
++    $('warning').toggleAttribute('data-error', error);
++    $('warning').hidden = !text;
++  }
++
++  async function review(fallback = '', error = '') {
++    const [meta, ...parts] = await transact(false, (_, items) => items);
++    if (leaving) return;
++    if (!meta) {
++      await setup();
++      if (fallback && page === 'setup') message(fallback, true);
++      return;
++    }
++    if (meta.count !== parts.length || parts.some(p => !(p instanceof Blob)) ||
++        parts.reduce((total, p) => total + p.size, 0) !== meta.bytes) {
++      throw new Error('Inconsistent draft');
++    }
++    const blob = await playbackBlob(parts, meta.ms);
++    if (leaving) return;
++    clip = meta;
++    clipUrl = URL.createObjectURL(blob);
++    $('draft').textContent = (meta.done ? 'Запись от ' : 'Восстановленная запись · ') +
++        new Date(meta.created).toLocaleString('ru', {day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit'});
++    const audio = [meta.sound && 'звук вкладки', meta.mic && 'микрофон'].filter(Boolean).join(' и ');
++    $('summary').textContent = [source(meta), clock(meta.ms), fileSize(blob.size),
++        audio || 'без звука'].join(' · ');
++    if (!meta.done) {
++      warning(error || 'Запись прервалась. Последние секунды могли не сохраниться.');
++    } else {
++      warning(reasons[meta.reason], ['storage', 'stalled', 'failure'].includes(meta.reason));
++    }
++    $('save').disabled = $('discard').disabled = false;
++    show('review');
++    player.src = clipUrl;
++    $('draft').focus({preventScroll: true});
++  }
++
++  function stopInputs(session) {
++    for (const track of session.tracks) track.stop();
++    session.tracks.clear();
++    if (session.context) {
++      session.context.close().catch(() => {});
++      session.context = null;
++    }
++    clearInterval(session.ticker);
++    clearTimeout(session.deadline);
++    clearTimeout(session.preparing);
++  }
++
++  function keep(session, stream) {
++    if (session.closed || leaving || current !== session) {
++      for (const track of stream.getTracks()) track.stop();
++      return false;
++    }
++    for (const track of stream.getTracks()) session.tracks.add(track);
++    return true;
++  }
++
++  function finish(session, reason = '') {
++    if (session.closed || session !== current) return;
++    session.ms = elapsed(session);
++    session.since = null;
++    session.closed = true;
++    session.reason ||= reason;
++    // Shutdown is synchronous. Do not wait for final encoder output or IDB.
++    try {
++      if (session.recorder && session.recorder.state !== 'inactive') session.recorder.stop();
++    } finally {
++      stopInputs(session);
++    }
++    if (!leaving) {
++      if (session.started) waiting('Сохраняем запись…');
++      else waiting('Захват остановлен', 'Закройте окно выбора или запроса разрешения, если оно ещё открыто.');
++    }
++  }
++
++  function enqueue(session, part) {
++    if (!part.size || session.failed || leaving) return;
++    const total = session.bytes + part.size;
++    if (total > session.cap || session.queued + part.size > MAX_QUEUE) {
++      session.failed = true;
++      session.reason = total > session.cap ? 'size' : 'stalled';
++      finish(session);
++      return;
++    }
++    session.bytes = total;
++    if (!session.closed) tick(session);
++    session.queued += part.size;
++    const ms = elapsed(session);
++    const count = ++session.count;
++    session.writes = session.writes.then(async () => {
++      if (leaving || session.writeError) return;
++      await transact(true, (store, old) => {
++        if (count === 1 ? old : old?.id !== session.meta.id || old.count !== count - 1) {
++          throw new Error('Unexpected draft owner');
++        }
++        store.add(part, count);
++        store.put({...session.meta, count, bytes: total, ms}, 0);
++      });
++      if (!(count % 8) && !session.closed && await available() < 3 * MiB) {
++        finish(session, 'storage');
++      }
++    }).catch(() => {
++      session.writeError = session.failed = true;
++      session.reason = 'storage';
++      finish(session);
++    }).finally(() => { session.queued -= part.size; });
++    if (total >= session.cap - 2 * MiB) finish(session, 'size');
++    else if (ms >= MAX_MS) finish(session, 'duration');
++  }
++
++  async function finalize(session) {
++    if (session !== current || leaving) return;
++    if (!session.closed) finish(session, 'device');
++    await session.writes;
++    if (leaving) return;
++    if (session.count && !session.failed) {
++      try {
++        await transact(true, (store, old) => {
++          if (old?.id !== session.meta.id) throw new Error('Draft changed');
++          store.put({...old, done: true, reason: session.reason, ms: session.ms}, 0);
++        });
++      } catch {
++        // The atomic prefix remains readable even when the final update failed.
++        session.reason = 'storage';
++      }
++    }
++    current = null;
++    const cause = reasons[session.reason];
++    await review(cause || 'Не удалось сохранить кадры. Попробуйте записать ещё раз.',
++        session.failed && cause ? cause : '');
++  }
++
++  function updateSound(session) {
++    const describe = (track, missing) => !track ? missing :
++        session.since === null ? 'На паузе' : !track.enabled ? 'Выключен' :
++        track.muted ? 'Нет сигнала' : 'Включён';
++    $('soundState').textContent = describe(session.sound,
++        session.wantSound ? 'Не передаётся' : 'Выключен');
++    $('micState').textContent = describe(session.mic, 'Выключен');
++    $('micLive').disabled = $('soundLive').disabled = session.since === null;
++    if (session.video.muted) message('Нет видеосигнала от источника.', true);
++    else if (session.wantSound && !session.sound) {
++      message('Звук вкладки не передаётся. Он доступен при выборе вкладки с разрешённым звуком.');
++    } else message();
++  }
++
++  function tick(session) {
++    if (session.closed) return;
++    const ms = elapsed(session);
++    if (ms >= MAX_MS) return finish(session, 'duration');
++    if (Date.now() - session.meta.created >= 2 * MAX_MS) return finish(session, 'timeout');
++    const time = clock(ms);
++    $('clock').textContent = time;
++    $('used').textContent = (session.bytes ? fileSize(session.bytes) : '0 КиБ') +
++        ' из ' + Math.floor(session.cap / MiB) + ' МиБ';
++    const title = (session.since === null ? 'Пауза' : 'Запись') + ' · ' + time;
++    if (document.title !== title) document.title = title;
++  }
++
++  function transport(session) {
++    const paused = session.since === null;
++    $('live').classList.toggle('paused', paused);
++    $('state').textContent = paused ? 'Пауза' : 'Идёт запись';
++    $('source').textContent = paused ? 'Показ продолжается. Видео и звук не записываются.' :
++        source(session.meta) + ' · до 05:00';
++    $('pause').querySelector('span').textContent = paused ? 'Продолжить' : 'Пауза';
++    updateSound(session);
++    tick(session);
++  }
++
++  async function mixedTrack(session) {
++    const audio = [session.sound, session.mic].filter(Boolean);
++    if (audio.length < 2) return audio[0];
++    const context = session.context = new AudioContext();
++    const mix = context.createMediaStreamDestination();
++    keep(session, mix.stream);
++    const limiter = context.createDynamicsCompressor();
++    limiter.threshold.value = -9;
++    limiter.connect(mix);
++    for (const track of audio) {
++      const source = context.createMediaStreamSource(new MediaStream([track]));
++      source.connect(limiter);
++    }
++    await context.resume();
++    return mix.stream.getAudioTracks()[0];
++  }
++
++  function watch(session, track) {
++    track.addEventListener('ended', () => finish(session, 'device'), {once: true});
++    for (const type of ['mute', 'unmute']) {
++      track.addEventListener(type, () => {
++        if (current === session && !session.closed && session.started) updateSound(session);
++      });
++    }
++  }
++
++  async function start() {
++    const session = current = {
++      tracks: new Set(), wantSound: $('sound').checked, wantMic: $('micOn').checked,
++      since: null, ms: 0, bytes: 0, count: 0, queued: 0, writes: Promise.resolve(),
++      closed: false, started: false, reason: '',
++    };
++    let failed = '';
++    waiting('Выберите источник', 'Подтвердите выбор в системном окне.', true);
++    try {
++      // Only a trusted, foreground Start click enters here. No implicit retries.
++      const display = await navigator.mediaDevices.getDisplayMedia({
++        video: {width: {max: 1920}, height: {max: 1080}, frameRate: {max: 30}},
++        audio: session.wantSound,
++        selfBrowserSurface: 'exclude', surfaceSwitching: 'exclude',
++        systemAudio: 'exclude', windowAudio: 'exclude',
++      });
++      if (!keep(session, display)) return;
++      session.preparing = setTimeout(() => {
++        if (session.started || session.closed) return;
++        failed = 'Подготовка заняла больше минуты. Захват остановлен.';
++        finish(session);
++      }, 60000);
++      const [video] = display.getVideoTracks();
++      if (!video || video.readyState !== 'live') throw new Error('Video unavailable');
++      session.video = video;
++      watch(session, video);
++      const {width, height, displaySurface} = video.getSettings();
++      if (session.wantSound && displaySurface === 'browser') {
++        session.sound = display.getAudioTracks()[0];
++        if (session.sound) watch(session, session.sound);
++      }
++      for (const track of display.getTracks()) {
++        if (track !== video && track !== session.sound) track.stop();
++      }
++      if (session.wantMic) {
++        waiting('Разрешите доступ к микрофону', 'Источник уже выбран. Запись ещё не началась.', true);
++        let voice;
++        try {
++          voice = await navigator.mediaDevices.getUserMedia({video: false,
++            audio: {echoCancellation: true, noiseSuppression: true}});
++        } catch {
++          failed = 'Микрофон недоступен. Захват остановлен. Повторите выбор без микрофона или разрешите доступ.';
++          throw new Error('Microphone unavailable');
++        }
++        if (!keep(session, voice)) return;
++        session.mic = voice.getAudioTracks()[0];
++        if (!session.mic) throw new Error('Missing microphone');
++        watch(session, session.mic);
++      }
++      waiting('Подготовка записи…', '', true);
++      session.cap = await available();
++      if (session.closed) return;
++      if (session.cap < 16 * MiB) {
++        failed = 'Недостаточно места для записи. Освободите место в профиле.';
++        throw new Error('Quota');
++      }
++      const audio = await mixedTrack(session);
++      if (session.closed) return;
++      const tracks = audio ? [video, audio] : [video];
++      if (tracks.some(t => t.readyState !== 'live')) throw new Error('Source ended');
++      const stream = new MediaStream(tracks);
++      const type = audio ? 'video/webm;codecs=vp8,opus' : 'video/webm;codecs=vp8';
++      const recorder = new MediaRecorder(stream, {mimeType: type,
++          videoBitsPerSecond: 3500000, audioBitsPerSecond: 128000});
++      session.meta = {id: crypto.randomUUID(), created: Date.now(), done: false,
++        surface: displaySurface, width, height, mic: !!session.mic, sound: !!session.sound};
++      recorder.ondataavailable = event => enqueue(session, event.data);
++      recorder.onstop = () => finalize(session).catch(storageError);
++      recorder.onerror = () => finish(session, 'failure');
++      session.recorder = recorder;
++      for (const key of ['sound', 'mic']) {
++        $(key + 'Live').hidden = !session[key];
++        $(key + 'Live').checked = !!session[key];
++      }
++      clearTimeout(session.preparing);
++      recorder.start(1000);
++      session.started = true;
++      session.since = performance.now();
++      session.ticker = setInterval(() => tick(session), 250);
++      session.deadline = setTimeout(() => finish(session, 'timeout'), 2 * MAX_MS);
++      show('live');
++      transport(session);
++      $('pause').focus({preventScroll: true});
++    } catch (error) {
++      if (!session.closed && !failed) {
++        failed = error.name === 'NotAllowedError' || error.name === 'AbortError' ?
++            'Источник не выбран. Запись не началась.' :
++            'Не удалось начать запись. Проверьте доступ к источнику и повторите выбор.';
++      }
++      finish(session, 'failure');
++    } finally {
++      if (!session.started && !leaving) {
++        stopInputs(session);
++        current = null;
++        await setup();
++        if (page === 'setup') {
++          if (failed) message(failed, true);
++          $('start').focus({preventScroll: true});
++        }
++      }
++    }
++  }
++
++  function trusted(event) {
++    return event.isTrusted && !leaving && document.visibilityState === 'visible';
++  }
++
++  $('start').addEventListener('click', event => {
++    if (!trusted(event) || !navigator.userActivation.isActive || !document.hasFocus() ||
++        page !== 'setup' || current || clip) return;
++    start().catch(storageError);
++  });
++  $('cancel').addEventListener('click', event => {
++    if (trusted(event) && current && !current.started) finish(current);
++  });
++  $('stop').addEventListener('click', event => {
++    if (trusted(event) && current?.started) finish(current);
++  });
++  for (const key of ['sound', 'mic']) {
++    $(key + 'Live').addEventListener('change', event => {
++      if (!trusted(event) || !current?.started || current.closed || !current[key] ||
++          current.since === null) return;
++      current[key].enabled = event.target.checked;
++      updateSound(current);
++    });
++  }
++  $('pause').addEventListener('click', event => {
++    const session = current;
++    if (!trusted(event) || !session?.started || session.closed) return;
++    const resume = session.since === null;
++    try {
++      if (resume) {
++        session.recorder.resume();
++        session.since = performance.now();
++      } else {
++        session.recorder.pause();
++        session.ms = elapsed(session);
++        session.since = null;
++      }
++      for (const key of ['sound', 'mic']) {
++        if (session[key]) session[key].enabled = resume && $(key + 'Live').checked;
++      }
++      transport(session);
++    } catch {
++      finish(session, 'failure');
++    }
++  });
++
++  player.addEventListener('error', () => {
++    if (clip && player.error) warning('Не удалось показать видео. Можно скачать сохранённую часть или удалить черновик.');
++  });
++
++  $('discard').addEventListener('click', event => {
++    if (!trusted(event) || page !== 'review' || !clip || $('discard').disabled) return;
++    player.pause();
++    dialog.showModal();
++  });
++  $('keep').addEventListener('click', () => dialog.close());
++  $('confirm').addEventListener('click', async event => {
++    if (!trusted(event) || !dialog.open || !clip || $('discard').disabled) return;
++    dialog.close();
++    $('save').disabled = $('discard').disabled = true;
++    try {
++      await transact(true, (store, old) => {
++        if (old?.id !== clip.id) throw new Error('Draft changed');
++        store.clear();
++      });
++    } catch {
++      $('save').disabled = $('discard').disabled = false;
++      message('Не удалось удалить черновик. Обновите страницу и повторите попытку.', true);
++      return;
++    }
++    releasePreview();
++    await setup().catch(storageError);
++    if (page === 'setup') $('start').focus({preventScroll: true});
++  });
++
++  function downloadState(id, state) {
++    if (id !== downloadId || state === 'in_progress') return;
++    downloadId = null;
++    $('save').disabled = $('discard').disabled = false;
++    const ok = state === 'complete';
++    if (ok) $('privacy').textContent = 'Чтобы начать новую запись, удалите черновик. Скачанный файл останется на диске.';
++    message(ok ? 'Файл сохранён.' :
++        'Скачивание не завершилось. Черновик сохранён, можно попробовать ещё раз.', !ok);
++  }
++
++  $('save').addEventListener('click', async event => {
++    if (!trusted(event) || page !== 'review' || !clipUrl || $('save').disabled) return;
++    $('save').disabled = $('discard').disabled = true;
++    message('Скачиваем файл…');
++    try {
++      const date = new Date(clip.created);
++      const stamp = new Date(date.getTime() - date.getTimezoneOffset() * 60000)
++          .toISOString().slice(0, 19).replace('T', ' ').replaceAll(':', '-');
++      const id = await chrome.downloads.download({
++        url: clipUrl, filename: 'Запись ' + stamp + '.webm', conflictAction: 'uniquify',
++      });
++      downloadId = id;
++      // Small files may already have completed before the API returned an id.
++      const [item] = await chrome.downloads.search({id});
++      downloadState(id, item?.state);
++    } catch {
++      downloadState(downloadId, 'interrupted');
++    }
++  });
++
++  async function init() {
++    if (top !== self || location.protocol !== 'chrome-extension:' ||
++        chrome.extension.inIncognitoContext) {
++      waiting('Запись недоступна', 'Откройте запись в обычном окне браузера.');
++      return;
++    }
++    const here = await chrome.tabs.getCurrent();
++    if (!here || here.incognito) {
++      waiting('Запись недоступна', 'Откройте запись в обычном окне браузера.');
++      return;
++    }
++    if (!navigator.mediaDevices?.getDisplayMedia || !window.MediaRecorder ||
++        !MediaRecorder.isTypeSupported('video/webm;codecs=vp8') ||
++        !navigator.locks || !chrome.downloads) {
++      waiting('Запись недоступна', 'В этой версии браузера не поддерживается запись WebM.');
++      return;
++    }
++    chrome.downloads.onChanged.addListener(change => {
++      if (change.state) downloadState(change.id, change.state.current);
++    });
++    chrome.downloads.onErased.addListener(id => downloadState(id, 'interrupted'));
++    const delayed = setTimeout(() => waiting('Запись уже открыта',
++        'Вернитесь в первую вкладку записи. Эта страница станет доступна, когда вы закроете первую.'), 350);
++    await navigator.locks.request(LOCK, async () => {
++      clearTimeout(delayed);
++      if (leaving) return;
++      const hold = new Promise(resolve => { release = resolve; });
++      database = await openDatabase();
++      database.onversionchange = () => {
++        if (current) finish(current, 'storage');
++        database.close();
++        storageError();
++      };
++      await review();
++      await hold;
++    });
++  }
++
++  window.addEventListener('pagehide', () => {
++    leaving = true;
++    if (current) finish(current);
++    releasePreview();
++    database?.close();
++    release?.();
++  });
++  document.addEventListener('freeze', () => {
++    if (current) finish(current, 'failure');
++  });
++  window.addEventListener('pageshow', event => {
++    if (event.persisted) location.reload();
++  });
++  init().catch(storageError);
++})();
+diff --git a/chrome/browser/resources/hrenovium_sites/shot-start.js b/chrome/browser/resources/hrenovium_sites/shot-start.js
+new file mode 100644
+--- /dev/null
++++ b/chrome/browser/resources/hrenovium_sites/shot-start.js
+@@ -0,0 +1,150 @@
++// Runs in the shield popup. The editor asks for its own pixels over a
++// one-use extension message channel, never a URL, storage key or local file.
++(() => {
++  'use strict';
++  const unavailable = 'Откройте сайт в обычном окне и нажмите на щит рядом с адресом.';
++  const changed = 'Вкладка изменилась. Откройте щит на нужной странице ещё раз.';
++  const denied = 'Снимок недоступен. Проверьте, что сайт открыт через HTTP или HTTPS, и повторите через щит.';
++  const editorUrl = chrome.runtime.getURL('shot.html');
++  function permitted(tab, target) {
++    if (!tab || !tab.active || tab.incognito || tab.discarded || tab.pendingUrl ||
++        tab.status !== 'complete' || !Number.isInteger(target.tabId) ||
++        tab.id !== target.tabId || tab.url !== target.tabUrl) return false;
++    try {
++      const url = new URL(tab.url);
++      const params = new URLSearchParams(location.search);
++      return ['https:', 'http:'].includes(url.protocol) &&
++          (!params.has('origin') || params.get('origin') === url.origin) &&
++          (!params.has('host') || params.get('host') === url.hostname);
++    } catch { return false; }
++  }
++
++  async function current(target) {
++    const [win, [tab]] = await Promise.all([
++      chrome.windows.getCurrent(),
++      chrome.tabs.query({currentWindow: true, active: true}),
++    ]);
++    if (chrome.extension.inIncognitoContext || !win.focused || win.incognito ||
++        win.type !== 'normal' || !permitted(tab, target) || tab.windowId !== win.id) {
++      return null;
++    }
++    return tab;
++  }
++
++  async function capture(target, source) {
++    let invalid = false;
++    let receiver;
++    let documentId;
++    let data = '';
++    let deadline;
++    const cleanup = [];
++    function listen(event, handler) {
++      event.addListener(handler);
++      cleanup.push(() => event.removeListener(handler));
++    }
++    function invalidate(id) {
++      if (id === source.id) invalid = true;
++    }
++    listen(chrome.tabs.onActivated, info => {
++      if (info.windowId === source.windowId && info.tabId !== source.id) invalid = true;
++    });
++    listen(chrome.windows.onFocusChanged, id => {
++      if (id !== source.windowId) invalid = true;
++    });
++    listen(chrome.tabs.onRemoved, invalidate);
++    listen(chrome.tabs.onDetached, invalidate);
++    listen(chrome.tabs.onReplaced, (_, id) => invalidate(id));
++    listen(chrome.tabs.onUpdated, (id, info) => {
++      if (info.url || info.status === 'loading' || info.discarded) invalidate(id);
++    });
++    async function check() {
++      const tab = await current(target);
++      if (invalid || !tab || tab.windowId !== source.windowId) throw new Error(changed);
++    }
++    try {
++      await check();
++      const png = await chrome.tabs.captureVisibleTab(source.windowId, {format: 'png'});
++      await check();
++      const prefix = 'data:image/png;base64,';
++      if (!png?.startsWith(prefix)) throw new Error(denied);
++      data = png.slice(prefix.length);
++      const transfer = Promise.withResolvers();
++      deadline = setTimeout(() => transfer.reject(new Error(denied)), 15000);
++      let offset = 0;
++      let editor;
++      listen(chrome.runtime.onMessage, (message, sender, respond) => {
++        if (message?.type !== 'hr-shot-read' || sender.id !== chrome.runtime.id ||
++            sender.url !== editorUrl || sender.frameId !== 0 || !sender.tab ||
++            sender.tab.incognito || sender.tab.windowId !== source.windowId) return;
++        // The editor can start before tabs.create resolves. Only that exact
++        // tab may claim the data. A reload cannot replay an earlier part.
++        editor.then(tab => {
++          if (invalid || sender.tab.id !== tab.id || !sender.documentId ||
++              (documentId && documentId !== sender.documentId) || offset !== message.offset ||
++              !data || offset > data.length) {
++            respond(null);
++            return;
++          }
++          documentId = sender.documentId;
++          if (offset === data.length) {
++            respond({done: true});
++            transfer.resolve();
++            return;
++          }
++          const part = data.slice(offset, offset + 1024 * 1024);
++          offset += part.length;
++          respond({part, last: offset === data.length});
++        }).catch(() => respond(null));
++        return true;
++      });
++      editor = chrome.tabs.create({windowId: source.windowId, active: false, url: editorUrl});
++      receiver = await editor;
++      await transfer.promise;
++      data = '';
++      await check();
++      const ready = await chrome.tabs.get(receiver.id);
++      if (invalid || ready.url !== editorUrl || ready.pendingUrl || ready.incognito ||
++          ready.windowId !== source.windowId) throw new Error(changed);
++      await chrome.tabs.update(receiver.id, {active: true});
++    } catch (error) {
++      if (receiver) {
++        const tab = await chrome.tabs.get(receiver.id).catch(() => null);
++        if (tab && tab.url === editorUrl && !tab.pendingUrl && !tab.active &&
++            tab.windowId === source.windowId) await chrome.tabs.remove(tab.id).catch(() => {});
++      }
++      throw error;
++    } finally {
++      clearTimeout(deadline);
++      data = '';
++      for (const stop of cleanup) stop();
++    }
++  }
++
++  window.bindPageSnapshot = async (button, status, target) => {
++    if (!button || !status) return;
++    button.disabled = true;
++    const source = await current(target).catch(() => null);
++    if (!source) {
++      button.title = unavailable;
++      if (new URLSearchParams(location.search).get('host') ||
++          target.tabUrl?.startsWith(chrome.runtime.getURL('popup.html'))) {
++        status.value = unavailable;
++      }
++      return;
++    }
++    button.title = 'Открыть в редакторе видимую часть страницы';
++    button.disabled = false;
++    button.addEventListener('click', async event => {
++      if (!event.isTrusted || !navigator.userActivation.isActive || button.disabled) return;
++      button.disabled = true;
++      status.value = 'Открываем редактор…';
++      try {
++        await capture(target, source);
++        window.close();
++      } catch (error) {
++        status.value = error?.message === changed ? changed : denied;
++        button.disabled = false;
++      }
++    });
++  };
++})();
+diff --git a/chrome/browser/resources/hrenovium_sites/shot.css b/chrome/browser/resources/hrenovium_sites/shot.css
+new file mode 100644
+--- /dev/null
++++ b/chrome/browser/resources/hrenovium_sites/shot.css
+@@ -0,0 +1,176 @@
++:root {
++  color-scheme: light dark;
++  --canvas: light-dark(#edf0f4, #191b1e);
++  --paper: light-dark(#fcfdff, #26292e);
++  --control: light-dark(#e9edf3, #363b43);
++  --pressed: light-dark(#fff, #50565e);
++  --ink: light-dark(#171b22, #f3f5f8);
++  --muted: light-dark(#505a66, #c0c8d4);
++  --line: light-dark(#192e4b26, #f0f7ff29);
++  --accent: light-dark(#0759ae, #8ec6ff);
++  --primary: #0965cb;
++  --hover: light-dark(#142b4812, #ffffff15);
++  --gap: clamp(8px, 1.4vw, 22px);
++  font: 14px/1.45 'Segoe UI Variable', 'Segoe UI', sans-serif;
++  color: var(--ink);
++  background: var(--canvas);
++}
++* { box-sizing: border-box; }
++body, h1, p { margin: 0; }
++[hidden] { display: none !important; }
++.symbols, .sr {
++  position: absolute;
++  width: 1px;
++  height: 1px;
++  clip-path: inset(50%);
++  overflow: hidden;
++}
++h1 { font-size: 18px; font-weight: 600; letter-spacing: -.02em; }
++#message {
++  max-width: 430px;
++  margin: 12vh auto 0;
++  padding: 22px;
++}
++#reason { margin-top: 6px; color: var(--muted); }
++#editor {
++  height: 100dvh;
++  min-height: 340px;
++  display: grid;
++  grid-template-rows: auto minmax(120px, 1fr) auto;
++}
++header, footer {
++  background: var(--paper);
++  padding: 10px var(--gap);
++  display: flex;
++  align-items: center;
++  gap: var(--gap);
++}
++header { border-bottom: 1px solid var(--line); justify-content: space-between; }
++#heading { min-width: 0; }
++#size { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
++#commands, #output, .segmented, button {
++  display: flex;
++  align-items: center;
++  justify-content: center;
++}
++#commands { gap: 4px; }
++.segmented {
++  border-radius: 11px;
++  padding: 3px;
++  background: var(--control);
++  gap: 2px;
++  margin-inline-end: 4px;
++}
++#output { gap: 8px; }
++button {
++  background: transparent;
++  color: inherit;
++  font: inherit;
++  font-size: 13px;
++  line-height: 18px;
++  font-weight: 550;
++  min-height: 34px;
++  padding: 6px 12px;
++  border: 1px solid transparent;
++  border-radius: 8px;
++  gap: 7px;
++  cursor: pointer;
++  white-space: nowrap;
++}
++button svg {
++  width: 18px;
++  height: 18px;
++  flex: none;
++  fill: none;
++  stroke: currentColor;
++  stroke-width: 1.75;
++  stroke-linecap: round;
++  stroke-linejoin: round;
++}
++#redo svg { transform: scaleX(-1); }
++button.icon { padding-inline: 7px; }
++button:not(:disabled):hover { background-color: var(--hover); }
++button:focus-visible, canvas:focus-visible {
++  outline: 2px solid var(--accent);
++  outline-offset: 2px;
++}
++button:disabled { opacity: .43; cursor: default; }
++.segmented button[aria-pressed=true] {
++  background-color: var(--pressed);
++  color: var(--accent);
++  box-shadow: 0 1px 3px #13203326;
++}
++#copy { border-color: var(--line); }
++.primary { background-color: var(--primary); color: white; }
++.primary:not(:disabled):hover { background-color: #0356b6; }
++#viewport {
++  overflow: auto;
++  display: flex;
++  padding: var(--gap);
++  container-type: size;
++  overscroll-behavior: contain;
++}
++canvas {
++  display: block;
++  margin: auto;
++  flex: none;
++  max-width: 100cqw;
++  max-height: 100cqh;
++  box-shadow: 0 0 0 1px var(--line), 0 5px 16px #0f172a18;
++  touch-action: none;
++  cursor: crosshair;
++}
++canvas.actual { max-width: none; max-height: none; }
++footer {
++  border-top: 1px solid var(--line);
++  padding-block: 6px;
++  font-size: 13px;
++  color: var(--muted);
++  gap: 12px;
++}
++#zoom { color: var(--ink); min-width: 80px; font-variant-numeric: tabular-nums; }
++#hint { flex: 1; text-wrap: pretty; }
++#result { color: var(--accent); overflow-wrap: anywhere; max-width: 40%; }
++#result:empty { display: none; }
++@media (max-width: 980px) {
++  header {
++    display: grid;
++    grid-template-columns: 1fr auto;
++    gap: 8px;
++  }
++  #commands { grid-column: 1/-1; grid-row: 2; }
++  #output { grid-column: 2; grid-row: 1; }
++}
++@media (max-width: 560px) {
++  #editor { min-height: 394px; }
++  header { grid-template-columns: minmax(0, 1fr); padding-block: 8px; }
++  #heading { display: flex; justify-content: space-between; align-items: baseline; gap: 4px; }
++  h1 { font-size: 16px; }
++  #output { grid-column: 1; grid-row: 3; }
++  #output button { flex: 1; }
++  .segmented { flex: 1; margin: 0; }
++  .segmented button { padding-inline: 5px; gap: 4px; flex: 1; }
++  button.icon { padding-inline: 6px; }
++  footer { flex-wrap: wrap; gap: 4px; }
++  #result { width: 100%; max-width: none; text-align: center; }
++}
++@media (max-width: 410px) {
++  .segmented svg { display: none; }
++  #commands { gap: 1px; }
++  #size { font-size: 12px; }
++}
++@media (max-width: 344px) {
++  button { padding-inline: 5px; gap: 4px; }
++  #heading h1 { font-size: 15px; }
++  #commands .icon { padding-inline: 4px; min-width: 30px; }
++  .segmented button { padding-inline: 3px; }
++}
++@media (forced-colors: active) {
++  button { border-color: ButtonText; }
++  button:disabled { opacity: 1; color: GrayText; border-color: GrayText; }
++  .segmented button[aria-pressed=true], button:focus-visible, canvas:focus-visible {
++    outline: 2px solid Highlight;
++    outline-offset: -2px;
++  }
++  canvas { outline: 1px solid CanvasText; }
++}
+diff --git a/chrome/browser/resources/hrenovium_sites/shot.html b/chrome/browser/resources/hrenovium_sites/shot.html
+new file mode 100644
+--- /dev/null
++++ b/chrome/browser/resources/hrenovium_sites/shot.html
+@@ -0,0 +1,58 @@
++<!doctype html>
++<html lang="ru">
++<head>
++  <meta charset="utf-8">
++  <meta name="viewport" content="width=device-width, initial-scale=1">
++  <meta name="referrer" content="no-referrer">
++  <title>Снимок страницы · HrenOvium</title>
++  <link rel="stylesheet" href="shot.css">
++  <script defer src="shot.js"></script>
++</head>
++<body>
++  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
++    <symbol id="i-crop" viewBox="0 0 24 24"><path d="M6 3v14a1 1 0 0 0 1 1h14M3 6h14a1 1 0 0 1 1 1v14"/></symbol>
++    <symbol id="i-hide" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 12h10" stroke-width="4"/></symbol>
++    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 19 19 5M7 5h12v12"/></symbol>
++    <symbol id="i-undo" viewBox="0 0 24 24"><path d="m9 4-6 6 6 6M4 10h10c4 0 7 3 7 7v2"/></symbol>
++    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2.5"/><path d="M15 5a2 2 0 0 0-2-2H5.5A2.5 2.5 0 0 0 3 5.5V14a2 2 0 0 0 2 2"/></symbol>
++    <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></symbol>
++    <symbol id="i-zoom" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5M7 10.5h7m-3.5-3.5v7"/></symbol>
++    <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
++  </svg>
++
++  <section id="message" aria-live="polite">
++    <h1>Снимок страницы</h1>
++    <p id="reason">Загружаем снимок…</p>
++  </section>
++  <main id="editor" hidden>
++    <header>
++      <div id="heading">
++        <h1>Снимок страницы</h1>
++        <span id="size"></span>
++      </div>
++      <div id="commands" role="group" aria-label="Инструменты">
++        <div class="segmented">
++          <button data-tool="crop" aria-pressed="true" title="Обрезать (1)"><svg><use href="#i-crop"/></svg>Обрезать</button>
++          <button data-tool="hide" aria-pressed="false" title="Закрыть сплошным цветом (2)"><svg><use href="#i-hide"/></svg>Скрыть</button>
++          <button data-tool="arrow" aria-pressed="false" title="Нарисовать стрелку (3)"><svg><use href="#i-arrow"/></svg>Стрелка</button>
++        </div>
++        <button id="undo" class="icon" title="Отменить последнее действие (Ctrl+Z)" aria-label="Отменить последнее действие" disabled><svg><use href="#i-undo"/></svg></button>
++        <button id="redo" class="icon" title="Повторить действие (Ctrl+Y)" aria-label="Повторить действие" disabled><svg><use href="#i-undo"/></svg></button>
++      </div>
++      <div id="output" role="group" aria-label="Готовый снимок">
++        <button id="copy" title="Скопировать изображение (Ctrl+C)"><svg><use href="#i-copy"/></svg>Копировать</button>
++        <button id="save" class="primary" title="Сохранить PNG (Ctrl+S)"><svg><use href="#i-save"/></svg>Сохранить PNG</button>
++      </div>
++    </header>
++    <section id="viewport" aria-label="Редактирование снимка">
++      <canvas id="image" tabindex="0" aria-label="Снимок. Стрелками выберите точку, Enter начинает или завершает выделение." aria-describedby="hint"></canvas>
++    </section>
++    <footer>
++      <button id="zoom" class="icon" title="Исходный размер" aria-pressed="false"><svg><use href="#i-zoom"/></svg><span id="scale"></span></button>
++      <p id="hint"></p>
++      <output id="result" aria-live="polite"></output>
++      <span class="sr" id="position" aria-live="polite"></span>
++    </footer>
++  </main>
++</body>
++</html>
+diff --git a/chrome/browser/resources/hrenovium_sites/shot.js b/chrome/browser/resources/hrenovium_sites/shot.js
+new file mode 100644
+--- /dev/null
++++ b/chrome/browser/resources/hrenovium_sites/shot.js
+@@ -0,0 +1,368 @@
++(() => {
++  'use strict';
++  const byId = id => document.getElementById(id);
++  const canvas = byId('image');
++  const ctx = canvas.getContext('2d', {alpha: false});
++  const tools = [...document.querySelectorAll('[data-tool]')];
++  const hint = byId('hint');
++  const result = byId('result');
++  const actions = [];
++  const redo = [];
++  const downloads = new Set();
++  const help = {
++    crop: 'Выделите часть снимка, которую хотите оставить. Сохраните результат до закрытия вкладки.',
++    hide: 'Обведите личные данные. На готовом изображении их закроет сплошной цвет.',
++    arrow: 'Проведите линию к месту, на которое хотите указать.',
++  };
++  let bitmap;
++  let tool = 'crop';
++  let area;
++  let draft;
++  let keyboardPoint;
++  let frame = 0;
++  let busy = false;
++
++  async function receive() {
++    // The popup checks this tab's identity on every part. Never put pixels
++    // into the address bar, a DOM attribute, or an extension storage area.
++    const pieces = [];
++    let offset = 0;
++    for (;;) {
++      const response = await chrome.runtime.sendMessage({type: 'hr-shot-read', offset});
++      if (!response?.part || typeof response.part !== 'string') throw new Error();
++      const bytes = Uint8Array.fromBase64(response.part);
++      pieces.push(bytes);
++      offset += response.part.length;
++      if (response.last) break;
++    }
++    const source = await createImageBitmap(new Blob(pieces, {type: 'image/png'}));
++    if (!(await chrome.runtime.sendMessage({type: 'hr-shot-read', offset}))?.done) {
++      source.close();
++      throw new Error();
++    }
++    return source;
++  }
++
++  const clamp = (n, low, high) => Math.min(high, Math.max(low, n));
++  const dimensions = r => r.w + ' × ' + r.h + ' пикс.';
++  function box({a, b}) {
++    // Cover every intersected pixel. All committed bounds are integers.
++    const x = Math.floor(Math.min(a.x, b.x));
++    const y = Math.floor(Math.min(a.y, b.y));
++    return {x, y, w: Math.ceil(Math.max(a.x, b.x)) - x,
++                  h: Math.ceil(Math.max(a.y, b.y)) - y};
++  }
++  function point(event) {
++    const rect = canvas.getBoundingClientRect();
++    const relative = (value, extent, pixels) =>
++        clamp(Math.round(value * pixels / extent * 1e6) / 1e6, 0, pixels);
++    return {
++      x: area.x + relative(event.clientX - rect.left, rect.width, area.w),
++      y: area.y + relative(event.clientY - rect.top, rect.height, area.h),
++    };
++  }
++  function line(a, b) {
++    const dx = b.x - a.x;
++    const dy = b.y - a.y;
++    const length = Math.hypot(dx, dy);
++    if (!length) return;
++    const width = Math.min(clamp(bitmap.width / 360, 3, 10), length / 4);
++    const head = Math.min(width * 4, length * .5);
++    ctx.save();
++    ctx.translate(b.x, b.y);
++    ctx.rotate(Math.atan2(dy, dx));
++    ctx.beginPath();
++    ctx.moveTo(-length, 0);
++    ctx.lineTo(0, 0);
++    ctx.moveTo(-head, -head * .65);
++    ctx.lineTo(0, 0);
++    ctx.lineTo(-head, head * .65);
++    ctx.lineCap = 'round';
++    ctx.lineJoin = 'round';
++    ctx.strokeStyle = '#fff';
++    ctx.lineWidth = width + 2;
++    ctx.stroke();
++    ctx.strokeStyle = '#d62631';
++    ctx.lineWidth = width;
++    ctx.stroke();
++    ctx.restore();
++  }
++
++  function draw(guides = true) {
++    cancelAnimationFrame(frame);
++    frame = 0;
++    if (!bitmap) return;
++    const {x, y, w, h} = area;
++    ctx.drawImage(bitmap, x, y, w, h, 0, 0, w, h);
++    ctx.save();
++    ctx.translate(-x, -y);
++    const items = guides && draft ? [...actions, draft] : actions;
++    for (const item of items) {
++      if (item.tool === 'hide') {
++        const r = box(item);
++        ctx.fillStyle = '#15181d';
++        ctx.fillRect(r.x, r.y, r.w, r.h);
++      }
++      if (item.tool === 'arrow') line(item.a, item.b);
++    }
++    const unit = w / (canvas.getBoundingClientRect().width || w);
++    if (guides && draft?.tool === 'crop') {
++      const r = box(draft);
++      ctx.beginPath();
++      ctx.rect(x, y, w, h);
++      ctx.rect(r.x, r.y, r.w, r.h);
++      ctx.fillStyle = 'rgba(0,0,0,.52)';
++      ctx.fill('evenodd');
++      ctx.strokeStyle = '#fff';
++      ctx.lineWidth = 2 * unit;
++      ctx.strokeRect(r.x, r.y, r.w, r.h);
++      ctx.strokeStyle = '#0366d6';
++      ctx.lineWidth = unit;
++      ctx.strokeRect(r.x, r.y, r.w, r.h);
++    }
++    if (guides && keyboardPoint && document.activeElement === canvas) {
++      const p = keyboardPoint;
++      ctx.beginPath();
++      ctx.moveTo(p.x - 9 * unit, p.y);
++      ctx.lineTo(p.x + 9 * unit, p.y);
++      ctx.moveTo(p.x, p.y - 9 * unit);
++      ctx.lineTo(p.x, p.y + 9 * unit);
++      ctx.lineWidth = 3 * unit;
++      ctx.strokeStyle = 'white';
++      ctx.stroke();
++      ctx.lineWidth = unit;
++      ctx.strokeStyle = '#15181d';
++      ctx.stroke();
++    }
++    ctx.restore();
++  }
++
++  function updateControls() {
++    byId('undo').disabled = !actions.length && !draft;
++    byId('redo').disabled = !redo.length || Boolean(draft);
++    byId('save').disabled = byId('copy').disabled = busy || Boolean(draft);
++    hint.textContent = draft ? (draft.id === 'key' ?
++        'Стрелки меняют границу. Enter применяет, Esc отменяет.' :
++        'Отпустите, чтобы применить. Esc отменяет выделение.') : help[tool];
++    byId('size').textContent = dimensions(area);
++  }
++
++  function updateScale() {
++    const percent = Math.round(canvas.getBoundingClientRect().width * 100 / area.w);
++    byId('scale').textContent = percent + ' %';
++  }
++
++  function apply() {
++    area = actions.findLast(item => item.tool === 'crop')?.rect ||
++        {x: 0, y: 0, w: bitmap.width, h: bitmap.height};
++    if (canvas.width !== area.w || canvas.height !== area.h) {
++      canvas.width = area.w;
++      canvas.height = area.h;
++      byId('viewport').scrollTo(0, 0);
++    }
++    keyboardPoint = null;
++    result.value = '';
++    updateControls();
++    draw();
++    updateScale();
++  }
++
++  function cancel() {
++    if (!draft && !keyboardPoint) return;
++    const id = draft?.id;
++    draft = null;
++    keyboardPoint = null;
++    if (typeof id === 'number' && canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
++    updateControls();
++    draw();
++  }
++
++  function begin(id, a) {
++    draft = {tool, id, a, b: a};
++    result.value = '';
++    updateControls();
++  }
++
++  function move(b) {
++    draft.b = b;
++    if (tool !== 'arrow') byId('size').textContent = dimensions(box(draft));
++    if (!frame) frame = requestAnimationFrame(() => draw());
++  }
++
++  function commit(b) {
++    const {a} = draft;
++    draft = null;
++    const rect = box({a, b});
++    const valid = tool === 'arrow' ? Math.hypot(b.x - a.x, b.y - a.y) >= 3 :
++        Math.abs(b.x - a.x) >= 1 && Math.abs(b.y - a.y) >= 1;
++    if (valid && !(tool === 'crop' && rect.w === area.w && rect.h === area.h)) {
++      actions.push({tool, a, b, rect});
++      redo.length = 0;
++    }
++    apply();
++  }
++
++  for (const button of tools) {
++    button.onclick = () => {
++      cancel();
++      tool = button.dataset.tool;
++      for (const el of tools) el.setAttribute('aria-pressed', String(el === button));
++      result.value = '';
++      updateControls();
++    };
++  }
++  byId('undo').onclick = () => {
++    if (draft) return cancel();
++    if (actions.length) redo.push(actions.pop());
++    apply();
++  };
++  byId('redo').onclick = () => {
++    if (redo.length) actions.push(redo.pop());
++    apply();
++  };
++  byId('zoom').onclick = () => {
++    cancel();
++    const actual = canvas.classList.toggle('actual');
++    const toggle = byId('zoom');
++    toggle.title = actual ? 'Уместить в окне' : 'Исходный размер';
++    toggle.setAttribute('aria-pressed', String(actual));
++    toggle.querySelector('use').setAttribute('href', actual ? '#i-fit' : '#i-zoom');
++    updateScale();
++  };
++
++  canvas.onpointerdown = event => {
++    if (!event.isPrimary || event.button !== 0 || !bitmap || draft || busy) return;
++    keyboardPoint = null;
++    canvas.setPointerCapture(event.pointerId);
++    begin(event.pointerId, point(event));
++  };
++  canvas.onpointermove = event => {
++    if (event.pointerId === draft?.id) move(point(event));
++  };
++  canvas.onpointerup = event => {
++    if (event.pointerId === draft?.id) commit(point(event));
++  };
++  canvas.onpointercancel = canvas.onlostpointercapture = event => {
++    if (event.pointerId === draft?.id) cancel();
++  };
++  window.addEventListener('blur', cancel);
++  canvas.onblur = () => {
++    if (keyboardPoint) cancel();
++  };
++
++  canvas.onkeydown = event => {
++    if (busy || (draft && draft.id !== 'key') || event.altKey || event.ctrlKey || event.metaKey) return;
++    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', ' '].includes(event.key)) return;
++    event.preventDefault();
++    let {x, y} = keyboardPoint || {
++      x: area.x + Math.round(area.w / 2), y: area.y + Math.round(area.h / 2),
++    };
++    const step = event.shiftKey ? 10 : 1;
++    if (event.key === 'ArrowLeft') x -= step;
++    if (event.key === 'ArrowRight') x += step;
++    if (event.key === 'ArrowUp') y -= step;
++    if (event.key === 'ArrowDown') y += step;
++    keyboardPoint = {
++      x: clamp(x, area.x, area.x + area.w),
++      y: clamp(y, area.y, area.y + area.h),
++    };
++    if (event.key === 'Enter' || event.key === ' ') {
++      if (event.repeat) return;
++      if (draft) return commit(keyboardPoint);
++      begin('key', keyboardPoint);
++    }
++    byId('position').textContent = 'X ' + (keyboardPoint.x - area.x) + ', Y ' + (keyboardPoint.y - area.y);
++    if (canvas.classList.contains('actual')) {
++      const viewport = byId('viewport');
++      const bounds = viewport.getBoundingClientRect();
++      const page = canvas.getBoundingClientRect();
++      const left = page.left + keyboardPoint.x - area.x;
++      const top = page.top + keyboardPoint.y - area.y;
++      viewport.scrollBy(left - clamp(left, bounds.left + 18, bounds.right - 28),
++                        top - clamp(top, bounds.top + 18, bounds.bottom - 28));
++    }
++    if (draft) move(keyboardPoint);
++    else draw();
++  };
++
++  async function exportImage(copy) {
++    if (draft || busy || !bitmap) return;
++    busy = true;
++    updateControls();
++    result.value = '';
++    try {
++      draw(false);
++      // toBlob snapshots the already flattened bitmap, with no crop guides,
++      // undo stack, source file metadata, or unredacted pixel layers.
++      const png = new Promise((resolve, reject) => canvas.toBlob(
++          blob => blob ? resolve(blob) : reject(new Error()), 'image/png'));
++      draw();
++      if (copy) {
++        await navigator.clipboard.write([new ClipboardItem({'image/png': png})]);
++        result.value = 'Снимок скопирован';
++      } else {
++        const href = URL.createObjectURL(await png);
++        downloads.add(href);
++        const link = document.createElement('a');
++        link.download = 'Снимок-' + new Date().toISOString().slice(0, 19).replaceAll(':', '-') + '.png';
++        link.href = href;
++        link.click();
++        setTimeout(() => {
++          URL.revokeObjectURL(href);
++          downloads.delete(href);
++        }, 60000);
++        result.value = 'PNG передан в загрузки';
++      }
++    } catch {
++      result.value = copy ? 'Копирование недоступно. Сохраните PNG.' : 'Не удалось создать PNG.';
++    } finally {
++      busy = false;
++      updateControls();
++    }
++  }
++  byId('save').onclick = () => exportImage(false);
++  byId('copy').onclick = () => exportImage(true);
++  document.addEventListener('keydown', event => {
++    if (!bitmap || event.altKey || event.defaultPrevented || event.isComposing) return;
++    if (event.key === 'Escape') return cancel();
++    if (event.ctrlKey || event.metaKey) {
++      const action = {
++        KeyZ: event.shiftKey ? 'redo' : 'undo',
++        KeyY: 'redo', KeyC: 'copy', KeyS: 'save',
++      }[event.code];
++      if (!action) return;
++      event.preventDefault();
++      if (!event.repeat) byId(action).click();
++      return;
++    }
++    if (['1', '2', '3'].includes(event.key)) tools[Number(event.key) - 1].click();
++  });
++
++  function expired() {
++    byId('editor').hidden = true;
++    byId('message').hidden = false;
++    byId('reason').textContent = 'Снимок не сохранён в браузере. Откройте нужную страницу, нажмите на щит и выберите «Снимок страницы».';
++  }
++  const observer = new ResizeObserver(() => {
++    if (bitmap) updateScale();
++  });
++  window.addEventListener('pagehide', () => {
++    observer.disconnect();
++    cancelAnimationFrame(frame);
++    bitmap?.close();
++    bitmap = null;
++    actions.length = redo.length = 0;
++    canvas.width = canvas.height = 1;
++    for (const href of downloads) URL.revokeObjectURL(href);
++    downloads.clear();
++    expired();
++  });
++  receive().then(image => {
++    bitmap = image;
++    byId('message').hidden = true;
++    byId('editor').hidden = false;
++    if (!navigator.clipboard?.write || !window.ClipboardItem) byId('copy').hidden = true;
++    apply();
++    observer.observe(canvas);
++  }).catch(expired);
++})();
+diff --git a/chrome/browser/resources/hrenovium_sites/worker.js b/chrome/browser/resources/hrenovium_sites/worker.js
+--- a/chrome/browser/resources/hrenovium_sites/worker.js
++++ b/chrome/browser/resources/hrenovium_sites/worker.js
+@@ -347,6 +347,8 @@
+   }
+ });
+ const fragmentMenu = 'save-text-fragment';
++const notebookMenu = 'add-notebook-quote';
++const notebookUrl = chrome.runtime.getURL('notebook.html?draft');
+ const editorUrl = chrome.runtime.getURL('research.html?draft');
+ const pendingUrl = chrome.runtime.getURL('research.html?preparing');
+ const fragmentKey = tabId => 'fragment-tab:' + tabId;
+@@ -360,11 +362,16 @@
+ }
+ 
+ function ensureFragmentMenu() {
+-  chrome.contextMenus.remove(fragmentMenu, () => {
+-    void chrome.runtime.lastError;
+-    chrome.contextMenus.create({id: fragmentMenu, contexts: ['selection'],
+-      documentUrlPatterns: ['http://*/*', 'https://*/*'], title: 'Сохранить фрагмент в закладки'});
+-  });
++  for (const [id, title] of [
++    [fragmentMenu, 'Сохранить фрагмент в закладки'],
++    [notebookMenu, 'Добавить цитату в Блокнот'],
++  ]) {
++    chrome.contextMenus.remove(id, () => {
++      void chrome.runtime.lastError;
++      chrome.contextMenus.create({id, title, contexts: ['selection'],
++        documentUrlPatterns: ['http://*/*', 'https://*/*']});
++    });
++  }
+ }
+ chrome.runtime.onInstalled.addListener(ensureFragmentMenu);
+ chrome.runtime.onStartup.addListener(ensureFragmentMenu);
+@@ -419,42 +426,65 @@
+   return url.href;
+ }
+ 
+-async function editFragment(info, tab) {
+-  const quote = info.selectionText?.trim();
+-  if (!quote || !tab) return;
+-  const url = new URL(info.frameUrl || info.pageUrl);
+-  if (!['https:', 'http:'].includes(url.protocol)) return;
++async function editFragment(info, tab, destination = editorUrl) {
++  const quote = info.selectionText;
++  if (typeof quote !== 'string' || !quote.trim() || !Number.isInteger(tab?.id) ||
++      tab.incognito !== false || chrome.extension.inIncognitoContext || tab.pendingUrl) return;
++  const source = info.frameUrl || info.pageUrl;
++  if (![tab.url, info.pageUrl, source].every(value =>
++        URL.canParse(value) && ['http:', 'https:'].includes(new URL(value).protocol))) return;
++  const url = new URL(source);
++  const excerpt = quote.trim();
+   let context;
+   try {
+     const [frame] = await chrome.scripting.executeScript({target: {tabId: tab.id,
+-      frameIds: [info.frameId ?? 0]}, func: selectionContext, args: [quote, url.href, fragmentTerms(quote)]});
++      frameIds: [info.frameId ?? 0]}, func: selectionContext,
++      args: [excerpt, url.href, fragmentTerms(excerpt)]});
+     context = frame?.result;
+   } catch {
+     // The source may have navigated while its context menu was open.
+   }
+-  const bookmarkUrl = fragmentUrl(url, quote, context);
++  const bookmarkUrl = fragmentUrl(url, excerpt, context);
+   const editor = await chrome.tabs.create({windowId: tab.windowId, active: false, url: pendingUrl});
+   const key = fragmentKey(editor.id);
+-  (await openDrafts).add(key);
++  const preparing = current => current && !current.incognito &&
++      current.windowId === tab.windowId && (current.pendingUrl || current.url) === pendingUrl;
+   try {
+-    await chrome.storage.session.set({[key]: {quote: Array.from(quote).slice(0, 1500).join(''),
+-      url: bookmarkUrl, title: tab.title || url.hostname}});
+-    await chrome.tabs.update(editor.id, {url: editorUrl, active: true});
++    const keys = await openDrafts;
++    if (!preparing(await chrome.tabs.get(editor.id))) throw new Error('Editor unavailable');
++    keys.add(key);
++    // Only the bookmark title is shortened, in research.js. Both editors
++    // receive the entire selection through the session of this specific tab.
++    await chrome.storage.session.set({[key]: {
++      quote, url: bookmarkUrl, title: tab.title || url.hostname, incognito: false,
++    }});
++    if (!keys.has(key) || !preparing(await chrome.tabs.get(editor.id))) {
++      throw new Error('Editor changed');
++    }
++    await chrome.tabs.update(editor.id, {url: destination, active: true});
+   } catch (error) {
+-    await forgetDraft(editor.id);
++    (await openDrafts).delete(key);
++    await chrome.storage.session.remove(key);
+     const current = await chrome.tabs.get(editor.id).catch(() => null);
+-    if (current && (current.pendingUrl || current.url) === pendingUrl) await chrome.tabs.remove(editor.id);
++    if (preparing(current)) await chrome.tabs.remove(editor.id);
+     throw error;
+   }
+ }
++
++function addNotebookQuote(info, tab) {
++  // A new draft needs its own tab. Never redirect a notebook being edited.
++  return editFragment(info, tab, notebookUrl);
++}
++
+ chrome.contextMenus.onClicked.addListener((info, tab) => {
+   if (info.menuItemId === fragmentMenu) void editFragment(info, tab).catch(console.error);
++  if (info.menuItemId === notebookMenu) void addNotebookQuote(info, tab).catch(console.error);
+ });
+ chrome.tabs.onRemoved.addListener(tabId => {
+   void forgetDraft(tabId);
+ });
+ chrome.tabs.onUpdated.addListener((tabId, change) => {
+-  if (change.url && change.url !== editorUrl && change.url !== pendingUrl) {
++  if (change.url && ![editorUrl, notebookUrl, pendingUrl].includes(change.url)) {
+     void forgetDraft(tabId);
+   }
+ });

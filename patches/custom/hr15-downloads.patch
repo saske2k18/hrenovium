@@ -1,0 +1,286 @@
+diff --git a/chrome/browser/ui/views/download/bubble/download_bubble_row_view.cc b/chrome/browser/ui/views/download/bubble/download_bubble_row_view.cc
+--- a/chrome/browser/ui/views/download/bubble/download_bubble_row_view.cc
++++ b/chrome/browser/ui/views/download/bubble/download_bubble_row_view.cc
+@@ -95,7 +95,7 @@
+ constexpr int kDownloadSubpageIconMargin = 2;
+ // Padding between elements in the row (except icon and label).
+ constexpr gfx::Insets kRowInterElementPadding = gfx::Insets::TLBR(0, 8, 0, 0);
+-constexpr int kProgressBarHeight = 3;
++constexpr int kProgressBarHeight = 4;
+ // Num of columns in the table layout, the width of which progress bar will
+ // span. The 5 columns are Download Icon, Padding, Status text,
+ // Main Button, Subpage Icon.
+@@ -351,10 +351,10 @@
+       fixed_width_(fixed_width) {
+   CHECK(info_->model());
+   info_->AddObserver(this);
+-  SetBorder(views::CreateEmptyBorder(GetLayoutInsets(DOWNLOAD_ROW)));
+ 
+   views::InkDrop::Install(this, std::make_unique<views::InkDropHost>(this));
+-  views::InstallRectHighlightPathGenerator(this);
++  views::InstallRoundRectHighlightPathGenerator(this, gfx::Insets::VH(2, 8),
++                                               /*corner_radius=*/10);
+   views::InkDrop::Get(this)->SetMode(views::InkDropHost::InkDropMode::ON);
+   views::InkDrop::UseInkDropForFloodFillRipple(views::InkDrop::Get(this),
+                                                /*highlight_on_hover=*/true,
+@@ -453,8 +453,6 @@
+   AddQuickAction(DownloadCommands::OPEN_WHEN_COMPLETE);
+   quick_action_holder_->SetVisible(false);
+   quick_action_holder_->SetProperty(views::kViewIgnoredByLayoutKey, true);
+-  quick_action_holder_->SetBackground(
+-      views::CreateSolidBackground(ui::kColorDialogBackground));
+ 
+   subpage_icon_holder_ =
+       AddChildView(std::make_unique<views::FlexLayoutView>());
+@@ -484,7 +482,7 @@
+   secondary_label_->SetCanProcessEventsWithinSubtree(false);
+   secondary_label_->SetMultiLine(true);
+   secondary_label_->SetAllowCharacterBreak(true);
+-  secondary_label_->SetTextStyle(views::style::STYLE_BODY_5);
++  secondary_label_->SetTextStyle(views::style::STYLE_BODY_3);
+ 
+   // TODO(crbug.com/40875578): Remove the progress bar holder view here.
+   // Currently the animation does not show up on deep scanning without
+@@ -727,6 +725,16 @@
+     main_button->SetVisible(true);
+   }
+ 
++  // Quick actions float above the table. Reserve their actual width even
++  // before hover or keyboard focus so neither label changes its wrapping.
++  // Rows without quick actions keep the full width for warning text.
++  gfx::Insets insets = GetLayoutInsets(DOWNLOAD_ROW);
++  const int actions_width = quick_action_holder_->GetPreferredSize().width();
++  insets.set_right(insets.right() + actions_width);
++  if (insets != GetInsets()) {
++    SetBorder(views::CreateEmptyBorder(insets));
++  }
++
+   subpage_icon_->SetVisible(info_->has_subpage());
+ }
+ 
+@@ -828,7 +836,7 @@
+   InstallCircleHighlightPathGenerator(quick_action);
+   quick_action->SetBorder(
+       views::CreateEmptyBorder(GetLayoutInsets(DOWNLOAD_ICON)));
+-  quick_action->SetProperty(views::kMarginsKey, kRowInterElementPadding);
++  quick_action->SetProperty(views::kMarginsKey, gfx::Insets::TLBR(0, 4, 0, 0));
+   quick_action->SetVisible(false);
+   views::InkDrop::Get(quick_action)
+       ->SetBaseColor(views::TypographyProvider::Get().GetColorId(
+diff --git a/chrome/browser/ui/views/download/bubble/download_dialog_view.cc b/chrome/browser/ui/views/download/bubble/download_dialog_view.cc
+--- a/chrome/browser/ui/views/download/bubble/download_dialog_view.cc
++++ b/chrome/browser/ui/views/download/bubble/download_dialog_view.cc
+@@ -107,6 +107,8 @@
+     SetTooltipText(
+         l10n_util::GetStringUTF16(IDS_DOWNLOAD_BUBBLE_FOOTER_TOOLTIP_LABEL));
+ 
++    views::InstallRoundRectHighlightPathGenerator(this, gfx::Insets::VH(2, 8),
++                                                 /*corner_radius=*/10);
+     DeprecatedLayoutImmediately();
+   }
+ };
+@@ -160,17 +162,18 @@
+   InstallCircleHighlightPathGenerator(close_button_);
+   close_button_->SetTooltipText(l10n_util::GetStringUTF16(IDS_APP_CLOSE));
+   close_button_->SetProperty(views::kCrossAxisAlignmentKey,
+-                             views::LayoutAlignment::kStart);
+-  // Remove the extra padding of ImageButton that causes the right padding of
+-  // the title row to appear larger than the left padding.
+-  close_button_->SetBorder(nullptr);
++                             views::LayoutAlignment::kCenter);
++  close_button_->SetBorder(
++      views::CreateEmptyBorder(GetLayoutInsets(DOWNLOAD_ICON)));
+ }
+ 
+ void DownloadDialogView::AddFooter() {
+   AddChildView(
+       std::make_unique<ShowAllDownloadsButton>(base::BindRepeating(
+           &DownloadDialogView::ShowAllDownloads, base::Unretained(this))))
+-      ->SetBorder(views::CreateEmptyBorder(GetLayoutInsets(DOWNLOAD_ROW)));
++      ->SetBorder(views::CreateEmptyBorder(
++          GetLayoutInsets(DOWNLOAD_ROW) +
++          gfx::Insets::TLBR(0, 0, 0, GetLayoutInsets(DOWNLOAD_ICON).right())));
+ }
+ 
+ DownloadDialogView::DownloadDialogView(
+diff --git a/chrome/browser/ui/views/download/bubble/download_bubble_primary_view.cc b/chrome/browser/ui/views/download/bubble/download_bubble_primary_view.cc
+--- a/chrome/browser/ui/views/download/bubble/download_bubble_primary_view.cc
++++ b/chrome/browser/ui/views/download/bubble/download_bubble_primary_view.cc
+@@ -113,8 +113,7 @@
+   const int side_margin = GetLayoutInsets(DOWNLOAD_ROW).width();
+   const int icon_label_spacing = ChromeLayoutProvider::Get()->GetDistanceMetric(
+       views::DISTANCE_RELATED_LABEL_HORIZONTAL);
+-  const int bubble_width = ChromeLayoutProvider::Get()->GetDistanceMetric(
+-      views::DISTANCE_BUBBLE_PREFERRED_WIDTH);
++  const int bubble_width = DefaultPreferredWidth();
+   const int min_label_width =
+       bubble_width - side_margin -
+       GetLayoutConstant(LayoutConstant::kDownloadIconSize) -
+@@ -123,8 +122,12 @@
+ }
+ 
+ int DownloadBubblePrimaryView::DefaultPreferredWidth() const {
++  // Keep the original text width alongside the two 28 DIP quick actions
++  // and their 4 DIP leading margins, in both the summary and full list.
++  constexpr int kQuickActionsWidth = 2 * (28 + 4);
+   return ChromeLayoutProvider::Get()->GetDistanceMetric(
+-      views::DISTANCE_BUBBLE_PREFERRED_WIDTH);
++             views::DISTANCE_BUBBLE_PREFERRED_WIDTH) +
++         kQuickActionsWidth;
+ }
+ 
+ DownloadBubbleRowView* DownloadBubblePrimaryView::GetRow(
+diff --git a/components/vector_icons/play_arrow.icon b/components/vector_icons/play_arrow.icon
+--- a/components/vector_icons/play_arrow.icon
++++ b/components/vector_icons/play_arrow.icon
+@@ -3,24 +3,11 @@
+ // found in the LICENSE file.
+ 
+ CANVAS_DIMENSIONS, 20,
+-FILL_RULE_NONZERO,
+-MOVE_TO, 7, 14.12f,
+-V_LINE_TO, 5.88f,
+-R_ARC_TO, 0.71f, 0.71f, 0, 0, 1, 0.23f, -0.55f,
+-R_ARC_TO, 0.77f, 0.77f, 0, 0, 1, 0.53f, -0.21f,
+-R_ARC_TO, 0.85f, 0.85f, 0, 0, 1, 0.4f, 0.12f,
+-R_LINE_TO, 6.36f, 4.13f,
+-R_CUBIC_TO, 0.11f, 0.07f, 0.2f, 0.17f, 0.26f, 0.28f,
+-R_ARC_TO, 0.7f, 0.7f, 0, 0, 1, 0, 0.7f,
+-R_ARC_TO, 0.75f, 0.75f, 0, 0, 1, -0.26f, 0.27f,
+-R_LINE_TO, -6.36f, 4.13f,
+-R_ARC_TO, 0.69f, 0.69f, 0, 0, 1, -0.21f, 0.09f,
+-R_ARC_TO, 0.75f, 0.75f, 0, 0, 1, -0.73f, -0.18f,
+-R_ARC_TO, 0.71f, 0.71f, 0, 0, 1, -0.23f, -0.55f,
+-CLOSE,
+-R_MOVE_TO, 1.52f, -4.14f,
+-CLOSE,
+-MOVE_TO, 8.5f, 12.75f,
+-LINE_TO, 12.75f, 10,
+-LINE_TO, 8.5f, 7.25f,
++STROKE, 1.65f,
++MOVE_TO, 6, 5,
++CUBIC_TO, 6, 4, 6.85f, 3.55f, 7.7f, 4.05f,
++LINE_TO, 15.75f, 9.05f,
++CUBIC_TO, 16.55f, 9.55f, 16.55f, 10.45f, 15.75f, 10.95f,
++LINE_TO, 7.7f, 15.95f,
++CUBIC_TO, 6.85f, 16.45f, 6, 16, 6, 15,
+ CLOSE
+diff --git a/components/vector_icons/play_arrow_chrome_refresh_old.icon b/components/vector_icons/play_arrow_chrome_refresh_old.icon
+--- a/components/vector_icons/play_arrow_chrome_refresh_old.icon
++++ b/components/vector_icons/play_arrow_chrome_refresh_old.icon
+@@ -3,14 +3,11 @@
+ // found in the LICENSE file.
+ 
+ CANVAS_DIMENSIONS, 20,
+-FILL_RULE_NONZERO,
+-MOVE_TO, 7, 15.5,
+-R_V_LINE_TO, -11,
+-R_LINE_TO, 8.5, 5.5,
+-CLOSE,
+-R_MOVE_TO, 1.52, -5.52,
+-CLOSE,
+-R_MOVE_TO, -0.02, 2.77,
+-LINE_TO, 12.75, 10,
+-LINE_TO, 8.5, 7.25,
++STROKE, 1.65f,
++MOVE_TO, 6, 5,
++CUBIC_TO, 6, 4, 6.85f, 3.55f, 7.7f, 4.05f,
++LINE_TO, 15.75f, 9.05f,
++CUBIC_TO, 16.55f, 9.55f, 16.55f, 10.45f, 15.75f, 10.95f,
++LINE_TO, 7.7f, 15.95f,
++CUBIC_TO, 6.85f, 16.45f, 6, 16, 6, 15,
+ CLOSE
+diff --git a/components/vector_icons/pause.icon b/components/vector_icons/pause.icon
+--- a/components/vector_icons/pause.icon
++++ b/components/vector_icons/pause.icon
+@@ -3,46 +3,8 @@
+ // found in the LICENSE file.
+ 
+ CANVAS_DIMENSIONS, 20,
+-FILL_RULE_NONZERO,
+-MOVE_TO, 12.5f, 16,
+-R_CUBIC_TO, -0.41f, 0, -0.77f, -0.15f, -1.06f, -0.44f,
+-ARC_TO, 1.44f, 1.44f, 0, 0, 1, 11, 14.5f,
+-R_V_LINE_TO, -9,
+-R_CUBIC_TO, 0, -0.41f, 0.15f, -0.77f, 0.44f, -1.06f,
+-ARC_TO, 1.44f, 1.44f, 0, 0, 1, 12.5f, 4,
+-R_H_LINE_TO, 2,
+-R_CUBIC_TO, 0.41f, 0, 0.77f, 0.15f, 1.06f, 0.44f,
+-R_CUBIC_TO, 0.29f, 0.29f, 0.44f, 0.65f, 0.44f, 1.06f,
+-R_V_LINE_TO, 9,
+-R_CUBIC_TO, 0, 0.41f, -0.15f, 0.77f, -0.44f, 1.06f,
+-ARC_TO, 1.44f, 1.44f, 0, 0, 1, 14.5f, 16,
+-CLOSE,
+-R_MOVE_TO, -7, 0,
+-R_CUBIC_TO, -0.41f, 0, -0.77f, -0.15f, -1.06f, -0.44f,
+-ARC_TO, 1.44f, 1.44f, 0, 0, 1, 4, 14.5f,
+-R_V_LINE_TO, -9,
+-R_CUBIC_TO, 0, -0.41f, 0.15f, -0.77f, 0.44f, -1.06f,
+-ARC_TO, 1.44f, 1.44f, 0, 0, 1, 5.5f, 4,
+-R_H_LINE_TO, 2,
+-R_CUBIC_TO, 0.41f, 0, 0.77f, 0.15f, 1.06f, 0.44f,
+-R_CUBIC_TO, 0.29f, 0.29f, 0.44f, 0.65f, 0.44f, 1.06f,
+-R_V_LINE_TO, 9,
+-R_CUBIC_TO, 0, 0.41f, -0.15f, 0.77f, -0.44f, 1.06f,
+-ARC_TO, 1.44f, 1.44f, 0, 0, 1, 7.5f, 16,
+-CLOSE,
+-R_MOVE_TO, 7, -1.5f,
+-R_H_LINE_TO, 2,
+-R_V_LINE_TO, -9,
+-R_H_LINE_TO, -2,
+-CLOSE,
+-R_MOVE_TO, -7, 0,
+-R_H_LINE_TO, 2,
+-R_V_LINE_TO, -9,
+-R_H_LINE_TO, -2,
+-CLOSE,
+-R_MOVE_TO, 0, -9,
+-R_V_LINE_TO, 9,
+-CLOSE,
+-R_MOVE_TO, 7, 0,
+-R_V_LINE_TO, 9,
+-CLOSE
++STROKE, 3,
++MOVE_TO, 6.5f, 5,
++V_LINE_TO, 15,
++MOVE_TO, 13.5f, 5,
++V_LINE_TO, 15
+diff --git a/components/vector_icons/pause_chrome_refresh_old.icon b/components/vector_icons/pause_chrome_refresh_old.icon
+--- a/components/vector_icons/pause_chrome_refresh_old.icon
++++ b/components/vector_icons/pause_chrome_refresh_old.icon
+@@ -3,30 +3,8 @@
+ // found in the LICENSE file.
+ 
+ CANVAS_DIMENSIONS, 20,
+-FILL_RULE_NONZERO,
+-MOVE_TO, 11, 16,
+-V_LINE_TO, 4,
+-R_H_LINE_TO, 5,
+-R_V_LINE_TO, 12,
+-CLOSE,
+-R_MOVE_TO, -7, 0,
+-V_LINE_TO, 4,
+-R_H_LINE_TO, 5,
+-R_V_LINE_TO, 12,
+-CLOSE,
+-R_MOVE_TO, 8.5, -1.5,
+-R_H_LINE_TO, 2,
+-R_V_LINE_TO, -9,
+-R_H_LINE_TO, -2,
+-CLOSE,
+-R_MOVE_TO, -7, 0,
+-R_H_LINE_TO, 2,
+-R_V_LINE_TO, -9,
+-R_H_LINE_TO, -2,
+-CLOSE,
+-R_MOVE_TO, 0, -9,
+-R_V_LINE_TO, 9,
+-CLOSE,
+-R_MOVE_TO, 7, 0,
+-R_V_LINE_TO, 9,
+-CLOSE
++STROKE, 3,
++MOVE_TO, 6.5f, 5,
++V_LINE_TO, 15,
++MOVE_TO, 13.5f, 5,
++V_LINE_TO, 15

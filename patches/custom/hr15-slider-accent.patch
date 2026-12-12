@@ -1,0 +1,42 @@
+diff --git a/ui/webui/resources/cr_elements/cr_slider/cr_slider.css b/ui/webui/resources/cr_elements/cr_slider/cr_slider.css
+--- a/ui/webui/resources/cr_elements/cr_slider/cr_slider.css
++++ b/ui/webui/resources/cr_elements/cr_slider/cr_slider.css
+@@ -167,7 +167,7 @@
+ }
+ 
+ #knob {
+-  background-color: rgb(var(--cr-slider-knob-color-rgb));
++  background-color: var(--hr-slider-knob, rgb(var(--cr-slider-knob-color-rgb)));
+   border-radius: 50%;
+   box-shadow: 0 1px 3px 0 rgba(0, 0, 0, .4);
+   height: 10px;
+@@ -182,7 +182,7 @@
+ }
+ 
+ #label {
+-  background: rgb(var(--cr-slider-knob-color-rgb));
++  background: var(--hr-slider-knob, rgb(var(--cr-slider-knob-color-rgb)));
+   border-radius: .75em;
+   bottom: 22px;
+   color: var(--cr-slider-active-text-color);
+diff --git a/chrome/browser/resources/settings/controls/settings_slider.css b/chrome/browser/resources/settings/controls/settings_slider.css
+--- a/chrome/browser/resources/settings/controls/settings_slider.css
++++ b/chrome/browser/resources/settings/controls/settings_slider.css
+@@ -8,6 +8,17 @@
+ 
+ :host {
+   display: inline-flex;
++}
++
++cr-slider {
++  --cr-slider-active-color: var(--hr-accent);
++  --cr-slider-active-text-color: var(--hr-on-accent);
++  --cr-slider-container-color: var(--hr-tint);
++  --cr-slider-knob-color: var(--hr-accent);
++  --cr-slider-marker-active-color: var(--hr-on-accent);
++  --cr-slider-marker-color: var(--hr-accent);
++  --cr-slider-ripple-color: var(--hr-tint);
++  --hr-slider-knob: var(--hr-accent);
+ }
+ 
+ cr-policy-pref-indicator {

@@ -1,0 +1,120 @@
+diff --git a/chrome/browser/resources/extensions/toolbar.html.ts b/chrome/browser/resources/extensions/toolbar.html.ts
+--- a/chrome/browser/resources/extensions/toolbar.html.ts
++++ b/chrome/browser/resources/extensions/toolbar.html.ts
+@@ -13,7 +13,7 @@
+ <cr-toolbar id="toolbar" page-name="$i18n{toolbarTitle}"
+     search-prompt="$i18n{search}" clear-label="$i18n{clearSearch}" autofocus
+     menu-label="$i18n{mainMenu}" ?narrow="${this.narrow}"
+-    @narrow-changed="${this.onNarrowChanged_}" narrow-threshold="1000"
++    @narrow-changed="${this.onNarrowChanged_}" narrow-threshold="999"
+     ?show-menu="${this.narrow}">
+   <div class="more-actions">
+     <span id="devModeLabel">$i18n{toolbarDevMode}</span>
+diff --git a/chrome/browser/resources/extensions/error_page.css b/chrome/browser/resources/extensions/error_page.css
+--- a/chrome/browser/resources/extensions/error_page.css
++++ b/chrome/browser/resources/extensions/error_page.css
+@@ -208,7 +208,7 @@
+     margin: 8px 0;
+   }
+ 
+-  @media (width < 1000px) {
++  @media (width <= 999px) {
+     .page-container {
+       box-sizing: border-box;
+       padding: 12px;
+diff --git a/chrome/browser/resources/extensions/item_list.css b/chrome/browser/resources/extensions/item_list.css
+--- a/chrome/browser/resources/extensions/item_list.css
++++ b/chrome/browser/resources/extensions/item_list.css
+@@ -190,7 +190,7 @@
+     margin-top: 20px;
+   }
+ 
+-  @media (width < 1000px) {
++  @media (width <= 999px) {
+     #content-wrapper {
+       padding: 12px;
+     }
+diff --git a/chrome/browser/resources/extensions/keyboard_shortcuts.css b/chrome/browser/resources/extensions/keyboard_shortcuts.css
+--- a/chrome/browser/resources/extensions/keyboard_shortcuts.css
++++ b/chrome/browser/resources/extensions/keyboard_shortcuts.css
+@@ -240,7 +240,7 @@
+     }
+   }
+ 
+-  @media (width < 1000px) {
++  @media (width <= 999px) {
+     #container {
+       padding: 12px;
+     }
+diff --git a/chrome/browser/resources/extensions/manager.css b/chrome/browser/resources/extensions/manager.css
+--- a/chrome/browser/resources/extensions/manager.css
++++ b/chrome/browser/resources/extensions/manager.css
+@@ -146,7 +146,7 @@
+     width: 100%;
+   }
+ 
+-  @media (width >= 1000px) {
++  @media (width > 999px) {
+     :host {
+       box-sizing: border-box;
+       display: grid;
+@@ -205,7 +205,7 @@
+     }
+   }
+ 
+-  @media (width < 1000px) {
++  @media (width <= 999px) {
+     #left {
+       display: contents;
+     }
+@@ -227,7 +227,7 @@
+     }
+   }
+ 
+-  @media (forced-colors: active) and (width >= 1000px) {
++  @media (forced-colors: active) and (width > 999px) {
+     /* The platform toolbar stays horizontal in Windows contrast themes. */
+     :host {
+       grid-template-rows: auto minmax(0, 1fr);
+diff --git a/chrome/browser/resources/extensions/shared_style.css b/chrome/browser/resources/extensions/shared_style.css
+--- a/chrome/browser/resources/extensions/shared_style.css
++++ b/chrome/browser/resources/extensions/shared_style.css
+@@ -241,7 +241,7 @@
+     outline-offset: 2px;
+   }
+ 
+-  @media (width < 1000px) {
++  @media (width <= 999px) {
+     .page-container {
+       box-sizing: border-box;
+       padding: 12px;
+diff --git a/chrome/browser/resources/extensions/toolbar.css b/chrome/browser/resources/extensions/toolbar.css
+--- a/chrome/browser/resources/extensions/toolbar.css
++++ b/chrome/browser/resources/extensions/toolbar.css
+@@ -153,7 +153,7 @@
+     white-space: normal;
+   }
+ 
+-  @media (width >= 1000px) {
++  @media (width > 999px) {
+     cr-toolbar {
+       height: auto;
+     }
+@@ -172,7 +172,7 @@
+     }
+   }
+ 
+-  @media (width < 1000px) {
++  @media (width <= 999px) {
+     #devDrawer[expanded] #buttonStrip {
+       padding: 2px 12px 12px;
+     }
+@@ -193,7 +193,7 @@
+     }
+   }
+ 
+-  @media (forced-colors: active) and (width >= 1000px) {
++  @media (forced-colors: active) and (width > 999px) {
+     #buttonStrip cr-button {
+       width: auto;
+     }
