@@ -1,0 +1,384 @@
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+@@ -632,9 +632,9 @@
+       mark.style.setProperty('--group-color', groupColor(group?.color));
+     }
+     if ('groupId' in shortcut) {
+-      mark.textContent = Array.from(title)[0]?.toLocaleUpperCase() || '•';
++      mark.replaceChildren(groupMark());
+     } else {
+-      mark.replaceChildren(siteIcon(shortcut.url, title));
++      mark.replaceChildren(siteIcon(shortcut.url));
+     }
+     const name = document.createElement('span');
+     name.className = 'site-name';
+@@ -818,7 +818,6 @@
+             .setAttribute('aria-label', loadTimeData.getStringF('personalRemoveNamedShortcut', title));
+       }
+       const mark = tile.querySelector<HTMLElement>('.group-mark')!;
+-      mark.textContent = Array.from(title)[0]?.toLocaleUpperCase() || '•';
+       mark.style.setProperty('--group-color', color);
+     }
+     if (updatePicker && pinDialog.open && !groupForm.hidden) {
+@@ -1053,40 +1052,32 @@
+   return svg;
+ }
+ 
+-function siteIcon(url: string, label: string): HTMLImageElement {
++function groupMark(): SVGSVGElement {
++  return drawMark('M3 7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM6 2h8M3 9h14', 22);
++}
++
++function siteIcon(url: string): HTMLImageElement {
+   const icon = document.createElement('img');
+-  const params = new URLSearchParams({
+-    pageUrl: url,
+-    size: '64',
+-    scaleFactor: String(window.devicePixelRatio || 1) + 'x',
+-    forceEmptyDefaultFavicon: '1',
+-  });
+   icon.alt = '';
+   icon.draggable = false;
+   icon.className = 'site-icon';
++  icon.decoding = 'async';
+   icon.addEventListener('error', () => {
+-    // Stay entirely local even when a bookmark has never been opened.
+-    const host = new URL(url).hostname.replace(/^www\./, '');
++    // Never use a title initial or send unopened bookmarks to a remote service.
+     const mark = document.createElement('span');
+-    mark.className = 'site-initial';
++    mark.className = 'site-icon site-missing';
+     mark.setAttribute('aria-hidden', 'true');
+-    const first = (label || host).match(/[\p{L}\p{N}]/u)?.[0];
+-    if (first) {
+-      mark.textContent = Array.from(first.toLocaleUpperCase())[0]!;
+-    } else {
+-      mark.append(drawMark('M8 6h-2a4 4 0 0 0 0 8h2m4 0h2a4 4 0 0 0 0-8h-2M7 10h6'));
+-    }
+-    let seed = 0;
+-    for (const glyph of host || label) {
+-      seed = (31 * seed + glyph.charCodeAt(0)) >>> 0;
+-    }
+-    mark.dataset['tone'] = String(seed % 7);
++    mark.append(drawMark('M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0M2.5 10h15M10 2c-4.5 4-4.5 12 0 16M10 2c4.5 4 4.5 12 0 16', 20));
+     icon.replaceWith(mark);
+   }, {once: true});
+-  icon.src = 'chrome://favicon2/?' + params.toString();
++  icon.src = 'chrome://favicon2/?' + new URLSearchParams({
++    pageUrl: url,
++    size: '64',
++    nativeSize: '1',
++    forceEmptyDefaultFavicon: '1',
++  }).toString();
+   return icon;
+ }
+-
+ 
+ const collectionButtons =
+     document.querySelectorAll<HTMLButtonElement>('[data-collection]');
+@@ -1126,7 +1117,7 @@
+       a.title = s.url;
+       const sp = document.createElement('span');
+       sp.textContent = s.title || new URL(s.url).hostname;
+-      a.append(siteIcon(s.url, sp.textContent), sp);
++      a.append(siteIcon(s.url), sp);
+       li.append(a);
+       ul.append(li);
+     }
+@@ -1192,7 +1183,7 @@
+   mark.className = 'site-mark';
+   mark.setAttribute('aria-hidden', 'true');
+   if (site.url) {
+-    mark.append(siteIcon(site.url, title));
++    mark.append(siteIcon(site.url));
+   } else {
+     mark.append(drawMark('M10 2.6v10M6.4 9l3.6 3.6L13.6 9M3 12.7V15q0 2 2 2h10q2 0 2-2v-2.3', 21));
+   }
+@@ -1281,7 +1272,7 @@
+   const name = document.createElement('span');
+   name.className = 'home-name';
+   name.textContent = title;
+-  link.append(siteIcon(site.url, title), name);
++  link.append(siteIcon(site.url), name);
+   const hide = button('', loadTimeData.getStringF('personalHide', title));
+   hide.title = loadTimeData.getString('personalHideFromHome');
+   hide.className = 'home-remove';
+@@ -1326,10 +1317,10 @@
+       few, Math.ceil(visible / maxRows),
+       Math.round(Math.sqrt(visible * w / h * .99))));
+   const rows = Math.ceil(visible / columns);
+-  const stride = Math.max(1, Math.min(132, Math.floor(h / rows),
++  const stride = Math.max(1, Math.min(98, Math.floor(h / rows),
+       Math.round(Math.max(minRow, w / columns * 1.04))));
+-  const mark = Math.max(16, Math.min(48, Math.floor(w / columns * .47),
+-      stride - (short ? 25 : 43)));
++  const mark = Math.max(16, Math.min(32, Math.floor(w / columns * .34),
++      stride - 36));
+   list.style.setProperty('--home-columns', String(columns));
+   list.style.setProperty('--home-row', stride + 'px');
+   list.style.setProperty('--home-icon', mark + 'px');
+@@ -1675,7 +1666,7 @@
+     const mark = document.createElement('span');
+     mark.className = 'site-mark group-mark';
+     mark.setAttribute('aria-hidden', 'true');
+-    mark.textContent = Array.from(label)[0]?.toLocaleUpperCase() || loadTimeData.getString('personalG');
++    mark.append(groupMark());
+     const name = document.createElement('span');
+     name.className = 'site-name';
+     name.textContent = `${label} (${group.tabCount})`;
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+@@ -1821,6 +1821,7 @@
+     --home-ink: var(--hr-accent-ink, var(--accent));
+     --edge: light-dark(#141c291a, #ffffff24);
+     --pane: var(--paper);
++    --selected-surface: light-dark(#fff, #484c54);
+   }
+   #wallpaper-backdrop::after {
+     content: '';
+@@ -1861,7 +1862,7 @@
+     background: var(--edge);
+   }
+   nav.collections button[aria-pressed='true'] {
+-    background: light-dark(#fff, #484c54);
++    background: var(--selected-surface);
+     box-shadow: 0 1px 4px #07193426;
+     color: var(--home-ink);
+   }
+@@ -1977,37 +1978,26 @@
+   opacity: 0;
+ }
+ 
+-/* Locally derived initials keep unopened sites distinguishable. */
+-.site-initial {
+-  align-items: center;
+-  aspect-ratio: 1;
+-  background: #dceaff;
+-  border-radius: 27%;
+-  color: #1d4986;
+-  display: inline-flex;
+-  flex: none;
+-  font: 600 18px/1 'Segoe UI Variable', 'Segoe UI', sans-serif;
+-  justify-content: center;
+-  overflow: hidden;
+-  pointer-events: none;
+-  text-shadow: none;
+-  width: 100%;
+-}
+-
+-.site-mark:has(.site-initial) {
+-  border: 0;
+-  overflow: hidden;
+-  padding: 0;
+-}
+-
+-.site-mark .site-initial {
+-  height: 100%;
+-}
+-
+-.overview-col .site-initial {
+-  font-size: 13px;
+-  height: 24px;
+-  width: 24px;
++/* Keep the image box stable, including while decoding a 16px icon. */
++img.site-icon {
++  object-fit: scale-down;
++  border-radius: 0;
++}
++
++.site-missing {
++  display: grid;
++  place-items: center;
++  color: inherit;
++}
++
++.site-missing svg {
++  width: min(100%, 22px);
++  height: min(100%, 22px);
++}
++
++.overview-col .site-missing {
++  width: 15px;
++  height: 15px;
+ }
+ 
+ :is(#grid, #collection-list, #home-three-cols) button svg {
+@@ -2016,30 +2006,6 @@
+   pointer-events: none;
+ }
+ @media (forced-colors: none) {
+-  .site-initial[data-tone='1'] {
+-    background: #f9ded6;
+-    color: #833c30;
+-  }
+-  .site-initial[data-tone='2'] {
+-    background: #e6e2fc;
+-    color: #51408b;
+-  }
+-  .site-initial[data-tone='3'] {
+-    background: #d8eee4;
+-    color: #215242;
+-  }
+-  .site-initial[data-tone='4'] {
+-    background: #f7e6bd;
+-    color: #70480e;
+-  }
+-  .site-initial[data-tone='5'] {
+-    background: #e3e7ed;
+-    color: #32465c;
+-  }
+-  .site-initial[data-tone='6'] {
+-    background: #f4dce8;
+-    color: #723354;
+-  }
+   nav.collections :is(button, a) {
+     font-family: 'Segoe UI Variable', 'Segoe UI', sans-serif;
+   }
+@@ -2207,64 +2173,65 @@
+   align-content: start;
+ }
+ 
++/* Match the selected item in the bottom bar. The entire tile is one link. */
+ .home-sites li {
+   position: relative;
+   min-width: 0;
+   min-height: 0;
++  --tile-width: min(112px, 100% - 8px);
+ }
+ 
+ .home-sites li > a {
++  display: flex;
++  box-sizing: border-box;
++  flex-direction: column;
+   align-items: center;
+-  display: flex;
+-  flex-direction: column;
+-  gap: min(9px, calc(var(--home-row) * .075));
+-  height: 100%;
+-  padding: 4px 3px 1px;
+-  font: 500 13px/1.14 'Segoe UI Variable', 'Segoe UI', sans-serif;
++  justify-content: center;
++  gap: 5px;
++  margin-inline: auto;
++  width: var(--tile-width);
++  height: min(74px, calc(var(--home-row) - 7px));
++  padding: 3px 6px;
++  border-radius: 18px;
++  font: 500 12px/15px 'Segoe UI Variable', 'Segoe UI', sans-serif;
++  text-shadow: none;
+   text-align: center;
+ }
+ 
+ .home-sites .home-name {
+-  display: -webkit-box;
++  display: block;
++  width: 100%;
++  white-space: nowrap;
++  text-overflow: ellipsis;
+   overflow: hidden;
+-  overflow-wrap: anywhere;
+-  -webkit-box-orient: vertical;
+-  -webkit-line-clamp: 2;
+-  max-width: 100%;
+-  padding-inline: 2px;
+-}
+-
+-.home-sites[data-small] .home-name {
+-  -webkit-line-clamp: 1;
+-  font-size: 12px;
+-}
+-
+-.home-sites :is(.site-icon, .site-initial) {
++}
++
++.home-sites .site-icon {
+   flex: none;
+-  object-fit: contain;
+   width: var(--home-icon);
+   height: var(--home-icon);
+-  padding: 0;
+-  border: none;
+-  border-radius: 0;
+-  box-shadow: none;
+-  background: transparent;
+-  font-size: calc(var(--home-icon) * .88);
+-  font-weight: 600;
+-  color: inherit;
+-}
++}
++
+ @media (forced-colors: none) {
+-  /* Draw along the logo alpha, never fill its transparent pixels. */
+-  .home-sites .site-icon,
+-  #collection-list .site-icon,
+-  #grid .site-icon {
+-    filter: drop-shadow(0 0 1px #ffffff90) drop-shadow(0 1px 1px #10101ad9)
+-        drop-shadow(0 2px 3px #0e162859);
+-  }
+-  .home-sites .site-initial[data-tone] {
+-    background: transparent;
+-    text-shadow: 0 1px 4px #071326aa;
+-    color: #fff;
++  .home-sites li > a {
++    color: var(--type);
++    background: var(--selected-surface);
++    box-shadow: 0 1px 4px #07193426;
++  }
++  .home-sites li > a:is(:hover, :focus-visible) {
++    background: color-mix(in srgb, var(--selected-surface) 86%, var(--paper));
++    color: var(--home-ink);
++  }
++  .home-sites li > a:focus-visible {
++    outline: 2px solid var(--home-ink);
++    outline-offset: -3px;
++  }
++  .home-sites li > a:active {
++    background: var(--paper);
++  }
++  /* A single edge separates white and black transparent glyphs from the tile. */
++  :is(.home-sites, #collection-list, #grid, .overview-col) img.site-icon {
++    filter: drop-shadow(0 0 1px light-dark(#162033bf, #ffffff80));
+   }
+   #collection-list .site-mark:has(.site-icon),
+   #grid .site-mark:has(.site-icon) {
+@@ -2276,11 +2243,8 @@
+   }
+ }
+ @media (prefers-reduced-motion: no-preference) {
+-  .home-sites :is(.site-icon, .site-initial) {
+-    transition: transform 140ms ease;
+-  }
+-  .home-sites a:hover :is(.site-icon, .site-initial) {
+-    transform: translateY(-2px) scale(1.05);
++  .home-sites li > a {
++    transition: background-color 120ms ease, color 120ms ease;
+   }
+ }
+ 
+@@ -2289,7 +2253,7 @@
+   place-items: center;
+   position: absolute;
+   inset-block-start: 0;
+-  inset-inline-end: max(0px, calc(50% - var(--home-icon) / 2 - 16px));
++  inset-inline-end: calc((100% - var(--tile-width)) / 2);
+   width: 22px;
+   height: 22px;
+   border-radius: 50%;
+@@ -2400,9 +2364,9 @@
+   #grid .site-icon {
+     filter: drop-shadow(0 0 1px CanvasText) drop-shadow(0 0 1px CanvasText);
+   }
+-  .home-sites .site-initial[data-tone] {
+-    color: CanvasText;
+-    background: transparent;
+-    text-shadow: none;
+-  }
+-}
++  .home-sites li > a {
++    border: 1px solid ButtonText;
++    background: Canvas;
++    color: LinkText;
++  }
++}

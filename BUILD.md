@@ -1,41 +1,50 @@
-# Building HrenOvium from Source (Windows x64)
+# Сборка HrenOvium 1.16 для Windows x64
 
-## Prerequisites
-- Windows 10/11 x64 with **LongPathsEnabled = 1**
-- Visual Studio 2022 (Desktop development with C++)
-- Windows SDK `10.0.28000.0`
-- Git, Python 3.11+ (with `httplib2` in a `.venv`), Node.js 20+, 7-Zip (`7z.exe`)
+Для сборки нужны Windows 10 или 11 x64 с поддержкой длинных путей (`LongPathsEnabled = 1`), PowerShell 7, Visual Studio 2022 с компонентом «Разработка классических приложений на C++», Windows SDK `10.0.28000.0` с метаданными WinRT для распознавания текста, Git, Python 3.11 или новее с `httplib2` в окружении `.venv`, Node.js и 7-Zip (`7z.exe`). Для проверок используйте Node.js 22 или новее со встроенным WebSocket. Дополнительные требования к установщику перечислены в [руководстве по компонентам](tools/studio/README.md).
 
-## Workspace Layout
-Place this repository next to your Chromium build workspace (or set `HRENOVIUM_BUILD_ROOT`):
-- `<workspace>/hrenovium` (this repository)
-- `<workspace>/chromium-base` (ungoogled-chromium-windows checkout and `build/src`)
+Расположите репозиторий `hrenovium` и каталог `chromium-base` в одной папке или укажите путь к `chromium-base` в переменной `HRENOVIUM_BUILD_ROOT`. Внутри него находится `ungoogled-chromium-windows` с деревом `build/src`. Ниже `$src` обозначает полный путь к этому дереву. Запускайте команды из корня репозитория HrenOvium.
 
-## Build Steps
-1. Check the environment:
-   ```powershell
-   pwsh -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-env.ps1
-   ```
-2. Prepare sources and apply HrenOvium patches (`patches/custom/series`):
-   ```powershell
-   pwsh -NoProfile -ExecutionPolicy Bypass -File .\scripts\prepare-sources.ps1
-   ```
-3. Build release binaries, installer, and ZIP package:
-   ```powershell
-   pwsh -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-and-verify.ps1 -PersonalNewTab -OutputDirectory dist/hr15-review -Jobs 8 -SkipRunTest
-   ```
+## Исходники и сборка
 
-## Local Preview on Windows
+В [versions.lock.json](versions.lock.json) закреплён тег ungoogled-chromium-windows `158.0.8127.88-1.1`. Скрипт подготовки применяет [патчи HrenOvium](patches/custom/series) по порядку. В `hr16-site-marks.patch` номер ревизии в `hrenovium_build_version.h` равен 16. Его используют браузер, установщики и средство подготовки выпуска. В интерфейсе видны **HrenOvium Stable 1.16** и **HrenOvium Preview 1.16**. Тег выпуска Stable на GitHub — `158.0.8127.88-1.1-r16`. В манифесте `tag` равен `158.0.8127.88-1.1`, а `build_revision` равен `16`. При одинаковой версии движка обновление с 1.15 определяется по ревизии.
 
-Use a fresh output directory for each candidate. Verify the archive before installation. The regular Chromium installer is reserved for an isolated VM. The Preview installer has its own browser directory and profile.
+```powershell
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-env.ps1
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\scripts\prepare-sources.ps1
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-and-verify.ps1 -PersonalNewTab -OutputDirectory dist/hr16-review -Jobs 8 -SkipRunTest
+```
 
-1. Follow the [component guide](tools/studio/README.md). Pass the intended ZIP via -Installer.
-2. Run the [UI checks](scripts/verify-preview.ps1) against the unpacked executable, then against the installed Preview executable with disposable profiles. The build switch -SkipRunTest defers these checks.
-3. Check both exit codes and screenshots. Keep the existing component selection, previous installer and stable update channel intact.
+Для каждой сборки используйте новый каталог. Флаг `-SkipRunTest` откладывает проверку запуска. До установки проверьте содержимое архива и запустите проверки с распакованным браузером. Для обычной установки Stable используйте отдельную виртуальную машину Windows.
 
-### Preview design checks
+В `hr16-site-marks.patch` уже включены логотипы из [Simple Icons 13.21.0](https://github.com/simple-icons/simple-icons/tree/13.21.0) (CC0). Логотипы и товарные знаки принадлежат владельцам соответствующих брендов. Для пересоздания таблицы нужны `simple-icons@13.21.0` и `@resvg/resvg-js@2.6.2`. Команда `node scripts/build-site-logos.cjs ПУТЬ_К_ФАЙЛУ.inc` создаёт файл для сравнения с `chrome/browser/ui/webui/hrenovium_site_marks.inc`. При показе страницы браузер ищет точное совпадение имени хоста в локальной таблице. Начальное `www.` отбрасывается. Другие поддомены учитываются только при наличии собственной записи. Для выбора логотипа браузер не отправляет адреса закладок внешним сервисам.
 
-Use the extracted or installed executable as `$browser` and an empty directory as `$evidence`. Run the pointer test while the isolated window can take focus. It controls the real mouse. The other checks below run offscreen.
+Патч `hr16-home-tiles.patch` объединяет значок и подпись в плашку с фоном активной вкладки нижней панели. Для групп используется отдельный знак. Главная запрашивает у `chrome://favicon2` исходный размер локального изображения. Маленькие значки сохраняют свой размер. Если в кеше и во встроенной таблице нет значка, появляется глобус. Если старый кеш содержит только маленький значок, более крупный вариант можно получить при следующей загрузке значка с сайта.
+
+## Проверка на Windows
+
+Для публичного пакета соберите файлы браузера из архива в папку `HrenOvium-windows-x64` и упакуйте её в `dist/hrenovium-r16/HrenOvium-windows-x64.zip`. В корне этой папки должны лежать `chrome.exe`, `chrome.dll`, `resources.pak` и каталог `locales`. Проверьте, что файлы соответствуют сборке из `out/Default`. Установщик Stable включает `mini_installer.exe`, локальный установщик Preview включает ZIP этой же сборки. Сверьте содержимое каждого установщика с исходным пакетом.
+
+Задайте в `$browser` путь к распакованному `chrome.exe`, в `$previous` путь к исполняемому файлу предыдущего публичного выпуска, в `$sample` путь к тестовому WebM длительностью от 21 секунды, в `$evidence` путь к пустой папке. Проверьте главную и значки отдельно командами `node scripts/verify-home-r15.mjs CHROME_EXE OUT_DIR` и `node scripts/verify-site-marks.mjs CHROME_EXE OUT_DIR`. Название сценария главной сохранилось с 1.15.
+
+```powershell
+$rev = 16
+$dist = "dist/hrenovium-r$rev"
+$work = Join-Path $env:TEMP "hr-build-$rev"
+.\tools\studio\Build.ps1 -Source $src -Work $work -Installer "$src\out\Default\mini_installer.exe" -Output "$dist\HrenOvium-setup-x64.exe"
+.\tools\studio\Build.ps1 -Source $src -Work $work -Preview -Installer "$dist\HrenOvium-windows-x64.zip" -Output "$dist\HrenOvium-Preview-setup-x64.exe"
+node scripts/verify-preview-identity.mjs $browser "$evidence/identity" $rev ru
+node scripts/verify-home-r15.mjs $browser "$evidence/quick-links"
+node scripts/verify-site-marks.mjs $browser "$evidence/site-marks"
+node scripts/verify-library-r14.mjs $browser "$evidence/library"
+node scripts/verify-hosted-layout.mjs $browser "$evidence/hosted"
+python scripts/verify-release-docs.py $rev
+.\scripts\verify-desktop.ps1 -Browser $browser -OutputDirectory "$evidence/desktop" -PreviousBrowser $previous -SampleVideo $sample -LongTransfers
+node scripts/verify-efficiency.mjs "$evidence/performance" 4 $previous $browser
+```
+
+Для проверки установки Preview используйте отдельный профиль. Сохраните прежний установщик, выбор компонентов и действующий канал Stable. Выполните [проверки интерфейса](scripts/verify-preview.ps1) с параметрами `-Browser $browser -OutputDirectory "$evidence/regression"` сначала для распакованной сборки, затем для установленной Preview с новым каталогом результатов. Для каждого прогона используйте одноразовые профили. Проверьте коды завершения и снимки интерфейса.
+
+Последняя команда в следующем блоке управляет настоящим указателем. Запускайте её отдельно, когда тестовое окно может получить фокус. Для диалогов с родительским окном, учётной записью или устройством отмечайте фактически открытый экран и конечный адрес. Исключите из публичных материалов местные пути, данные компьютера и профилей.
 
 ```powershell
 node scripts/verify-design-r13.mjs $browser "$evidence/actions"
@@ -46,39 +55,20 @@ python scripts/inventory-surfaces.py $src "$evidence/pages"
 node scripts/verify-native-navigation.mjs $browser --edge-only
 ```
 
-Hosted dialogs may require a parent window, an account or a device. Check each outcome and its final URL before counting a view as rendered. Keep diagnostic pages and local machine information out of public artifacts.
+## Подготовка выпуска
 
-## Public Windows packages
-
-Use PowerShell 7 and install the Windows SDK with WinRT metadata for the OCR host. Set `$previous` to the previous public browser executable and `$sample` to a test WebM at least 21 seconds long. Point `$src` at the prepared Chromium source tree. Make both installer variants from the same revision header, WebUI and native build. Check the browser ZIP and the installed Preview in isolated profiles. The standard installer contains mini_installer.exe and the Preview installer contains the ZIP. Their embedded browser payloads should match the respective input files byte for byte.
-
-```powershell
-$rev = 15
-$dist = "dist/hrenovium-r$rev"
-$work = Join-Path $env:TEMP "hr-build-$rev"
-.\tools\studio\Build.ps1 -Source $src -Work $work -Installer "$src\out\Default\mini_installer.exe" -Output "$dist\HrenOvium-setup-x64.exe"
-.\tools\studio\Build.ps1 -Source $src -Work $work -Preview -Installer "$dist\HrenOvium-windows-x64.zip" -Output "$dist\HrenOvium-Preview-setup-x64.exe"
-node scripts/verify-preview-identity.mjs $browser "$evidence/identity" $rev ru
-node scripts/verify-home-r15.mjs $browser "$evidence/quick-links"
-node scripts/verify-library-r14.mjs $browser "$evidence/library"
-node scripts/verify-hosted-layout.mjs $browser "$evidence/hosted"
-python scripts/verify-release-docs.py $rev
-.\scripts\verify-desktop.ps1 -Browser $browser -OutputDirectory "$evidence/desktop" -PreviousBrowser $previous -SampleVideo $sample -LongTransfers
-node scripts/verify-efficiency.mjs "$evidence/performance" 4 $previous $browser
-```
-
-Include the media ZIP with the hash from `tools/studio/catalog.json`. Use a clean, committed public checkout for `$releaseRepo`. The regression table must come from the matching build. For an isolated update test, make and sign a candidate manifest before the installation check. Repeat after successful stable installation in a separate Windows VM with `--installed`. The flag sets `install_test_passed` while keeping the legacy `installed` field false for compatibility. Validate updates in both manual and signed-feed modes before release.
+Положите в `$dist` файл `HrenOvium-Media-Module-x64.zip` из [каталога компонентов](tools/studio/catalog.json) и описание выпуска `release-notes.md`. В `$releaseRepo` укажите путь к чистой копии публичного репозитория с зафиксированными изменениями. В `$regressionCsv` укажите путь к таблице регрессионной проверки этой сборки.
 
 ```powershell
 python scripts/prepare-release.py --source $src --repo $releaseRepo --dist $dist --regression $regressionCsv
 ```
 
-## Signing a Release Manifest
-Release manifests are signed with an Ed25519 private key kept outside the repository (`~/.hrenovium/release-ed25519.key` or `HRENOVIUM_SIGNING_KEY`):
+Подпишите манифест кандидата для изолированной проверки обновления. Закрытый ключ Ed25519 храните за пределами репозитория в `~/.hrenovium/release-ed25519.key` или укажите его путь в `HRENOVIUM_SIGNING_KEY`. Подпись манифеста охватывает продукт, тег, ревизию, имя, контрольную сумму и адрес установщика. Подпись самого EXE в Windows оформляется отдельно.
+
 ```powershell
 python .\scripts\sign-release-manifest.py path\to\release-manifest.json
 ```
 
-The signature covers the product identifier, tag, build revision and the installer name, digest and URL. It does not replace a Windows code-signing certificate. Run `node scripts/verify-release-manifest.mjs MANIFEST_PATH TAG_WITH_REVISION`. Test the prior public version both through manual installation and through the browser's verified update feed. Check the installed revision and a test bookmark after reopening.
+Проверьте обновление предыдущей Stable вручную и через подписанный манифест. После перезапуска проверьте версию и сохранность тестовой закладки. После успешной установки Stable в отдельной виртуальной машине повторите подготовку с флагом `--installed` и снова подпишите манифест. Поле `install_test_passed` получает значение `true`. Для совместимости с прежними загрузчиками поле `installed` сохраняет значение `false`. Проверьте итоговый файл командой `node scripts/verify-release-manifest.mjs MANIFEST_PATH 158.0.8127.88-1.1-r16`.
 
-For the project maintainer, `scripts/publish-desktop.ps1 -Dist $dist -Commit $sha -PreviousBrowser $previous -CandidateBrowser $browser -Channel Draft` checks the pushed commit and five assets. Use `-Channel Publish` only after review. Provide the GitHub token in the current process environment. Never store it with the release. Fetch the public assets without authentication, compare all five digests, verify the downloaded manifest and run `scripts/verify-public-update.mjs` with `available` for the older version and `current` for the new one. The local Preview executable and all test profiles stay off GitHub.
+Для черновика выпуска сопровождающий запускает `scripts/publish-desktop.ps1 -Dist $dist -Commit $sha -PreviousBrowser $previous -CandidateBrowser $browser -Channel Draft`. Скрипт проверяет отправленный коммит и файлы выпуска. Передайте токен GitHub только в окружении текущего процесса. После проверки черновика используйте `-Channel Publish -DraftId $draftId`. Загрузите опубликованные файлы без авторизации, сверьте контрольные суммы и подпись манифеста. В `scripts/verify-public-update.mjs` ожидайте состояние `available` для прежней версии и `current` для новой. Установщик Preview и тестовые профили остаются локально.

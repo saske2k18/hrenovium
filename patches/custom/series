@@ -269,3 +269,5 @@ hr15-slider-accent.patch
 hr15-storage-paths.patch
 hr15-package-memory.patch
 hr15-storage-format.patch
+hr16-site-marks.patch
+hr16-home-tiles.patch

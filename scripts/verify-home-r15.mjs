@@ -150,7 +150,7 @@ async function fixtureCollections() {
       const images=links.map(a=>a.querySelector('img.site-icon')).filter(Boolean);
       return links.length && images.every(i=>i.complete) && {
         links:links.length,decoded:images.filter(i=>i.naturalWidth>0).length,
-        missing:links.filter(a=>a.querySelector('.site-initial')).length,
+        missing:links.filter(a=>a.querySelector('.site-missing')).length,
         local:images.every(i=>i.src.startsWith('chrome://favicon2/')),
         white:links.some(a=>a.href.endsWith('/page/1')&&a.querySelector('img')?.naturalWidth>0)
       };
@@ -158,6 +158,8 @@ async function fixtureCollections() {
     report.fixtures[name+'Collection']=data;
     assert.equal(data.links,name==='bookmarks'?rows.length:visits,name+' page count');
     assert.equal(data.decoded,visits,name+' favicon cache');
+    const natural=await read('[...document.querySelectorAll("#collection-list img.site-icon")].map(i=>i.naturalWidth)');
+    assert(natural.every(n=>n===64),'preserve full 64px icons in '+name+' got '+[...new Set(natural)]);
     assert(data.local&&data.white);
     if(name==='bookmarks') {
       assert.equal(data.missing,rows.length-visits);
@@ -308,7 +310,7 @@ async function empty() {
   await key('Enter');
   await when(()=>!document.querySelector('#pin-dialog').open &&
       document.querySelector('.home-name')?.textContent==='Любимый' &&
-      !!document.querySelector('.home-sites .site-initial'),'shortcut without network');
+      !!document.querySelector('.home-sites .site-missing'),'shortcut without network');
   assert.equal(requests,before);
   assert(await run(url=>document.activeElement?.href===url,rows[0].url),'focus new link');
   assert.equal(await read('document.querySelectorAll(".home-quiet").length'),2);
@@ -359,13 +361,13 @@ function measureHome() {
     check(inside(rect(list),parent)&&separate(rect(header),rect(list)),'list bounds');
     const links=[...list.querySelectorAll('li > a')];
     const rects=links.map(rect);
-    let icons=0, initials=0, clamped=0;
+    let icons=0, placeholders=0, clamped=0;
     links.forEach((link,i)=>{
       const r=rects[i];
       check(inside(r,rect(list))&&inside(r,rect(link.parentElement)),'link clipped');
       check(rects.slice(i+1).every(other=>separate(r,other)),'link overlap');
       const name=link.querySelector('.home-name');
-      const icon=link.querySelector('.site-icon,.site-initial');
+      const icon=link.querySelector('.site-icon,.site-missing');
       const hide=link.nextElementSibling;
       check(inside(rect(name),r)&&inside(rect(icon),r)&&separate(rect(icon),rect(name)),
             'icon or name clipped');
@@ -377,6 +379,14 @@ function measureHome() {
         check(getComputedStyle(name).webkitLineClamp!=='none','unexpected label clipping');
       }
       const style=getComputedStyle(icon);
+      const tile=getComputedStyle(link);
+      const dock=getComputedStyle(document.querySelector('nav [aria-pressed=true]'));
+      if (!matchMedia('(forced-colors: active)').matches) {
+        check(tile.backgroundColor===dock.backgroundColor&&tile.borderRadius===dock.borderRadius,
+              'shortcut should match the active dock surface');
+      }
+      check(!icon.textContent.trim(),'no initials');
+      check(icon.matches('img')||!!icon.querySelector('svg path'),'missing site glyph');
       check(/^rgba\(\d+, \d+, \d+, 0\)$/.test(style.backgroundColor)&&style.boxShadow==='none',
             'icon backdrop');
       if(icon.matches('img')) {
@@ -385,13 +395,15 @@ function measureHome() {
         check(url.protocol==='chrome:'&&url.host==='favicon2'&&
             url.searchParams.get('pageUrl')===link.href&&icon.complete&&icon.naturalWidth>0,
               'favicon missing or incorrect');
+        check(style.objectFit==='scale-down'&&url.searchParams.get('nativeSize')==='1',
+              'avoid artificial enlargement');
         check(style.filter.includes('drop-shadow'),'transparent icon edge contrast');
-      } else initials++;
+      } else placeholders++;
       const x=rect(icon).left+rect(icon).width/2,y=rect(icon).top+rect(icon).height/2;
       check(document.elementFromPoint(x,y)?.closest('a')===link,'blocked link');
     });
     const pages=header.querySelector('[role=status]').textContent;
-    return {visible:links.length,icons,initials,clamped,pages,
+    return {visible:links.length,icons,placeholders,clamped,pages,
       columns:parseInt(getComputedStyle(list).getPropertyValue('--home-columns'))};
   });
   return {issues,headings,result};
@@ -440,7 +452,7 @@ async function browse() {
   assert(await run(s=>document.activeElement.matches(s),previous));
   assert(await run(s=>document.querySelector(s).disabled,next));
   await screenshot('home-last-page');
-  await checkLayout('last page and fallback initials');
+  await checkLayout('last page and fallback placeholders');
   await enter(previous);
   await focus(first);
   await key('Home');
@@ -652,7 +664,7 @@ try {
 } catch(error) {
   const line=error.stack?.match(/verify-home-r15\.mjs:(\d+):/)?.[1];
   report.failure={phase,reason:error.name,line:line&&Number(line)};
-  console.error('FAIL',phase,error.name,line);
+  console.error('FAIL',phase,error.name,line,error.message.slice(0,440));
   process.exitCode=1;
 } finally {
   if(child && child.exitCode===null && child.signalCode===null) {

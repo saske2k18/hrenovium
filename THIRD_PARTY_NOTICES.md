@@ -36,3 +36,13 @@ The optional media module and the portable Media Preview include yt-dlp 2026.12.
 The Windows installer includes a separate CPython 3.13.3 runtime. The [dependency list](tools/studio/windows.lock) records the package versions and hashes. The installed runtime contains the license files supplied with the packages. See [additional notices and source links](tools/studio/NOTICES.txt) and the [host and installer source](tools/studio).
 
 The downloader, translation models, recognition data, voices and optional GPU libraries are separate downloads. [Component catalog](tools/studio/catalog.json) lists their sources and checksums. Voice model cards are downloaded with the corresponding voices.
+
+
+## 8. Offline website marks
+
+The fallback symbols in the desktop browser are rasterized from the SVG paths in
+[Simple Icons 13.21.0](https://github.com/simple-icons/simple-icons/tree/13.21.0)
+using @resvg/resvg-js 2.6.2 at build time. The collection is distributed under
+[CC0 1.0](https://github.com/simple-icons/simple-icons/blob/13.21.0/LICENSE.md).
+Brand marks remain the property of their respective owners. Their presence identifies
+the destination and does not imply affiliation or endorsement.
