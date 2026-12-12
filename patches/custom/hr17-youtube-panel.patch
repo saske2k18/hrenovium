@@ -1,0 +1,203 @@
+diff --git a/chrome/browser/resources/hrenovium_sites/content.js b/chrome/browser/resources/hrenovium_sites/content.js
+--- a/chrome/browser/resources/hrenovium_sites/content.js
++++ b/chrome/browser/resources/hrenovium_sites/content.js
+@@ -504,6 +504,7 @@
+       width: var(--media-toggle-size, 34px); min-height: var(--media-toggle-size, 34px);
+       border-color: transparent;
+     }
++    :host([data-docked]) #toggle:focus-visible {outline-offset:-2px}
+     :host([data-instagram]) #toggle:not(:hover, :focus-visible) { background: transparent; }
+     @media (hover: hover) and (pointer: fine) {
+       :host(:not([data-docked], [data-pointer-near], :focus-within)) #toggle {
+@@ -525,6 +526,7 @@
+       letter-spacing:normal; text-align:start;
+     }
+     :host([data-panel-above]) #details {top:auto;bottom:calc(100% + 6px)}
++    #details:popover-open {position:fixed; margin:0; right:auto; height:auto}
+     #details * {box-sizing:border-box; min-width:0}
+     #details :is(button,input,select) {margin:0; color:inherit; font:inherit}
+     #details button {
+@@ -554,7 +556,7 @@
+     #translate svg, #details[data-live] #back-dub + strong {color:var(--accent)}
+     #details label {display:flex;align-items:center;justify-content:space-between;gap:6px;overflow-wrap:anywhere}
+     #details .field {margin:5px 0; font-size:12px; color:var(--muted)}
+-    #details .field select {width:63%; color:var(--ink)}
++    #details .field select {width:min(63%, calc(100% - 96px)); color:var(--ink)}
+     #details select {
+       appearance:none; padding:6px 20px 6px 8px; border-radius:8px;
+       text-overflow:ellipsis; background:var(--fill); border:none; cursor:pointer;
+@@ -813,6 +815,52 @@
+     };
+   }
+ 
++  // The download renderer can be a sibling of the fixed action row. Keep
++  // YouTube's own node and event handlers intact across SPA navigations.
++  function watchDownload(row, previous) {
++    const actions = row.closest('#actions');
++    const renderer = 'ytd-download-button-renderer,yt-download-button-view-model';
++    const slots = actions.querySelectorAll(renderer + ',button[aria-label],button[title]');
++    for (const candidate of slots) {
++      let slot = candidate;
++      if (!candidate.matches(renderer)) {
++        if (candidate.closest(renderer) ||
++            ![candidate.ariaLabel, candidate.title].some(label =>
++                /^(скачать|скачать видео|download|download video)$/i.test(label?.trim()))) {
++          continue;
++        }
++        slot = candidate.closest('yt-button-view-model,ytd-button-renderer') || candidate;
++      }
++      if ((!row.contains(slot) && !slot.closest('#flexible-item-buttons')) ||
++          slot.matches('[hidden],[is-hidden],[aria-hidden="true"]')) continue;
++      const visible = {opacityProperty: true, visibilityProperty: true};
++      if (slot === previous?.node ?
++          previous.host.parentElement === slot.parentElement &&
++              previous.host.checkVisibility(visible) :
++          slot.checkVisibility(visible) && slot.getBoundingClientRect().width) {
++        return slot;
++      }
++    }
++    return null;
++  }
++
++  function replaceDownload(control, node) {
++    const prev = control.replaced;
++    if (prev?.node === node) return;
++    if (prev) {
++      if (prev.node.style.display === 'none' &&
++          prev.node.style.getPropertyPriority('display') === 'important') {
++        prev.node.style.setProperty('display', prev.display, prev.priority);
++      }
++      control.replaced = null;
++    }
++    if (node) {
++      control.replaced = {node, host: control.host, display: node.style.display,
++                          priority: node.style.getPropertyPriority('display')};
++      node.style.setProperty('display', 'none', 'important');
++    }
++  }
++
+   function actionRow(media, target) {
+     if (document.fullscreenElement) return null;
+     let rows;
+@@ -897,7 +945,13 @@
+     if (expanded && openControl && openControl !== control) {
+       setExpanded(openControl, false);
+     }
+-    control.details.hidden = !expanded;
++    const panel = control.details;
++    if (!expanded && panel.matches(':popover-open')) panel.hidePopover();
++    panel.hidden = !expanded;
++    // A scroll container clips even a high z-index. Promote only our menu,
++    // leaving the button anchored inside the site's own action row.
++    if (expanded && panel.popover && !panel.matches(':popover-open') &&
++        panel.isConnected) panel.showPopover();
+     if (control.mediaType === 'video') {
+       control.toggle.setAttribute('aria-expanded', String(expanded));
+     }
+@@ -1663,7 +1717,15 @@
+     const below = Math.max(0, innerHeight - rect.bottom - 2 * gap);
+     const flip = control.details.scrollHeight + 2 > below && above > below;
+     control.host.toggleAttribute('data-panel-above', flip);
+-    control.details.style.maxHeight = (flip ? above : below) + 'px';
++    const panel = control.details;
++    panel.style.maxHeight = (flip ? above : below) + 'px';
++    if (panel.popover) {
++      const width = panel.offsetWidth;
++      const x = Math.max(gap, Math.min(rect.right - width, innerWidth - width - gap));
++      panel.style.left = x + 'px';
++      panel.style.top = flip ? 'auto' : Math.max(gap, rect.bottom + gap) + 'px';
++      panel.style.bottom = flip ? Math.max(gap, innerHeight - rect.top + gap) + 'px' : 'auto';
++    }
+   }
+ 
+   function updatePage() {
+@@ -1705,6 +1767,7 @@
+       if (!target) {
+         if (state.control) {
+           setExpanded(state.control, false);
++          replaceDownload(state.control, null);
+           if (!connected || encrypted.has(media) || media.mediaKeys || media.srcObject ||
+               state.control.page !== location.href || state.control.src !== media.currentSrc) {
+             state.control.endSession?.();
+@@ -1737,13 +1800,31 @@
+       control.page=location.href;
+       control.src=media.currentSrc;
+       const dock = actionRow(media, target);
+-      const rowControl = dock?.row.querySelector('[data-hrenovium-media-download]');
++      const scope = youtube ? dock?.row.closest('#actions') : dock?.row;
++      const rowControl = scope?.querySelector('[data-hrenovium-media-download]:not([hidden])');
+       const useDock = dock && (!rowControl || rowControl === host);
+-      const mount = useDock ? dock.row :
++      const slot = youtube && useDock ? watchDownload(dock.row, control.replaced) : null;
++      const mount = useDock ? (slot?.parentElement || dock.row) :
+           visibleModal instanceof HTMLDialogElement && !fullscreen ? visibleModal : parent;
+-      if (host.parentElement !== mount) {
++      if (host.parentElement !== mount || slot !== (control.replaced?.node || null) ||
++          (slot && host.nextElementSibling !== slot)) {
++        if (openControl === control) setExpanded(control, false);
++        replaceDownload(control, slot);
+         styleDock(control, useDock ? dock : null);
+-        mount.append(host);
++        if (slot) {
++          const layout = getComputedStyle(slot);
++          host.style.marginInlineStart = layout.marginInlineStart;
++          host.style.marginInlineEnd = layout.marginInlineEnd;
++        } else if (youtube && useDock) {
++          host.style.marginInlineStart = parseFloat(getComputedStyle(mount).columnGap) ? '0' : '8px';
++        }
++        if (useDock) {
++          control.details.popover = 'manual';
++        } else {
++          control.details.removeAttribute('popover');
++          for (const name of ['left', 'top', 'bottom']) control.details.style.removeProperty(name);
++        }
++        mount.insertBefore(host, slot);
+       }
+       const anchor = useDock ? host.getBoundingClientRect() : null;
+       const x = anchor ? anchor.left : isAudio ?
+@@ -1758,7 +1839,14 @@
+       }
+       host.style.setProperty('--media-panel-left',
+           `${Math.min(x, innerWidth - panelWidth - gap) - x}px`);
+-      if (openControl === control) positionPanel(control);
++      if (openControl === control) {
++        if (anchor && (anchor.bottom <= 0 || anchor.top >= innerHeight ||
++                       anchor.left >= innerWidth || anchor.right <= 0)) {
++          setExpanded(control, false);
++        } else {
++          positionPanel(control);
++        }
++      }
+       control.positionCaptions?.();
+       control.rect = rect;
+       updatePointer(control);
+@@ -1771,6 +1859,8 @@
+     for (const record of records) {
+       if (record.type === 'attributes') {
+         if (!mediaStates.size || hosts.has(record.target)) continue;
++        if (youtube && ['is-hidden', 'aria-hidden', 'aria-label'].includes(record.attributeName) &&
++            !record.target.closest('ytd-watch-metadata #actions')) continue;
+         if (record.attributeName !== 'class' || record.target.id === 'movie_player') {
+           changed = true;
+         }
+@@ -1789,7 +1879,7 @@
+   }).observe(document.documentElement, {
+     childList: true, subtree: true, attributes: true,
+     attributeFilter: ['src', 'type', 'hidden', ...(youtube || instagram ? ['href'] : []),
+-                      ...(youtube ? ['class'] : [])],
++                      ...(youtube ? ['class', 'is-hidden', 'aria-hidden', 'aria-label'] : [])],
+   });
+ 
+   addEventListener('pointerover', event => {
+diff --git a/chrome/browser/ui/webui/hrenovium_build_version.h b/chrome/browser/ui/webui/hrenovium_build_version.h
+--- a/chrome/browser/ui/webui/hrenovium_build_version.h
++++ b/chrome/browser/ui/webui/hrenovium_build_version.h
+@@ -10,7 +10,7 @@
+ #include "base/strings/string_number_conversions.h"
+ 
+ // One revision for About, Settings, chrome://version and the updater.
+-inline constexpr int kCurrentHrenoviumBuildRevision = 16;
++inline constexpr int kCurrentHrenoviumBuildRevision = 17;
+ 
+ inline std::string HrenoviumReleaseLabel(int revision) {
+   return "HrenOvium Stable 1." + base::NumberToString(revision);

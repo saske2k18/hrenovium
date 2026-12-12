@@ -18,7 +18,7 @@ if ($exe -match '[\\/]out[\\/]Default[\\/]' -or (Split-Path $exe -Leaf) -ne 'chr
 $base=$PSScriptRoot
 $channel=if ($exe -match '[\\/]HrenOvium[\\/]Preview[\\/]builds[\\/]') {'Preview'} else {'Stable'}
 $logs=(New-Item -ItemType Directory -Path $OutputDirectory -Force).FullName
-$tests=@('home-r15','site-marks','identity-ru','identity-en','diagnostics','private','extensions','pdf',
+$tests=@('home-r15','site-marks','youtube-panel','identity-ru','identity-en','diagnostics','private','extensions','pdf',
  'side-content','research-design','settings-design','palette','settings-review','notebook',
  'snapshot','recording','recording-tab','recording-tone','projects','library-r14','hosted-layout',
  'labs','interrupted-update')
@@ -45,9 +45,9 @@ $results=$tests | ForEach-Object -ThrottleLimit $Parallelism -Parallel {
  $arguments=@($using:exe,$out)
  switch ($test) {
   'settings-review' {$arguments=@($using:exe,$using:channel,"--out=$out")}
-  'identity-ru' {$entry='preview-identity';$arguments+=@('16','ru')}
-  'identity-en' {$entry='preview-identity';$arguments+=@('16','en-US')}
-  'upgrade-notice' {$arguments=@($using:before,$using:exe,$out,'15','16')}
+  'identity-ru' {$entry='preview-identity';$arguments+=@('17','ru')}
+  'identity-en' {$entry='preview-identity';$arguments+=@('17','en-US')}
+  'upgrade-notice' {$arguments=@($using:before,$using:exe,$out,'16','17')}
   'interrupted-update' {
     $arguments+=@('--require-range','--extended')
     if ($using:LongTransfers) {$arguments+='--long-running'}
