@@ -16,7 +16,8 @@ try {
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8').replace(/^\uFEFF/, ''));
   const {product, tag, build_revision: revision, signature_ed25519: signature} = manifest;
   const installer = manifest.artifacts?.installer_exe;
-  if (product !== 'hrenovium' ||
+  if (product !== 'hrenovium' || manifest.verified !== true ||
+      manifest.launch_test_passed !== true || manifest.installed !== false ||
       typeof tag !== 'string' || !/^\d+\.\d+\.\d+\.\d+-\d+\.\d+$/.test(tag) ||
       (expectedTag !== tag && expectedTag !== tag + '-r' + revision) ||
       !Number.isSafeInteger(revision) || revision < 1 ||

@@ -89,7 +89,10 @@ def prepare():
                     ungoogled_chromium_commit=upstream["submodule"]["commit"], chromium_source_commit=commit,
                     gn_args_sha256=digest(output / "args.gn"), patch_series_sha256=digest(series),
                     ordered_patch_digests_sha256=contents.hexdigest(), built_at_utc=stamp.isoformat(),
-                    verified=True, launch_test_passed=True, installed=args.installed, artifacts=artifacts)
+                    # Consumers reject installed=true. It describes the local
+                    # package, not the publisher's verification machine.
+                    verified=True, launch_test_passed=True, installed=False,
+                    install_test_passed=args.installed, artifacts=artifacts)
     (dist / "release-manifest.json").write_text(json.dumps(manifest, indent=2)+"\n", encoding="utf-8", newline="\n")
     (dist / "SHA256SUMS.txt").write_text("".join(
         item["sha256"]+"  "+item["file"]+"\n" for item in artifacts.values()), encoding="ascii", newline="\n")

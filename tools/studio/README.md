@@ -1,4 +1,4 @@
-# HrenOvium r14 для Windows x64
+# HrenOvium Stable 1.14 для Windows x64
 
 ## Как вызвать верхнюю панель
 

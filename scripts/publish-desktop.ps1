@@ -3,7 +3,10 @@
 param(
     [Parameter(Mandatory)][string]$Dist,
     [Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{40}$')][string]$Commit,
-    [Parameter(Mandatory)][ValidateSet('Draft','Publish')][string]$Channel
+    [Parameter(Mandatory)][ValidateSet('Draft','Publish')][string]$Channel,
+    [ValidateRange(1,9223372036854775807)][long]$DraftId,
+    [Parameter(Mandatory)][string]$PreviousBrowser,
+    [Parameter(Mandatory)][string]$CandidateBrowser
 )
 $ErrorActionPreference = 'Stop'
 if (!$env:GH_TOKEN){throw "Set GH_TOKEN in this process only"}
@@ -15,11 +18,24 @@ $revision=[int]$manifest.build_revision
 $tag="$($manifest.tag)-r$revision"
 $repo='saske2k18/hrenovium'
 $api="https://api.github.com/repos/$repo"
-if($manifest.repo_commit -cne $Commit -or !$manifest.verified -or !$manifest.launch_test_passed -or !$manifest.installed){
+if($manifest.repo_commit -cne $Commit -or !$manifest.verified -or !$manifest.launch_test_passed -or
+   $manifest.installed -ne $false -or !$manifest.install_test_passed){
     throw 'Require the checked commit and completed install checks'
 }
 & node (Join-Path $PSScriptRoot 'verify-release-manifest.mjs') $manifestPath $tag
 if ($LASTEXITCODE){throw 'Manifest check failed'}
+& python (Join-Path $PSScriptRoot 'verify-release-docs.py') $revision
+if ($LASTEXITCODE){throw 'Check the release README'}
+if ($Channel -ceq 'Draft'){
+    # Serve the exact public, signed bytes locally to two independent profiles.
+    # This catches a publisher flag the previous browser may reject, and a
+    # mismatch between the browser's real revision and the release label.
+    $probe=Join-Path $PSScriptRoot 'verify-public-update.mjs'
+    & node $probe $PreviousBrowser available $manifestPath
+    if ($LASTEXITCODE){throw 'The previous browser does not offer this release'}
+    & node $probe $CandidateBrowser current $manifestPath
+    if ($LASTEXITCODE){throw 'The new browser does not recognize its release'}
+}
 $headers=@{'User-Agent'='hrenovium-public-release';Accept='application/vnd.github+json';'Cache-Control'='no-cache';
             Authorization=('Bearer '+$env:GH_TOKEN);'X-GitHub-Api-Version'='2022-11-28'}
 $assets=[ordered]@{
@@ -42,7 +58,10 @@ foreach($name in $assets.Keys){
     }
 }
 function Read-ReleaseApi([string]$Path){
-    return Invoke-RestMethod -Uri "$api/$Path" -Headers $headers -TimeoutSec 45 -MaximumRedirection 0
+    $result=Invoke-RestMethod -Uri "$api/$Path" -Headers $headers -TimeoutSec 45 -MaximumRedirection 0
+    # Emit one record per entry even when the REST cmdlet returns a JSON array
+    # as a single pipeline object.
+    foreach($entry in $result){$entry}
 }
 function Write-ReleaseApi([string]$Method,[string]$Path,[hashtable]$Payload){
     $json=$Payload|ConvertTo-Json -Depth 6
@@ -57,14 +76,20 @@ if ((Read-ReleaseApi 'commits/main').sha -cne $Commit){throw 'main has moved or 
 $latest=Read-ReleaseApi 'releases/latest'
 if ($latest.tag_name -ceq $tag){throw "Already public: $tag"}
 if ($latest.tag_name -match '-r(\d+)$' -and [int]$Matches[1] -ge $revision){throw 'Refusing to replace a newer release'}
-$existing=Read-ReleaseApi 'releases?per_page=50'|Where-Object tag_name -CEQ $tag|Select-Object -First 1
+$existing=if ($PSBoundParameters.ContainsKey('DraftId')) {
+    $specified=Read-ReleaseApi "releases/$DraftId"
+    if ($specified.id -ne $DraftId -or $specified.tag_name -cne $tag){throw 'Draft does not match this revision'}
+    $specified
+}else{
+    Read-ReleaseApi 'releases?per_page=50'|Where-Object tag_name -CEQ $tag|Select-Object -First 1
+}
 if ($existing -and (!$existing.draft -or $existing.target_commitish -cne $Commit -or $existing.prerelease)){
     throw 'Tag already belongs to a different release'
 }
 if (!$existing) {
     if ($Channel -ne 'Draft'){throw 'Create and verify a draft first'}
     $existing=Write-ReleaseApi 'Post' 'releases' @{
-       tag_name=$tag;target_commitish=$Commit;name="HrenOvium r$revision · Windows x64";
+       tag_name=$tag;target_commitish=$Commit;name="HrenOvium Stable 1.$revision · Windows x64";
        draft=$true;prerelease=$false;body=$notes
     }
 }
