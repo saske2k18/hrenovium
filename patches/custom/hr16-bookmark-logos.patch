@@ -1,0 +1,279 @@
+diff --git a/chrome/browser/favicon/hrenovium_site_marks.h b/chrome/browser/favicon/hrenovium_site_marks.h
+new file mode 100644
+--- /dev/null
++++ b/chrome/browser/favicon/hrenovium_site_marks.h
+@@ -0,0 +1,20 @@
++// HrenOvium desktop site logos. Only for presentation, never stored in sync.
++#ifndef CHROME_BROWSER_FAVICON_HRENOVIUM_SITE_MARKS_H_
++#define CHROME_BROWSER_FAVICON_HRENOVIUM_SITE_MARKS_H_
++
++#include "base/memory/ref_counted_memory.h"
++#include "ui/base/models/image_model.h"
++#include "ui/color/color_id.h"
++
++class GURL;
++
++namespace favicon {
++scoped_refptr<base::RefCountedMemory> SiteMark(const GURL& page,
++                                              int size,
++                                              bool dark);
++ui::ImageModel BookmarkFallback(
++    const GURL& page,
++    ui::ColorId background = ui::kColorWindowBackground);
++}  // namespace favicon
++
++#endif  // CHROME_BROWSER_FAVICON_HRENOVIUM_SITE_MARKS_H_
+diff --git a/chrome/browser/ui/webui/favicon_source.cc b/chrome/browser/ui/webui/favicon_source.cc
+--- a/chrome/browser/ui/webui/favicon_source.cc
++++ b/chrome/browser/ui/webui/favicon_source.cc
+@@ -6,9 +6,6 @@
+ 
+ #include <cmath>
+ #include <string_view>
+-
+-#include "base/base64.h"
+-#include "base/containers/fixed_flat_map.h"
+ 
+ #include "base/functional/bind.h"
+ #include "base/functional/callback_helpers.h"
+@@ -25,7 +22,7 @@
+ #include "chrome/common/webui_url_constants.h"
+ #include "components/favicon/core/history_ui_favicon_request_handler.h"
+ #include "components/favicon_base/favicon_url_parser.h"
+-#include "components/favicon_base/favicon_util.h"
++#include "chrome/browser/favicon/hrenovium_site_marks.h"
+ #include "components/google/core/common/google_util.h"
+ #include "components/history/core/browser/top_sites.h"
+ #include "components/search_engines/search_terms_data.h"
+@@ -51,39 +48,6 @@
+ #endif  // !BUILDFLAG(IS_ANDROID)
+ 
+ namespace {
+-
+-#include "chrome/browser/ui/webui/hrenovium_site_marks.inc"
+-
+-// Use only exact public hosts. No external lookup, redirects or suffix guesses.
+-scoped_refptr<base::RefCountedMemory> SiteMark(const GURL& page,
+-                                               int size, bool dark) {
+-  if (!page.SchemeIsHTTPOrHTTPS() || page.has_port() || page.has_username() ||
+-      page.has_password()) {
+-    return nullptr;
+-  }
+-  std::string_view host = page.host();
+-  if (host.starts_with("www.")) {
+-    host.remove_prefix(4);
+-  }
+-  const auto it = kSiteMarks.find(host);
+-  if (it == kSiteMarks.end()) {
+-    return nullptr;
+-  }
+-  auto png = base::Base64Decode(dark ? it->second.dark : it->second.light);
+-  if (!png) {
+-    return nullptr;
+-  }
+-  favicon_base::FaviconRawBitmapResult mark;
+-  mark.bitmap_data =
+-      base::MakeRefCounted<base::RefCountedBytes>(std::move(*png));
+-  mark.pixel_size = gfx::Size(64, 64);
+-  // CSS image-set consumers expect exactly the requested physical dimensions.
+-  // Never inflate a bundled logo for unusually large requests.
+-  if (size > 0 && size < 64) {
+-    return favicon_base::ResizeFaviconBitmapResult(size, {mark}).bitmap_data;
+-  }
+-  return mark.bitmap_data;
+-}
+ 
+ // Name of histogram to track whether the default response was returned.
+ const char kDefaultResponseHistogramName[] = "Favicons.DefaultResponse";
+@@ -352,7 +316,7 @@
+         GetNativeTheme(wc_getter)->preferred_color_scheme() ==
+             ui::NativeTheme::PreferredColorScheme::kDark;
+     const int size = std::ceil(parsed.size_in_dip * parsed.device_scale_factor);
+-    if (auto mark = SiteMark(GURL(parsed.page_url), size, dark)) {
++    if (auto mark = favicon::SiteMark(GURL(parsed.page_url), size, dark)) {
+       std::move(callback).Run(std::move(mark));
+       return;
+     }
+diff --git a/chrome/browser/favicon/favicon_utils.cc b/chrome/browser/favicon/favicon_utils.cc
+--- a/chrome/browser/favicon/favicon_utils.cc
++++ b/chrome/browser/favicon/favicon_utils.cc
+@@ -4,7 +4,15 @@
+ 
+ #include "chrome/browser/favicon/favicon_utils.h"
+ 
++#include <map>
++#include <string_view>
++
++#include "base/base64.h"
++#include "base/containers/fixed_flat_map.h"
+ #include "base/hash/sha1.h"
++#include "base/no_destructor.h"
++#include "components/favicon_base/favicon_util.h"
++#include "chrome/browser/favicon/hrenovium_site_marks.h"
+ #include "build/build_config.h"
+ #include "chrome/browser/favicon/favicon_service_factory.h"
+ #include "chrome/browser/profiles/profile.h"
+@@ -38,6 +46,43 @@
+ 
+ namespace {
+ 
++#include "chrome/browser/ui/webui/hrenovium_site_marks.inc"
++
++// Use only exact public hosts. No external lookup, redirects or suffix guesses.
++const SitePalette* FindSiteMark(const GURL& page) {
++  if (!page.SchemeIsHTTPOrHTTPS() || page.has_port() || page.has_username() ||
++      page.has_password()) {
++    return nullptr;
++  }
++  std::string_view host = page.host();
++  if (host.starts_with("www.")) {
++    host.remove_prefix(4);
++  }
++  const auto it = kSiteMarks.find(host);
++  if (it == kSiteMarks.end()) {
++    return nullptr;
++  }
++  return &it->second;
++}
++
++scoped_refptr<base::RefCountedMemory> DecodeSiteMark(std::string_view bytes,
++                                                    int size) {
++  auto png = base::Base64Decode(bytes);
++  if (!png) {
++    return nullptr;
++  }
++  favicon_base::FaviconRawBitmapResult mark;
++  mark.bitmap_data =
++      base::MakeRefCounted<base::RefCountedBytes>(std::move(*png));
++  mark.pixel_size = gfx::Size(64, 64);
++  // CSS image-set consumers expect exactly the requested physical dimensions.
++  // Never inflate a bundled logo for unusually large requests.
++  if (size > 0 && size < 64) {
++    return favicon_base::ResizeFaviconBitmapResult(size, {mark}).bitmap_data;
++  }
++  return mark.bitmap_data;
++}
++
+ // The color of the letter drawn for a fallback icon.  Changing this may require
+ // changing the algorithm in ReturnRenderedIconForRequest() that guarantees
+ // contrast.
+@@ -62,6 +107,49 @@
+ }
+ 
+ }  // namespace
++
++scoped_refptr<base::RefCountedMemory> SiteMark(const GURL& page,
++                                              int size,
++                                              bool dark) {
++  const SitePalette* palette = FindSiteMark(page);
++  return palette ? DecodeSiteMark(dark ? palette->dark : palette->light, size)
++                 : nullptr;
++}
++
++ui::ImageModel BookmarkFallback(const GURL& page, ui::ColorId background) {
++  const SitePalette* palette = FindSiteMark(page);
++  if (!palette) {
++    return GetDefaultFaviconModel(background);
++  }
++  return ui::ImageModel::FromImageGenerator(
++      base::BindRepeating(
++          [](SitePalette colors, ui::ColorId bg,
++             const ui::ColorProvider* provider) -> gfx::ImageSkia {
++            const bool dark = color_utils::IsDark(provider->GetColor(bg));
++            const auto bytes = dark ? colors.dark : colors.light;
++            // Only static assets can be keys. Decode once per logo and variant
++            // on the UI thread, without retaining any browsing data.
++            static base::NoDestructor<std::map<const char*, gfx::ImageSkia>>
++                cache;
++            if (auto it = cache->find(bytes.data()); it != cache->end()) {
++              return it->second;
++            }
++            favicon_base::FaviconRawBitmapResult mark;
++            mark.bitmap_data = DecodeSiteMark(bytes, 64);
++            mark.pixel_size = gfx::Size(64, 64);
++            if (mark.is_valid()) {
++              auto image = favicon_base::SelectFaviconFramesFromPNGs(
++                  {mark}, favicon_base::GetFaviconScales(), gfx::kFaviconSize);
++              if (!image.IsEmpty()) {
++                return cache->emplace(bytes.data(), *image.ToImageSkia())
++                    .first->second;
++              }
++            }
++            return GetDefaultFaviconModel(bg).Rasterize(provider);
++          },
++          *palette, background),
++      gfx::Size(gfx::kFaviconSize, gfx::kFaviconSize));
++}
+ 
+ void CreateContentFaviconDriverForWebContents(
+     content::WebContents* web_contents) {
+diff --git a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc
+--- a/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc
++++ b/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc
+@@ -39,6 +39,7 @@
+ #include "chrome/browser/browser_features.h"
+ #include "chrome/browser/browser_process.h"
+ #include "chrome/browser/favicon/favicon_utils.h"
++#include "chrome/browser/favicon/hrenovium_site_marks.h"
+ #include "chrome/browser/page_load_metrics/chrome_navigation_initiator.h"
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
+@@ -1347,7 +1348,7 @@
+     const gfx::Image& image =
+         bookmark_service_->bookmark_model()->GetFavicon(node);
+     icon = image.IsEmpty()
+-               ? favicon::GetDefaultFaviconModel(kColorBookmarkBarBackground)
++               ? favicon::BookmarkFallback(node->url(), kColorBookmarkBarBackground)
+                : ui::ImageModel::FromImage(image);
+   } else {
+     icon = chrome::GetBookmarkFolderIcon(
+@@ -1753,7 +1754,7 @@
+         favicon = ui::ImageModel::FromImageSkia(
+             gfx::ImageSkiaOperations::CreateMaskedImage(icon, mask));
+       } else {
+-        favicon = favicon::GetDefaultFaviconModel(kColorBookmarkBarBackground);
++        favicon = favicon::BookmarkFallback(node->url(), kColorBookmarkBarBackground);
+       }
+       themify_icon = true;
+     }
+diff --git a/chrome/browser/ui/views/bookmarks/bookmark_menu_delegate.cc b/chrome/browser/ui/views/bookmarks/bookmark_menu_delegate.cc
+--- a/chrome/browser/ui/views/bookmarks/bookmark_menu_delegate.cc
++++ b/chrome/browser/ui/views/bookmarks/bookmark_menu_delegate.cc
+@@ -22,6 +22,7 @@
+ #include "chrome/browser/bookmarks/bookmark_model_factory.h"
+ #include "chrome/browser/bookmarks/bookmark_parent_folder_children.h"
+ #include "chrome/browser/favicon/favicon_utils.h"
++#include "chrome/browser/favicon/hrenovium_site_marks.h"
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/ui/bookmarks/bookmark_context_menu_controller.h"
+ #include "chrome/browser/ui/bookmarks/bookmark_drag_drop.h"
+@@ -83,7 +84,7 @@
+                                  const BookmarkNode* node) {
+   const gfx::Image& image = model->GetFavicon(node);
+   if (image.IsEmpty()) {
+-    return favicon::GetDefaultFaviconModel();
++    return favicon::BookmarkFallback(node->url(), ui::kColorMenuBackground);
+   }
+ 
+   // Only URL nodes reach here. Folders would have returned empty above.
+diff --git a/chrome/browser/ui/views/bookmarks/bookmark_drag_drop_views.cc b/chrome/browser/ui/views/bookmarks/bookmark_drag_drop_views.cc
+--- a/chrome/browser/ui/views/bookmarks/bookmark_drag_drop_views.cc
++++ b/chrome/browser/ui/views/bookmarks/bookmark_drag_drop_views.cc
+@@ -16,6 +16,7 @@
+ #include "chrome/browser/bookmarks/bookmark_model_factory.h"
+ #include "chrome/browser/bookmarks/managed_bookmark_service_factory.h"
+ #include "chrome/browser/favicon/favicon_utils.h"
++#include "chrome/browser/favicon/hrenovium_site_marks.h"
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/ui/bookmarks/bookmark_drag_drop.h"
+ #include "chrome/browser/ui/bookmarks/bookmark_utils.h"
+@@ -273,7 +274,8 @@
+           std::make_unique<BookmarkDragImageSource>(
+               color_provider, drag_node->GetTitle(),
+               icon.IsEmpty()
+-                  ? favicon::GetDefaultFaviconModel().Rasterize(&color_provider)
++                  ? favicon::BookmarkFallback(drag_node->url())
++                        .Rasterize(&color_provider)
+                   : icon.Rasterize(&color_provider),
+               count_),
+           BookmarkDragImageSource::kBookmarkDragImageSize);

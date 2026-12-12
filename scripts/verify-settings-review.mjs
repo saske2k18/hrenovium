@@ -14,7 +14,7 @@ const opts=process.argv.slice(2);
 const [exe,channel='Stable',flag]=opts.filter(o=>!o.startsWith('--out='));
 assert(exe && existsSync(exe) && ['Stable','Preview'].includes(channel));
 assert(!flag||flag==='--preview-switch'&&channel==='Preview');
-const expected='HrenOvium '+channel+' 1.15';
+const expected='HrenOvium '+channel+' 1.16';
 const profile=await mkdtemp(join(tmpdir(),'hr-review-'));
 const out=opts.find(o=>o.startsWith('--out='))?.slice(6);
 const output=out?resolve(out):await mkdtemp(join(tmpdir(),'hr-review-'+channel+'-'));
