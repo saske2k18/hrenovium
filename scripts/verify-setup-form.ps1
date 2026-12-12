@@ -36,6 +36,24 @@ try {
   $image.Save([IO.Path]::GetFullPath($Out),[Drawing.Imaging.ImageFormat]::Png)
  } finally {$image.Dispose()}
  if (!$form.AcceptButton -or !$form.CancelButton -or $form.AcceptButton -eq $form.CancelButton){throw 'Missing Enter/Esc actions'}
+ if(![Windows.Forms.SystemInformation]::HighContrast){
+   # Exercise a repaint with no pre-filled destination, as on Win10 at 125%.
+   foreach($c in @($boxes[0],$boxes[-1],$form.CancelButton,$form.AcceptButton)){
+     $surface=[Drawing.Bitmap]::new($c.Width,$c.Height)
+     $graphics=[Drawing.Graphics]::FromImage($surface)
+     $event=[Windows.Forms.PaintEventArgs]::new($graphics,$c.ClientRectangle)
+     try {
+       $graphics.Clear([Drawing.Color]::Magenta)
+       $paint=$c.GetType().GetMethod('OnPaint',[Reflection.BindingFlags]'Instance,NonPublic')
+       $paint.Invoke($c,@($event))
+       $y=if($c -eq $boxes[-1]){$c.Height-1}else{0}
+       foreach($x in @(0,($c.Width-1))){
+         if($surface.GetPixel($x,$y).ToArgb() -ne $form.BackColor.ToArgb()){throw "Wrong outer corner on $($c.Text)"}
+       }
+     } finally {$event.Dispose();$graphics.Dispose();$surface.Dispose()}
+   }
+   'PASS rounded control backgrounds'
+ }
  for ($i=0;$i -lt $boxes.Count;$i++){
   $box=$boxes[$i]
   if (!$box.CanSelect -or !$box.TabStop -or $box.TabIndex -ne $i -or !$box.AccessibleDescription){throw "Inaccessible option $i"}

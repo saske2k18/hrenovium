@@ -168,6 +168,9 @@ class VideoSetup:Form {
             if(Enabled&&hover&&!hc)bg=dark?Color.FromArgb(52,52,57):Color.FromArgb(239,243,250);
             if(!Enabled)fg=hint=blue=hc?SystemColors.GrayText:muted;
             if(index==0||index==groups.Length-1){
+                // A buffered WinForms paint can hand us an opaque black
+                // surface, especially on scaled Windows 10 desktops.
+                g.Clear(Parent==null?paper:Parent.BackColor);
                 Round(g,ClientRectangle,u/2,bg,Color.Empty);
                 using(var brush=new SolidBrush(bg))g.FillRectangle(brush,0,index==0?u:0,Width,Height-u);
             }else g.Clear(bg);
@@ -198,6 +201,7 @@ class VideoSetup:Form {
         protected override void OnPaint(PaintEventArgs e){
             if(SystemInformation.HighContrast){base.OnPaint(e);return;}
             var g=e.Graphics;
+            g.Clear(Parent==null?paper:Parent.BackColor);
             g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
             var fill=primary?accent:surface;
             if(hover)fill=primary?Color.FromArgb(12,82,175):dark?Color.FromArgb(57,57,62):Color.FromArgb(232,237,245);
