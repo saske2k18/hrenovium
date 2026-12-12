@@ -36,7 +36,7 @@ foreach ($asset in (Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'depe
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
 & $compiler /nologo /target:exe /platform:x64 /optimize+ /r:System.Web.Extensions.dll "/out:$output/MediaHost.exe" (Join-Path $PSScriptRoot 'MediaHost.cs')
 if ($LASTEXITCODE -ne 0) { throw "MediaHost compilation failed" }
-foreach ($file in 'Register.ps1','README.md','org.hrenovium.media.json','dependencies.json') {
+foreach ($file in 'Register.ps1','Connect.cmd','Disconnect.cmd','README.md','org.hrenovium.media.json','dependencies.json') {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination $output -Force
 }
 Write-Output $output

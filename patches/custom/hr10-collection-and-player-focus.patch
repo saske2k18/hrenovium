@@ -1,0 +1,54 @@
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+@@ -1502,7 +1502,7 @@
+   font-size: 11px;
+ }
+ 
+-#home-three-cols:has(.home-start) {
++#home-three-cols:not([hidden]):has(.home-start) {
+   display: block;
+ }
+ 
+@@ -1633,6 +1633,7 @@
+     flex-wrap: nowrap;
+     overflow-x: auto;
+     scrollbar-width: thin;
++    scrollbar-color: var(--line) transparent;
+     scroll-padding-inline: 8px;
+   }
+ 
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+@@ -1318,6 +1318,11 @@
+   const serial = ++pendingCollection;
+   for (const b of collectionButtons) {
+     b.setAttribute('aria-pressed', String(b.dataset['collection'] === key));
++  }
++  const current = collectionNav.querySelector<HTMLElement>(
++      '[aria-pressed="true"]');
++  if (current && collectionNav.scrollWidth > collectionNav.clientWidth) {
++    current.scrollIntoView({block: 'nearest', inline: 'nearest'});
+   }
+   const isHome = key === 'home';
+   const isPinned = key === 'pinned';
+diff --git a/chrome/browser/resources/hrenovium_sites/content.js b/chrome/browser/resources/hrenovium_sites/content.js
+--- a/chrome/browser/resources/hrenovium_sites/content.js
++++ b/chrome/browser/resources/hrenovium_sites/content.js
+@@ -882,10 +882,12 @@
+     }
+     toggle.setAttribute('aria-label', toggle.title);
+     details.append(status, help);
+-    shadow.addEventListener('focusout', () => {
+-      queueMicrotask(() => {
++    shadow.addEventListener('focusout', event => {
++      // The next button is not active yet when focus leaves the toggle.
++      if (event.relatedTarget instanceof Node && shadow.contains(event.relatedTarget)) return;
++      setTimeout(() => {
+         if (!shadow.activeElement && !control.pending) setExpanded(control, false);
+-      });
++      }, 0);
+     });
+     shadow.append(toggle, details);
+     shadow.addEventListener('click', event => event.stopPropagation());

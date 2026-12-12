@@ -1,0 +1,86 @@
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+@@ -309,7 +309,8 @@
+     if (other !== entry &&
+         other.input.value.trim().toLowerCase() ===
+             entry.input.value.trim().toLowerCase()) {
+-      siblingMatches.push(other.role);
++      siblingMatches.push(
++          other.input.labels?.[0]?.textContent?.trim() || other.role);
+     }
+   }
+   if (siblingMatches.length > 0) {
+@@ -499,6 +500,7 @@
+       const field = manualInputs[key];
+       if (field.value !== lastManualValues[key]) {
+         if (!field.checkValidity() || !Number.isInteger(field.valueAsNumber)) {
++          saveStatus.textContent = field.validationMessage;
+           field.reportValidity();
+           return;
+         }
+@@ -514,6 +516,10 @@
+          ] as const) {
+       if (entry.input.value !== lastManualValues[key]) {
+         if (!await validateField(entry)) {
++          saveStatus.textContent = entry.msg.textContent;
++          if (entry.input.getClientRects().length) {
++            entry.input.focus();
++          }
+           return;
+         }
+         changes[key] = entry.input.value.trim();
+@@ -725,8 +731,26 @@
+   }
+ }
+ 
++const noResults = document.createElement('p');
++noResults.setAttribute('role', 'status');
++noResults.className = 'hint';
++noResults.hidden = true;
++document.querySelector('.page-header')!.after(noResults);
++document.querySelector('.settings-nav')!.addEventListener('click', event => {
++  if (settingsSearchInput.value && !event.defaultPrevented &&
++      (event.target as Element).closest('a[href^="#"]')) {
++    settingsSearchInput.value = '';
++    filterPersonalSettings('');
++    noResults.hidden = true;
++  }
++});
+ settingsSearchInput.addEventListener('input', () => {
++  noResults.hidden = true;
+   filterPersonalSettings(settingsSearchInput.value);
++  if (!document.querySelector('main section.card:not([hidden])')) {
++    noResults.textContent = loadTimeData.getString('personalSettingsNoResults');
++    noResults.hidden = false;
++  }
+ });
+ settingsSearchInput.addEventListener('keydown', event => {
+   if (event.key === 'Enter') {
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+@@ -952,3 +952,23 @@
+     grid-template-columns: repeat(3, minmax(0, 1fr));
+   }
+ }
++
++@media (max-width: 540px) {
++  .shortcut-item .shortcut-row input {
++    flex: 1 0 100%;
++    width: 100%;
++  }
++
++  .shortcut-item .shortcut-row button {
++    flex: 1 1 auto;
++  }
++
++  .domain-chip {
++    max-width: 100%;
++    overflow-wrap: anywhere;
++  }
++
++  .domain-chip span {
++    min-width: 0;
++  }
++}

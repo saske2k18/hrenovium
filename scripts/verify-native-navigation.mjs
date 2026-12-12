@@ -487,8 +487,15 @@ try {
   });
 
   await check('auto-hide at rest excludes the real Omnibox', async () => {
+    // Restored windows always keep their toolbar. Only maximized windows auto-hide.
+    await browser.send('Browser.setWindowBounds', {windowId, bounds: {windowState: 'maximized'}});
+    await poll(async () =>
+      (await browser.send('Browser.getWindowBounds', {windowId})).bounds.windowState === 'maximized',
+      'Windows did not maximize the browser');
+    await focusContent(await client());
     await poll(async () => !(await covered()),
                'Address field remains visible after focus moves to content');
+    await delay(550);  // Finish the slide before recording the reverse motion.
   });
 
   await check('pointer reveals animated top bar shrinking the page and restores it', async () => {
@@ -536,6 +543,8 @@ try {
 
   let pinned = false;
   await check('pinned toolbar keeps address reachable and navigates', async () => {
+    await browser.send('Browser.setWindowBounds', {windowId, bounds: {windowState: 'normal'}});
+    await delay(350);
     await focusAddress();
     await poll(covered, 'Toolbar did not move into the window after Ctrl+L');
     await delay(240);
@@ -564,13 +573,15 @@ try {
   let hasPanel = false;
   await check('right panel opens without shrinking the page and Ctrl+L still navigates', async () => {
     assert(pinned, 'Pinned state was not established');
-    const pageSize = await size(left);
     await focusContent(await client());
+    await delay(550);
+    const pageSize = await size(left);
     const [sidePanel] = await nativeButton('Боковая панель');
     assert(sidePanel, 'Toolbar side panel button is missing');
     await click(sidePanel.rect);
     hasPanel = await poll(async () => (await nativeButton('История')).length > 0,
                           'Right panel History switcher was not exposed');
+    await delay(700);  // Let the side panel finish opening and taking focus.
     assert.deepEqual(await size(left), pageSize);
     await enterAddress(left, '/panel-open-entry');
     assert((await nativeButton('История')).length, 'Right panel closed during navigation');
@@ -633,6 +644,8 @@ try {
         name: 'Navigation fixture /carousel-' + path,
         controlType: 'ControlType.ListItem',
       });
+      // UIA can retain the hidden edit control after the carousel closes.
+      // Its keyboard focus and the virtual list items reflect the active view.
       const search = () => nativeElements({name: 'Поиск по вкладкам'});
       await keys('CTRL', 'SHIFT', 'Y');
       await poll(async () => (await search()).length &&
@@ -643,18 +656,19 @@ try {
           !(await options('target')).length,
         'Empty search must expose its status and remove stale options');
       await keys('ESC');
-      await poll(async () => !(await search()).length &&
+      await poll(async () => !(await options('target')).length &&
           (await rpc('focusedInfo')).item?.className === omnibox.className,
         'Escape must close the carousel and restore focus to the address field');
 
       await keys('CTRL', 'SHIFT', 'Y');
-      await poll(async () => (await search()).length, 'Carousel did not reopen');
+      await poll(async () => (await search()).length && (await options('target')).length,
+                 'Carousel did not reopen');
       await rpc('typeText', {text: 'carousel-target'});
       await poll(async () => (await options('target')).length &&
           !(await options('source')).length, 'Search did not update accessible options');
       await capture('carousel-filtered');
       await keys('ENTER');
-      await poll(async () => !(await search()).length &&
+      await poll(async () => !(await options('target')).length &&
           await evaluate(target, "document.visibilityState === 'visible'"),
         'Enter did not open the selected tab');
 
@@ -669,11 +683,12 @@ try {
       assert(selected.found && selected.selected, 'The active tab was not marked selected in UIA');
       const other = await rpc('selectionItem', {...selection('target'), select: true});
       assert(other.found && !other.selected, 'The inactive tab did not expose a UIA selection action');
-      await poll(async () => !(await search()).length &&
+      await poll(async () => !(await options('target')).length &&
           await evaluate(target, "document.visibilityState === 'visible'"),
         'The accessible selection action did not open its tab');
     } finally {
-      if ((await nativeElements({name: 'Поиск по вкладкам'})).length) {
+      if ((await nativeElements({name: 'Navigation fixture /carousel-target',
+                                controlType: 'ControlType.ListItem'})).length) {
         await keys('ESC');
       }
       await browser.send('Target.closeTarget', {targetId});
@@ -857,7 +872,13 @@ try {
                  'Address field is visibly covering the page in F11 fullscreen');
       await keys('CTRL', 'L');
       await delay(400);
-      assert(!(await covered()), 'Omnibox unexpectedly appears during F11');
+      // The temporary fullscreen exit hint overlays the center pixel at 125% DPI.
+      const rect = await client();
+      const sample = await rpc('screenColor', {
+        x: rect.right - Math.round(rect.width * 0.1), y: rect.top + 57,
+      });
+      assert.equal(sample.color, pageColor, 'Visible address in fullscreen');
+      await poll(async () => !(await covered()), 'Fullscreen overlay did not clear', 8000);
     } finally {
       await browser.send('Browser.setWindowBounds', {windowId, bounds: {windowState: 'normal'}});
     }

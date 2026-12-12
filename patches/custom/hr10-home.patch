@@ -1,0 +1,551 @@
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
+@@ -51,7 +51,7 @@
+ 
+ namespace {
+ 
+-constexpr int kCurrentHrenoviumBuildRevision = 9;
++constexpr int kCurrentHrenoviumBuildRevision = 10;
+ 
+ constexpr char kDefaultPublicUpdateManifestUrl[] =
+     "https://github.com/saske2k18/hrenovium/releases/latest/download/"
+diff --git a/chrome/browser/ui/webui/personal_ui_strings.cc b/chrome/browser/ui/webui/personal_ui_strings.cc
+--- a/chrome/browser/ui/webui/personal_ui_strings.cc
++++ b/chrome/browser/ui/webui/personal_ui_strings.cc
+@@ -200,6 +200,16 @@
+        "Не удалось сохранить ярлыки в профиле.",
+        "Could not save shortcuts to your profile."},
+       {"personalNothingHereYet", "Пока пусто", "Nothing here yet"},
++      {"personalHomeStart", "Быстрый доступ", "Quick access"},
++      {"personalHomeStartHint",
++       "Здесь появятся закладки и сайты, которые вы посещаете.",
++       "Your bookmarks and the sites you visit will appear here."},
++      {"personalHomeImport", "Импортировать закладки", "Import bookmarks"},
++      {"personalHomeRestore", "Вернуть скрытые сайты ($1)", "Restore hidden sites ($1)"},
++      {"personalAlreadyPinned", "Уже закреплено: $1", "Already pinned: $1"},
++      {"personalSettingsNoResults",
++       "Настройки не найдены. Попробуйте другое слово.",
++       "No settings found. Try a different word."},
+       {"personalNoFreeCellsInPinned",
+        "Нет свободных ячеек в «Закреплённом».",
+        "No free cells in Pinned."},
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
+@@ -55,6 +55,9 @@
+       </div>
+       <p id="grid-status" role="status"></p>
+       <ol id="grid" hidden></ol>
++      <div id="home-tools" hidden>
++        <button id="restore-hidden" type="button"></button>
++      </div>
+       <div id="home-three-cols" class="three-col-grid"></div>
+       <div id="overview-columns" class="three-col-grid" hidden></div>
+       <p id="collection-status" role="status"></p>
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+@@ -372,14 +372,29 @@
+     grid.children[from]?.querySelector<HTMLElement>('a, button')?.focus();
+     return;
+   }
+-  if (from === to || !source || (expectedKey && expectedKey !== shortcutKey(source))) {
++  if (from === to || !source || to >= cells.length ||
++      (!target && freeCell(cells, to) < 0) ||
++      (expectedKey && expectedKey !== shortcutKey(source))) {
+     movingFrom = null;
+     gridStatus.textContent = '';
+     renderGrid();
+     grid.children[from]?.querySelector<HTMLElement>('a, button')?.focus();
+     return;
+   }
++  const cols = compactGrid ? 6 : 4;
++  const before = layoutTiles(cells, cols);
+   [cells[from], cells[to]] = [cells[to]!, source];
++  const after = layoutTiles(cells, cols);
++  if (before.sizes.some((size, i) =>
++          size !== '1x1' &&
++          after.sizes[i === from ? to : i === to ? from : i] !== size)) {
++    movingFrom = null;
++    renderGrid();
++    gridStatus.textContent =
++        loadTimeData.getString('personalThereAreNoAdjacentCellsAvailableFor');
++    grid.children[from]?.querySelector<HTMLElement>('a, button')?.focus();
++    return;
++  }
+   commitGrid(cells, to);
+ }
+ 
+@@ -443,6 +458,12 @@
+   return {absorbed, sizes};
+ }
+ 
++function freeCell(cells: Array<Shortcut|null>, index?: number): number {
++  const {absorbed} = layoutTiles(cells, compactGrid ? 6 : 4);
++  return cells.findIndex((cell, i) =>
++      (index === undefined || index === i) && !cell && !absorbed.has(i));
++}
++
+ function setTileSize(index: number, size: TileSize) {
+   const cells = readGrid();
+   const item = cells[index];
+@@ -470,6 +491,7 @@
+   const cols = compactGrid ? 6 : 4;
+   const {absorbed, sizes} = layoutTiles(cells, cols);
+   grid.replaceChildren();
++  grid.classList.toggle('editing', customizeTilesMode);
+   for (const [index, shortcut] of cells.entries()) {
+     const slot = document.createElement('li');
+     slot.className = shortcut ? 'slot' : 'slot empty';
+@@ -616,6 +638,7 @@
+         const b = document.createElement('button');
+         b.type = 'button';
+         b.textContent = sz;
++        b.setAttribute('aria-label', title + ' ' + sz);
+         b.setAttribute('aria-pressed', String(sizes[index] === sz));
+         b.addEventListener('click', ev => {
+           ev.preventDefault();
+@@ -770,7 +793,7 @@
+   const index = addingTo;
+   const id = groupSelect.value;
+   const cells = readGrid();
+-  if (index === null || cells[index] || !groups.has(id)) {
++  if (index === null || freeCell(cells, index) < 0 || !groups.has(id)) {
+     groupStatus.textContent = loadTimeData.getString('personalTheGroupOrCellIsNoLonger');
+     return;
+   }
+@@ -815,7 +838,7 @@
+     return;
+   }
+   const cells = readGrid();
+-  if (addingTo === null || cells[addingTo]) {
++  if (addingTo === null || freeCell(cells, addingTo) < 0) {
+     pinDialog.close();
+     gridStatus.textContent = loadTimeData.getString('personalThisCellIsAlreadyOccupied');
+     renderGrid();
+@@ -1014,19 +1037,36 @@
+   try {
+     localStorage.setItem(hiddenHomeKey, JSON.stringify([...hidden]));
+     void mirrorNtpStateToBrowser();
+-  } catch {}
+-  void refreshHomeThreeCols();
++  } catch {
++    collectionStatus.textContent =
++        loadTimeData.getString('personalCouldNotSaveYourShortcuts');
++    return;
++  }
++  collectionStatus.textContent = '';
++  void refreshHomeThreeCols().then(() => {
++    if (activeCollection === 'home') {
++      restoreHidden.focus({preventScroll: true});
++    }
++  });
+ }
+ 
+ function pinSiteFromHome(title: string, url: string): void {
+   const cells = readGrid();
+-  const emptyIndex = cells.findIndex(c => c === null);
++  if (cells.some(c => c && 'url' in c && c.url === url)) {
++    collectionStatus.textContent =
++        loadTimeData.getStringF('personalAlreadyPinned', title);
++    return;
++  }
++  const emptyIndex = freeCell(cells);
+   if (emptyIndex === -1) {
+     collectionStatus.textContent = loadTimeData.getString('personalNoFreeCellsInPinned');
+     return;
+   }
+   cells[emptyIndex] = {name: title, url};
+-  commitGrid(cells, emptyIndex);
++  if (!commitGrid(cells, emptyIndex)) {
++    collectionStatus.textContent = gridStatus.textContent;
++    return;
++  }
+   collectionStatus.textContent = loadTimeData.getStringF('personalPinnedLabel', title);
+ }
+ 
+@@ -1071,7 +1111,61 @@
+   card.append(mark, labels);
+ }
+ 
++const homeTools = document.querySelector<HTMLElement>('#home-tools')!;
++const restoreHidden = document.querySelector<HTMLButtonElement>('#restore-hidden')!;
++restoreHidden.addEventListener('click', () => {
++  try {
++    localStorage.setItem(hiddenHomeKey, '[]');
++  } catch {
++    collectionStatus.textContent =
++        loadTimeData.getString('personalCouldNotSaveYourShortcuts');
++    return;
++  }
++  collectionStatus.textContent = '';
++  void mirrorNtpStateToBrowser();
++  void refreshHomeThreeCols();
++  document.querySelector<HTMLButtonElement>('[data-collection=home]')?.focus();
++});
++
++function showHomeStart() {
++  const panel = document.createElement('section');
++  panel.className = 'home-start';
++  const heading = document.createElement('h2');
++  heading.textContent = loadTimeData.getString('personalHomeStart');
++  const hint = document.createElement('p');
++  hint.textContent = loadTimeData.getString('personalHomeStartHint');
++  const add = document.createElement('button');
++  add.type = 'button';
++  const hasPinned = readGrid().some(cell => Boolean(cell));
++  add.textContent = loadTimeData.getString(
++      hasPinned ? 'personalPinned' : 'personalAddSite');
++  add.addEventListener('click', () => {
++    void selectCollection('pinned');
++    if (hasPinned) {
++      document.querySelector<HTMLButtonElement>('[data-collection=pinned]')?.focus();
++      return;
++    }
++    const index = freeCell(readGrid());
++    if (index >= 0) {
++      grid.children[index]?.querySelector<HTMLButtonElement>('.add')?.click();
++    } else {
++      gridStatus.textContent =
++          loadTimeData.getString('personalNoFreeCellsInPinned');
++    }
++  });
++  const importLink = document.createElement('a');
++  importLink.href = 'chrome://settings/#import-title';
++  importLink.textContent = loadTimeData.getString('personalHomeImport');
++  panel.append(heading, hint, add, importLink);
++  homeThreeColsEl.append(panel);
++}
++
++let homeRequest = 0;
+ async function refreshHomeThreeCols() {
++  if (activeCollection !== 'home') {
++    return;
++  }
++  const request = ++homeRequest;
+   try {
+     const defs: Array<[string, PersonalSiteSource]> = [
+       [loadTimeData.getString('personalBookmarks'), PersonalSiteSource.kBookmarks],
+@@ -1084,10 +1178,17 @@
+           const {sites} = await handler.getPersonalSitesPage(source, 0);
+           return {label, source, sites: sites.filter(s => !hidden.has(s.url))};
+         }));
+-    if (activeCollection !== 'home') {
++    if (activeCollection !== 'home' || request !== homeRequest) {
+       return;
+     }
++    homeTools.hidden = !hidden.size;
++    restoreHidden.textContent =
++        loadTimeData.getStringF('personalHomeRestore', hidden.size);
+     homeThreeColsEl.replaceChildren();
++    if (pages.every(col => !col.sites.length)) {
++      showHomeStart();
++      return;
++    }
+     for (const col of pages) {
+       const box = document.createElement('section');
+       box.className = 'home-grid-col';
+@@ -1132,9 +1233,20 @@
+         ol.append(li);
+       }
+       box.append(h, ol);
++      if (!items.length) {
++        const empty = document.createElement('p');
++        empty.className = 'home-empty';
++        empty.textContent = loadTimeData.getString('personalNothingHereYetLabel');
++        box.append(empty);
++      }
+       homeThreeColsEl.append(box);
+     }
+-  } catch {}
++  } catch {
++    if (request === homeRequest && activeCollection === 'home') {
++      collectionStatus.textContent =
++          loadTimeData.getString('personalCouldNotOpenTheCollection');
++    }
++  }
+ }
+ 
+ void refreshHomeThreeCols();
+@@ -1195,6 +1307,12 @@
+ }
+ 
+ async function selectCollection(key: string) {
++  if (movingFrom !== null) {
++    movingFrom = null;
++    grid.querySelector('.move-source')?.classList.remove('move-source');
++  }
++  gridStatus.textContent = '';
++  homeTools.hidden = true;
+   activeCollection = key;
+   currentCollectionOffset = 0;
+   const serial = ++pendingCollection;
+@@ -1274,7 +1392,15 @@
+     name.className = 'site-name';
+     name.textContent = `${label} (${group.tabCount})`;
+     groupButton.append(mark, name);
+-    groupButton.addEventListener('click', () => void handler.openSavedGroup(group.id));
++    groupButton.addEventListener('click', async () => {
++      const serial = pendingCollection;
++      const {accepted} = await handler.openSavedGroup(group.id)
++                             .catch(() => ({accepted: false}));
++      if (!accepted && serial === pendingCollection) {
++        collectionStatus.textContent =
++            loadTimeData.getString('personalCouldNotOpenTheGroup');
++      }
++    });
+     tile.append(groupButton);
+     collectionList.append(tile);
+     if (focusedGroup === group.id) {
+@@ -1308,6 +1434,27 @@
+     if (serial === pendingCollection) {
+       collectionMoreBtn.disabled = false;
+     }
++  }
++});
++const collectionNav = document.querySelector<HTMLElement>('.collections')!;
++collectionNav.addEventListener('keydown', event => {
++  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
++    return;
++  }
++  const items = [...collectionNav.querySelectorAll<HTMLElement>('button, a')];
++  const index = items.findIndex(item => item === event.target);
++  if (index < 0) {
++    return;
++  }
++  const next: Record<string, number> = {
++    ArrowRight: (index + 1) % items.length,
++    ArrowLeft: (index + items.length - 1) % items.length,
++    Home: 0,
++    End: items.length - 1,
++  };
++  if (Object.hasOwn(next, event.key)) {
++    event.preventDefault();
++    items[next[event.key]!]!.focus();
+   }
+ });
+ for (const button of collectionButtons) {
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+@@ -1332,10 +1332,6 @@
+ }
+ 
+ @media (max-width: 450px) {
+-  .collections button {
+-    flex: 1 1 42%;
+-  }
+-
+   #grid,
+   #collection-list {
+     grid-auto-rows: 80px;
+@@ -1505,3 +1501,208 @@
+   color: var(--ink);
+   font-size: 11px;
+ }
++
++#home-three-cols:has(.home-start) {
++  display: block;
++}
++
++.home-start {
++  display: flex;
++  flex-wrap: wrap;
++  align-items: center;
++  justify-content: center;
++  width: min(460px, 100%);
++  margin: clamp(8px, 6vh, 68px) auto 0;
++  padding: clamp(18px, 4vw, 32px);
++  gap: 10px;
++  border-radius: 22px;
++  text-align: center;
++}
++
++.home-start,
++.home-empty,
++#restore-hidden,
++:is(#collection-status, #grid-status, #search-status):not(:empty) {
++  border: 1px solid var(--line);
++  background: var(--surface);
++  color: var(--ink);
++  overflow-wrap: anywhere;
++}
++
++.home-start h2 {
++  width: 100%;
++  margin: 0;
++  font-size: 22px;
++  letter-spacing: -.025em;
++}
++
++.home-start p {
++  margin: 0 auto 10px;
++  max-width: 35ch;
++  color: var(--muted);
++}
++
++.home-start :is(button, a),
++#restore-hidden,
++:is(#collection-status, #grid-status, #search-status):not(:empty) {
++  border-radius: 11px;
++  padding: 9px 14px;
++  font-size: 13px;
++  font-weight: 600;
++  text-align: center;
++}
++
++.home-start a {
++  background: var(--mark);
++  color: var(--ink);
++  text-decoration: none;
++}
++
++.home-start button {
++  background: var(--accent);
++  color: var(--on-accent);
++  border: 1px solid transparent;
++}
++
++.home-start :is(a, button):hover,
++#restore-hidden:hover {
++  text-decoration: underline;
++}
++
++.home-empty {
++  border-radius: 14px;
++  padding: 18px;
++  margin: 0;
++  font-size: 13px;
++}
++
++#home-tools {
++  text-align: end;
++}
++
++#grid .slot[hidden] {
++  display: none;
++}
++
++#grid.editing .slot:not([data-tile-size='2x2']) :is(.site-mark, .site-icon) {
++  width: 26px;
++  height: 26px;
++}
++
++#grid.editing .slot > :is(a, .group-link) {
++  padding-bottom: 20px;
++  gap: 3px;
++}
++
++@media (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
++  .home-start,
++  .home-empty {
++    background: color-mix(in srgb, var(--surface) 88%, transparent);
++    backdrop-filter: blur(24px) saturate(1.2);
++    box-shadow: inset 0 1px var(--rim), 0 12px 35px #0f09271a;
++  }
++}
++
++@media (forced-colors: none) and (prefers-reduced-transparency: reduce) {
++  .collections :is(button, a),
++  #grid-heading .heading-controls button {
++    color: var(--ink);
++  }
++
++  #grid-heading .heading-controls button {
++    background: var(--surface);
++  }
++
++  .collections button[aria-pressed='true'],
++  #grid-heading .heading-controls :is([aria-pressed='true'], [aria-checked='true']) {
++    background: var(--accent);
++    color: var(--on-accent);
++  }
++
++  .slot.empty {
++    background: var(--surface);
++  }
++
++  .slot.empty .add::before {
++    color: var(--ink);
++  }
++}
++
++@media (max-width: 1080px) {
++  .collections {
++    flex-wrap: nowrap;
++    overflow-x: auto;
++    scrollbar-width: thin;
++    scroll-padding-inline: 8px;
++  }
++
++  .collections :is(button, a) {
++    flex: 1 0 auto;
++    padding-inline: 10px;
++    font-size: 13px;
++  }
++}
++
++@media (max-width: 680px) {
++  main {
++    padding-inline: 12px;
++    gap: 12px;
++  }
++
++  main > section {
++    min-width: 0;
++    gap: 12px;
++  }
++
++  #search {
++    margin-block: 10px;
++  }
++
++  #grid-heading h1 {
++    margin-block: 4px;
++  }
++
++  #grid.compact-grid {
++    gap: 4px;
++  }
++
++  #grid.compact-grid .slot > :is(a, .group-link) {
++    padding-inline: 2px;
++    gap: 4px;
++  }
++
++  #grid.compact-grid .slot:not([data-tile-size='2x2']) :is(.site-mark, .site-icon) {
++    width: 26px;
++    height: 26px;
++  }
++
++  #grid.compact-grid .tile-actions {
++    flex-wrap: wrap-reverse;
++    justify-content: end;
++    max-width: 100%;
++    right: 0;
++  }
++
++  #grid.compact-grid.editing {
++    grid-auto-rows: minmax(140px, auto);
++  }
++
++  #grid.compact-grid.editing .slot > :is(a, .group-link) {
++    padding-bottom: 74px;
++  }
++
++  #grid.compact-grid .tile-size-bar {
++    grid-template-columns: 1fr;
++  }
++
++  #grid.compact-grid .tile-size-bar button {
++    min-height: 20px;
++  }
++}
++
++@media (max-width: 360px) {
++  #grid:not(.compact-grid) .tile-size-bar {
++    inset-inline: 0;
++    gap: 0;
++  }
++}

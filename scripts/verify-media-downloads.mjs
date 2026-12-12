@@ -287,6 +287,25 @@ try {
   await checkMenuContrast('[data-kind="video"]');
   await checkMenuContrast('[data-kind="audio"]');
   console.log('PASS menu icon and labels meet 4.5:1 contrast on the video');
+  await page.send('Emulation.setDeviceMetricsOverride',
+      {width: 350, height: 190, deviceScaleFactor: 1, mobile: false});
+  await waitFor(() => readControl('#details', `function() {
+    const r = this.getBoundingClientRect();
+    return r.width > 0 && r.left >= 0 && r.top >= 0 &&
+        r.right <= innerWidth && r.bottom <= innerHeight;
+  }`), 'media menu fits a short viewport');
+  await page.send('Emulation.clearDeviceMetricsOverride');
+  await page.send('Input.dispatchKeyEvent', {
+    type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27,
+  });
+  await page.send('Input.dispatchKeyEvent', {
+    type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27,
+  });
+  await waitFor(() => readControl('#toggle', `function() {
+    return this.ariaExpanded === 'false' && this.getRootNode().activeElement === this;
+  }`), 'Escape closes menu and restores focus');
+  await click('#toggle');
+  console.log('PASS media menu containment and keyboard focus');
   await click('[data-kind="video"]');
   await checkDownload('Video', 'fixture.clip.webm', '/fixture.clip.webm?token=fixture', video);
 

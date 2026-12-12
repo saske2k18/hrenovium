@@ -81,7 +81,7 @@ async function shutdown(session) {
     if (browser) {
       void browser.send('Browser.close').catch(() => {});
     }
-    const graceful = await Promise.race([exited.then(() => true), delay(6000, false, {ref: false})]);
+    const graceful = await Promise.race([exited.then(() => true), delay(20000, false, {ref: false})]);
     if (!graceful) {
       processHandle.kill();
       await exited;
@@ -374,8 +374,9 @@ try {
 
   if (await evaluate(page, '!!document.querySelector("#customize-tiles-btn")')) {
     const neighborPosition = () => evaluate(page, `(() => {
-      const {x, y} = document.querySelector('${cell(2)}').getBoundingClientRect();
-      return {x, y};
+      // Measure layout coordinates independently of the 1px hover animation.
+      const tile = document.querySelector('${cell(2)}');
+      return {x: tile.offsetLeft, y: tile.offsetTop};
     })()`);
     const originalPosition = await neighborPosition();
     await click(page, '#customize-tiles-btn');

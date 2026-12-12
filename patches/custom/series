@@ -174,3 +174,7 @@ hr9-native-hierarchy.patch
 hr9-library-headings.patch
 hr9-webui-contrast.patch
 hrenovium-media-downloads.patch
+hr10-home.patch
+hr10-settings.patch
+hr10-media.patch
+hr10-collection-and-player-focus.patch

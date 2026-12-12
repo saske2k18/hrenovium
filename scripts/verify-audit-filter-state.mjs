@@ -15,7 +15,10 @@ const replies = new Map([
 ]);
 let installedRules = [], runningScript;
 let requestCount = 0;
+let observeResponse;
+const messages = [];
 const chrome = {
+  webRequest: {onCompleted: {addListener(callback) { observeResponse = callback; }}},
   contextMenus: {onClicked: {addListener() {}}},
   tabs: {onRemoved: {addListener() {}}, onUpdated: {addListener() {}}},
   storage: {
@@ -38,7 +41,7 @@ const chrome = {
   runtime: {
     getURL: path => new URL(path, 'chrome-extension://test/').href,
     onInstalled: {addListener() {}}, onStartup: {addListener() {}},
-    onMessage: {addListener() {}},
+    onMessage: {addListener(callback) { messages.push(callback); }},
   },
 };
 const fetch = async (url, options) => {
@@ -94,3 +97,21 @@ assert.deepEqual(structuredClone(await segments()), [{range: [1, 2], duration: 1
 state.adExceptSites = ['youtube.com'];
 assert.equal((await segments()).length, 0);
 console.log('PASS subscription concurrency, offline caches, exceptions, rule scope, independent tracking and SponsorBlock');
+
+const sender = {tab: {id: 14}, documentId: 'player'};
+const playlists = ['https://video.test/a.m3u8', 'https://video.test/b.mpd'];
+function findPlaylist(documentId, resources) {
+  let answer;
+  for (const listener of messages) {
+    listener({type: 'personalFindManifest', resources}, {...sender, documentId},
+             result => { answer = result.url; });
+  }
+  return answer;
+}
+for (const url of playlists) {
+  observeResponse({tabId: sender.tab.id, documentId: sender.documentId, statusCode: 200, url});
+}
+assert.equal(findPlaylist('player', playlists), '');
+assert.equal(findPlaylist('player', [playlists[0]]), playlists[0]);
+assert.equal(findPlaylist('other', [playlists[0]]), '');
+console.log('PASS media playlist ambiguity and document isolation');

@@ -1,0 +1,138 @@
+diff --git a/chrome/browser/resources/hrenovium_sites/worker.js b/chrome/browser/resources/hrenovium_sites/worker.js
+--- a/chrome/browser/resources/hrenovium_sites/worker.js
++++ b/chrome/browser/resources/hrenovium_sites/worker.js
+@@ -501,9 +501,12 @@
+       // Read lastError in the callback even if the host already sent its reply.
+       const detail = chrome.runtime.lastError?.message || '';
+       const missing = /not found|not registered|access.*forbidden/i.test(detail);
+-      reject(new Error(missing ?
+-        'Для этого формата запустите установку медиамодуля из комплекта HrenOvium.' :
+-        'Связь с медиамодулем прервалась. Попробуйте сохранить файл ещё раз.'));
++      if (missing) {
++        resolve({ok: false, needsModule: true,
++          error: 'Для этого формата нужен медиамодуль HrenOvium.'});
++      } else {
++        reject(new Error('Связь с медиамодулем прервалась. Повторите попытку.'));
++      }
+     });
+     port.onMessage.addListener(result => {
+       if (result?.ok === true) resolve({ok: true, completed: true, filename: result.filename});
+diff --git a/chrome/browser/resources/hrenovium_sites/content.js b/chrome/browser/resources/hrenovium_sites/content.js
+--- a/chrome/browser/resources/hrenovium_sites/content.js
++++ b/chrome/browser/resources/hrenovium_sites/content.js
+@@ -475,6 +475,12 @@
+       box-shadow: 0 4px 16px #0006;
+     }
+     :host([data-panel-above]) #details { top: auto; bottom: calc(100% + 6px); }
++    #details { overflow: auto; overscroll-behavior: contain; }
++    #module-help {
++      padding: 5px; font: 600 13px/1.35 system-ui, sans-serif;
++      color: var(--media-ink, #fff); text-decoration: underline;
++    }
++    #module-help:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+     #download-status:not(:empty) { padding: 4px; overflow-wrap: anywhere; }
+     @media (forced-colors: active) {
+       button, :host([data-docked]) #toggle { border: 1px solid ButtonText; }
+@@ -764,7 +770,8 @@
+     updatePointer(control);
+   }
+ 
+-  function setStatus(control, text) {
++  function setStatus(control, text, needsModule = false) {
++    control.help.hidden = !needsModule;
+     control.status.textContent = text;
+     if (control.mediaType === 'audio') {
+       setExpanded(control, Boolean(text));
+@@ -799,7 +806,8 @@
+     setStatus(control, response?.ok ?
+         (response.completed ? 'Сохранено в Загрузки/HrenOvium' : 'Скачивание запущено') :
+         typeof response?.error === 'string' && response.error ?
+-            response.error.slice(0, 180) : 'Не удалось скачать медиа');
++            response.error.slice(0, 180) : 'Не удалось скачать медиа',
++        response?.needsModule === true);
+   }
+ 
+   function downloadIcon() {
+@@ -837,8 +845,15 @@
+     const status = document.createElement('div');
+     status.id = 'download-status';
+     status.setAttribute('role', 'status');
++    const help = document.createElement('a');
++    help.id = 'module-help';
++    help.hidden = true;
++    help.href = 'https://github.com/saske2k18/hrenovium/tree/main/tools/media-downloader';
++    help.rel = 'noopener noreferrer';
++    help.target = '_blank';
++    help.textContent = 'Как подключить модуль';
+     const control = {
+-      host, media, toggle, details, status, buttons: [], pending: false,
++      host, media, toggle, details, status, help, buttons: [], pending: false,
+       mediaType: target.mediaType, targetKey: JSON.stringify(target), rect: null,
+     };
+     if (target.mediaType === 'audio') {
+@@ -866,7 +881,12 @@
+       });
+     }
+     toggle.setAttribute('aria-label', toggle.title);
+-    details.append(status);
++    details.append(status, help);
++    shadow.addEventListener('focusout', () => {
++      queueMicrotask(() => {
++        if (!shadow.activeElement && !control.pending) setExpanded(control, false);
++      });
++    });
+     shadow.append(toggle, details);
+     shadow.addEventListener('click', event => event.stopPropagation());
+     shadow.addEventListener('keydown', event => {
+@@ -880,7 +900,7 @@
+   }
+ 
+   function scheduleUpdate() {
+-    if (!updateFrame) updateFrame = requestAnimationFrame(updateControls);
++    if (mediaStates.size && !updateFrame) updateFrame = requestAnimationFrame(updateControls);
+   }
+ 
+   function updatePointer(control) {
+@@ -892,9 +912,11 @@
+ 
+   function positionPanel(control) {
+     const rect = control.host.getBoundingClientRect();
+-    const height = control.details.offsetHeight + gap;
+-    control.host.toggleAttribute(
+-        'data-panel-above', rect.bottom + height > innerHeight && rect.top >= height);
++    const above = Math.max(0, rect.top - 2 * gap);
++    const below = Math.max(0, innerHeight - rect.bottom - 2 * gap);
++    const flip = control.details.scrollHeight + 2 > below && above > below;
++    control.host.toggleAttribute('data-panel-above', flip);
++    control.details.style.maxHeight = (flip ? above : below) + 'px';
+   }
+ 
+   function updatePage() {
+@@ -909,7 +931,8 @@
+     updatePage();
+     const fullscreen = document.fullscreenElement;
+     const parent = fullscreen || document.documentElement;
+-    const modal = document.querySelector('dialog:modal,[aria-modal="true"][role="dialog"]');
++    const modal = document.querySelector('dialog:modal') ||
++        document.querySelector('[aria-modal="true"][role="dialog"]');
+     const visibleModal = modal?.checkVisibility({opacityProperty: true, visibilityProperty: true}) ?
+         modal : null;
+     const blobPlayer = soleBlobPlayer();
+@@ -957,7 +980,8 @@
+       const dock = actionRow(media, target);
+       const rowControl = dock?.row.querySelector('[data-hrenovium-media-download]');
+       const useDock = dock && (!rowControl || rowControl === host);
+-      const mount = useDock ? dock.row : parent;
++      const mount = useDock ? dock.row :
++          visibleModal instanceof HTMLDialogElement && !fullscreen ? visibleModal : parent;
+       if (host.parentElement !== mount) {
+         styleDock(control, useDock ? dock : null);
+         mount.append(host);
+@@ -1015,6 +1039,7 @@
+     }
+   }, {capture: true, passive: true});
+   addEventListener('pointermove', event => {
++    if (!mediaStates.size) return;
+     pointerX = event.clientX;
+     pointerY = event.clientY;
+     for (const {control} of mediaStates.values()) {

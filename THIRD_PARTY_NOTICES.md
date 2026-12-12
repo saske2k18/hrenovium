@@ -23,9 +23,9 @@ HrenOvium is built on top of Chromium and ungoogled-chromium. Below are the noti
 - Manifest verification uses BoringSSL's Ed25519 (`ED25519_verify`) included in Chromium's `third_party/boringssl`.
 - Only the 32-byte Ed25519 public key is embedded in the browser binary.
 
-## 6. Media Preview components
+## 6. Optional media module
 
-The portable Media Preview includes yt-dlp 2026.12.06, Deno 2.9.8 and the Gyan Windows FFmpeg 9.1 essentials build. The individual license and attribution files are included in `media-downloader/licenses`.
+The optional media module and the portable Media Preview include yt-dlp 2026.12.06, Deno 2.9.8 and the Gyan Windows FFmpeg 9.1 essentials build. The individual license and attribution files are included in `media-downloader/licenses`.
 
 - yt-dlp source and release artifacts. [yt-dlp 2026.12.06](https://github.com/yt-dlp/yt-dlp/tree/2026.12.06)
 - Deno source and release artifacts. [Deno 2.9.8](https://github.com/denoland/deno/tree/v2.9.8)
