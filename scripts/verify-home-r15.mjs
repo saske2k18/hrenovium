@@ -334,7 +334,7 @@ function measureHome() {
   const root=document.querySelector('#home-three-cols');
   noScroll(root,'home overflow');
   const major=[document.querySelector('#search'),document.querySelector('nav.collections'),
-    document.querySelector('#ntp-clock'), document.querySelector('#home-tools'),root]
+    document.querySelector('#ntp-clock'),root]
       .filter(el=>el?.getClientRects().length).map(rect);
   major.forEach((r,i)=>{
     check(inside(r,viewport),'outside viewport');
@@ -382,7 +382,10 @@ function measureHome() {
       const tile=getComputedStyle(link);
       const dock=getComputedStyle(document.querySelector('nav [aria-pressed=true]'));
       if (!matchMedia('(forced-colors: active)').matches) {
-        check(tile.backgroundColor===dock.backgroundColor&&tile.borderRadius===dock.borderRadius,
+        const focused=link.matches(':focus-visible');
+        check((focused ? tile.outlineStyle==='solid'&&parseFloat(tile.outlineWidth)>=2&&
+              tile.backgroundColor!==dock.backgroundColor : tile.backgroundColor===dock.backgroundColor)
+              &&tile.borderRadius===dock.borderRadius,
               'shortcut should match the active dock surface');
       }
       check(!icon.textContent.trim(),'no initials');
@@ -478,13 +481,13 @@ async function browse() {
 async function hideAndRestore() {
   phase='hide and restore';
   await key('Enter');
-  await when(()=>document.activeElement.id==='restore-hidden'&&!document.querySelector('#home-tools').hidden,'restore focus');
+  await when(()=>document.activeElement.matches('.home-sites li > a') && !document.querySelector('#home-tools,#restore-hidden'),'focus stays on a site');
   const absent=()=>run(url=>![...document.querySelectorAll('.home-sites li > a')].some(a=>a.href===url),rows[0].url);
   assert(await absent());
   await screenshot('home-one-hidden');
   await checkLayout('one hidden');
   await page.send('Page.reload');
-  await when(()=>document.querySelector('#home-tools')?.hidden===false &&
+  await when(()=>!document.querySelector('#home-tools,#restore-hidden') &&
       document.querySelectorAll('.home-sites').length===3,'hidden after reload');
   assert(await absent());
   await go(bar);
@@ -493,10 +496,17 @@ async function hideAndRestore() {
       .filter(item=>item.url===url).length,rows[0].url);
   assert.equal(retained,1);
   await go(ntp);
-  await when(()=>document.querySelector('#home-tools')?.hidden===false,'retained hiding');
+  await when(()=>document.querySelectorAll('.home-sites').length===3,'retained hiding');
+  assert(await absent());
+  await go('chrome://personal-settings/#appearance-title');
+  await when(()=>document.querySelector('#restore-hidden')?.hidden===false,'settings command');
+  assert(await read('document.querySelector("#restore-hidden").textContent.includes("(1)")'));
+  await read('document.querySelector("#restore-hidden").scrollIntoView({block:"center",behavior:"instant"})');
+  await screenshot('home-settings-restore');
   await enter('#restore-hidden');
-  await when(()=>document.querySelector('#home-tools').hidden&&
-      document.activeElement.dataset.collection==='home'&&
+  await when(()=>document.querySelector('#restore-hidden').hidden,'restored in settings');
+  await go(ntp);
+  await when(()=>!document.querySelector('#home-tools,#restore-hidden')&&
       document.querySelector('.home-name')?.textContent==='Прилив','restored');
   pass('hide, reload, bookmark retention and keyboard restore');
 }

@@ -152,19 +152,23 @@ try {
   assert.equal(await read(`[...document.querySelectorAll(${JSON.stringify(saved)})]
       .filter(a=>a.href===${JSON.stringify(target)}).length`),1);
   await click(recent + ' + .home-remove');
-  await waitFor(() => read("!document.querySelector('#home-tools').hidden && document.activeElement.id === 'restore-hidden'"), 'hidden');
-  assert.equal(await includes(recent), false);
+  await waitFor(async () => !(await includes(recent)), 'hidden');
   assert.equal(await includes(saved), false);
+  assert(await read("!document.querySelector('#home-tools,#restore-hidden')"));
   await page.send('Page.reload');
-  await waitFor(() => read("document.querySelector('#home-tools')?.hidden === false"), 'restore after reload');
+  await waitFor(() => read("document.readyState==='complete'&&!!document.querySelector('.home-column,.home-quiet,.home-sites')"), 'home reloaded');
   assert.equal(await includes(saved), false);
-  await click('#restore-hidden');
+  const settings = await openSettings();
+  await waitFor(()=>evaluate(settings, "document.querySelector('#restore-hidden')?.hidden===false"),'restore offered in settings');
+  await evaluate(settings, "document.querySelector('#restore-hidden').click()");
+  await waitFor(()=>evaluate(settings, "document.querySelector('#restore-hidden').hidden"),'restore complete');
+  await page.send('Page.bringToFront');
   await waitFor(() => includes(recent), 'restored');
   assert(await includes(saved));
-  assert(await read("document.querySelector('#home-tools').hidden && document.activeElement.dataset.collection === 'home'"));
+  assert(await read("!document.querySelector('#home-tools,#restore-hidden')"));
   assert.deepEqual(await read("JSON.parse(localStorage['personal-new-tab.shortcuts.v1'])"),grid);
-  console.log('PASS first free cell, bookmark merge, hide, reload and restore with focus');
-  const settings = await openSettings();
+  console.log('PASS first free cell, bookmark merge, hide, reload and restore across tabs');
+  await settings.send('Page.bringToFront');
   await settings.send('Emulation.setDeviceMetricsOverride',
       {width: 320, height: 740, deviceScaleFactor: 1, mobile: false});
   assert(await evaluate(settings, "[...document.querySelectorAll('.shortcut-item input')].every(x=>x.scrollWidth<=x.clientWidth)"));

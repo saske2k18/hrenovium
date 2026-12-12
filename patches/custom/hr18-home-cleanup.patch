@@ -1,0 +1,321 @@
+diff --git a/chrome/browser/ui/webui/hrenovium_build_version.h b/chrome/browser/ui/webui/hrenovium_build_version.h
+--- a/chrome/browser/ui/webui/hrenovium_build_version.h
++++ b/chrome/browser/ui/webui/hrenovium_build_version.h
+@@ -10,7 +10,7 @@
+ #include "base/strings/string_number_conversions.h"
+ 
+ // One revision for About, Settings, chrome://version and the updater.
+-inline constexpr int kCurrentHrenoviumBuildRevision = 17;
++inline constexpr int kCurrentHrenoviumBuildRevision = 18;
+ 
+ inline std::string HrenoviumReleaseLabel(int revision) {
+   return "HrenOvium Stable 1." + base::NumberToString(revision);
+diff --git a/chrome/browser/ui/webui/personal_ui_strings.cc b/chrome/browser/ui/webui/personal_ui_strings.cc
+--- a/chrome/browser/ui/webui/personal_ui_strings.cc
++++ b/chrome/browser/ui/webui/personal_ui_strings.cc
+@@ -220,6 +220,8 @@
+        "Здесь появятся закладки и сайты, которые вы посещаете.",
+        "Your bookmarks and the sites you visit will appear here."},
+       {"personalHomeImport", "Импортировать закладки", "Import bookmarks"},
++      {"personalHomeRestored", "Сайты снова видны на главной.", "Sites are visible on Home again."},
++      {"personalHiddenChanged", "Список изменился. Проверьте количество сайтов.", "The list changed. Check the number of sites."},
+       {"personalHomeRestore", "Вернуть скрытые сайты ($1)", "Restore hidden sites ($1)"},
+       {"personalAlreadyPinned", "Уже закреплено: $1", "Already pinned: $1"},
+       {"personalSettingsNoResults",
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
+@@ -258,6 +258,7 @@
+       => (int32 discarded_count, PersonalSettingsState updated);
+   OpenSandboxWindowNow() => (bool ok);
+   GetPersonalNtpState() => (PersonalNtpState state);
++  RestoreHiddenHomeSites(string expected_presentation) => (bool ok);
+   SavePersonalNtpState(string grid_json, bool show_groups,
+                        string presentation_json, int32 sync_version)
+       => (bool ok);
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
+@@ -106,6 +106,8 @@
+   void OpenSandboxWindowNow(
+       OpenSandboxWindowNowCallback callback) override;
+   void GetPersonalNtpState(GetPersonalNtpStateCallback callback) override;
++  void RestoreHiddenHomeSites(const std::string& expected_presentation,
++                              RestoreHiddenHomeSitesCallback callback) override;
+   void SavePersonalNtpState(const std::string& grid_json,
+                             bool show_groups,
+                             const std::string& presentation_json,
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+@@ -7,11 +7,14 @@
+ #include "chrome/browser/ui/personal_top_bar_prefs.h"
+ 
+ #include <algorithm>
++#include <limits>
+ #include <memory>
+ #include <optional>
+ #include <set>
+ #include <string_view>
+ 
++#include "base/json/json_reader.h"
++#include "base/json/json_writer.h"
+ #include "base/strings/string_util.h"
+ #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
+ #include "components/content_settings/core/browser/cookie_settings.h"
+@@ -1192,6 +1195,37 @@
+   std::move(callback).Run(std::move(state));
+ }
+ 
++void NewTabPageThirdPartyHandler::RestoreHiddenHomeSites(
++    const std::string& expected_presentation,
++    RestoreHiddenHomeSitesCallback callback) {
++  PrefService* prefs = profile_ ? profile_->GetPrefs() : nullptr;
++  if (!prefs || expected_presentation.size() > 512 * 1024 ||
++      prefs->GetString(prefs::kPersonalNtpPresentationJson) !=
++          expected_presentation) {
++    std::move(callback).Run(false);
++    return;
++  }
++  auto options = base::JSONReader::ReadDict(expected_presentation,
++                                            base::JSON_PARSE_RFC);
++  auto* hidden = options ? options->FindList("hiddenHomeUrls") : nullptr;
++  const int version = prefs->GetInteger(prefs::kPersonalNtpSyncVersion);
++  if (!hidden || hidden->empty() || version == std::numeric_limits<int>::max()) {
++    std::move(callback).Run(false);
++    return;
++  }
++  // Update just the hidden list. Existing new tabs already subscribe to this
++  // revision and reject older saves, including those from a background tab.
++  hidden->clear();
++  auto json = base::WriteJson(*options);
++  if (!json) {
++    std::move(callback).Run(false);
++    return;
++  }
++  prefs->SetString(prefs::kPersonalNtpPresentationJson, *json);
++  prefs->SetInteger(prefs::kPersonalNtpSyncVersion, version + 1);
++  std::move(callback).Run(true);
++}
++
+ void NewTabPageThirdPartyHandler::SavePersonalNtpState(
+     const std::string& grid_json,
+     bool show_groups,
+@@ -1586,6 +1620,12 @@
+   auto state = new_tab_page_third_party::mojom::PersonalNtpState::New();
+   state->show_groups = true;
+   std::move(callback).Run(std::move(state));
++}
++
++void NewTabPageThirdPartyHandler::RestoreHiddenHomeSites(
++    const std::string& expected_presentation,
++    RestoreHiddenHomeSitesCallback callback) {
++  std::move(callback).Run(false);
+ }
+ 
+ void NewTabPageThirdPartyHandler::SavePersonalNtpState(
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
+@@ -90,9 +90,6 @@
+       </div>
+       <p id="grid-status" role="status"></p>
+       <ol id="grid" hidden></ol>
+-      <div id="home-tools" hidden>
+-        <button id="restore-hidden" type="button"></button>
+-      </div>
+       <button id="manage-shortcuts" type="button" data-collection="shortcuts"
+           aria-pressed="false" hidden>$i18n{personalMySites}</button>
+       <div id="home-three-cols" class="three-col-grid"></div>
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+@@ -1470,7 +1470,6 @@
+ 
+ .home-start,
+ .home-empty,
+-#restore-hidden,
+ :is(#collection-status, #grid-status, #search-status):not(:empty) {
+   border: 1px solid var(--line);
+   background: var(--surface);
+@@ -1492,7 +1491,6 @@
+ }
+ 
+ .home-start :is(button, a),
+-#restore-hidden,
+ :is(#collection-status, #grid-status, #search-status):not(:empty) {
+   border-radius: 11px;
+   padding: 9px 14px;
+@@ -1513,8 +1511,7 @@
+   border: 1px solid transparent;
+ }
+ 
+-.home-start :is(a, button):hover,
+-#restore-hidden:hover {
++.home-start :is(a, button):hover {
+   text-decoration: underline;
+ }
+ 
+@@ -1523,10 +1520,6 @@
+   padding: 18px;
+   margin: 0;
+   font-size: 13px;
+-}
+-
+-#home-tools {
+-  text-align: end;
+ }
+ 
+ #grid .slot[hidden] {
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+@@ -1144,7 +1144,10 @@
+   }
+ }
+ 
+-function hideHomeUrl(url: string): void {
++function hideHomeUrl(url: string, button: HTMLButtonElement): void {
++  const links = () => Array.from(
++      homeThreeColsEl.querySelectorAll<HTMLAnchorElement>('.home-sites li > a'));
++  const index = links().findIndex(a => a.nextElementSibling === button);
+   const hidden = readHiddenHomeUrls();
+   hidden.add(url);
+   try {
+@@ -1157,9 +1160,14 @@
+   }
+   collectionStatus.textContent = '';
+   void refreshHomeThreeCols().then(() => {
+-    if (activeCollection === 'home') {
+-      restoreHidden.focus({preventScroll: true});
+-    }
++    if (activeCollection !== 'home' ||
++        (document.activeElement !== document.body && document.activeElement !== button)) {
++      return;
++    }
++    const items = links();
++    const next = items[Math.min(Math.max(0, index), items.length - 1)] ??
++        document.querySelector<HTMLButtonElement>('nav [data-collection=home]');
++    next?.focus({preventScroll: true});
+   });
+ }
+ 
+@@ -1203,22 +1211,6 @@
+ 
+   card.append(mark, labels);
+ }
+-
+-const homeTools = document.querySelector<HTMLElement>('#home-tools')!;
+-const restoreHidden = document.querySelector<HTMLButtonElement>('#restore-hidden')!;
+-restoreHidden.addEventListener('click', () => {
+-  try {
+-    localStorage.setItem(hiddenHomeKey, '[]');
+-  } catch {
+-    collectionStatus.textContent =
+-        loadTimeData.getString('personalCouldNotSaveYourShortcuts');
+-    return;
+-  }
+-  collectionStatus.textContent = '';
+-  void mirrorNtpStateToBrowser();
+-  void refreshHomeThreeCols();
+-  document.querySelector<HTMLButtonElement>('[data-collection=home]')?.focus();
+-});
+ 
+ type HomeSite = {title: string, url: string};
+ 
+@@ -1277,7 +1269,7 @@
+   hide.title = loadTimeData.getString('personalHideFromHome');
+   hide.className = 'home-remove';
+   hide.append(drawMark('M5.2 5.2l9.6 9.6m-9.6 0 9.6-9.6', 14));
+-  hide.addEventListener('click', () => hideHomeUrl(site.url));
++  hide.addEventListener('click', () => hideHomeUrl(site.url, hide));
+   item.append(link, hide);
+   return item;
+ }
+@@ -1467,12 +1459,6 @@
+     const pages = await homeLoad;
+     if (activeCollection !== 'home' || request !== homeRequest) return;
+     const hidden = readHiddenHomeUrls();
+-    homeTools.hidden = !hidden.size;
+-    const restoreLabel = loadTimeData.getStringF('personalHomeRestore', hidden.size);
+-    if (restoreHidden.textContent !== restoreLabel) {
+-      restoreHidden.textContent = restoreLabel;
+-    }
+-
+     // Keep the focused link, current page and decoded icons of unchanged columns.
+     const changed: HomeSection[] = [];
+     for (const [i, [label, source]] of defs.entries()) {
+@@ -1575,7 +1561,6 @@
+     grid.querySelector('.move-source')?.classList.remove('move-source');
+   }
+   gridStatus.textContent = '';
+-  homeTools.hidden = true;
+   const editor = document.querySelector<HTMLButtonElement>('#manage-shortcuts')!;
+   editor.hidden = key !== 'bookmarks' && key !== 'shortcuts';
+   if (key !== 'home') {
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.html b/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
+@@ -256,7 +256,8 @@
+         <p id="wallpaper-status" class="shortcut-msg" role="status"></p>
+       </div>
+       <div class="inline-actions">
+-        <button id="reset-colors-btn" type="button"><svg class="setting-symbol" viewBox="0 0 20 20" aria-hidden="true"><use href="#hr-reset"/></svg>$i18n{personalRestoreTheDefaultTheme}</button>
++        <button id="restore-hidden" type="button" hidden><svg class="setting-symbol" viewBox="0 0 20 20" aria-hidden="true"><use href="#hr-reset"/></svg><span></span></button>
++          <button id="reset-colors-btn" type="button"><svg class="setting-symbol" viewBox="0 0 20 20" aria-hidden="true"><use href="#hr-reset"/></svg>$i18n{personalRestoreTheDefaultTheme}</button>
+       </div>
+       </div>
+     </section>
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+@@ -479,7 +479,49 @@
+   }
+ }
+ 
++const restoreHidden = document.querySelector<HTMLButtonElement>('#restore-hidden')!;
++let hiddenPresentation = '';
++let hiddenRequest = 0;
++async function updateHiddenSites(): Promise<void> {
++  const request = ++hiddenRequest;
++  try {
++    const {state} = await handler.getPersonalNtpState();
++    if (request !== hiddenRequest) return;
++    const urls = JSON.parse(state.presentationJson || '{}')?.hiddenHomeUrls;
++    const count = Array.isArray(urls) ? urls.length : 0;
++    hiddenPresentation = state.presentationJson;
++    restoreHidden.hidden = !count;
++    if (count) {
++      restoreHidden.querySelector('span')!.textContent =
++          loadTimeData.getStringF('personalHomeRestore', count);
++    }
++  } catch {
++    if (request === hiddenRequest) restoreHidden.hidden = true;
++  }
++}
++restoreHidden.addEventListener('click', async () => {
++  if (restoreHidden.disabled || !hiddenPresentation) return;
++  restoreHidden.disabled = true;
++  try {
++    const {ok} = await handler.restoreHiddenHomeSites(hiddenPresentation);
++    saveStatus.textContent = loadTimeData.getString(
++        ok ? 'personalHomeRestored' : 'personalHiddenChanged');
++    if (ok) {
++      document.querySelector<HTMLInputElement>('#pref-wallpaper-clock')?.focus(
++          {preventScroll: true});
++    }
++  } catch {
++    saveStatus.textContent = loadTimeData.getString('personalCouldNotSaveYourShortcuts');
++  } finally {
++    await updateHiddenSites();
++    restoreHidden.disabled = false;
++  }
++});
++callbackRouter.onNtpStateRestored.addListener(() => void updateHiddenSites());
++void updateHiddenSites();
++
+ async function refreshSettings(): Promise<void> {
++  void updateHiddenSites();
+   if (pendingSaves || !lastManualValues) {
+     return;
+   }
