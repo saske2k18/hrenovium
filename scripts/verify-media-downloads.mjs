@@ -140,7 +140,7 @@ try {
   await once(server, 'listening');
   const baseUrl = 'http://127.0.0.1:' + server.address().port;
   child = spawn(resolve(exe), [
-    '--headless=new', '--no-first-run', '--no-default-browser-check',
+    '--headless=new', '--mute-audio', '--no-first-run', '--no-default-browser-check',
     '--disable-background-networking', '--remote-debugging-port=0',
     '--autoplay-policy=no-user-gesture-required',
     '--window-size=1024,768', '--user-data-dir=' + profile,

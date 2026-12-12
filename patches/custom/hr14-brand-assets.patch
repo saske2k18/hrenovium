@@ -1,0 +1,134 @@
+diff --git a/chrome/browser/resources/extensions/keyboard_shortcuts.html.ts b/chrome/browser/resources/extensions/keyboard_shortcuts.html.ts
+--- a/chrome/browser/resources/extensions/keyboard_shortcuts.html.ts
++++ b/chrome/browser/resources/extensions/keyboard_shortcuts.html.ts
+@@ -7,10 +7,9 @@
+ import type {KeyboardShortcutsElement} from './keyboard_shortcuts.js';
+ 
+ export function getHtml(this: KeyboardShortcutsElement) {
+-  const shown = this.calculateShownItems_();
+   // clang-format off
+   return html`<!--_html_template_start_--><div id="container">
+-  ${shown.length === 0 ? html`
++  ${this.calculateShownItems_().length === 0 ? html`
+     <div id="noShortcuts" role="status">
+       <h2>$i18n{keyboardShortcuts}</h2>
+       ${this.matches(':lang(ru)') ?
+@@ -18,7 +17,7 @@
+           this.i18n('noSearchResults')}
+     </div>
+   ` : ''}
+-  ${shown.map(item => html`
++  ${this.calculateShownItems_().map(item => html`
+     <div class="shortcut-card">
+       <div class="card-title cr-title-text">
+         <img class="icon" src="${item.iconUrl}" alt="">
+diff --git a/chrome/app/theme/chromium/product_logo.svg b/chrome/app/theme/chromium/product_logo.svg
+--- a/chrome/app/theme/chromium/product_logo.svg
++++ b/chrome/app/theme/chromium/product_logo.svg
+@@ -1 +1,29 @@
+-<svg viewBox="0 0 256 256" fill="none" xmlns="http://www.w3.org/2000/svg"><g clip-path="url(#a)"><path d="M128 191.995c35.346 0 64-28.654 64-64 0-35.347-28.654-64-64-64-35.346 0-64 28.654-64 64 0 35.346 28.654 64 64 64Z" fill="#fff"/><path d="M96.01 183.41a63.681 63.681 0 0 1-23.42-23.43l-.007.004-55.425-96a128.027 128.027 0 0 0 110.841 192.018l55.436-96.018a63.985 63.985 0 0 1-16.465 18.775 64.007 64.007 0 0 1-70.96 4.651Z" fill="#669DF6"/><path d="M191.991 127.984a63.683 63.683 0 0 1-8.581 31.996l.007.004-55.426 96a128.029 128.029 0 0 0 110.872-192H127.991a64 64 0 0 1 64 64Z" fill="#AECBFA"/><path d="M128 180c28.719 0 52-23.281 52-52s-23.281-52-52-52-52 23.281-52 52 23.281 52 52 52Z" fill="#1A73E8"/><path d="M95.99 72.59a63.684 63.684 0 0 1 32.001-8.566v-.008h110.851A128.035 128.035 0 0 0 127.991.026 128.028 128.028 0 0 0 17.13 63.999l55.436 96.018a64.003 64.003 0 0 1 4.65-70.961A64 64 0 0 1 95.991 72.59Z" fill="#1967D2"/></g><defs><clipPath id="a"><path fill="#fff" d="M0 0h256v256H0z"/></clipPath></defs></svg>
+\ No newline at end of file
++<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="title">
++  <title id="title">HrenOvium</title>
++  <defs>
++    <path id="blade" d="M128 22a106 106 0 0 1 91.79869 159c-23.45448 2.62436-39.77451-9.10770-50.22947-29a48 48 0 0 0-41.56922-72c12-19 14-39 0-58Z"/>
++    <linearGradient id="espresso" x1="26" y1="31" x2="230" y2="230" gradientUnits="userSpaceOnUse">
++      <stop offset="0" stop-color="#94604c"/>
++      <stop offset="1" stop-color="#60372c"/>
++    </linearGradient>
++    <linearGradient id="chestnut" x1="26" y1="31" x2="230" y2="230" gradientUnits="userSpaceOnUse">
++      <stop offset="0" stop-color="#a8684a"/>
++      <stop offset="1" stop-color="#794233"/>
++    </linearGradient>
++    <linearGradient id="caramel" x1="26" y1="31" x2="230" y2="230" gradientUnits="userSpaceOnUse">
++      <stop offset="0" stop-color="#d39b6f"/>
++      <stop offset="1" stop-color="#ad704e"/>
++    </linearGradient>
++    <linearGradient id="pink" x1="99" y1="92" x2="154" y2="165" gradientUnits="userSpaceOnUse">
++      <stop offset="0" stop-color="#ffbccb"/>
++      <stop offset="1" stop-color="#e87097"/>
++    </linearGradient>
++  </defs>
++  <circle cx="128" cy="128" r="106" fill="#60392e"/>
++  <use href="#blade" fill="url(#espresso)"/>
++  <use href="#blade" fill="url(#chestnut)" transform="rotate(120 128 128)"/>
++  <use href="#blade" fill="url(#caramel)" transform="rotate(240 128 128)"/>
++  <circle cx="128" cy="128" r="105.5" fill="none" stroke="#512e24" stroke-opacity=".42"/>
++  <circle cx="128" cy="128" r="48.5" fill="#512e29"/>
++  <circle cx="128" cy="128" r="40" fill="url(#pink)" stroke="#ffd2da" stroke-opacity=".72" stroke-width="1.25"/>
++</svg>
+diff --git a/chrome/app/theme/chromium/product_logo_animation.svg b/chrome/app/theme/chromium/product_logo_animation.svg
+--- a/chrome/app/theme/chromium/product_logo_animation.svg
++++ b/chrome/app/theme/chromium/product_logo_animation.svg
+@@ -1,43 +1,29 @@
+-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">
+-  <g opacity="1" style="mix-blend-mode:normal">
+-    <defs>
+-      <clipPath id="a" width="200%" height="200%" x="-50%" y="-50%">
+-        <path fill="#fff" d="M0 160V0h160v160z" clip-rule="nonzero" />
+-      </clipPath>
+-    </defs>
+-    <g clip-path="url(#a)">
+-      <g transform="matrix(0 -1 1 0 .01 160)">
+-        <g id="b" opacity="0" style="mix-blend-mode:normal">
+-          <g style="mix-blend-mode:normal">
+-            <path fill="#669DF6" fill-opacity="1" fill-rule="nonzero" d="M59.994 74.641a39.8 39.8 0 0 1-14.637-14.643l-.004.002L10.712 0a80.017 80.017 0 0 0 69.275 120.011l34.648-60.01a39.99 39.99 0 0 1-24.288 18.637 40.004 40.004 0 0 1-30.353-3.997z" opacity="1" style="mix-blend-mode:NORMAL" transform="translate(0 39.973)" />
+-          </g>
+-          <g style="mix-blend-mode:normal">
+-            <path fill="#AECBFA" fill-opacity="1" fill-rule="nonzero" d="M40 40a39.802 39.802 0 0 1-5.363 19.998l.004.002L0 120A80.018 80.018 0 0 0 69.295 0H0a40 40 0 0 1 40 40z" opacity="1" style="mix-blend-mode:NORMAL" transform="translate(79.983 39.973)" />
+-          </g>
+-          <g style="mix-blend-mode:normal">
+-            <path fill="#1967D2" fill-opacity="1" fill-rule="nonzero" d="M49.288 45.352a39.802 39.802 0 0 1 20-5.354v-.005h69.282A80.022 80.022 0 0 0 69.288 0 80.017 80.017 0 0 0 0 39.982l34.647 60.011a40.002 40.002 0 0 1 14.641-54.64z" opacity="1" style="mix-blend-mode:NORMAL" transform="translate(10.694)" />
+-          </g>
+-        </g>
+-      </g>
+-      <g transform="translate(40 39.997)">
+-        <g id="c" opacity="0" style="mix-blend-mode:normal">
+-          <g style="mix-blend-mode:normal">
+-            <path fill="#FFF" fill-opacity="1" fill-rule="nonzero" d="M40 80c22.091 0 40-17.909 40-40S62.091 0 40 0 0 17.909 0 40s17.909 40 40 40z" opacity="1" style="mix-blend-mode:NORMAL" />
+-          </g>
+-          <g style="mix-blend-mode:normal">
+-            <path fill="#1A73E8" fill-opacity="1" fill-rule="nonzero" d="M32.5 65C50.45 65 65 50.45 65 32.5S50.45 0 32.5 0 0 14.55 0 32.5 14.55 65 32.5 65z" opacity="1" style="mix-blend-mode:NORMAL" transform="translate(7.5 7.503)" />
+-          </g>
+-        </g>
+-      </g>
+-    </g>
+-  </g>
+-  <animateTransform additive="sum" attributeName="transform" fill="freeze" calcMode="spline" dur="1s" href="#b" keySplines="0.5 0.35 0.15 1;0.5 0.35 0.15 1" keyTimes="0;0.5;1" repeatCount="1" type="rotate" values="0 79.9912 79.9923;0 79.9912 79.9923;90 79.9912 79.9923" />
+-  <animateTransform additive="sum" attributeName="transform" fill="freeze" calcMode="spline" dur="1s" href="#b" keySplines="0.5 0.35 0.15 1;0.5 0.35 0.15 1" keyTimes="0;0.5;1" repeatCount="1" type="translate" values="79.9912 79.9923;79.9912 79.9923;79.9912 79.9923" />
+-  <animateTransform additive="sum" attributeName="transform" fill="freeze" calcMode="spline" dur="1s" href="#b" keySplines="0.5 0.35 0.15 1;0.5 0.35 0.15 1" keyTimes="0;0.5;1" repeatCount="1" type="scale" values="1 1;1 1;0.5625 0.5625" />
+-  <animateTransform additive="sum" attributeName="transform" fill="freeze" calcMode="spline" dur="1s" href="#b" keySplines="0.5 0.35 0.15 1;0.5 0.35 0.15 1" keyTimes="0;0.5;1" repeatCount="1" type="translate" values="-79.9912 -79.9923;-79.9912 -79.9923;-79.9912 -79.9923" />
+-  <animate attributeName="opacity" fill="freeze" calcMode="spline" dur="1s" href="#b" keySplines="0.5 0.35 0.15 1;0.5 0.35 0.15 1" keyTimes="0;0.5;1" repeatCount="1" values="0;0;1" />
+-  <animateTransform additive="sum" fill="freeze" attributeName="transform" calcMode="spline" dur="1s" href="#c" keySplines="0.5 0.35 0.15 1;0.5 0.35 0.15 1" keyTimes="0;0.5;1" repeatCount="1" type="translate" values="40 40.0001;40 40.0001;40 40.0001" />
+-  <animateTransform additive="sum" fill="freeze" attributeName="transform" calcMode="spline" dur="1s" href="#c" keySplines="0.5 0.35 0.15 1;0.5 0.35 0.15 1" keyTimes="0;0.5;1" repeatCount="1" type="scale" values="0.3 0.3;2 2;0.56 0.56" />
+-  <animateTransform additive="sum" fill="freeze" attributeName="transform" calcMode="spline" dur="1s" href="#c" keySplines="0.5 0.35 0.15 1;0.5 0.35 0.15 1" keyTimes="0;0.5;1" repeatCount="1" type="translate" values="-40 -40.0001;-40 -40.0001;-40 -40.0001" />
+-  <animate attributeName="opacity" fill="freeze" calcMode="spline" dur="1s" href="#c" keySplines="0.5 0.35 0.15 1;0.5 0.35 0.15 1" keyTimes="0;0.5;1" repeatCount="1" values="0;1;1" />
++<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="title">
++  <title id="title">HrenOvium</title>
++  <defs>
++    <path id="blade" d="M128 22a106 106 0 0 1 91.79869 159c-23.45448 2.62436-39.77451-9.10770-50.22947-29a48 48 0 0 0-41.56922-72c12-19 14-39 0-58Z"/>
++    <linearGradient id="espresso" x1="26" y1="31" x2="230" y2="230" gradientUnits="userSpaceOnUse">
++      <stop offset="0" stop-color="#94604c"/>
++      <stop offset="1" stop-color="#60372c"/>
++    </linearGradient>
++    <linearGradient id="chestnut" x1="26" y1="31" x2="230" y2="230" gradientUnits="userSpaceOnUse">
++      <stop offset="0" stop-color="#a8684a"/>
++      <stop offset="1" stop-color="#794233"/>
++    </linearGradient>
++    <linearGradient id="caramel" x1="26" y1="31" x2="230" y2="230" gradientUnits="userSpaceOnUse">
++      <stop offset="0" stop-color="#d39b6f"/>
++      <stop offset="1" stop-color="#ad704e"/>
++    </linearGradient>
++    <linearGradient id="pink" x1="99" y1="92" x2="154" y2="165" gradientUnits="userSpaceOnUse">
++      <stop offset="0" stop-color="#ffbccb"/>
++      <stop offset="1" stop-color="#e87097"/>
++    </linearGradient>
++  </defs>
++  <circle cx="128" cy="128" r="106" fill="#60392e"/>
++  <use href="#blade" fill="url(#espresso)"/>
++  <use href="#blade" fill="url(#chestnut)" transform="rotate(120 128 128)"/>
++  <use href="#blade" fill="url(#caramel)" transform="rotate(240 128 128)"/>
++  <circle cx="128" cy="128" r="105.5" fill="none" stroke="#512e24" stroke-opacity=".42"/>
++  <circle cx="128" cy="128" r="48.5" fill="#512e29"/>
++  <circle cx="128" cy="128" r="40" fill="url(#pink)" stroke="#ffd2da" stroke-opacity=".72" stroke-width="1.25"/>
+ </svg>

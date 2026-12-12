@@ -1,0 +1,1119 @@
+diff --git a/chrome/browser/resources/hrenovium_sites/content.js b/chrome/browser/resources/hrenovium_sites/content.js
+--- a/chrome/browser/resources/hrenovium_sites/content.js
++++ b/chrome/browser/resources/hrenovium_sites/content.js
+@@ -466,54 +466,120 @@
+       }
+     }
+     #details {
+-      position: absolute; z-index: 1; top: calc(100% + 6px);
+-      left: var(--media-panel-left, 0px);
+-      box-sizing: border-box; display: grid; gap: 5px;
+-      width: min(174px, calc(100vw - 12px)); padding: 6px;
+-      border: 1px solid var(--media-border, #ffffff36); border-radius: 11px;
+-      background: var(--media-surface, #191c26fa);
+-      box-shadow: 0 4px 16px #0006;
+-    }
+-    :host([data-panel-above]) #details { top: auto; bottom: calc(100% + 6px); }
+-    #details {overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin;}
+-    #details,#details > div,#items {grid-template-columns:minmax(0,1fr);}
+-    #details :is(button,input,label,select) {min-width:0; max-width:100%; box-sizing:border-box;}
+-    #details button {overflow-wrap:anywhere; padding-block:5px;}
+-    #details select {text-overflow:ellipsis;}
+-    #details #voice {width:100%;}
+-    #details select:disabled {opacity:1; color:GrayText;}
+-    #details { width:min(286px,calc(100vw - 12px)); padding:9px; gap:6px; border-radius:15px; }
+-    #details > div:not(#download-status), #items {display:grid; gap:6px; min-width:0;}
+-    #details button {font-weight:550; min-width:0; text-align:left; justify-content:start; border-radius:9px;}
+-    #details [id^="back-"] {font-size:14px; border:0;background:transparent;}
+-    #details :is(#save-file,#start-dub){background:#d6ceff;color:#201935;justify-content:center}
+-    #details label {display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:space-between;padding:3px 4px;overflow-wrap:anywhere}
+-    #details select {min-width:0;max-width:100%;border-radius:8px;padding:6px 5px;color:CanvasText;background:Canvas;font:inherit;}
+-    #details input[type=range]{width:100%;margin:1px;accent-color:#9984ec;}
+-    #transcript:not(:empty){padding:6px;overflow-wrap:anywhere;border-inline-start:2px solid currentColor}
++      --ink: #fbfbfd; --muted: #c2c6d1; --line: #ffffff24;
++      --fill: #ffffff12; --hover: #ffffff20; --accent: #90c6ff;
++      --paper: #1d2028;
++      position:absolute; z-index:1; top:calc(100% + 6px);
++      left:var(--media-panel-left,0px);
++      box-sizing:border-box; width:min(252px,calc(100vw - 12px));
++      padding:9px; overflow:auto; overscroll-behavior:contain;
++      border-radius:17px; border:1px solid var(--line); scrollbar-width:thin;
++      background:var(--paper); color:var(--ink); color-scheme:dark;
++      font:500 13px/1.35 "Segoe UI Variable","Segoe UI",system-ui,sans-serif;
++      box-shadow:0 10px 32px #0003,0 2px 6px #0002,inset 0 1px #ffffff0f;
++      letter-spacing:normal; text-align:start;
++    }
++    :host([data-panel-above]) #details {top:auto;bottom:calc(100% + 6px)}
++    #details * {box-sizing:border-box; min-width:0}
++    #details :is(button,input,select) {margin:0; color:inherit; font:inherit}
++    #details button {
++      display:flex; gap:9px; align-items:center; justify-content:flex-start;
++      padding:6px 9px; min-height:32px; width:100%; border:0;
++      border-radius:9px; background:transparent; text-align:start; overflow-wrap:anywhere;
++    }
++    #details svg {flex:none; width:17px; height:17px; pointer-events:none}
++    #details button:hover:not(:disabled) {background:var(--hover)}
++    #details button:disabled {opacity:.55; cursor:default}
++    #details :focus-visible {outline:2px solid var(--accent);outline-offset:-2px}
++    #details button.secondary {color:var(--muted); justify-content:center; font-size:12px}
++    #details header {display:flex;align-items:center; gap:4px; margin:-2px 0 6px}
++    #details header strong {flex:1; padding-inline:4px; font-size:14px; font-weight:600;letter-spacing:-.24px}
++    #details header svg {width:18px;height:18px}
++    #details button.icon {width:30px; min-height:30px; flex:none; padding:0; justify-content:center}
++    #details button.next::after {
++      content:"";width:6px;height:6px;border:solid var(--muted);
++      border-width:1.5px 1.5px 0 0;transform:rotate(45deg);margin:0 3px 0 auto;opacity:.72;
++    }
++    #details .pair {display:flex;gap:6px}
++    #details .pair button {justify-content:center; background-color:#353944; font-weight:550}
++    #details .pair button:hover {background:#494e5c}
++    #quick {margin-block:0 5px}
++    #studio-main #translate {border-radius:0; border-top:1px solid var(--line); margin-top:4px; padding-block:9px}
++    #translate svg, #details[data-live] #back-dub + strong {color:var(--accent)}
++    #details label {display:flex;align-items:center;justify-content:space-between;gap:6px;overflow-wrap:anywhere}
++    #details .field {margin:5px 0; font-size:12px; color:var(--muted)}
++    #details .field select {width:63%; color:var(--ink)}
++    #details select {
++      appearance:none; padding:6px 20px 6px 8px; border-radius:8px;
++      text-overflow:ellipsis; background:var(--fill); border:none; cursor:pointer;
++      background-image:linear-gradient(45deg, transparent 50%,var(--muted) 50%),
++        linear-gradient(135deg,var(--muted) 50%,transparent 50%);
++      background-position:calc(100% - 12px) 51%,calc(100% - 8px) 51%;
++      background-size:4px 4px; background-repeat:no-repeat;
++    }
++    #details option {background:var(--paper); color:var(--ink)}
++    #details select:enabled:hover {background-color:var(--hover)}
++    #details select:disabled {opacity:.85;cursor:default;background-image:none;padding-right:6px}
++    #languages {display:grid;grid-template-columns:minmax(0,1fr) 16px minmax(0,1fr);align-items:center;gap:5px}
++    #languages select {width:100%;font-size:12px;height:32px}
++    #languages svg {color:var(--muted)}
++    #mixer {padding:7px 3px}
++    #details .level {display:grid;grid-template-columns:58px 1fr 33px;gap:6px;min-height:26px;font-size:12px}
++    #details output {order:1;color:var(--muted);font:inherit;font-variant-numeric:tabular-nums;text-align:end}
++    #details input[type=range] {width:100%;height:24px;appearance:none;background:transparent;cursor:pointer}
++    #details input[type=range]::-webkit-slider-runnable-track {
++      height:4px;border-radius:4px;background:linear-gradient(90deg,var(--accent) var(--value),#ffffff36 var(--value))
++    }
++    #details input[type=range]::-webkit-slider-thumb {
++      appearance:none;margin-top:-5px;width:14px;height:14px;border-radius:50%;
++      background:white;box-shadow:0 1px 4px #0006;
++    }
++    #details :is(#save-file,#start-dub) {
++      background:var(--accent); color:#102842; justify-content:center; min-height:34px;
++      font-weight:600; border-radius:10px;
++    }
++    #details :is(#save-file,#start-dub):focus-visible {outline-color:var(--paper);outline-offset:-4px}
++    #details :is(#save-file,#start-dub):hover {filter:brightness(1.09)}
++    #details[data-live] #start-dub {background:#373d4a; color:var(--ink)}
++    #details[data-live] #start-dub::before {content:"";height:10px;width:10px;border-radius:3px;background:#ff8c85}
++    #details #export {flex:none; width:35px; min-height:34px; background:var(--fill)}
++    #details #export:hover {background:var(--hover)}
++    #details #items {display:grid; gap:4px;max-height:150px;overflow:auto}
++    #details #items label, #details #playlist-row {padding:5px;font-size:12px}
++    #details #commands {margin-top:5px}
++    #download-status:empty {display:none}
++    #download-status:not(:empty), #module-help {
++      display:block; padding:6px 5px 1px; color:var(--muted); overflow-wrap:anywhere;font-size:12px;
++    }
++    #module-help {color:var(--accent)}
+     #captions {position:fixed;transform:translateY(-100%);pointer-events:none;white-space:pre-line;
+-      font:600 clamp(14px,1.6vw,23px)/1.4 system-ui,sans-serif; text-align:center;
+-      color:white;background:#10121cde;border-radius:9px;padding:5px;box-sizing:border-box;overflow-wrap:anywhere;}
++      font:600 clamp(14px,1.6vw,23px)/1.4 system-ui,sans-serif;text-align:center;
++      color:#fff; background:#10121ce8;border-radius:10px;padding:6px 10px;box-sizing:border-box;overflow-wrap:anywhere}
+     @media(forced-colors:none) and (prefers-reduced-transparency:no-preference) {
+-      #details {backdrop-filter:blur(24px) saturate(135%);}
+-    }
+-    @media(prefers-reduced-transparency:reduce) {
+-      #details {backdrop-filter:none;background:Canvas;color:CanvasText;}
+-      #captions {background:#171922;}
+-      #details button {color:ButtonText;background:ButtonFace;}
+-    }
+-    @media(forced-colors:active){#captions{color:CanvasText;background:Canvas}}
+-    #module-help {
+-      padding: 5px; font: 600 13px/1.35 system-ui, sans-serif;
+-      color: var(--media-ink, #fff); text-decoration: underline;
+-    }
+-    #module-help:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+-    #download-status:not(:empty) { padding: 4px; overflow-wrap: anywhere; }
+-    @media (forced-colors: active) {
+-      button, :host([data-docked]) #toggle { border: 1px solid ButtonText; }
+-      button:focus-visible { outline-color: Highlight; }
+-      #details { background: Canvas; color: CanvasText; border-color: CanvasText; }
+-    }
++      #details {background:#191c25e8;backdrop-filter:blur(24px) saturate(145%)}
++    }
++    @media(prefers-reduced-transparency:reduce){#captions{background:#171922}}
++    @media(prefers-reduced-motion:no-preference) {
++      #details button {transition:background-color .15s,transform .12s}
++      #details button:active {transform:scale(.975)}
++    }
++    @media(max-width:255px) {
++      #details .level {grid-template-columns:1fr 32px}
++      #details input[type=range] {grid-column:1/-1;order:2}
++      #details .field {flex-direction:column;align-items:stretch}
++      #details .field select {width:100%}
++      #languages {grid-template-columns:minmax(0,1fr)}
++      #languages svg {display:none}
++    }
++    @media(forced-colors:active){
++      #details,#captions {--ink:CanvasText;--muted:CanvasText;--accent:Highlight;--paper:Canvas;
++        background:Canvas; color:CanvasText; border:1px solid CanvasText;box-shadow:none}
++      #details button, #toggle {border:1px solid ButtonText}
++      #details select, #details input[type=range] {appearance:auto;background:none;border:1px solid ButtonText;padding-inline:3px}
++      #details input[type=range]::-webkit-slider-thumb {appearance:auto}
++      #details :focus-visible {outline:2px solid Highlight}
++    }
++
+   `;
+   const controlStyle = new CSSStyleSheet();
+   controlStyle.replaceSync(styles);
+@@ -875,18 +941,28 @@
+       return b;
+     };
+     const note=text=>{setStatus(control,text);};
++    const listening=text=>{
++      if(working)return;
++      note('');
++      dub.firstElementChild.querySelector('strong').title=text;
++      start.setAttribute('aria-description',text);
++    };
+     const row=(p,title,id,values)=>{
+-      const label=add(p,'label',title);
++      const languages=p.id==='languages';
++      const label=languages?p:add(p,'label',title);
++      if(!languages)label.className='field';
+       const el=add(label,'select','',id);
++      el.setAttribute('aria-label',title);
+       for(const [key,value] of Object.entries(values)) el.add(new Option(value,key));
+       return el;
+     };
+     const range=(p,title,id,initial)=>{
+       const label=add(p,'label',title);
++      label.className='level';
+       const out=add(label,'output',initial+'%');
+       const el=add(label,'input','',id);
+-      el.type='range'; el.value=initial;
+-      el.oninput=()=>{out.textContent=el.value+'%'; if(el===gain && mix) mix.gain.value=+el.value/100;};
++      el.type='range'; el.value=initial;el.setAttribute('aria-label',title);
++      el.oninput=()=>{out.textContent=el.value+'%';el.style.setProperty('--value',out.textContent); if(el===gain && mix) mix.gain.value=+el.value/100;};
+       return el;
+     };
+     let seq=0, channel, session, mix, audio, generation=0, sourceNode, playing, current;
+@@ -932,32 +1008,80 @@
+     const lang={en:'Английский',ru:'Русский',de:'Немецкий',fr:'Французский',es:'Испанский'};
+     const main=add(box,'div','','studio-main');
+     const pages={};
+-    const show=name=>{
++    const paths={
++      back:'m15 5-7 7 7 7', arrow:'M4 12h15m-6-6 6 6-6 6',
++      video:'M3 6h12v12H3z M15 10l6-3v10l-6-3',
++      audio:'M9 17V5l11-2v12 M9 9l11-2 M9 17a3 3 0 1 1-3-3h3 M20 15a3 3 0 1 1-3-3h3',
++      tune:'M3 7h3m4 0h11M3 17h11m4 0h3 M6 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0 M14 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
++      language:'M3 6h12M9 3v3M5 10c1 3 4 5 7 6M13 6c-1 6-5 10-10 12m9 3 5-12 5 12m-8-4h6',
++      pip:'M3 5h18v14H3z M11 11h7v5h-7z',
++      films:'M3 4h18v16H3z M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4',
++      caption:'M2 5h20v14H2zM5 11h6M14 11h5M5 15h3M11 15h8',
++      save:'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',
++      quality:'M3 5h18v13H3zM7 21h10M7 9h3v5H7zM14 9h3v5h-3z',
++      close:'m6 6 12 12M6 18 18 6',
++    };
++    function icon(key){
++      const svg=downloadIcon();
++      svg.firstElementChild.setAttribute('d',paths[key]);
++      return svg;
++    }
++    function tool(p,label,id,key,fn){
++      const b=btn(p,'',id,fn);
++      b.className='icon';b.title=label;b.setAttribute('aria-label',label);
++      b.append(icon(key));
++      return b;
++    }
++    function entry(p,label,id,key,fn,next=false){
++      const b=btn(p,label,id,fn);
++      b.prepend(icon(key));
++      if(next)b.className='next';
++      return b;
++    }
++    function show(name,returnTo){
+       main.hidden=!!name;
+-      for(const b of control.buttons) b.hidden=!!name;
+       for(const [key,el] of Object.entries(pages)) el.hidden=key!==name;
+-      (name ? pages[name] : main).querySelector('button').focus({preventScroll:true});
+-      box.scrollTop=0; positionPanel(control);
+-    };
+-    const page=(name,title)=>{
++      if(!working && !control.pending)note('');
++      const section=name?pages[name]:main;
++      const focus=returnTo && section.querySelector('#'+returnTo);
++      (focus && !focus.hidden ? focus : section.querySelector('button')).focus({preventScroll:true});
++      box.scrollTop=0;positionPanel(control);control.positionCaptions?.();
++    }
++    function page(name,title,origin,returnTo){
+       const section=add(box,'div','','studio-'+name);
+-      section.hidden=true; pages[name]=section;
+-      btn(section,'‹  '+title,'back-'+name,()=>show(''));
++      section.hidden=true;pages[name]=section;
++      const head=add(section,'header');
++      tool(head,'Назад','back-'+name,'back',()=>show(origin,returnTo));
++      add(head,'strong',title);
+       return section;
+-    };
+-    const files=page('files','Сохранить медиа');
+-    const dub=page('dub','Перевод видео');
+-    btn(main,'Качество и дорожки','formats',()=>show('files'));
+-    const openDub=btn(main,'Перевести видео','translate',()=>show('dub'));
+-    btn(main,'Картинка в картинке','pop-out',async()=>{
++    }
++    const prefs=()=>chrome.runtime.sendMessage({type:'openStudio'});
++    const files=page('files','Скачивание','','formats');
++    const dub=page('dub','Перевод','','translate');
++    const config=page('config','Параметры','dub','dub-options');
++    const exportsPage=page('exports','Сохранить','dub','export');
++    const heading=add(main,'header');
++    add(heading,'strong','Скачать');
++    tool(heading,'Настройки видео','video-options','tune',prefs);
++    const quick=add(main,'div','','quick');
++    quick.className='pair';
++    for(const b of control.buttons){
++      const video=b.dataset.kind==='video';
++      b.title=b.textContent;b.setAttribute('aria-label',b.title);
++      b.replaceChildren(icon(b.dataset.kind),video?'Видео':'Аудио');
++      quick.append(b);
++    }
++    entry(main,'Качество и дорожки','formats','quality',()=>show('files'),true);
++    const openDub=entry(main,'Перевести видео','translate','language',()=>show('dub'),true);
++    entry(main,'Картинка в картинке','pop-out','pip',async()=>{
+       await m.requestPictureInPicture();setExpanded(control,false);
+     }).hidden=!document.pictureInPictureEnabled || m.disablePictureInPicture;
+-    const prefs=()=>chrome.runtime.sendMessage({type:'openStudio'});
+-    btn(main,'Настройки видео','video-options',prefs);
++    tool(dub.firstElementChild,'Голос, источник и субтитры','dub-options','tune',()=>show('config'));
++
+     const mode=row(files,'Сохранить','file-mode',{video:'Видео со звуком',mp3:'Аудио MP3',m4a:'Аудио M4A',source:'Исходное аудио'});
+     const format=row(files,'Видео','format',{best:'Лучшее доступное'});
+     const sound=row(files,'Аудиодорожка','track',{best:'Автоматически'});
+-    const playlist=add(files,'label','Список воспроизведения');
++    const playlist=add(files,'label','Плейлист','playlist-row');
+     const list=add(playlist,'input','','playlist');
+     list.type='checkbox';
+     const items=add(files,'div','','items');
+@@ -966,6 +1090,7 @@
+     chrome.storage.local.get(['studioMode','studioQuality']).then(o=>{
+       preferred=o.studioQuality;
+       if(o.studioMode) mode.value=o.studioMode;
++      if(mode.value!=='video')format.parentElement.hidden=true;
+     });
+     function loadChoices(select,values) {
+       select.length=1;
+@@ -977,7 +1102,7 @@
+       }
+     }
+     list.onchange=()=>{items.replaceChildren();format.length=sound.length=1;};
+-    btn(files,'Показать доступные варианты','inspect',async b=>{
++    btn(files,'Показать форматы','inspect',async b=>{
+       b.disabled=true;
+       try{
+         note('Получаю данные записи…');
+@@ -992,9 +1117,17 @@
+         note(result.items?.length?'Выберите записи из списка.':'Показаны доступные форматы.');
+       }finally{b.disabled=false;}
+     });
++    files.querySelector('#inspect').className='secondary';
++    function fileFields(){
++      format.parentElement.hidden=mode.value!=='video' || list.checked;
++      sound.parentElement.hidden=list.checked;
++      positionPanel(control);
++    }
++    mode.onchange=fileFields;
++    list.addEventListener('change',fileFields);
+     let working=false;
+     const commands=add(box,'div','','commands');
+-    commands.hidden=true;
++    commands.className='pair';commands.hidden=true;
+     const pause=btn(commands,'Пауза','pause-job',b=>{
+       const wait=b.textContent==='Пауза';
+       port().postMessage({action:wait?'pause':'resume'});
+@@ -1017,16 +1150,39 @@
+       }finally{working=false;commands.hidden=true;}
+     }
+     btn(files,'Скачать','save-file',()=>save());
+-    const from=row(dub,'Язык видео','from',{auto:'Определить',...lang});
+-    const to=row(dub,'Перевести на','to',lang);to.value='ru';
+-    const method=row(dub,'Источник','method',{auto:'Субтитры или речь',live:'Распознать звук'});
+-    const voice=row(dub,'Озвучка','voice',{auto:'Автоматически',multi:'По дикторам',none:'Только субтитры'});
+-    const display=row(dub,'Субтитры','display',{both:'Два языка',one:'Только перевод',off:'Выключены'});
+-    const volume=range(dub,'Оригинал','original',30);
+-    const gain=range(dub,'Перевод','gain',90);
+-    const start=btn(dub,'Начать перевод','start-dub',()=>session?stop():begin());
+-    const output=add(dub,'div','','transcript');
+-    btn(dub,'Сохранить субтитры','save-srt',()=>{
++    const pair=add(dub,'div','','languages');
++    const from=row(pair,'Язык видео','from',{auto:'Авто',...lang});
++    pair.append(icon('arrow'));
++    const to=row(pair,'Перевести на','to',lang);to.value='ru';
++    const method=row(config,'Источник','method',{auto:'Автоматически',live:'Речь'});
++    method.options[0].title='Субтитры, затем распознавание речи';
++    const voice=row(config,'Голос','voice',{auto:'Автоматически',multi:'По дикторам',none:'Без озвучки'});
++    const display=row(config,'Субтитры','display',{both:'Два языка',one:'Только перевод',off:'Выключены'});
++    const mixer=add(dub,'div','','mixer');
++    const volume=range(mixer,'Оригинал','original',30);
++    const gain=range(mixer,'Перевод','gain',90);
++    const actions=add(dub,'div','','play-actions');actions.className='pair';
++    const start=btn(actions,'Начать перевод','start-dub',()=>session?stop():begin());
++    const exportButton=tool(actions,'Сохранить субтитры или видео','export','save',()=>show('exports'));
++    exportButton.hidden=true;
++    const output=add(dub,'div','','transcript');output.hidden=true;
++    const commit=()=>chrome.storage.local.set({dubPrefs:Object.fromEntries(preferences.map((k,i)=>[k,fields[i].value]))});
++    for(const field of [volume,gain,display])field.addEventListener('change',()=>void commit());
++    function updateMode(){
++      const silent=voice.value==='none';
++      mixer.hidden=silent;
++      if(silent && display.value==='off')display.value='one';
++      display.querySelector('option[value="off"]').disabled=silent;
++    }
++    voice.onchange=updateMode;
++    function reflect(){
++      box.toggleAttribute('data-live',!!session);
++      openDub.replaceChildren(icon('language'),session?'Управлять переводом':'Перевести видео');
++      start.textContent=session?'Остановить':'Начать перевод';
++      exportButton.hidden=!saved.length;
++    }
++    entry(exportsPage,'Субтитры · SRT','save-srt','caption',()=>{
++
+       if(!saved.length) throw Error('Пока нет переведённых фраз.');
+       const stamp=t=>new Date(Math.round(t*1000)).toISOString().slice(11,23).replace('.',',');
+       const text=saved.map((v,i)=>[i+1,stamp(v.start)+' --> '+stamp(v.end),v.text,v.translation,''].join('\r\n')).join('\r\n');
+@@ -1034,8 +1190,10 @@
+       const link=document.createElement('a'); link.href=url;link.download='HrenOvium.srt';link.click();
+       setTimeout(()=>URL.revokeObjectURL(url),30000);
+     });
+-    btn(dub,'Сохранить видео с озвученными фразами','render',()=>save(true));
+-    btn(dub,'Языки, голоса и словарь','studio-settings',prefs);
++    entry(exportsPage,'Видео с озвучкой · MKV','render','films',()=>save(true));
++    add(exportsPage,'small','В файл войдут уже переведённые фразы.');
++    for(const button of exportsPage.querySelectorAll('button:not(.icon)'))button.style.marginBlock='4px';
++    btn(config,'Словарь и компоненты','studio-settings',prefs).className='secondary';
+     const caption=add(shadow,'div','','captions');
+     caption.hidden=true;
+     control.positionCaptions=captionPosition;
+@@ -1059,7 +1217,7 @@
+     async function load() {
+       const {dubPrefs:p={}}=await chrome.storage.local.get('dubPrefs');
+       for(const [i,k] of preferences.entries()) if(p[k]!=null && i!==3) fields[i].value=p[k];
+-      volume.oninput();gain.oninput();
++      volume.oninput();gain.oninput();updateMode();
+       return p;
+     }
+     const ready=load();
+@@ -1074,7 +1232,7 @@
+         voice.add(new Option(label,v));
+       }
+       if([...voice.options].some(o=>o.value===prev)) voice.value=prev;
+-      return status;
++      updateMode();return status;
+     }
+     openDub.addEventListener('click',e=>{if(e.isTrusted) readVoices().catch(e=>note(e.message));});
+     function line(item) {
+@@ -1131,16 +1289,16 @@
+       silence();audio?.close().catch(()=>{});audio=null;
+       if(track && track.mode==='hidden') track.mode=trackMode;
+       track=null;cache.clear();
+-      openDub.textContent='Перевести видео';start.textContent='Начать перевод';
++      reflect();dub.firstElementChild.querySelector('strong').removeAttribute('title');start.removeAttribute('aria-description');
+       for(const el of [from,to,voice,method]) el.disabled=false;
+       if(!working && channel) {
+         channel.disconnect(); channel=null;
+         for(const cb of awaiting.values()) cb.reject(Error('Перевод остановлен'));
+         awaiting.clear();
+       }
+-      if(!quiet) note('Перевод остановлен');
+-    }
+-    control.endSession=()=>{stop(true);saved=[];output.textContent='';};
++      if(!quiet && !working) note('');
++    }
++    control.endSession=()=>{saved=[];stop(true);output.textContent='';};
+     async function translate(data,live=false) {
+       const epoch=generation;
+       const response=await request({action:live?'listen':'translate',source:from.value,target:to.value,
+@@ -1154,7 +1312,7 @@
+       if(!session || generation!==epoch) return null;
+       const record={start:item.start,end:item.end,text:item.text,translation:item.translation,voice:response.voice};
+       if(!saved.some(v=>Math.abs(v.start-item.start)<.03)){
+-        saved.push(record);saved.sort((a,b)=>a.start-b.start);
++        saved.push(record);saved.sort((a,b)=>a.start-b.start);exportButton.hidden=false;
+       }
+       return item;
+     }
+@@ -1208,7 +1366,7 @@
+         const epoch=generation;
+         translate({pcm:btoa(raw),start,end},true).then(item=>{
+           if(item && !m.paused && epoch===generation){
+-            play(item);note('Речь · '+lang[to.value]);
++            play(item);listening('Речь · '+lang[to.value]);
+           }
+         }).catch(e=>{if(session && epoch===generation){stop(true);note(e.message);}}).finally(()=>{busy=false;});
+       }
+@@ -1247,12 +1405,11 @@
+       on('pause',reset);on('seeking',reset);on('ratechange',reset);
+       on('emptied',()=>stop(true));on('ended',()=>stop());
+       for(const el of [from,to,voice,method])el.disabled=true;
+-      start.textContent='Остановить перевод';openDub.textContent='Управлять переводом';
+-      saved=[];output.textContent='';
++      saved=[];output.textContent='';reflect();
+       note('Подготовка перевода…');
+       try{
+         await audio.resume();
+-        await chrome.storage.local.set({dubPrefs:Object.fromEntries(preferences.map((k,i)=>[k,fields[i].value]))});
++        await commit();
+         const info=await request({action:'status'});
+         if(!session)return;
+         const {studioConfig:settings={}}=await chrome.storage.local.get('studioConfig');
+@@ -1274,10 +1431,10 @@
+             dispatch=true;
+             try{await subtitles();}catch(e){if(session){stop(true);note(e.message);}}finally{dispatch=false;}
+           },110);
+-          note('Перевод по субтитрам · '+lang[to.value]);
++          listening('Перевод по субтитрам · '+lang[to.value]);
+         } else {
+           recording=listen();
+-          note('Распознаю речь · '+lang[to.value]);
++          listening('Распознаю речь · '+lang[to.value]);
+         }
+         if(m.paused)note('Запустите видео, чтобы услышать перевод.');
+       }catch(e){if(session){stop(true);note(e.message);}}
+@@ -1321,7 +1478,7 @@
+       control.buttons.push(toggle);
+       toggle.addEventListener('click', event => void download(event, control, 'audio'));
+     } else {
+-      toggle.title = 'Скачать медиа';
++      toggle.title = 'Скачать или перевести видео';
+       toggle.setAttribute('aria-controls', details.id);
+       toggle.setAttribute('aria-expanded', 'false');
+       details.setAttribute('role', 'group');
+@@ -1467,7 +1624,7 @@
+       const y = anchor ? anchor.top : isAudio && right + buttonSize + gap * 2 > innerWidth ?
+           (top >= buttonSize + gap ? top - buttonSize - gap : rect.bottom + gap) :
+           top + (isAudio ? 0 : gap);
+-      const panelWidth = Math.min(286, innerWidth - gap * 2);
++      const panelWidth = Math.min(252, innerWidth - gap * 2);
+       if (!anchor) {
+         host.style.left = `${x}px`;
+         host.style.top = `${Math.min(y, innerHeight - buttonSize - gap)}px`;
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
+@@ -51,7 +51,7 @@
+ 
+ namespace {
+ 
+-constexpr int kCurrentHrenoviumBuildRevision = 11;
++constexpr int kCurrentHrenoviumBuildRevision = 12;
+ 
+ constexpr char kDefaultPublicUpdateManifestUrl[] =
+     "https://github.com/saske2k18/hrenovium/releases/latest/download/"
+diff --git a/chrome/browser/ui/color/hrenovium_popup_colors.cc b/chrome/browser/ui/color/hrenovium_popup_colors.cc
+--- a/chrome/browser/ui/color/hrenovium_popup_colors.cc
++++ b/chrome/browser/ui/color/hrenovium_popup_colors.cc
+@@ -16,16 +16,16 @@
+                            bool dark) {
+   // Keep the frame tint visible on a quiet neutral menu and dialog surface.
+   surface = color_utils::AlphaBlend(
+-      surface, dark ? SkColorSetRGB(0x2b, 0x2b, 0x2e) : SK_ColorWHITE, 0.26f);
++      surface, dark ? SkColorSetRGB(0x2b, 0x2b, 0x2e) : SK_ColorWHITE, 0.12f);
+   const SkColor ink = dark ? SkColorSetRGB(0xf5, 0xf5, 0xf7)
+                            : SkColorSetRGB(0x1d, 0x1d, 0x1f);
+   const SkColor emphasis = color_utils::AlphaBlend(accent, ink, 0.55f);
+   const SkColor selection =
+-      color_utils::AlphaBlend(emphasis, surface, dark ? 0.32f : 0.17f);
++      color_utils::AlphaBlend(emphasis, surface, dark ? 0.27f : 0.13f);
+   const SkColor footer =
+       color_utils::AlphaBlend(ink, surface, dark ? 0.08f : 0.04f);
+   const SkColor border =
+-      color_utils::AlphaBlend(ink, surface, dark ? 0.23f : 0.13f);
++      color_utils::AlphaBlend(ink, surface, dark ? 0.18f : 0.11f);
+   const SkColor separator =
+       color_utils::AlphaBlend(ink, surface, dark ? 0.13f : 0.08f);
+   const SkColor secondary = color_utils::AlphaBlend(ink, surface, 0.68f);
+@@ -51,13 +51,13 @@
+   mixer[ui::kColorAppMenuProfileRowChipHovered] = {selection};
+   mixer[ui::kColorAppMenuRowBackgroundHovered] = {selection};
+   const SkColor webui_canvas =
+-      color_utils::AlphaBlend(surface, dark ? SkColorSetRGB(0x18, 0x18, 0x20)
+-                                            : SkColorSetRGB(0xf2, 0xf3, 0xf8),
+-                              0.68f);
++      color_utils::AlphaBlend(surface, dark ? SkColorSetRGB(0x1d, 0x1d, 0x20)
++                                            : SkColorSetRGB(0xf5, 0xf5, 0xf7),
++                              0.17f);
+   const SkColor webui_card =
+       color_utils::AlphaBlend(surface, dark ? SkColorSetRGB(0x24, 0x24, 0x2e)
+                                             : SK_ColorWHITE,
+-                              0.52f);
++                              0.30f);
+ 
+   mixer[kColorProfileMenuBackground] = {surface};
+   mixer[kColorProfileMenuIdentityInfoBackground] = {footer};
+diff --git a/ui/webui/resources/css/hrenovium_surfaces.css b/ui/webui/resources/css/hrenovium_surfaces.css
+--- a/ui/webui/resources/css/hrenovium_surfaces.css
++++ b/ui/webui/resources/css/hrenovium_surfaces.css
+@@ -6,6 +6,7 @@
+  * high-contrast palette and error/permission colors in charge. */
+ @media (forced-colors: none) {
+   html:root {
++    color-scheme: light dark;
+     --hrenovium-shell: 1100px;
+     --hrenovium-rail: 216px;
+     --hrenovium-heading-weight: 600;
+@@ -27,21 +28,21 @@
+     --hrenovium-accent: var(--color-sys-primary, light-dark(#245db7, #94b5ff));
+     /* Keep a theme's hue while reserving enough luminance contrast for text. */
+     --hrenovium-accent-ink: color-mix(in srgb, var(--hrenovium-accent) 30%,
+-        light-dark(#241747, #f2edff));
+-    --hrenovium-field: light-dark(#ebeaf0, #34343b);
++        light-dark(#172949, #eff4ff));
++    --hrenovium-field: light-dark(#ededf1, #36363b);
+     --hrenovium-field-text: light-dark(#24232c, #f8f6ff);
+     --hrenovium-field-hint: light-dark(#484654, #dddbe7);
+-    --hrenovium-canvas: color-mix(in oklab, var(--hrenovium-frame-tone) 12%,
++    --hrenovium-canvas: color-mix(in oklab, var(--hrenovium-frame-tone) 4%,
+         light-dark(#f5f5f7, #1d1d20));
+     --hrenovium-glass: color-mix(in srgb, var(--hrenovium-card) 87%, transparent);
+-    --hrenovium-card: color-mix(in oklab, var(--hrenovium-tab-tone) 4%,
++    --hrenovium-card: color-mix(in oklab, var(--hrenovium-tab-tone) 2%,
+         light-dark(#fff, #2b2b2e));
+     --hrenovium-sidebar: color-mix(in srgb, var(--hrenovium-card) 94%, transparent);
+     --hrenovium-control: color-mix(in oklab, var(--hrenovium-frame-tone) 8%,
+         light-dark(#efeff2, #38383c));
+     --hrenovium-hover: light-dark(rgba(0, 0, 0, 0.045), rgba(255, 255, 255, 0.08));
+     --hrenovium-selection: color-mix(in srgb, var(--hrenovium-accent) 18%, transparent);
+-    --hrenovium-line: light-dark(#29292e26, #ffffff2b);
++    --hrenovium-line: light-dark(#29292e1b, #ffffff23);
+     --hrenovium-shadow: light-dark(rgba(0, 0, 0, 0.06), rgba(0, 0, 0, 0.34));
+     --hrenovium-rim: light-dark(#ffffffce, #d4e4ff37);
+     --hrenovium-edge-inset: clamp(8px, 1.8vw, 22px);
+@@ -76,6 +77,12 @@
+     --cr-focus-outline-color: var(--hrenovium-accent-ink);
+     --cr-primary-text-color: var(--hrenovium-ink);
+     --cr-secondary-text-color: var(--hrenovium-muted);
++    --cr-separator-color: var(--hrenovium-line);
++    --color-tab-search-background: var(--hrenovium-canvas);
++    --color-tab-search-primary-foreground: var(--hrenovium-ink);
++    --color-tab-search-secondary-foreground: var(--hrenovium-muted);
++    --color-tab-search-divider: var(--hrenovium-line);
++    --color-tab-search-selected: var(--hrenovium-accent-ink);
+     --cr-hover-background-color: var(--hrenovium-hover);
+     --cr-checked-color: var(--hrenovium-accent);
+     --cr-link-color: var(--hrenovium-accent-ink);
+diff --git a/chrome/browser/resources/side_panel/customize_chrome/customize_chrome.html b/chrome/browser/resources/side_panel/customize_chrome/customize_chrome.html
+--- a/chrome/browser/resources/side_panel/customize_chrome/customize_chrome.html
++++ b/chrome/browser/resources/side_panel/customize_chrome/customize_chrome.html
+@@ -26,7 +26,8 @@
+ </if>
+       }
+     </style>
+-  </head>
++    <link rel="stylesheet" href="chrome://resources/css/hrenovium_surfaces.css">
++</head>
+   <body>
+     <customize-chrome-app></customize-chrome-app>
+     <link rel="stylesheet" href="chrome://resources/css/text_defaults_md.css">
+diff --git a/chrome/browser/resources/side_panel/history/history.html b/chrome/browser/resources/side_panel/history/history.html
+--- a/chrome/browser/resources/side_panel/history/history.html
++++ b/chrome/browser/resources/side_panel/history/history.html
+@@ -21,6 +21,7 @@
+     }
+   </style>
+   <script type="module" src="history.js"></script>
++  <link rel="stylesheet" href="chrome://resources/css/hrenovium_surfaces.css">
+ </head>
+ <body>
+   <history-app></history-app>
+diff --git a/chrome/browser/resources/side_panel/history_clusters/history_clusters.html b/chrome/browser/resources/side_panel/history_clusters/history_clusters.html
+--- a/chrome/browser/resources/side_panel/history_clusters/history_clusters.html
++++ b/chrome/browser/resources/side_panel/history_clusters/history_clusters.html
+@@ -21,6 +21,7 @@
+     }
+   </style>
+   <script type="module" src="history_clusters.js"></script>
++  <link rel="stylesheet" href="chrome://resources/css/hrenovium_surfaces.css">
+ </head>
+ <body>
+   <history-clusters-app></history-clusters-app>
+diff --git a/chrome/browser/resources/side_panel/tabs_from_other_devices/tabs_from_other_devices.html b/chrome/browser/resources/side_panel/tabs_from_other_devices/tabs_from_other_devices.html
+--- a/chrome/browser/resources/side_panel/tabs_from_other_devices/tabs_from_other_devices.html
++++ b/chrome/browser/resources/side_panel/tabs_from_other_devices/tabs_from_other_devices.html
+@@ -21,6 +21,7 @@
+     }
+   </style>
+   <script type="module" src="app.js"></script>
++  <link rel="stylesheet" href="chrome://resources/css/hrenovium_surfaces.css">
+ </head>
+ <body>
+   <tabs-from-other-devices-app></tabs-from-other-devices-app>
+diff --git a/chrome/browser/resources/side_panel/commerce/shopping_insights.html b/chrome/browser/resources/side_panel/commerce/shopping_insights.html
+--- a/chrome/browser/resources/side_panel/commerce/shopping_insights.html
++++ b/chrome/browser/resources/side_panel/commerce/shopping_insights.html
+@@ -26,6 +26,7 @@
+       overflow-y: auto;
+     }
+   </style>
++  <link rel="stylesheet" href="chrome://resources/css/hrenovium_surfaces.css">
+ </head>
+ <body>
+   <shopping-insights-app></shopping-insights-app>
+diff --git a/chrome/browser/resources/side_panel/comments/comments.html b/chrome/browser/resources/side_panel/comments/comments.html
+--- a/chrome/browser/resources/side_panel/comments/comments.html
++++ b/chrome/browser/resources/side_panel/comments/comments.html
+@@ -24,7 +24,8 @@
+         }
+       }
+     </style>
+-  </head>
++    <link rel="stylesheet" href="chrome://resources/css/hrenovium_surfaces.css">
++</head>
+   <body>
+     <comments-app></comments-app>
+     <script type="module" src="app.js"></script>
+diff --git a/chrome/browser/resources/management/management.html b/chrome/browser/resources/management/management.html
+--- a/chrome/browser/resources/management/management.html
++++ b/chrome/browser/resources/management/management.html
+@@ -40,6 +40,7 @@
+   </style>
+ 
+   <script type="module" src="management_ui.js"></script>
++  <link rel="stylesheet" href="chrome://resources/css/hrenovium_surfaces.css">
+ </head>
+ <body>
+   <management-ui></management-ui>
+diff --git a/ui/webui/resources/cr_elements/cr_toolbar/cr_toolbar.css b/ui/webui/resources/cr_elements/cr_toolbar/cr_toolbar.css
+--- a/ui/webui/resources/cr_elements/cr_toolbar/cr_toolbar.css
++++ b/ui/webui/resources/cr_elements/cr_toolbar/cr_toolbar.css
+@@ -192,3 +192,29 @@
+     padding-inline-end: var(--hrenovium-toolbar-right-padding, 12px);
+   }
+ }
++
++@media (width < 680px) {
++  :host([narrow]) #leftContent,
++  :host([narrow]) #leftSpacer {
++    min-width: 0;
++  }
++
++  :host([narrow]) #leftSpacer {
++    padding-inline-start: 10px;
++  }
++
++  :host([narrow]) h1 {
++    font-size: 15px;
++    font-weight: 600;
++    letter-spacing: -.01em;
++    min-width: 0;
++    overflow: hidden;
++    padding-inline-end: 4px;
++    text-overflow: ellipsis;
++    white-space: nowrap;
++  }
++
++  :host([narrow]) #rightSpacer {
++    padding-inline-end: 8px;
++  }
++}
+diff --git a/chrome/browser/resources/extensions/item_list.css b/chrome/browser/resources/extensions/item_list.css
+--- a/chrome/browser/resources/extensions/item_list.css
++++ b/chrome/browser/resources/extensions/item_list.css
+@@ -160,3 +160,26 @@
+     letter-spacing: -.015em;
+   }
+ }
++
++@media (width < 680px) {
++  #content-wrapper {
++    box-sizing: border-box;
++    min-width: 0;
++    padding: 14px 12px 40px;
++    width: 100%;
++  }
++
++  .items-container {
++    grid-template-columns: minmax(0, 1fr);
++    max-width: 100%;
++  }
++
++  .items-container > * {
++    min-width: 0;
++    overflow-wrap: anywhere;
++  }
++
++  .empty-list-message {
++    margin-top: 0;
++  }
++}
+diff --git a/chrome/browser/resources/extensions/toolbar.css b/chrome/browser/resources/extensions/toolbar.css
+--- a/chrome/browser/resources/extensions/toolbar.css
++++ b/chrome/browser/resources/extensions/toolbar.css
+@@ -132,3 +132,32 @@
+   }
+ }
+ </if>
++
++@media (width < 680px) {
++  .more-actions span {
++    font-size: 12px;
++    line-height: 1.15;
++    margin-inline-end: 6px;
++    max-width: 94px;
++    white-space: normal;
++  }
++
++  #devDrawer[expanded] {
++    height: auto;
++  }
++
++  #devDrawer[expanded] #buttonStrip {
++    display: flex;
++    flex-wrap: wrap;
++    gap: 6px;
++    margin: 0;
++    box-sizing: border-box;
++    padding: 8px 12px;
++    position: static;
++  }
++
++  #buttonStrip cr-button {
++    margin: 0;
++    max-width: 100%;
++  }
++}
+diff --git a/chrome/browser/resources/password_manager/password_manager_app.html b/chrome/browser/resources/password_manager/password_manager_app.html
+--- a/chrome/browser/resources/password_manager/password_manager_app.html
++++ b/chrome/browser/resources/password_manager/password_manager_app.html
+@@ -152,6 +152,21 @@
+       #scrollableShadow {
+         display: none;
+       }
++    }
++  }
++  @media (width < 980px) {
++    #content {
++      --cr-centered-card-min-width: 0;
++      --cr-centered-card-width-percentage: 100%;
++      box-sizing: border-box;
++      min-width: 0;
++      padding-inline: 12px;
++    }
++
++    #content > .cr-centered-card-container {
++      box-sizing: border-box;
++      max-width: 100%;
++      min-width: 0;
+     }
+   }
+ </style>
+diff --git a/chrome/browser/resources/password_manager/toolbar.html b/chrome/browser/resources/password_manager/toolbar.html
+--- a/chrome/browser/resources/password_manager/toolbar.html
++++ b/chrome/browser/resources/password_manager/toolbar.html
+@@ -38,6 +38,11 @@
+       }
+     }
+   }
++  @media (width < 680px) {
++    picture[slot='product-logo'] {
++      display: none;
++    }
++  }
+ </style>
+ <cr-toolbar id="mainToolbar" on-keydown="onKeyDown_"
+     page-name="[[pageName]]" clear-label="$i18n{clearSearch}"
+diff --git a/components/webui/version/resources/about_version.css b/components/webui/version/resources/about_version.css
+--- a/components/webui/version/resources/about_version.css
++++ b/components/webui/version/resources/about_version.css
+@@ -38,8 +38,12 @@
+   margin-inline-end: auto;
+   margin-inline-start: auto;
+   margin-top: 10px;
+-  min-width: 800px;
+-  width: 60%;
++  box-sizing: border-box;
++  width: min(940px, 100% - 32px);
++  padding: clamp(12px, 2vw, 24px);
++  border-radius: 16px;
++  background: var(--hrenovium-card, Canvas);
++  border: var(--hrenovium-outline, 1px solid ButtonBorder);
+ }
+ 
+ #inner {
+@@ -139,3 +143,20 @@
+   position: fixed;
+   width: 1px;
+ }
++
++@media (width < 840px) {
++  #inner, #inner tbody, #inner tr, #inner td {
++    display: block;
++    box-sizing: border-box;
++    width: 100%;
++    max-width: 100%;
++    overflow-wrap: anywhere;
++    white-space: normal;
++    text-align: start;
++  }
++
++  #inner .label {
++    color: var(--hrenovium-muted, currentColor);
++    margin-block: 12px 3px;
++  }
++}
+diff --git a/chrome/browser/resources/hrenovium_sites/popup.html b/chrome/browser/resources/hrenovium_sites/popup.html
+--- a/chrome/browser/resources/hrenovium_sites/popup.html
++++ b/chrome/browser/resources/hrenovium_sites/popup.html
+@@ -87,6 +87,18 @@
+       background: light-dark(rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.16));
+     }
+     output { font-size: 12px; color: var(--dusk-muted); min-height: 1.2em; }
++    main { gap: 8px; padding: 12px; width: 348px; min-width: 316px; }
++    .host-pill { border: 0; background: none; padding: 0; color: var(--dusk-muted); }
++    section { gap: 0; padding: 10px 12px; }
++    label.switch { min-height: 36px; line-height: 1.25; }
++    label.switch + label.switch { border-top: 1px solid var(--dusk-border); }
++    #site-controls .links { grid-template-columns: repeat(2, 1fr); margin-top: 7px; }
++    #site-controls .links button { font-size: 12px; padding: 6px 3px; border-radius: 8px; }
++    main > .links { gap: 0; background: var(--dusk-card); border-radius: 12px; padding-inline: 12px; border: 1px solid var(--dusk-border); }
++    main > .links button { text-align: start; border: 0; background: none; border-radius: 6px; padding-inline: 2px; }
++    main > .links button::after { content: '›'; float: right; color: var(--dusk-muted); }
++    output:empty { display: none; }
++    output { overflow-wrap: anywhere; }
+   </style>
+ </head>
+ <body>
+@@ -97,43 +109,43 @@
+         <div id="site-host" class="host-pill">...</div>
+       </div>
+       <span class="shield-badge" aria-live="polite">
+-        <span class="badge-on">Щит активен</span>
++        <span class="badge-on">Активен</span>
+         <span class="badge-off">Ослаблен</span>
+       </span>
+     </div>
+     <section id="site-controls">
+-      <h2>Приватность и защита</h2>
++      <h2>Защита сайта</h2>
+       <label class="switch">
+         <input id="site-ads" type="checkbox">
+-        <span>Блокировать рекламу и трекеры на этом сайте</span>
++        <span>Блокировать рекламу и трекеры</span>
+       </label>
+       <label class="switch">
+         <input id="site-consent" type="checkbox">
+-        <span>Отклонять лишние cookies на баннерах</span>
++        <span>Отклонять лишние cookies</span>
+       </label>
+       <label class="switch">
+         <input id="site-cookies-allow" type="checkbox">
+-        <span>Разрешить cookies для этого сайта (доверенный)</span>
++        <span>Разрешить cookies для сайта</span>
+       </label>
+       <div class="links">
+-        <button id="clear-site-data" type="button">Сбросить данные сайта</button>
+-        <button id="open-isolated" type="button">В изолированном окне</button>
++        <button id="clear-site-data" type="button">Очистить данные</button>
++        <button id="open-isolated" type="button">Открыть изолированно</button>
+       </div>
+     </section>
+     <section>
+       <h2>Чтение и вид</h2>
+       <label class="switch">
+         <input id="site-dark" type="checkbox">
+-        <span>Тёмный фильтр для этого сайта</span>
++        <span>Тёмный фильтр</span>
+       </label>
+       <label class="switch">
+         <input id="site-reader" type="checkbox">
+-        <span>Режим чтения статьи</span>
++        <span>Режим чтения</span>
+       </label>
+     </section>
+     <output id="status" aria-live="polite"></output>
+     <div class="links">
+-      <button id="open-research" type="button">Поиск по тексту вкладок</button>
++      <button id="open-research" type="button">Поиск по вкладкам</button>
+       <button id="open-options" type="button">Фильтры и видео</button>
+       <button id="open-privacy" type="button">Строгие cookies</button>
+     </div>
+diff --git a/chrome/browser/resources/hrenovium_sites/options.html b/chrome/browser/resources/hrenovium_sites/options.html
+--- a/chrome/browser/resources/hrenovium_sites/options.html
++++ b/chrome/browser/resources/hrenovium_sites/options.html
+@@ -4,6 +4,9 @@
+ <title>Сайты и видео · HrenOvium</title>
+ <link rel="stylesheet" href="options.css">
+ <main><h1>Сайты и видео</h1>
++<nav aria-label="Разделы настроек">
++  <a href="#studio">Перевод</a><a href="#privacy">Защита</a><a href="#speed">Скорость</a>
++</nav>
+ <section id="studio">
+ <h2>Видео и перевод</h2>
+ <p id="studio-info" role="status">Проверяю установленные компоненты…</p>
+@@ -22,15 +25,17 @@
+ </div>
+ <label for="device">Локальные вычисления</label>
+ <select id="device"><option value="auto">Автоматически</option><option value="cpu">Процессор</option><option value="cuda">NVIDIA CUDA</option></select>
++<details><summary>Словарь и кеш</summary>
+ <label for="glossary">Словарь · одна пара на строку</label>
+ <textarea id="glossary" rows="3" placeholder="render = рендеринг"></textarea>
+ <label class="toggle"><input id="cache" type="checkbox"><span>Хранить переведённые фразы на компьютере для повторного просмотра</span></label>
++</details>
+ <p>В плеере нажмите ↓ и выберите «Перевести видео». Остановка возвращает исходную громкость. При записи звука вкладки другие вкладки и микрофон не используются.</p>
+-<button type="button" id="apply-studio">Сохранить параметры перевода</button>
++<button type="button" id="apply-studio">Сохранить настройки перевода</button>
+ <output aria-live="polite" id="studio-result"></output>
+ </section>
+ <form>
+-<section><h2>Приватность и фильтры</h2>
++<section id="privacy"><h2>Приватность и фильтры</h2>
+ <label class="toggle"><input id="blockAds" type="checkbox"><span>Блокировать рекламу и трекеры, включая рекламу плеера YouTube</span></label>
+ <label class="toggle"><input id="skipSponsors" type="checkbox"><span>Пропускать размеченные рекламные вставки авторов YouTube через SponsorBlock. Сервис получает только начало хеша идентификатора ролика.</span></label>
+ <label class="toggle"><input id="stripTracking" type="checkbox"><span>Автоматически вырезать трекинг-параметры (utm, fbclid, yclid...) при переходах</span></label>
+@@ -47,7 +52,7 @@
+ <label class="toggle"><input id="blockAnnoyances" type="checkbox"><span>Скрывать назойливые оверлеи подписки и блокировку прокрутки</span></label>
+ <label for="exceptSites">Сайты без автоотказа в баннерах и оверлеях</label>
+ <textarea id="exceptSites" rows="2" placeholder="Один домен в строке" spellcheck="false"></textarea>
+-</section><section><h2>Скорость видео (шаг 0,05×)</h2>
++</section><section id="speed"><h2>Скорость видео (шаг 0,05×)</h2>
+ <label for="slower">Замедлить на 0,05×</label><select id="slower"></select>
+ <label for="faster">Ускорить на 0,05×</label><select id="faster"></select>
+ <label for="resetSpeed">Сброс скорости на 1,00×</label><select id="resetSpeed"></select>
+diff --git a/chrome/browser/resources/hrenovium_sites/options.css b/chrome/browser/resources/hrenovium_sites/options.css
+--- a/chrome/browser/resources/hrenovium_sites/options.css
++++ b/chrome/browser/resources/hrenovium_sites/options.css
+@@ -21,7 +21,7 @@
+ main {
+   max-width: 42rem;
+   margin: auto;
+-  padding: 5vh 5vw;
++  padding: clamp(18px, 4vh, 36px) clamp(12px, 3vw, 24px);
+ }
+ h1 {
+   font-size: 1.75rem;
+@@ -31,7 +31,7 @@
+ }
+ section {
+   border-radius: 12px;
+-  padding: 20px 24px;
++  padding: clamp(14px, 3vw, 20px);
+   margin: 16px 0;
+   background: var(--dusk-card);
+   border: 1px solid var(--dusk-border);
+@@ -111,7 +111,7 @@
+ textarea { width: 100%; resize: vertical; }
+ button {
+   padding: 9px 16px;
+-  border-radius: 999px;
++  border-radius: 10px;
+   border: 1px solid var(--dusk-rim);
+   background: var(--dusk-accent-soft);
+   color: var(--dusk-ink);
+@@ -120,7 +120,7 @@
+   cursor: pointer;
+   transition: background-color 150ms ease, transform 120ms ease;
+ }
+-button[type="submit"] {
++button[type="submit"], #apply-studio, #search button {
+   background: var(--dusk-accent);
+   border-color: transparent;
+   color: light-dark(#fff, #101b32);
+@@ -137,8 +137,8 @@
+ @media (forced-colors: none) {
+   input[type="checkbox"],
+   button:not(:disabled) {
+-    background-image: linear-gradient(150deg, var(--dusk-rim), transparent 65%);
+-    box-shadow: inset 0 1px var(--dusk-rim);
++    background-image: none;
++    box-shadow: none;
+   }
+ 
+   input[type="checkbox"]::after {
+@@ -158,7 +158,55 @@
+   }
+ }
+ 
+-#studio {scroll-margin-top:12px}
++#studio, #privacy, #speed { scroll-margin-block-start: 64px; }
++nav {
++  display: flex;
++  gap: 3px;
++  position: sticky;
++  top: 8px;
++  z-index: 1;
++  background: var(--dusk-input);
++  border: 1px solid var(--dusk-border);
++  border-radius: 12px;
++  padding: 3px;
++}
++nav a {
++  flex: 1;
++  text-align: center;
++  font-size: 13px;
++  text-decoration: none;
++  padding-block: 7px;
++  border-radius: 8px;
++  font-weight: 600;
++  color: var(--dusk-ink);
++}
++nav a:hover, main:not(:has(:target)) a[href="#studio"],
++main:has(#studio:target) a[href="#studio"], main:has(#speed:target) a[href="#speed"],
++main:has(#privacy:target) a[href="#privacy"] {
++  background: var(--dusk-card);
++  box-shadow: 0 1px 3px var(--dusk-border);
++}
++details { margin-block: 14px; }
++summary { font-weight: 600; cursor: pointer; }
++#query, #label {
++  padding: 8px 12px;
++  background: var(--dusk-card);
++  color: inherit;
++  border: 1px solid var(--dusk-border);
++  border-radius: 10px;
++}
++#results li button { overflow-wrap: anywhere; }
++label:is(.toggle, .switch) input[type="checkbox"] { order: 1; margin-inline-start: auto; }
++input:focus-visible, a:focus-visible, summary:focus-visible {
++  outline: 2px solid var(--dusk-accent);
++  outline-offset: 2px;
++}
++.sub-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
++.sub-row button { padding: 7px 10px; font-size: 13px; }
++@media (prefers-reduced-motion: reduce) {
++  button, input[type="checkbox"], input[type="checkbox"]::after { transition: none; }
++  button:active:not(:disabled) { transform: none; }
++}
+ #studio input:not([type=checkbox]), #studio select {display:block;width:100%;font:inherit;padding:9px 10px;background:var(--dusk-input);color:inherit;border:1px solid var(--dusk-border);border-radius:9px}
+ #studio [hidden]{display:none}
+ #studio .sub-row {flex-wrap:wrap}
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+@@ -972,3 +972,25 @@
+     min-width: 0;
+   }
+ }
++
++@media (width <= 700px) {
++  :root:not([embedded-settings]) .settings-nav {
++    display: grid;
++    grid-template-columns: repeat(auto-fit, minmax(min(126px, 100%), 1fr));
++    gap: 4px;
++    padding: 8px;
++  }
++
++  .settings-nav a {
++    display: flex;
++    align-items: center;
++    min-height: 32px;
++    padding: 4px 8px;
++    line-height: 1.2;
++    overflow-wrap: anywhere;
++  }
++
++  #settings-search-input {
++    grid-column: 1 / -1;
++  }
++}

@@ -1,0 +1,313 @@
+diff --git a/chrome/browser/resources/signin/sync_confirmation/sync_disabled_confirmation.html b/chrome/browser/resources/signin/sync_confirmation/sync_disabled_confirmation.html
+--- a/chrome/browser/resources/signin/sync_confirmation/sync_disabled_confirmation.html
++++ b/chrome/browser/resources/signin/sync_confirmation/sync_disabled_confirmation.html
+@@ -8,7 +8,7 @@
+       body {
+         background-color: var(--md-background-color);
+         margin: 0;
+-        min-width: 512px;
++        min-width: min(512px, 100%);
+         padding: 0;
+       }
+     </style>
+diff --git a/chrome/browser/resources/signin/sync_confirmation/sync_confirmation.html b/chrome/browser/resources/signin/sync_confirmation/sync_confirmation.html
+--- a/chrome/browser/resources/signin/sync_confirmation/sync_confirmation.html
++++ b/chrome/browser/resources/signin/sync_confirmation/sync_confirmation.html
+@@ -8,7 +8,7 @@
+     <style>
+       body {
+         margin: 0;
+-        min-width: 512px;
++        min-width: min(512px, 100%);
+         overflow-x: hidden;
+         padding: 0;
+       }
+diff --git a/chrome/browser/resources/signin/sync_confirmation/sync_confirmation_refresh.html b/chrome/browser/resources/signin/sync_confirmation/sync_confirmation_refresh.html
+--- a/chrome/browser/resources/signin/sync_confirmation/sync_confirmation_refresh.html
++++ b/chrome/browser/resources/signin/sync_confirmation/sync_confirmation_refresh.html
+@@ -8,7 +8,7 @@
+     <style>
+       body {
+         margin: 0;
+-        min-width: 512px;
++        min-width: min(512px, 100%);
+         overflow-x: hidden;
+         padding: 0;
+       }
+diff --git a/chrome/browser/resources/signin/history_sync_optin/history_sync_optin.html b/chrome/browser/resources/signin/history_sync_optin/history_sync_optin.html
+--- a/chrome/browser/resources/signin/history_sync_optin/history_sync_optin.html
++++ b/chrome/browser/resources/signin/history_sync_optin/history_sync_optin.html
+@@ -8,7 +8,7 @@
+       body {
+         margin: 0;
+         /* Corresponds to the default browser modal width. */
+-        min-width: 448px;
++        min-width: min(448px, 100%);
+         padding: 0;
+         width: 100vw;
+       }
+diff --git a/chrome/browser/resources/signin/history_sync_optin/history_sync_optin_refresh.html b/chrome/browser/resources/signin/history_sync_optin/history_sync_optin_refresh.html
+--- a/chrome/browser/resources/signin/history_sync_optin/history_sync_optin_refresh.html
++++ b/chrome/browser/resources/signin/history_sync_optin/history_sync_optin_refresh.html
+@@ -9,7 +9,7 @@
+       body {
+         margin: 0;
+         /* Corresponds to the default browser modal width. */
+-        min-width: 448px;
++        min-width: min(448px, 100%);
+         padding: 0;
+         width: 100vw;
+       }
+diff --git a/chrome/browser/resources/signin/history_sync_optin/sync_loading_confirmation.html b/chrome/browser/resources/signin/history_sync_optin/sync_loading_confirmation.html
+--- a/chrome/browser/resources/signin/history_sync_optin/sync_loading_confirmation.html
++++ b/chrome/browser/resources/signin/history_sync_optin/sync_loading_confirmation.html
+@@ -18,7 +18,7 @@
+         color: var(--cr-primary-text-color);
+         height: 100%;
+         margin: 0;
+-        min-width: 512px;
++        min-width: min(512px, 100%);
+         padding: 0;
+         text-align: center;
+         width: 100%;
+diff --git a/chrome/browser/resources/signin/signout_confirmation/signout_confirmation.html b/chrome/browser/resources/signin/signout_confirmation/signout_confirmation.html
+--- a/chrome/browser/resources/signin/signout_confirmation/signout_confirmation.html
++++ b/chrome/browser/resources/signin/signout_confirmation/signout_confirmation.html
+@@ -15,7 +15,7 @@
+         /* Corresponds to the default browser modal width, Minimum width is set
+          * to allow text to wrap correctly to set height.
+          */
+-        min-width: 448px;
++        min-width: min(448px, 100%);
+         overflow: hidden; /* Hides scrollbars. */
+         width: 100vw;
+       }
+diff --git a/chrome/browser/resources/signin/managed_user_profile_notice/managed_user_profile_notice_app.css b/chrome/browser/resources/signin/managed_user_profile_notice/managed_user_profile_notice_app.css
+--- a/chrome/browser/resources/signin/managed_user_profile_notice/managed_user_profile_notice_app.css
++++ b/chrome/browser/resources/signin/managed_user_profile_notice/managed_user_profile_notice_app.css
+@@ -18,7 +18,7 @@
+   display: flex;
+   flex-direction: column;
+   min-height: 560px;
+-  min-width: 600px;
++  min-width: min(600px, 100%);
+   height: 100vh;
+   width: 100vw;
+   position: relative;
+diff --git a/chrome/browser/resources/signin/managed_user_profile_notice/managed_user_profile_notice_app_refresh.css b/chrome/browser/resources/signin/managed_user_profile_notice/managed_user_profile_notice_app_refresh.css
+--- a/chrome/browser/resources/signin/managed_user_profile_notice/managed_user_profile_notice_app_refresh.css
++++ b/chrome/browser/resources/signin/managed_user_profile_notice/managed_user_profile_notice_app_refresh.css
+@@ -23,7 +23,7 @@
+   gap: 48px;
+   height: 100vh;
+   justify-content: center;
+-  min-width: 600px;
++  min-width: min(600px, 100%);
+   width: 100vw;
+ }
+ 
+diff --git a/chrome/browser/resources/signin/profile_picker/profile_picker_app.css b/chrome/browser/resources/signin/profile_picker/profile_picker_app.css
+--- a/chrome/browser/resources/signin/profile_picker/profile_picker_app.css
++++ b/chrome/browser/resources/signin/profile_picker/profile_picker_app.css
+@@ -101,5 +101,5 @@
+ 
+ cr-view-manager > [slot='view'] {
+   min-height: var(--view-min-size);
+-  min-width: var(--view-min-size);
++  min-width: min(var(--view-min-size), 100%);
+ }
+diff --git a/chrome/browser/resources/default_browser/default_browser_modal/default_browser_modal.css b/chrome/browser/resources/default_browser/default_browser_modal/default_browser_modal.css
+--- a/chrome/browser/resources/default_browser/default_browser_modal/default_browser_modal.css
++++ b/chrome/browser/resources/default_browser/default_browser_modal/default_browser_modal.css
+@@ -7,7 +7,7 @@
+   margin: 0;
+   padding: 0;
+   width: 100%;
+-  min-width: 615px;
+-  overflow: hidden;
++  min-width: min(615px, 100%);
++  overflow: auto;
+   user-select: none;
+ }
+diff --git a/chrome/browser/resources/signin/signin_email_confirmation/signin_email_confirmation_app.css b/chrome/browser/resources/signin/signin_email_confirmation/signin_email_confirmation_app.css
+--- a/chrome/browser/resources/signin/signin_email_confirmation/signin_email_confirmation_app.css
++++ b/chrome/browser/resources/signin/signin_email_confirmation/signin_email_confirmation_app.css
+@@ -14,7 +14,8 @@
+   /* The sign-in confirmation dialog uses a width that is larger than
+    * the other sign-in dialogs to fit cases when the user has an email
+    * name that is very large. */
+-  width: 512px;
++  width: min(512px, 100%);
++  overflow-wrap: anywhere;
+ }
+ 
+ .details {
+diff --git a/chrome/browser/resources/support_tool/issue_details.css b/chrome/browser/resources/support_tool/issue_details.css
+--- a/chrome/browser/resources/support_tool/issue_details.css
++++ b/chrome/browser/resources/support_tool/issue_details.css
+@@ -19,5 +19,5 @@
+ 
+ #description {
+   height: 120px;
+-  width: 520px;
++  width: min(520px, calc(100vw - 64px));
+ }
+diff --git a/chrome/browser/resources/support_tool/pii_selection.css b/chrome/browser/resources/support_tool/pii_selection.css
+--- a/chrome/browser/resources/support_tool/pii_selection.css
++++ b/chrome/browser/resources/support_tool/pii_selection.css
+@@ -11,11 +11,11 @@
+  * #css_wrapper_metadata_end */
+ 
+ #pii-warning-text {
+-  width: 520px;
++  width: min(520px, calc(100vw - 64px));
+ }
+ 
+ #radio-group {
+-  width: 520px;
++  width: min(520px, calc(100vw - 64px));
+ }
+ 
+ cr-radio-button {
+@@ -35,7 +35,7 @@
+ 
+ #detected-pii-container {
+   margin-inline-start: 36px;
+-  width: 520px;
++  width: min(520px, calc(100vw - 64px));
+ }
+ 
+ .detected-pii-item {
+diff --git a/chrome/browser/resources/support_tool/support_tool_shared_lit.css b/chrome/browser/resources/support_tool/support_tool_shared_lit.css
+--- a/chrome/browser/resources/support_tool/support_tool_shared_lit.css
++++ b/chrome/browser/resources/support_tool/support_tool_shared_lit.css
+@@ -43,7 +43,7 @@
+ }
+ 
+ .data-collector-list {
+-  width: 520px;
++  width: min(520px, calc(100vw - 64px));
+   padding-top: 8px;
+ }
+ 
+diff --git a/chrome/browser/resources/support_tool/support_tool.css b/chrome/browser/resources/support_tool/support_tool.css
+--- a/chrome/browser/resources/support_tool/support_tool.css
++++ b/chrome/browser/resources/support_tool/support_tool.css
+@@ -11,8 +11,8 @@
+ :host {
+   block-size: fit-content;
+   display: block;
+-  margin-inline-start: 40px;
+-  margin-top: 72px;
++  margin-inline-start: clamp(12px, 4vw, 40px);
++  margin-top: clamp(20px, 7vh, 72px);
+   width: fit-content;
+ }
+ 
+diff --git a/chrome/browser/resources/support_tool/url_generator.css b/chrome/browser/resources/support_tool/url_generator.css
+--- a/chrome/browser/resources/support_tool/url_generator.css
++++ b/chrome/browser/resources/support_tool/url_generator.css
+@@ -12,8 +12,8 @@
+ :host {
+   block-size: fit-content;
+   display: block;
+-  margin-inline-start: 40px;
+-  margin-top: 72px;
++  margin-inline-start: clamp(12px, 4vw, 40px);
++  margin-top: clamp(20px, 7vh, 72px);
+   width: fit-content;
+ }
+ 
+diff --git a/chrome/browser/resources/browser_switch/app.css b/chrome/browser/resources/browser_switch/app.css
+--- a/chrome/browser/resources/browser_switch/app.css
++++ b/chrome/browser/resources/browser_switch/app.css
+@@ -14,15 +14,16 @@
+   box-shadow: var(--cr-card-shadow);
+   color: var(--cr-primary-text-color);
+   display: block;
+-  margin: 16px;
++  margin: 16px auto;
+   max-width: 640px;
+-  min-width: 500px;
++  min-width: 0;
++  overflow-wrap: anywhere;
+   padding: 16px;
+ }
+ 
+ h1 {
+   font-size: 1rem;
+-  font-weight: 500;
++  font-weight: 600;
+   margin: 0;
+   padding: 0 0 14px 0;
+ }
+diff --git a/chrome/browser/resources/default_browser/default_browser_modal/app.css b/chrome/browser/resources/default_browser/default_browser_modal/app.css
+--- a/chrome/browser/resources/default_browser/default_browser_modal/app.css
++++ b/chrome/browser/resources/default_browser/default_browser_modal/app.css
+@@ -127,3 +127,26 @@
+ cr-button {
+   font-weight: 500;
+ }
++
++@media (max-width: 614px) {
++  #top-section,
++  #bottom-section {
++    --space-gap: 16px;
++    padding: 18px;
++  }
++
++  #button-row {
++    flex-wrap: wrap;
++    gap: 8px;
++  }
++
++  #header-background {
++    width: min(240px, 75vw);
++    height: auto;
++  }
++
++  #title {
++    font-size: 21px;
++    line-height: 1.25;
++  }
++}
+diff --git a/chrome/browser/resources/intro/sign_in_promo.css b/chrome/browser/resources/intro/sign_in_promo.css
+--- a/chrome/browser/resources/intro/sign_in_promo.css
++++ b/chrome/browser/resources/intro/sign_in_promo.css
+@@ -162,7 +162,7 @@
+ .benefit-card {
+   align-items: center;
+   background: var(--card-background-color);
+-  border-radius: 24px;
++  border-radius: 16px;
+   display: flex;
+   flex-direction: column;
+   padding: var(--card-top-padding) var(--card-horizontal-padding) var(--card-bottom-padding);
+@@ -316,3 +316,27 @@
+     --cr-icon-image: url(images/cloud_upload.svg);
+   }
+ }
++
++@media (max-width: 760px) {
++  #contentArea {
++    max-width: calc(100vw - 32px);
++  }
++
++  #benefit-cards-container {
++    flex-direction: column;
++    max-width: 100%;
++  }
++
++  #benefit-cards-container .benefit-card {
++    box-sizing: border-box;
++    padding: 12px 16px;
++    width: 100%;
++  }
++}
++
++@media (prefers-reduced-motion: reduce) {
++  .fade-in,
++  .fast-fade-in {
++    animation: none;
++  }
++}

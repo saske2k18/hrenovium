@@ -1,0 +1,99 @@
+diff --git a/chrome/browser/resources/hrenovium_sites/content.js b/chrome/browser/resources/hrenovium_sites/content.js
+--- a/chrome/browser/resources/hrenovium_sites/content.js
++++ b/chrome/browser/resources/hrenovium_sites/content.js
+@@ -1084,22 +1084,40 @@
+       caption.hidden=display.value==='off';
+       captionPosition();
+     }
++    const spokenQueue=[];
+     function silence(){
++      spokenQueue.length=0;
+       if(playing){try{playing.stop();}catch{} playing=null;}
+       caption.hidden=true; current=null;
+       if(previousVolume!=null && Math.abs(m.volume-previousVolume)<.01) m.volume=original;
+       previousVolume=null;
+     }
+     function play(item) {
++      // A late ASR result can arrive just after the previous one starts.
++      // Let the active sentence finish, including when the video runs faster.
++      if(item.live && playing){
++        if(spokenQueue.length>=4)spokenQueue.shift();
++        spokenQueue.push(item);
++        return;
++      }
++      const queued=item.live?spokenQueue.splice(0):[];
+       silence();line(item);
++      spokenQueue.push(...queued);
++      if(item.live)lastTime=m.currentTime+Math.max(3,item.audio?.duration||0)*m.playbackRate;
+       if(!item.audio || !audio || m.paused) return;
+       playing=audio.createBufferSource(); playing.buffer=item.audio;
+       const remaining=Math.max(.4,item.live?item.end-item.start:item.end-m.currentTime);
+-      playing.playbackRate.value=Math.min(2.5,Math.max(.92,item.audio.duration/remaining)*m.playbackRate);
++      playing.playbackRate.value=item.live?Math.min(1.25,1+spokenQueue.length*.08):
++          Math.min(1.65,Math.max(1,item.audio.duration/remaining)*m.playbackRate);
+       playing.connect(mix);
+       original=m.volume;previousVolume=original*(+volume.value/100);m.volume=previousVolume;
+       const ref=playing;
+-      ref.onended=()=>{if(ref===playing){if(Math.abs(m.volume-previousVolume)<.01)m.volume=original;previousVolume=null;playing=null;}};
++      ref.onended=()=>{
++        if(ref!==playing)return;
++        if(Math.abs(m.volume-previousVolume)<.01)m.volume=original;
++        previousVolume=null;playing=null;
++        if(session && !m.paused && spokenQueue.length)play(spokenQueue.shift());
++      };
+       playing.start();
+     }
+     function reset(){
+@@ -1176,12 +1194,12 @@
+         throw Error('Нет доступного звука. Проверьте субтитры или запустите видео.');
+       }
+       sourceNode=audio.createMediaStreamSource(stream);
+-      const processor=audio.createScriptProcessor(4096,1,1);
++      const processor=audio.createScriptProcessor(2048,1,1);
+       const silent=audio.createGain();silent.gain.value=0;
+       sourceNode.connect(processor); processor.connect(silent); silent.connect(audio.destination);
+-      let samples=[],busy=false,beginTime=m.currentTime,quiet=0;
++      let samples=[],busy=false,beginTime=m.currentTime,quiet=0,voiced=0;
+       function flush(){
+-        const data=Int16Array.from(samples);samples=[];
++        const data=Int16Array.from(samples);samples=[];voiced=0;
+         const start=beginTime,end=m.currentTime;beginTime=end;
+         const bytes=new Uint8Array(data.buffer);
+         let raw='';
+@@ -1191,22 +1209,30 @@
+         translate({pcm:btoa(raw),start,end},true).then(item=>{
+           if(item && !m.paused && epoch===generation){
+             play(item);note('Речь · '+lang[to.value]);
+-            lastTime=m.currentTime+Math.max(3,item.audio?.duration||0);
+           }
+         }).catch(e=>{if(session && epoch===generation){stop(true);note(e.message);}}).finally(()=>{busy=false;});
+       }
+       processor.onaudioprocess=e=>{
+         if(!session || m.paused || m.seeking)return;
+-        if(current && m.currentTime>lastTime) silence();
++        if(current && !playing && m.currentTime>lastTime) silence();
+         const pcm=e.inputBuffer.getChannelData(0);
+         let level=0;
+         for(const v of pcm){samples.push(Math.round(Math.min(1,Math.max(-1,v))*32767));level+=v*v;}
+-        quiet=level/pcm.length<.000001?quiet+1:0;
+-        if(quiet===16)note('Нет звука. Проверьте доступ к дорожке или выберите субтитры.');
++        const speech=level/pcm.length>=.000009;
++        quiet=speech?0:quiet+1;
++        if(speech)voiced+=pcm.length;
++        if(quiet===48 && !saved.length)note('Нет звука. Проверьте доступ к дорожке или выберите субтитры.');
++        // Keep a little pre-roll. Never send silence or a clipped tail to ASR.
++        if(!voiced || (quiet>=3 && voiced<4096)){
++          voiced=0;
++          samples=samples.slice(-2048);
++          beginTime=Math.max(0,m.currentTime-samples.length/16000*m.playbackRate);
++          return;
++        }
+         if(samples.length>128000){samples.splice(0,32000); beginTime+=2*m.playbackRate;}
+-        if(!busy && (samples.length>=64000 || quiet>=1 && samples.length>=32000))flush();
++        if(!busy && voiced>=4096 && (samples.length>=76800 || (quiet>=3 && samples.length>=12288)))flush();
+       };
+-      return {reset(){samples=[];beginTime=m.currentTime;},stop(){
++      return {reset(){samples=[];quiet=voiced=0;beginTime=m.currentTime;},stop(){
+         processor.onaudioprocess=null;processor.disconnect();sourceNode.disconnect();
+         for(const t of stream.getTracks())t.stop();
+       }};

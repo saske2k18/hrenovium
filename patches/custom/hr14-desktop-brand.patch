@@ -1,0 +1,100 @@
+diff --git a/tools/grit/pak_util.py b/tools/grit/pak_util.py
+--- a/tools/grit/pak_util.py
++++ b/tools/grit/pak_util.py
+@@ -13,6 +13,7 @@
+ import gzip
+ import hashlib
+ import os
++import re
+ import shutil
+ import subprocess
+ import sys
+@@ -22,6 +23,79 @@
+ from grit.format import data_pack
+ 
+ _GZIP_HEADER = b'\x1f\x8b'
++
++
++def _HrenoviumDesktopStrings(path, info_path, sources):
++  """Apply branding after translation. Never change XTB translation keys.
++
++  Only the Windows browser's final locale pack contains both sources below.
++  Work with named UI strings before packaging/signing, not arbitrary binaries
++  or data at runtime. Chromium project, credits and copyright are independent
++  of the name of the product.
++  """
++  if sys.platform != 'win32':
++    return
++  source_names = {os.path.basename(name) for name in sources}
++  locale = os.path.splitext(os.path.basename(path))[0]
++  if not {'branded_strings_' + locale + '.pak',
++          'components_branded_strings_' + locale + '.pak'} <= source_names:
++    return
++  pack = data_pack.ReadDataPack(path)
++  if pack.encoding != data_pack.UTF8:
++    raise ValueError('Expected UTF-8 desktop locale strings')
++  with open(info_path, encoding='utf-8') as info:
++    names = {int(i): name for name, i, _ in
++             (line.split(',', 2) for line in info if line.startswith('IDS_'))}
++  keep = {
++      'IDS_ABOUT_VERSION_COMPANY_NAME', 'IDS_ABOUT_VERSION_COPYRIGHT',
++      'IDS_ABOUT_TERMS_OF_SERVICE', 'IDS_SETTINGS_GLIC_INLINE_CUE_MENU_PREVIEW_TEXT',
++      'IDS_ABOUT_VERSION_LINUX_DISTRO', 'IDS_VERSION_UI_LICENSE',
++      'IDS_SETTINGS_ABOUT_PAGE_LICENSE', 'IDS_PRODUCT_OS_NAME',
++  }
++  for number, name in names.items():
++    text = pack.resources.get(number, b'')
++    if not text or name in keep or text.startswith((_GZIP_HEADER, constants.BROTLI_CONST)):
++      continue
++    if any(key in name for key in ('COPYRIGHT', 'LICENSE', 'OPEN_SOURCE',
++                                   'CHROMIUM_PROJECT', 'CREDITS', 'CHROMEOS')):
++      continue
++    # Keep upstream project references and URLs as written. Placeholders,
++    # links and inline markup are left byte-for-byte unchanged.
++    if b'Chromium' in text:
++      text = re.sub(rb'(?<![A-Za-z_./-])Chromium(?![A-Za-z0-9_/]|\.org|\s+(?:OS|Authors|Project|project)\b)',
++                    b'HrenOvium', text)
++    if locale in ('ru', 'en-US', 'en-GB'):
++      ru = locale == 'ru'
++      if name.startswith('IDS_DEFAULT_BROWSER_MODAL_BODY_WITH'):
++        value = ('Ссылки из почты, документов и других приложений будут открываться в HrenOvium.'
++                 if ru else 'Links from mail, documents and other apps will open in HrenOvium.')
++        if name.endswith('_UNPINNED'):
++          value += (' Windows также предложит закрепить браузер на панели задач.'
++                    if ru else ' Windows may also ask to pin it to the taskbar.')
++        text = value.encode('utf-8')
++      elif name.startswith('IDS_DEFAULT_BROWSER_MODAL_TITLE_WITH'):
++        text = ('Открывать ссылки в HrenOvium?' if ru else
++                'Open links in HrenOvium?').encode('utf-8')
++      elif name in ('IDS_DEFAULT_BROWSER_VISUAL_GUIDED_SETTER_HEADER_TITLE',
++                    'IDS_DEFAULT_BROWSER_VISUAL_GUIDED_SETTER_PAGE_TITLE',
++                    'IDS_DEFAULT_BROWSER_VISUAL_GUIDED_SETTER_CONTENT_TITLE'):
++        text = ('HrenOvium по умолчанию' if ru else
++                'Make HrenOvium your default').encode('utf-8')
++      elif name == 'IDS_DEFAULT_BROWSER_VISUAL_GUIDED_SETTER_CONTENT_DESCRIPTION':
++        text = ('В параметрах Windows выберите HrenOvium и нажмите «По умолчанию». '
++                'Тогда ссылки из других приложений откроются здесь.' if ru else
++                'In Windows Settings, select HrenOvium and choose “Set default”. '
++                'Links from other apps will open here.').encode('utf-8')
++      elif name == 'IDS_FRE_SIGN_IN_TITLE_0':
++        text = ('Ваш профиль в HrenOvium' if ru else
++                'Your HrenOvium profile').encode('utf-8')
++      elif name in ('IDS_FRE_DECLINE_SIGN_IN_BUTTON_TITLE',
++                    'IDS_FRE_STAY_SIGNED_OUT_BUTTON_TITLE'):
++        text = ('Продолжить без входа' if ru else 'Continue without signing in').encode('utf-8')
++    if text != pack.resources[number]:
++      pack.resources[number] = text
++  data_pack.WriteDataPack(pack.resources, path, pack.encoding)
++
+ 
+ 
+ def _RepackMain(args):
+@@ -44,6 +118,8 @@
+     args.suppress_removed_key_output,
+     output_info_filepath=output_info_filepath,
+   )
++  if not args.compress:
++    _HrenoviumDesktopStrings(out_path, output_info_filepath, args.input_pak_files)
+   if args.compress:
+     with open(args.output_pak_file, 'wb') as out:
+       with gzip.GzipFile(filename='', mode='wb', fileobj=out, mtime=0) as outgz:

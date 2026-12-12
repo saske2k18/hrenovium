@@ -1,0 +1,143 @@
+diff --git a/chrome/browser/resources/hrenovium_sites/content.js b/chrome/browser/resources/hrenovium_sites/content.js
+--- a/chrome/browser/resources/hrenovium_sites/content.js
++++ b/chrome/browser/resources/hrenovium_sites/content.js
+@@ -475,7 +475,13 @@
+       box-shadow: 0 4px 16px #0006;
+     }
+     :host([data-panel-above]) #details { top: auto; bottom: calc(100% + 6px); }
+-    #details { overflow: auto; overscroll-behavior: contain; }
++    #details {overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin;}
++    #details,#details > div,#items {grid-template-columns:minmax(0,1fr);}
++    #details :is(button,input,label,select) {min-width:0; max-width:100%; box-sizing:border-box;}
++    #details button {overflow-wrap:anywhere; padding-block:5px;}
++    #details select {text-overflow:ellipsis;}
++    #details #voice {width:100%;}
++    #details select:disabled {opacity:1; color:GrayText;}
+     #details { width:min(286px,calc(100vw - 12px)); padding:9px; gap:6px; border-radius:15px; }
+     #details > div:not(#download-status), #items {display:grid; gap:6px; min-width:0;}
+     #details button {font-weight:550; min-width:0; text-align:left; justify-content:start; border-radius:9px;}
+@@ -492,7 +498,8 @@
+       #details {backdrop-filter:blur(24px) saturate(135%);}
+     }
+     @media(prefers-reduced-transparency:reduce) {
+-      #details,#captions {backdrop-filter:none;background:Canvas;color:CanvasText;}
++      #details {backdrop-filter:none;background:Canvas;color:CanvasText;}
++      #captions {background:#171922;}
+       #details button {color:ButtonText;background:ButtonFace;}
+     }
+     @media(forced-colors:active){#captions{color:CanvasText;background:Canvas}}
+@@ -787,6 +794,7 @@
+     } else if (openControl === control) {
+       openControl = null;
+     }
++    control.positionCaptions?.();
+     updatePointer(control);
+   }
+ 
+@@ -1030,11 +1038,21 @@
+     btn(dub,'Языки, голоса и словарь','studio-settings',prefs);
+     const caption=add(shadow,'div','','captions');
+     caption.hidden=true;
+-    control.caption=caption;
++    control.positionCaptions=captionPosition;
++    display.onchange=()=>{if(current)line(current);};
+     function captionPosition() {
+       const r=m.getBoundingClientRect();
+-      Object.assign(caption.style,{left:Math.max(0,r.left+6)+'px',width:Math.max(0,r.width-12)+'px',
+-        top:Math.max(0,r.bottom-Math.min(60,r.height*.19))+'px'});
++      if(caption.hidden)return;
++      let left=Math.max(0,r.left)+6,right=Math.min(innerWidth,r.right)-6;
++      const bottom=Math.min(innerHeight,r.bottom)-Math.min(60,r.height*.19);
++      if(!box.hidden){
++        const menu=box.getBoundingClientRect();
++        if(menu.bottom>bottom-caption.offsetHeight && menu.top<bottom && menu.right>left && menu.left<right){
++          if(right-menu.right>220 && right-menu.right>=menu.left-left)left=menu.right+6;
++          else if(menu.left-left>220)right=menu.left-6;
++        }
++      }
++      Object.assign(caption.style,{left:left+'px',width:Math.max(0,right-left)+'px',top:Math.max(0,bottom)+'px'});
+     }
+     const preferences=['from','to','method','voice','display','original','gain'];
+     const fields=[from,to,method,voice,display,volume,gain];
+@@ -1050,7 +1068,11 @@
+       const status=await request({action:'status'});
+       const prev=voice.value==='auto'?p.voice:voice.value;
+       voice.length=3;
+-      for(const v of status.voices||[]) voice.add(new Option(v,v));
++      for(const v of status.voices||[]){
++        const label={'ru_RU-irina-medium':'Ирина · русский','ru_RU-dmitri-medium':'Дмитрий · русский',
++          'en_US-lessac-medium':'Lessac · английский'}[v] || v.replace(/^Microsoft /,'').replace(/ Desktop /,' ');
++        voice.add(new Option(label,v));
++      }
+       if([...voice.options].some(o=>o.value===prev)) voice.value=prev;
+       return status;
+     }
+@@ -1122,7 +1144,9 @@
+       if(m.paused || m.seeking || !track?.cues) return;
+       const t=m.currentTime;
+       if(current && t>=current.end) silence();
+-      for(const cue of track.cues){
++      const cues=track.cues;
++      for(let index=0;index<cues.length;index++){
++        const cue=cues[index];
+         if(cue.endTime<=t)continue;
+         if(cue.startTime>t+15)break;
+         if(cache.has(cue)){
+@@ -1130,7 +1154,7 @@
+           if(item && item!==current && t>=cue.startTime && t<cue.endTime) play(item);
+           continue;
+         }
+-        if([...cache.values()].filter(i=>!i).length>=2) break;
++        // The interval serializes translation, including concurrent seeks.
+         cache.set(cue,null);
+         const text=cue.text.replace(/<[^>]*>/g,'').trim().slice(0,2000);
+         if(!text){cache.delete(cue);continue;}
+@@ -1147,7 +1171,10 @@
+ 
+     function listen(){
+       const stream=m.captureStream();
+-      if(!stream.getAudioTracks().length) throw Error('Нет доступного звука. Проверьте субтитры или запустите видео.');
++      if(!stream.getAudioTracks().length){
++        for(const t of stream.getTracks())t.stop();
++        throw Error('Нет доступного звука. Проверьте субтитры или запустите видео.');
++      }
+       sourceNode=audio.createMediaStreamSource(stream);
+       const processor=audio.createScriptProcessor(4096,1,1);
+       const silent=audio.createGain();silent.gain.value=0;
+@@ -1422,6 +1449,7 @@
+       host.style.setProperty('--media-panel-left',
+           `${Math.min(x, innerWidth - panelWidth - gap) - x}px`);
+       if (openControl === control) positionPanel(control);
++      control.positionCaptions?.();
+       control.rect = rect;
+       updatePointer(control);
+     }
+diff --git a/chrome/browser/resources/hrenovium_sites/worker.js b/chrome/browser/resources/hrenovium_sites/worker.js
+--- a/chrome/browser/resources/hrenovium_sites/worker.js
++++ b/chrome/browser/resources/hrenovium_sites/worker.js
+@@ -589,7 +589,9 @@
+ let runningJob;
+ function nextStudioJob() {
+   if (runningJob || !studioQueue.length) return;
+-  runningJob = studioQueue.shift();
++  const next=studioQueue.findIndex(entry=>!entry.paused);
++  if(next<0)return;
++  runningJob = studioQueue.splice(next,1)[0];
+   runningJob.start();
+ }
+ chrome.runtime.onMessage.addListener((msg, sender) => {
+@@ -644,8 +646,12 @@
+     }
+     if (!['translate','listen','probe','save','render','cancel','pause','resume','status'].includes(action)) return;
+     if (['pause','resume','cancel'].includes(action)) {
+-      if (job && runningJob !== job && action === 'cancel') {
+-        post({id:job.id,error:'Отменено'}); finish();
++      if (!job) return;
++      if (runningJob !== job) {
++        if (action === 'cancel') {post({id:job.id,error:'Отменено'});finish();return;}
++        job.paused = action === 'pause';
++        post({id:job.id,progress:job.paused?'На паузе':'В очереди'});
++        nextStudioJob();
+       } else if (native) send({action,id});
+       return;
+     }

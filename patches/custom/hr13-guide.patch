@@ -1,0 +1,154 @@
+diff --git a/chrome/browser/ui/webui/ungoogled_first_run.h b/chrome/browser/ui/webui/ungoogled_first_run.h
+--- a/chrome/browser/ui/webui/ungoogled_first_run.h
++++ b/chrome/browser/ui/webui/ungoogled_first_run.h
+@@ -25,90 +25,59 @@
+                         const content::WebContents::Getter& wc_getter,
+                         GotDataCallback callback) {
+     std::string source = R"(
+-<title>Первый запуск HrenOvium</title>
++<!doctype html>
++<html lang="ru">
++<meta charset="utf-8">
+ <meta name="color-scheme" content="light dark">
++<title>Как пользоваться HrenOvium</title>
+ <style>
+- @import url(chrome://resources/css/text_defaults_md.css);
+- html{color:#202124; background:white; line-height:1.1em}
+- a{color:#1967d2}
+- h2{margin:0; padding:0.67em 1.33em}
+- p,details{border-top:.063em solid #f0f0f0; margin:0; padding:1em 2em}
+- ul,ol{padding-left:2em}
+- code{background:rgba(128 128 128 / .2); padding:0 0.5em; border-radius:0.25em}
+- summary{cursor:pointer}
+- section{width:60em; margin:4em auto; border-radius:.5em;
+-         background:white; box-shadow:0 .063em .125em 0 #c4c5c6, 0 .125em .375em .125em #e2e3e3}
+- @media(prefers-color-scheme:dark){
+-  html{color:#e8eaed; background:#202124}
+-  a{color:#8ab4f8}
+-  p,details{border-top:.063em solid #3f4042}
+-  section{background:#292a2d; box-shadow:0 .063em .125em 0 #161719, 0 .125em .375em .125em #1b1c1f}
+- }
++  body { margin: 0; background: light-dark(#f4f5f7, #18191c);
++    color: light-dark(#202124, #f3f4f6); font: 15px/1.5 "Segoe UI", sans-serif; }
++  main { max-width: 640px; padding: clamp(20px,7vw,72px) 20px; margin: auto; }
++  h1 { font-size: clamp(24px, 5vw, 33px); line-height: 1.16; letter-spacing: -.03em; margin: 0 0 16px; }
++  h2 { font-size: 17px; margin: 28px 0 8px; }
++  section { background: light-dark(white,#28292d); border-radius: 16px; }
++  details { padding-inline: 18px; }
++  details + details { border-top: 1px solid light-dark(#e5e6e8,#404145); }
++  summary { cursor: pointer; padding: 14px 0; font-weight: 600; }
++  p { margin: 0; padding-bottom: 16px; }
++  a { color: light-dark(#005fc7,#82beff); text-underline-offset: 3px; }
++  a.start { background: #0067d2; color: white; text-decoration: none; padding: 9px 16px;
++    display: inline-block; border-radius: 10px; font-weight: 600; }
++  kbd { font: inherit; font-weight: 600; white-space: nowrap; }
++  input { max-width: 100%; margin-bottom: 16px; }
++  :focus-visible { outline: 3px solid Highlight; outline-offset: 2px; }
+ </style>
+-<base target="_blank">
++<main>
++<h1>Первые шаги в HrenOvium</h1>
++<p>Перенесите закладки и историю из другого браузера. Вы сами выбираете профиль и данные для переноса.</p>
++<a class="start" href="chrome://newtab/?firstRun=1">Открыть мастер переноса</a>
++<h2>Вкладки и поиск</h2>
+ <section>
+- <h2>HrenOvium</h2><p>
+- Добро пожаловать в HrenOvium. Основной мастер переноса закладок, паролей из CSV и выбора браузера по умолчанию
+- теперь открывается на стартовой странице <a href="chrome://newtab/?firstRun=1">chrome://newtab/?firstRun=1</a>.<p>
+- Эту техническую справку всегда можно открыть по адресу <a href="chrome://ungoogled-first-run">chrome://ungoogled-first-run</a>.
++<details open><summary>Как вернуть адресную строку?</summary>
++<p>Нажмите <kbd>Ctrl + L</kbd>, чтобы сразу ввести адрес или запрос. Если панель скрыта, подведите мышь к самой верхней границе окна и ненадолго задержите. Чтобы панель оставалась на месте, закрепите её кнопкой с булавкой.</p></details>
++<details><summary>Как добавить сайт на главную?</summary>
++<p>Откройте новую вкладку клавишами <kbd>Ctrl + T</kbd>. В разделе «Закреплённое» нажмите плюс в свободной ячейке и введите адрес. Для быстрого доступа к закладкам сохраните страницу через <kbd>Ctrl + D</kbd>.</p></details>
++<details><summary>Где поменять фон и сочетания клавиш?</summary>
++<p>Откройте <a href="chrome://settings/#layout-title">настройки браузера</a>. Там можно выбрать тему и расположение панелей. В разделе <a href="chrome://settings/#shortcuts-title">сочетаний клавиш</a> можно назначить удобные команды.</p></details>
+ </section>
++<h2>Видео</h2>
+ <section>
+- <h2>How-To</h2>
+- <details><summary><b>Install and update extensions</b></summary><br>
+-  <a href="https://github.com/NeverDecaf">NeverDecaf</a> has created an extension to make this process easy:
+-  <ol>
+-   <li>Set <a href="chrome://flags/#extension-mime-request-handling">chrome://flags/#extension-mime-request-handling</a>
+-    to <code>Always prompt for install</code> and relaunch.</li>
+-   <li>Then click on the latest <code>Chromium.Web.Store.crx</code> link on
+-    <a href="https://github.com/NeverDecaf/chromium-web-store/releases">the extension's Releases page</a>.</li>
+-  </ol>
+-  Please check out the <a href="https://github.com/NeverDecaf/chromium-web-store">chromium-web-store</a>
+-  repo for further details and alternate installation methods for the extension.<br><br>
+-  If you do not wish to install this extension, there is still a way to install other extensions albeit
+-  without the ability to easily update them. In this case, please refer to the entry on the wiki for
+-  <a href="https://ungoogled-software.github.io/ungoogled-chromium-wiki/faq#downloading-the-crx-file">
+-   installing extensions manually</a>.</details>
+- <details><summary><b>Enable spellcheck</b></summary>
+-  <ol>
+-   <li>Go to <a href="https://chromium.googlesource.com/chromium/deps/hunspell_dictionaries/+/main">
+-     https://chromium.googlesource.com/chromium/deps/hunspell_dictionaries/+/main</a></li>
+-   <li>Find a bdic file for the language you want and click on it.
+-    You will see a mostly empty page aside from "X-byte binary file".</li>
+-   <li>On the bottom right corner, click "txt". The direct link for en-US-10-2.bdic is:
+-    <a href="https://chromium.googlesource.com/chromium/deps/hunspell_dictionaries/+/main/en-US-10-2.bdic?format=TEXT">
+-     https://chromium.googlesource.com/chromium/deps/hunspell_dictionaries/+/main/en-US-10-2.bdic?format=TEXT</a></li>
+-   <li>This is a base64-encoded file that needs to be decoded. Use the button below to select the .txt file you saved
+-    and save/move the resulting bdic file to your Dictionaries directory. Default locations:
+-    <ul>
+-     <li>Linux: <code>~/.config/chromium/Dictionaries/</code><br></li>
+-     <li>Mac: <code>~/Library/Application Support/Chromium/Dictionaries/</code><br></li>
+-     <li>Windows: <code>%LOCALAPPDATA%\Chromium\Application\Dictionaries\</code><br></li>
+-    </ul>
+-    <input id="bdic" type="file" accept=".txt,text/plain" />
+-   </li>
+-   <li>Toggle spell check in <a href="chrome://settings/languages">chrome://settings/languages</a>,
+-    or restart the browser for the dictionaries to take effect.</li>
+-  </ol></details><p>
+-  <a href="https://ungoogled-software.github.io/ungoogled-chromium-wiki/faq">Check out the FAQ on the wiki</a>
+-  for information on other common topics.
++<details><summary>Как сохранить ролик?</summary>
++<p>Запустите видео, откройте его меню и выберите доступный вариант загрузки. Для некоторых сайтов нужен компонент загрузки видео. Добавить его можно через установщик Preview. Готовые файлы ищите в папке HrenOvium внутри папки загрузок.</p></details>
++<details><summary>Что делать, если слышен только оригинал?</summary>
++<p>Включите перевод в панели видео, выберите язык и дождитесь первой переведённой реплики. Уменьшите долю оригинала. Для локальной озвучки нужны распознавание речи, языковые пакеты и голос выбранного языка. Если их нет, добавьте их через установщик. Озвучка пока экспериментальная.</p></details>
+ </section>
++<h2>Дополнительно</h2>
+ <section>
+- <h2>Extra Features</h2><p>
+-  Most features introduced by ungoogled-chromium are disabled by default and can be enabled in
+-  <a href="chrome://flags">chrome://flags</a> or as command-line switches. Take a look at
+-  <a href="https://github.com/ungoogled-software/ungoogled-chromium/blob/master/docs/flags.md">
+-   the flags documentation</a> to see what features you may find useful to enable.
++<details><summary>Орфография и словари</summary>
++<p>Проверьте <a href="chrome://settings/languages">настройки языков</a>. Для ручной установки откройте <a href="https://chromium.googlesource.com/chromium/deps/hunspell_dictionaries/+/main">словари Chromium</a>, выберите файл .bdic для нужного языка и сохраните его по ссылке txt. Выберите текстовый файл ниже, чтобы преобразовать его из Base64. Поместите результат в папку Dictionaries браузера и перезапустите его.</p>
++<input id="bdic" aria-label="Словарь в формате Base64" type="file" accept=".txt,text/plain">
++</details>
++<details><summary>Расширения и справка Chromium</summary>
++<p><a href="chrome://extensions/">Управление расширениями</a> · <a href="https://ungoogled-software.github.io/ungoogled-chromium-wiki/faq">Установка расширений и частые вопросы</a> · <a href="https://github.com/ungoogled-software/ungoogled-chromium/blob/master/docs/flags.md">Экспериментальные функции</a> · <a href="https://github.com/ungoogled-software/ungoogled-chromium/blob/master/SUPPORT.md">Поддержка проекта</a></p></details>
+ </section>
+-<section>
+- <h2>Additional Links</h2><p>
+-  Privacy and security information, motivation and philosophy, rationale for changes, and more can be found in the
+-  <a href="https://github.com/ungoogled-software/ungoogled-chromium/blob/master/README.md">README</a>.<p>
+-  Visit our <a href="https://github.com/ungoogled-software/ungoogled-chromium/blob/master/SUPPORT.md">
+-   support page</a> if you wish to report problems.<p>
+-  Are you a developer? Consider
+-  <a href="https://github.com/ungoogled-software/ungoogled-chromium/blob/master/docs/contributing.md">
+-   contributing</a> to ungoogled-chromium!
+-</section>
++</main>
+ <script>
+  document.getElementById("bdic").onchange = function(e){
+   var f = new FileReader;
+diff --git a/chrome/browser/ui/webui/extensions/extensions_internals_source.cc b/chrome/browser/ui/webui/extensions/extensions_internals_source.cc
+--- a/chrome/browser/ui/webui/extensions/extensions_internals_source.cc
++++ b/chrome/browser/ui/webui/extensions/extensions_internals_source.cc
+@@ -616,6 +616,12 @@
+ <head>
+   <meta charset="utf-8">
+   <title>Extensions Internals</title>
++  <meta name="color-scheme" content="light dark">
++  <style>
++    body { margin: clamp(12px, 3vw, 36px); }
++    pre { white-space: pre-wrap; overflow-wrap: anywhere;
++          font: 13px/1.5 Consolas, monospace; }
++  </style>
+ </head>
+ <body>
+   <pre id="json">)html";

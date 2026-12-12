@@ -30,3 +30,9 @@ The optional media module and the portable Media Preview include yt-dlp 2026.12.
 - yt-dlp source and release artifacts. [yt-dlp 2026.12.06](https://github.com/yt-dlp/yt-dlp/tree/2026.12.06)
 - Deno source and release artifacts. [Deno 2.9.8](https://github.com/denoland/deno/tree/v2.9.8)
 - FFmpeg GPLv3 build, source revision and build configuration. [Gyan FFmpeg 9.1](https://github.com/GyanD/codexffmpeg/releases/tag/9.1) · [FFmpeg source](https://github.com/FFmpeg/FFmpeg/commit/74e4393595)
+
+## 7. Local video and translation tools
+
+The Windows installer includes a separate CPython 3.13.3 runtime. The [dependency list](tools/studio/windows.lock) records the package versions and hashes. The installed runtime contains the license files supplied with the packages. See [additional notices and source links](tools/studio/NOTICES.txt) and the [host and installer source](tools/studio).
+
+The downloader, translation models, recognition data, voices and optional GPU libraries are separate downloads. [Component catalog](tools/studio/catalog.json) lists their sources and checksums. Voice model cards are downloaded with the corresponding voices.

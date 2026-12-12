@@ -1,0 +1,463 @@
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
+@@ -24,7 +24,7 @@
+     <div id="ntp-clock" hidden>00:00</div>
+     <form id="search" role="search">
+       <button type="submit" aria-label="$i18n{personalSearch}" title="$i18n{personalSearch}">
+-        <span class="magnifier" aria-hidden="true"></span>
++        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M14.4 8.6a5.8 5.8 0 1 1-11.6 0 5.8 5.8 0 0 1 11.6 0Zm-1.6 4.2 4.5 4.5"></path></svg>
+       </button>
+       <input id="query" type="search" aria-label="$i18n{personalSearchTheWeb}"
+           placeholder="$i18n{personalSearchTheWeb}" autocomplete="off" maxlength="2048"
+@@ -33,17 +33,17 @@
+     <p id="search-status" role="status"></p>
+     <section aria-labelledby="shortcuts-title">
+       <nav class="collections" aria-label="$i18n{personalNewTabCollections}">
+-        <button type="button" data-collection="home" aria-pressed="true" title="$i18n{personalHome}" aria-label="$i18n{personalHome}"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10 12 3 21 10 V20 H15 V14 H9 V20 H3 Z"></path></svg><span>$i18n{personalHome}</span></button>
+-        <button type="button" data-collection="pinned" aria-pressed="false" title="$i18n{personalPinned}" aria-label="$i18n{personalPinned}"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H16L15 10L19 14H5L9 10Z M12 14V21"></path></svg><span>$i18n{personalPinned}</span></button>
+-        <button type="button" data-collection="overview" aria-pressed="false" title="$i18n{personalOverview}" aria-label="$i18n{personalOverview}"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4H21V20H3Z M9 4V20 M9 12H21"></path></svg><span>$i18n{personalOverview}</span></button>
+-        <button type="button" data-collection="bookmarks" aria-pressed="false" title="$i18n{personalBookmarks}" aria-label="$i18n{personalBookmarks}"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4Q6 3 7 3H17Q18 3 18 4V21L12 17L6 21Z"></path></svg><span>$i18n{personalBookmarks}</span></button>
+-        <button type="button" data-collection="recent" aria-pressed="false" title="$i18n{personalRecent}" aria-label="$i18n{personalRecent}"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11A9 9 0 1 1 5 18 M3 5V11H9 M12 7V12L16 14"></path></svg><span>$i18n{personalRecent}</span></button>
+-        <button type="button" data-collection="frequent" aria-pressed="false" title="$i18n{personalFrequent}" aria-label="$i18n{personalFrequent}"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3L15 9L22 10L17 15L18 22L12 18L6 22L7 15L2 10L9 9Z"></path></svg><span>$i18n{personalFrequent}</span></button>
+-        <button type="button" data-collection="imported" aria-pressed="false" title="$i18n{personalImport}" aria-label="$i18n{personalImport}"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M13 4H20V20H13 M3 12H15 M10 7L15 12L10 17"></path></svg><span>$i18n{personalImport}</span></button>
+-        <button type="button" data-collection="groups" aria-pressed="false" title="$i18n{personalGroups}" aria-label="$i18n{personalGroups}"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6Q3 4 5 4H10L12 7H19Q21 7 21 9V18Q21 20 19 20H5Q3 20 3 18Z M3 10H21"></path></svg><span>$i18n{personalGroups}</span></button>
+-        <button type="button" data-collection="downloads" aria-pressed="false" title="$i18n{personalDownloads}" aria-label="$i18n{personalDownloads}"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3V15L7 10 M12 15L17 10 M4 15V20H20V15"></path></svg><span>$i18n{personalDownloads}</span></button>
+-        <button type="button" data-collection="reading" aria-pressed="false" title="$i18n{personalReading}" aria-label="$i18n{personalReading}"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6Q8 3 2 5V19Q8 17 12 20Q16 17 22 19V5Q16 3 12 6V20"></path></svg><span>$i18n{personalReading}</span></button>
+-        <a id="personal-settings-link" href="chrome://settings/#layout-title" title="$i18n{personalSettings}" aria-label="$i18n{personalSettings}"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6H7 M11 6H21 M3 12H14 M18 12H21 M3 18H5 M9 18H21 M7 6A2 2 0 1 0 11 6A2 2 0 1 0 7 6 M14 12A2 2 0 1 0 18 12A2 2 0 1 0 14 12 M5 18A2 2 0 1 0 9 18A2 2 0 1 0 5 18"></path></svg><span>$i18n{personalSettings}</span></a>
++        <button type="button" data-collection="home" aria-pressed="true" title="$i18n{personalHome}" aria-label="$i18n{personalHome}"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 9.7 10 3.2l7.4 6.5M4.2 8.6V15q0 1.8 1.8 1.8h2.3v-4.9h3.4v4.9H14q1.8 0 1.8-1.8V8.6"></path></svg><span>$i18n{personalHome}</span></button>
++        <button type="button" data-collection="pinned" aria-pressed="false" title="$i18n{personalPinned}" aria-label="$i18n{personalPinned}"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.7h8M7 3.7l-.6 5-2.2 2.8v.8h11.6v-.8l-2.2-2.8-.6-5M10 12.3v5"></path></svg><span>$i18n{personalPinned}</span></button>
++        <button type="button" data-collection="overview" aria-pressed="false" title="$i18n{personalOverview}" aria-label="$i18n{personalOverview}"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3.6h10q2.2 0 2.2 2.2v8.4q0 2.2-2.2 2.2H5q-2.2 0-2.2-2.2V5.8q0-2.2 2.2-2.2ZM8 4v12m.4-6h8.4"></path></svg><span>$i18n{personalOverview}</span></button>
++        <button type="button" data-collection="bookmarks" aria-pressed="false" title="$i18n{personalBookmarks}" aria-label="$i18n{personalBookmarks}"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M5 16.9V5.4q0-2.2 2.2-2.2h5.6q2.2 0 2.2 2.2v11.5l-5-3.1Z"></path></svg><span>$i18n{personalBookmarks}</span></button>
++        <button type="button" data-collection="recent" aria-pressed="false" title="$i18n{personalRecent}" aria-label="$i18n{personalRecent}"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9a7 7 0 1 1 1.5 5.3M3 5.5V9h3.5M10 6.4v4l2.9 1.6"></path></svg><span>$i18n{personalRecent}</span></button>
++        <button type="button" data-collection="frequent" aria-pressed="false" title="$i18n{personalFrequent}" aria-label="$i18n{personalFrequent}"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2.5 12.4 7l5.2.9-3.7 3.8.8 5-4.7-2.3-4.7 2.3.8-5-3.7-3.8L7.6 7Z"></path></svg><span>$i18n{personalFrequent}</span></button>
++        <button type="button" data-collection="imported" aria-pressed="false" title="$i18n{personalImport}" aria-label="$i18n{personalImport}"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M11.5 3H15q2 0 2 2v10q0 2-2 2h-3.5M2.5 10h10m-3.7-3.7 3.7 3.7-3.7 3.7"></path></svg><span>$i18n{personalImport}</span></button>
++        <button type="button" data-collection="groups" aria-pressed="false" title="$i18n{personalGroups}" aria-label="$i18n{personalGroups}"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 7.3V5.5q0-2 2-2h3.3l2 2h5.7q2 0 2 2v7q0 2-2 2h-11q-2 0-2-2ZM3 8h14"></path></svg><span>$i18n{personalGroups}</span></button>
++        <button type="button" data-collection="downloads" aria-pressed="false" title="$i18n{personalDownloads}" aria-label="$i18n{personalDownloads}"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2.6v10M6.4 9l3.6 3.6L13.6 9M3 12.7V15q0 2 2 2h10q2 0 2-2v-2.3"></path></svg><span>$i18n{personalDownloads}</span></button>
++        <button type="button" data-collection="reading" aria-pressed="false" title="$i18n{personalReading}" aria-label="$i18n{personalReading}"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M10 5Q6.5 2.8 2.4 4.1v11.5Q6 14.4 10 17q4-2.6 7.6-1.4V4.1Q13.5 2.8 10 5Zm0 0v12"></path></svg><span>$i18n{personalReading}</span></button>
++        <a id="personal-settings-link" href="chrome://settings/#layout-title" title="$i18n{personalSettings}" aria-label="$i18n{personalSettings}"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.2h3M10.5 6.2h7M2.5 13.8h7M14.5 13.8h3M5.5 6.2a2.5 2.5 0 1 0 5 0 2.5 2.5 0 0 0-5 0M9.5 13.8a2.5 2.5 0 1 0 5 0 2.5 2.5 0 0 0-5 0"></path></svg><span>$i18n{personalSettings}</span></a>
+       </nav>
+       <div id="grid-heading" hidden>
+         <h1 id="shortcuts-title">$i18n{personalMySites}</h1>
+@@ -58,6 +58,12 @@
+       <div id="home-tools" hidden>
+         <button id="restore-hidden" type="button"></button>
+       </div>
++      <section id="quick-pins" aria-labelledby="edit-quick-pins" hidden>
++        <h2><button id="edit-quick-pins" type="button" title="$i18n{personalMySites}">
++          $i18n{personalPinned} <svg aria-hidden="true" width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path d="m8 5 5 5-5 5"></path></svg>
++        </button></h2>
++        <ol class="mini-tile-grid bookmark-tiles"></ol>
++      </section>
+       <div id="home-three-cols" class="three-col-grid"></div>
+       <div id="overview-columns" class="three-col-grid" hidden></div>
+       <p id="collection-status" role="status"></p>
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+@@ -562,7 +562,7 @@
+     if ('groupId' in shortcut) {
+       mark.textContent = Array.from(title)[0]?.toLocaleUpperCase() || '•';
+     } else {
+-      mark.replaceChildren(siteIcon(shortcut.url));
++      mark.replaceChildren(siteIcon(shortcut.url, title));
+     }
+     const name = document.createElement('span');
+     name.className = 'site-name';
+@@ -597,7 +597,8 @@
+     const actions = document.createElement('div');
+     actions.className = 'tile-actions';
+     if ('groupId' in shortcut) {
+-      const closeGroup = button('−', loadTimeData.getStringF('personalCloseNamedGroup', title));
++      const closeGroup = button('', loadTimeData.getStringF('personalCloseNamedGroup', title));
++      closeGroup.append(drawMark('M4 10h12'));
+       closeGroup.className = 'close-group';
+       closeGroup.hidden = !group?.isOpen;
+       closeGroup.addEventListener('click', () => {
+@@ -611,7 +612,8 @@
+       });
+       actions.append(closeGroup);
+     }
+-    const move = button('↔', loadTimeData.getStringF('personalMoveNamedShortcut', title));
++    const move = button('', loadTimeData.getStringF('personalMoveNamedShortcut', title));
++    move.append(drawMark('M2 10h16M6 6l-4 4 4 4M14 6l4 4-4 4'));
+     move.className = 'move-tile';
+     move.addEventListener('click', () => {
+       movingFrom = index;
+@@ -619,7 +621,8 @@
+       grid.querySelector('.move-source')?.classList.remove('move-source');
+       slot.classList.add('move-source');
+     });
+-    const remove = button('×', loadTimeData.getStringF('personalRemoveNamedShortcut', title));
++    const remove = button('', loadTimeData.getStringF('personalRemoveNamedShortcut', title));
++    remove.append(drawMark('m5 5 10 10M5 15 15 5'));
+     remove.className = 'remove-tile';
+     remove.addEventListener('click', () => {
+       const current = readGrid();
+@@ -951,20 +954,58 @@
+ void refreshGroups();
+ void syncNtpStateFromBrowser();
+ 
+-function siteIcon(url: string): HTMLImageElement {
++function drawMark(path: string, size = 16): SVGSVGElement {
++  const ns = 'http://www.w3.org/2000/svg';
++  const svg = document.createElementNS(ns, 'svg');
++  svg.setAttribute('viewBox', '0 0 20 20');
++  svg.setAttribute('aria-hidden', 'true');
++  svg.setAttribute('fill', 'none');
++  svg.setAttribute('stroke', 'currentColor');
++  svg.setAttribute('stroke-width', '1.65');
++  svg.setAttribute('stroke-linecap', 'round');
++  svg.setAttribute('stroke-linejoin', 'round');
++  svg.setAttribute('width', String(size));
++  svg.setAttribute('height', String(size));
++  const line = document.createElementNS(ns, 'path');
++  line.setAttribute('d', path);
++  svg.append(line);
++  return svg;
++}
++
++function siteIcon(url: string, label: string): HTMLImageElement {
+   const icon = document.createElement('img');
+   const params = new URLSearchParams({
+     pageUrl: url,
+     size: '64',
+     scaleFactor: String(window.devicePixelRatio || 1) + 'x',
++    forceEmptyDefaultFavicon: '1',
+   });
+-  const baseSrc = 'chrome://favicon2/?' + params.toString();
+   icon.alt = '';
+   icon.draggable = false;
+   icon.className = 'site-icon';
+-  icon.src = baseSrc;
++  icon.addEventListener('error', () => {
++    // Stay entirely local even when a bookmark has never been opened.
++    const host = new URL(url).hostname.replace(/^www\./, '');
++    const mark = document.createElement('span');
++    mark.className = 'site-initial';
++    mark.setAttribute('aria-hidden', 'true');
++    const first = (label || host).match(/[\p{L}\p{N}]/u)?.[0];
++    if (first) {
++      mark.textContent = Array.from(first.toLocaleUpperCase())[0]!;
++    } else {
++      mark.append(drawMark('M8 6h-2a4 4 0 0 0 0 8h2m4 0h2a4 4 0 0 0 0-8h-2M7 10h6'));
++    }
++    let seed = 0;
++    for (const glyph of host || label) {
++      seed = (31 * seed + glyph.charCodeAt(0)) >>> 0;
++    }
++    mark.dataset['tone'] = String(seed % 7);
++    icon.replaceWith(mark);
++  }, {once: true});
++  icon.src = 'chrome://favicon2/?' + params.toString();
+   return icon;
+ }
++
+ 
+ const collectionButtons =
+     document.querySelectorAll<HTMLButtonElement>('[data-collection]');
+@@ -1004,7 +1045,7 @@
+       a.title = s.url;
+       const sp = document.createElement('span');
+       sp.textContent = s.title || new URL(s.url).hostname;
+-      a.append(siteIcon(s.url), sp);
++      a.append(siteIcon(s.url, sp.textContent), sp);
+       li.append(a);
+       ul.append(li);
+     }
+@@ -1068,6 +1109,8 @@
+     return;
+   }
+   collectionStatus.textContent = loadTimeData.getStringF('personalPinnedLabel', title);
++  const links = homeThreeColsEl.querySelectorAll<HTMLAnchorElement>('.bookmark-tiles a');
++  refreshQuickPins(readHiddenHomeUrls(), new Set(Array.from(links, a => a.href)));
+ }
+ 
+ function createSiteCardLink(
+@@ -1090,9 +1133,9 @@
+   mark.className = 'site-mark';
+   mark.setAttribute('aria-hidden', 'true');
+   if (site.url) {
+-    mark.append(siteIcon(site.url));
++    mark.append(siteIcon(site.url, title));
+   } else {
+-    mark.textContent = '\u2193';
++    mark.append(drawMark('M10 2.6v10M6.4 9l3.6 3.6L13.6 9M3 12.7V15q0 2 2 2h10q2 0 2-2v-2.3', 21));
+   }
+ 
+   const labels = document.createElement('span');
+@@ -1160,6 +1203,38 @@
+   homeThreeColsEl.append(panel);
+ }
+ 
++// Pinned links stay within one click on Home, alongside the full editor.
++// Omit duplicates already in the visible bookmarks grid and respect Hide.
++function refreshQuickPins(hidden: Set<string>, bookmarks: Set<string>): void {
++  const section = document.querySelector<HTMLElement>('#quick-pins')!;
++  const list = section.querySelector<HTMLOListElement>('ol')!;
++  list.replaceChildren();
++  const shown = new Set([...hidden, ...bookmarks]);
++  for (const cell of readGrid()) {
++    if (!cell || !('url' in cell) || shown.has(cell.url)) {
++      continue;
++    }
++    shown.add(cell.url);
++    const li = document.createElement('li');
++    li.className = 'slot site-card mini-slot';
++    const link = createSiteCardLink({title: cell.name, url: cell.url});
++    link.title = cell.url;
++    li.append(link);
++    list.append(li);
++    if (list.childElementCount === 8) {
++      break;
++    }
++  }
++  section.hidden = !list.childElementCount;
++}
++
++document.querySelector<HTMLButtonElement>('#edit-quick-pins')!
++    .addEventListener('click', () => {
++      void selectCollection('pinned');
++      customizeTilesBtn.focus();
++    });
++
++
+ let homeRequest = 0;
+ async function refreshHomeThreeCols() {
+   if (activeCollection !== 'home') {
+@@ -1185,8 +1260,11 @@
+     restoreHidden.textContent =
+         loadTimeData.getStringF('personalHomeRestore', hidden.size);
+     homeThreeColsEl.replaceChildren();
++    refreshQuickPins(hidden, new Set(pages[0]!.sites.map(item => item.url)));
+     if (pages.every(col => !col.sites.length)) {
+-      showHomeStart();
++      if (document.querySelector<HTMLElement>('#quick-pins')!.hidden) {
++        showHomeStart();
++      }
+       return;
+     }
+     for (const col of pages) {
+@@ -1211,7 +1289,7 @@
+         pinBtn.type = 'button';
+         pinBtn.title = loadTimeData.getString('personalPin');
+         pinBtn.setAttribute('aria-label', loadTimeData.getStringF('personalPinLabel', labelText));
+-        pinBtn.textContent = '+';
++        pinBtn.append(drawMark('M6 3.7h8M7 3.7l-.6 5-2.2 2.8v.8h11.6v-.8l-2.2-2.8-.6-5M10 12.3v5'));
+         pinBtn.addEventListener('click', (e) => {
+           e.preventDefault();
+           e.stopPropagation();
+@@ -1221,7 +1299,7 @@
+         hideBtn.type = 'button';
+         hideBtn.title = loadTimeData.getString('personalHideFromHome');
+         hideBtn.setAttribute('aria-label', loadTimeData.getStringF('personalHide', labelText));
+-        hideBtn.textContent = '×';
++        hideBtn.append(drawMark('m5 5 10 10M5 15 15 5'));
+         hideBtn.addEventListener('click', (e) => {
+           e.preventDefault();
+           e.stopPropagation();
+@@ -1313,6 +1391,7 @@
+   }
+   gridStatus.textContent = '';
+   homeTools.hidden = true;
++  document.querySelector<HTMLElement>('#quick-pins')!.hidden = true;
+   activeCollection = key;
+   currentCollectionOffset = 0;
+   const serial = ++pendingCollection;
+@@ -1451,12 +1530,21 @@
+   if (index < 0) {
+     return;
+   }
++  const direction = getComputedStyle(collectionNav).direction === 'rtl' ? -1 : 1;
+   const next: Record<string, number> = {
+-    ArrowRight: (index + 1) % items.length,
+-    ArrowLeft: (index + items.length - 1) % items.length,
++    ArrowRight: (index + direction + items.length) % items.length,
++    ArrowLeft: (index - direction + items.length) % items.length,
+     Home: 0,
+     End: items.length - 1,
+   };
++  const count = items.findIndex(item => item.offsetTop > items[0]!.offsetTop + 12);
++  if (count > 0) {
++    if (index >= count) {
++      next['ArrowUp'] = index - count;
++    } else {
++      next['ArrowDown'] = Math.min(index + count, items.length - 1);
++    }
++  }
+   if (Object.hasOwn(next, event.key)) {
+     event.preventDefault();
+     items[next[event.key]!]!.focus();
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+@@ -2102,3 +2102,169 @@
+ main:has(+ #welcome[open]) {
+   opacity: 0;
+ }
++
++/* Locally derived initials keep unopened sites distinguishable. */
++.site-initial {
++  align-items: center;
++  aspect-ratio: 1;
++  background: #dceaff;
++  border-radius: 27%;
++  color: #1d4986;
++  display: inline-flex;
++  flex: none;
++  font: 600 18px/1 'Segoe UI Variable', 'Segoe UI', sans-serif;
++  justify-content: center;
++  overflow: hidden;
++  pointer-events: none;
++  text-shadow: none;
++  width: 100%;
++}
++
++.site-mark:has(.site-initial) {
++  border: 0;
++  overflow: hidden;
++  padding: 0;
++}
++
++.site-mark .site-initial {
++  height: 100%;
++}
++
++.overview-col .site-initial {
++  font-size: 13px;
++  height: 24px;
++  width: 24px;
++}
++
++#home-three-cols .mini-slot-actions {
++  pointer-events: none;
++}
++
++#home-three-cols .mini-slot:hover .mini-slot-actions,
++#home-three-cols .mini-slot:focus-within .mini-slot-actions {
++  pointer-events: auto;
++}
++@media (hover: none) {
++  #home-three-cols .mini-slot-actions {
++    pointer-events: auto;
++  }
++}
++
++#quick-pins:not([hidden]) {
++  align-self: center;
++  display: flex;
++  flex-direction: column;
++  gap: 7px;
++  margin: 8px auto 16px;
++  max-width: 900px;
++  width: 100%;
++}
++
++#quick-pins h2 {
++  align-items: center;
++  display: flex;
++  font-size: 19px;
++  font-weight: 600;
++  gap: 10px;
++  letter-spacing: -.015em;
++  line-height: 1.25;
++  margin: 0 0 6px;
++  padding-inline: 8px;
++}
++
++#edit-quick-pins {
++  align-items: center;
++  background: none;
++  border: 0;
++  border-radius: 6px;
++  box-shadow: none;
++  color: inherit;
++  display: inline-flex;
++  font: inherit;
++  gap: 3px;
++  margin: 0;
++  padding: 0 2px;
++  text-shadow: inherit;
++}
++
++#edit-quick-pins:hover {
++  text-decoration: underline;
++  text-underline-offset: 3px;
++}
++
++#quick-pins .bookmark-tiles {
++  gap: 10px 6px;
++  grid-template-columns: repeat(auto-fill, minmax(min(94px, 100%), 1fr));
++  padding: 4px;
++}
++
++#quick-pins .site-initial,
++.bookmark-tiles .site-initial {
++  font-size: 24px;
++}
++
++:is(#grid, #collection-list, #home-three-cols) button svg {
++  display: block;
++  flex: none;
++  pointer-events: none;
++}
++@media (forced-colors: none) {
++  .site-initial[data-tone='1'] {
++    background: #f9ded6;
++    color: #833c30;
++  }
++  .site-initial[data-tone='2'] {
++    background: #e6e2fc;
++    color: #51408b;
++  }
++  .site-initial[data-tone='3'] {
++    background: #d8eee4;
++    color: #215242;
++  }
++  .site-initial[data-tone='4'] {
++    background: #f7e6bd;
++    color: #70480e;
++  }
++  .site-initial[data-tone='5'] {
++    background: #e3e7ed;
++    color: #32465c;
++  }
++  .site-initial[data-tone='6'] {
++    background: #f4dce8;
++    color: #723354;
++  }
++  #quick-pins h2,
++  #quick-pins .site-name {
++    color: white;
++    text-shadow: 0 1px 3px #000c, 0 1px 8px #000b;
++  }
++  #quick-pins .bookmark-tiles .slot {
++    backdrop-filter: none;
++    background: transparent;
++    border: none;
++    box-shadow: none;
++  }
++  #quick-pins .site-mark {
++    background: #fafbfd;
++    box-shadow: 0 3px 8px #07193133;
++  }
++  #quick-pins a:hover .site-mark,
++  #home-three-cols .bookmark-tiles a:hover .site-mark {
++    box-shadow: 0 1px 4px #07193145, 0 0 0 3px #fffa;
++  }
++  nav.collections :is(button, a) {
++    font-family: 'Segoe UI Variable', 'Segoe UI', sans-serif;
++  }
++  nav.collections button[aria-pressed='true'] svg {
++    stroke-width: 1.9;
++  }
++}
++@media (width <= 560px) {
++  #quick-pins .bookmark-tiles {
++    grid-template-columns: repeat(4, minmax(0, 1fr));
++  }
++}
++
++main:has(#quick-pins:not([hidden])) {
++  padding-top: clamp(26px, 8vh, 105px);
++}

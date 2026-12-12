@@ -1,0 +1,464 @@
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
+@@ -33,17 +33,17 @@
+     <p id="search-status" role="status"></p>
+     <section aria-labelledby="shortcuts-title">
+       <nav class="collections" aria-label="$i18n{personalNewTabCollections}">
+-        <button type="button" data-collection="home" aria-pressed="true">$i18n{personalHome}</button>
+-        <button type="button" data-collection="pinned" aria-pressed="false">$i18n{personalPinned}</button>
+-        <button type="button" data-collection="overview" aria-pressed="false">$i18n{personalOverview}</button>
+-        <button type="button" data-collection="bookmarks" aria-pressed="false">$i18n{personalBookmarks}</button>
+-        <button type="button" data-collection="recent" aria-pressed="false">$i18n{personalRecent}</button>
+-        <button type="button" data-collection="frequent" aria-pressed="false">$i18n{personalFrequent}</button>
+-        <button type="button" data-collection="imported" aria-pressed="false">$i18n{personalImport}</button>
+-        <button type="button" data-collection="groups" aria-pressed="false">$i18n{personalGroups}</button>
+-        <button type="button" data-collection="downloads" aria-pressed="false">$i18n{personalDownloads}</button>
+-        <button type="button" data-collection="reading" aria-pressed="false">$i18n{personalReading}</button>
+-        <a id="personal-settings-link" href="chrome://settings/#layout-title">$i18n{personalSettings}</a>
++        <button type="button" data-collection="home" aria-pressed="true" title="$i18n{personalHome}" aria-label="$i18n{personalHome}"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10 12 3 21 10 V20 H15 V14 H9 V20 H3 Z"></path></svg><span>$i18n{personalHome}</span></button>
++        <button type="button" data-collection="pinned" aria-pressed="false" title="$i18n{personalPinned}" aria-label="$i18n{personalPinned}"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H16L15 10L19 14H5L9 10Z M12 14V21"></path></svg><span>$i18n{personalPinned}</span></button>
++        <button type="button" data-collection="overview" aria-pressed="false" title="$i18n{personalOverview}" aria-label="$i18n{personalOverview}"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4H21V20H3Z M9 4V20 M9 12H21"></path></svg><span>$i18n{personalOverview}</span></button>
++        <button type="button" data-collection="bookmarks" aria-pressed="false" title="$i18n{personalBookmarks}" aria-label="$i18n{personalBookmarks}"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4Q6 3 7 3H17Q18 3 18 4V21L12 17L6 21Z"></path></svg><span>$i18n{personalBookmarks}</span></button>
++        <button type="button" data-collection="recent" aria-pressed="false" title="$i18n{personalRecent}" aria-label="$i18n{personalRecent}"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11A9 9 0 1 1 5 18 M3 5V11H9 M12 7V12L16 14"></path></svg><span>$i18n{personalRecent}</span></button>
++        <button type="button" data-collection="frequent" aria-pressed="false" title="$i18n{personalFrequent}" aria-label="$i18n{personalFrequent}"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3L15 9L22 10L17 15L18 22L12 18L6 22L7 15L2 10L9 9Z"></path></svg><span>$i18n{personalFrequent}</span></button>
++        <button type="button" data-collection="imported" aria-pressed="false" title="$i18n{personalImport}" aria-label="$i18n{personalImport}"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M13 4H20V20H13 M3 12H15 M10 7L15 12L10 17"></path></svg><span>$i18n{personalImport}</span></button>
++        <button type="button" data-collection="groups" aria-pressed="false" title="$i18n{personalGroups}" aria-label="$i18n{personalGroups}"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6Q3 4 5 4H10L12 7H19Q21 7 21 9V18Q21 20 19 20H5Q3 20 3 18Z M3 10H21"></path></svg><span>$i18n{personalGroups}</span></button>
++        <button type="button" data-collection="downloads" aria-pressed="false" title="$i18n{personalDownloads}" aria-label="$i18n{personalDownloads}"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3V15L7 10 M12 15L17 10 M4 15V20H20V15"></path></svg><span>$i18n{personalDownloads}</span></button>
++        <button type="button" data-collection="reading" aria-pressed="false" title="$i18n{personalReading}" aria-label="$i18n{personalReading}"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6Q8 3 2 5V19Q8 17 12 20Q16 17 22 19V5Q16 3 12 6V20"></path></svg><span>$i18n{personalReading}</span></button>
++        <a id="personal-settings-link" href="chrome://settings/#layout-title" title="$i18n{personalSettings}" aria-label="$i18n{personalSettings}"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6H7 M11 6H21 M3 12H14 M18 12H21 M3 18H5 M9 18H21 M7 6A2 2 0 1 0 11 6A2 2 0 1 0 7 6 M14 12A2 2 0 1 0 18 12A2 2 0 1 0 14 12 M5 18A2 2 0 1 0 9 18A2 2 0 1 0 5 18"></path></svg><span>$i18n{personalSettings}</span></a>
+       </nav>
+       <div id="grid-heading" hidden>
+         <h1 id="shortcuts-title">$i18n{personalMySites}</h1>
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+@@ -1707,3 +1707,428 @@
+     gap: 0;
+   }
+ }
++
++/* Keep destinations anchored when switching collections. */
++main {
++  padding-block: clamp(24px, 9vh, 108px) 118px;
++  gap: 12px;
++}
++
++main:has(.home-start):not(:has(#home-three-cols[hidden])) {
++  padding-top: clamp(50px, 29vh, 360px);
++}
++
++main > section {
++  max-width: 1040px;
++}
++
++#search {
++  width: min(590px, 100%);
++  min-height: 52px;
++  margin-block: 4px 14px;
++}
++
++#update-notice {
++  bottom: 106px;
++}
++
++nav.collections {
++  position: fixed;
++  bottom: clamp(12px, 3vh, 26px);
++  left: 50%;
++  transform: translateX(-50%);
++  z-index: 6;
++  width: max-content;
++  max-width: calc(100vw - 24px);
++  padding: 6px;
++  border-radius: 24px;
++  gap: 2px;
++  flex-wrap: nowrap;
++  justify-content: center;
++}
++
++nav.collections :is(button, a) {
++  flex: 0 1 auto;
++  min-width: 38px;
++  min-height: 42px;
++  flex-direction: column;
++  gap: 4px;
++  padding: 7px clamp(6px, 1vw, 14px);
++  border-radius: 18px;
++  font: 500 12px/1.2 'Segoe UI', sans-serif;
++}
++
++.collections svg {
++  flex: none;
++  pointer-events: none;
++}
++
++.collections span {
++  overflow: hidden;
++  pointer-events: none;
++}
++
++#home-three-cols {
++  max-width: 900px;
++  margin-inline: auto;
++  flex: none;
++  align-items: start;
++  grid-template-columns: repeat(auto-fit, minmax(min(345px, 100%), 1fr));
++  gap: 26px;
++}
++
++.home-grid-col:has(.home-empty),
++#overview-columns:has(a) .overview-col:not(:has(a)),
++#welcome-import-options:disabled,
++#welcome-import-status:empty,
++#welcome-default-status:empty {
++  display: none;
++}
++
++.home-grid-col:has(.bookmark-tiles) {
++  grid-column: 1 / -1;
++}
++
++.home-grid-col h2 {
++  font-size: 19px;
++  font-weight: 600;
++  padding-inline: 8px;
++  margin-bottom: 6px;
++}
++
++.home-grid-col .bookmark-tiles {
++  grid-template-columns: repeat(auto-fill, minmax(min(94px, 100%), 1fr));
++  gap: 10px 6px;
++  padding: 4px;
++}
++
++.bookmark-tiles .slot.mini-slot > a.site-card-link:first-child {
++  display: flex;
++  padding: 5px 2px;
++  flex-direction: column;
++  align-items: center;
++  gap: 8px;
++}
++
++.bookmark-tiles .site-card .site-mark {
++  width: 54px;
++  height: 54px;
++  border-radius: 15px;
++}
++
++.bookmark-tiles .site-card-link .site-name {
++  text-align: center;
++  font-size: 13px;
++  font-weight: 500;
++}
++
++.bookmark-tiles .site-domain {
++  display: none;
++}
++
++.bookmark-tiles .site-labels {
++  max-width: 100%;
++}
++
++.home-start {
++  width: 100%;
++  margin: 0;
++  padding: 0;
++  gap: 10px;
++}
++
++.home-start :is(h2, p) {
++  position: absolute;
++  width: 1px;
++  height: 1px;
++  overflow: hidden;
++  clip-path: inset(50%);
++}
++
++.home-start :is(button, a) {
++  display: flex;
++  align-items: center;
++  gap: 6px;
++  font: 500 14px/1.3 'Segoe UI', sans-serif;
++  border-radius: 20px;
++  padding: 9px 16px;
++  text-decoration: none;
++}
++
++#overview-columns {
++  flex: none;
++  align-items: start;
++  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
++  max-width: 940px;
++  margin-inline: auto;
++  grid-auto-rows: auto;
++  gap: 12px;
++}
++
++#overview-columns .overview-col {
++  padding: 16px;
++}
++
++#overview-columns h3 {
++  font-size: 16px;
++  margin: 0 6px 10px;
++}
++
++#overview-columns a {
++  font-size: 14px;
++  padding: 9px 6px;
++}
++
++#collection-list:has(.site-card) {
++  grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr));
++}
++
++dialog#welcome {
++  width: min(460px, calc(100vw - 24px));
++  padding: 24px;
++}
++
++#welcome-title {
++  text-align: center;
++  font-size: 21px;
++  font-weight: 600;
++  line-height: 1.22;
++  text-wrap: balance;
++  margin: 2px 0 16px;
++}
++
++#welcome .welcome-section {
++  padding: 12px 0;
++  margin: 0;
++  border: none;
++  border-radius: 0;
++  background: none;
++}
++
++#welcome .welcome-actions {
++  align-items: start;
++  flex-direction: column;
++}
++
++#welcome .welcome-link-btn {
++  background: none;
++  border: none;
++  padding-inline: 0;
++}
++
++#welcome .dialog-actions .primary-btn {
++  width: 100%;
++  min-height: 38px;
++  border-radius: 11px;
++}
++
++#pin-type {
++  gap: 2px;
++  border-radius: 10px;
++  padding: 3px;
++}
++
++#pin-type button {
++  flex: 1;
++  border: 0;
++}
++@media (max-width: 1040px) {
++  nav.collections span {
++    position: absolute;
++    clip-path: inset(50%);
++    width: 1px;
++    height: 1px;
++  }
++  nav.collections :is(button, a) {
++    padding-inline: 9px;
++  }
++}
++@media (max-width: 560px) {
++  nav.collections {
++    display: grid;
++    grid-template-columns: repeat(6, minmax(0, 1fr));
++    width: min(344px, calc(100vw - 18px));
++    padding: 3px;
++    gap: 1px;
++    border-radius: 17px;
++  }
++  nav.collections :is(button, a) {
++    min-height: 29px;
++    padding: 3px;
++  }
++  nav.collections svg {
++    width: 19px;
++    height: 19px;
++  }
++  .home-grid-col .bookmark-tiles {
++    grid-template-columns: repeat(4, minmax(0, 1fr));
++  }
++  main {
++    padding-top: 20px;
++  }
++  .home-start {
++    flex-direction: column;
++  }
++}
++@media (forced-colors: none) {
++  :root {
++    --paper: light-dark(#f8f9fb, #282a30);
++    --type: light-dark(#202227, #f8f9fc);
++    --secondary: light-dark(#555b65, #c0c4ca);
++    --blue: light-dark(#0063ce, #73b9ff);
++    --edge: light-dark(#141c291a, #ffffff24);
++    --pane: var(--paper);
++  }
++  #wallpaper-backdrop::after {
++    content: '';
++    position: absolute;
++    inset: 0;
++    background: linear-gradient(180deg, #10263738, #09192e55 55%, #0001);
++  }
++  #search,
++  nav.collections {
++    background: var(--pane);
++    color: var(--type);
++    border: 1px solid light-dark(#ffffffa1, #ffffff30);
++    box-shadow: 0 1px 3px #00102c21, 0 8px 26px #00102c21;
++  }
++  #search button,
++  #search input {
++    color: var(--type);
++    background: transparent;
++    border: 0;
++    box-shadow: none;
++  }
++  #search input::placeholder {
++    color: var(--secondary);
++  }
++  #search:focus-within {
++    outline: 3px solid light-dark(#007aff, #87bfff);
++    outline-offset: 2px;
++  }
++  nav.collections #personal-settings-link {
++    color: var(--type);
++    margin: 0;
++  }
++  nav.collections :is(button, a) {
++    background: transparent;
++    color: var(--type);
++  }
++  nav.collections :is(button, a):hover {
++    background: var(--edge);
++  }
++  nav.collections button[aria-pressed='true'] {
++    background: light-dark(#fff, #484c54);
++    box-shadow: 0 1px 4px #07193426;
++    color: var(--blue);
++  }
++  #pin-dialog,
++  dialog#welcome {
++    background: var(--paper);
++    color: var(--type);
++    box-shadow: 0 22px 76px #03102242;
++    border: 1px solid var(--edge);
++    border-radius: 22px;
++  }
++  dialog#welcome :is(p, label, select),
++  #pin-dialog :is(label, select, input) {
++    color: var(--type);
++  }
++  #pin-type,
++  #pin-dialog :is(input, select, button),
++  #welcome-default-btn,
++  #welcome select {
++    background: light-dark(#e8ebf0, #3c3e44);
++    color: var(--type);
++    border-color: transparent;
++  }
++  #pin-type button[aria-pressed='true'] {
++    background: light-dark(white, #5c5e65);
++    color: var(--type);
++    box-shadow: 0 1px 4px #0002;
++  }
++  #welcome .welcome-actions:has(+ #welcome-default-status:not(:empty)) #welcome-default-btn:disabled {
++    display: none;
++  }
++  #welcome .welcome-link-btn {
++    color: var(--blue);
++  }
++  #welcome .welcome-section + .welcome-section {
++    border-top: 1px solid var(--edge);
++  }
++  #welcome [type='checkbox'] {
++    accent-color: #006de2;
++  }
++  #welcome .primary-btn,
++  #pin-dialog button[type='submit'] {
++    background: #0069d6;
++    color: white;
++    border: 0;
++  }
++  #welcome .primary-btn:hover,
++  #pin-dialog button[type='submit']:hover {
++    background: #0054bb;
++  }
++  #home-three-cols .home-start,
++  #home-three-cols .bookmark-tiles .slot {
++    box-shadow: none;
++    border: none;
++    background: transparent;
++    backdrop-filter: none;
++  }
++  #home-three-cols .bookmark-tiles .site-name {
++    color: white;
++    text-shadow: 0 1px 3px #000c, 0 1px 8px #000b;
++  }
++  #home-three-cols .bookmark-tiles .site-mark {
++    background: #fafbfd;
++    box-shadow: 0 3px 8px #07193133;
++  }
++  #home-three-cols .bookmark-tiles .mini-slot-actions button {
++    background: var(--paper);
++    color: var(--type);
++    box-shadow: 0 1px 5px #0003;
++  }
++  #grid-heading .heading-controls button,
++  .home-start :is(button, a),
++  main .overview-col,
++  main .slot,
++  :is(#collection-status, #grid-status, #search-status):not(:empty) {
++    background: var(--pane);
++    border: none;
++    color: var(--type);
++    box-shadow: 0 2px 6px #04142f14;
++    --ink: var(--type);
++    --muted: var(--secondary);
++  }
++  #grid-heading .heading-controls :is([aria-pressed='true'], [aria-checked='true']),
++  #home-three-cols .home-start button {
++    color: var(--blue);
++    background: var(--paper);
++  }
++  #grid .slot.empty {
++    background: light-dark(#e5e9ef, #41444c);
++  }
++  #grid .slot.empty .add::before {
++    background-color: var(--edge);
++    color: var(--secondary);
++  }
++  #grid-heading .heading-controls button:hover,
++  #home-three-cols .home-start :is(button, a):hover,
++  #grid .slot.empty:hover {
++    background: light-dark(#dceaff, #414d64);
++  }
++}
++@media (prefers-reduced-transparency: no-preference) and (forced-colors: none) {
++  :root {
++    --pane: light-dark(#f8faffd9, #23272ee3);
++  }
++  #grid .slot.empty {
++    background: light-dark(#ffffff9c, #23272eac);
++  }
++  #search,
++  nav.collections {
++    backdrop-filter: blur(28px) saturate(1.35);
++  }
++}
++

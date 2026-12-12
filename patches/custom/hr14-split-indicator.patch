@@ -1,0 +1,15 @@
+diff --git a/chrome/browser/ui/views/toolbar/split_tabs_button.cc b/chrome/browser/ui/views/toolbar/split_tabs_button.cc
+--- a/chrome/browser/ui/views/toolbar/split_tabs_button.cc
++++ b/chrome/browser/ui/views/toolbar/split_tabs_button.cc
+@@ -232,7 +232,10 @@
+             {split_tabs::SplitTabActiveLocation::kTop, &kSplitSceneUpIcon},
+             {split_tabs::SplitTabActiveLocation::kBottom, &kSplitSceneDownIcon},
+         });
+-    SetVectorIcon(kHrenoviumSplitIcon);
++    // The solid pane matches the focused half, also in a stacked split.
++    SetVectorIcon(features::IsRoundedIconsEnabled()
++                      ? *kRoundedIcons.at(location)
++                      : *kOldIcons.at(location));
+   } else {
+     SetVectorIcon(kHrenoviumSplitIcon);
+   }

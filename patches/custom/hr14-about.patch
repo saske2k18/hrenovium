@@ -1,0 +1,227 @@
+diff --git a/chrome/browser/resources/settings/about_page/about_page.html.ts b/chrome/browser/resources/settings/about_page/about_page.html.ts
+--- a/chrome/browser/resources/settings/about_page/about_page.html.ts
++++ b/chrome/browser/resources/settings/about_page/about_page.html.ts
+@@ -12,13 +12,19 @@
+   // clang-format off
+   return html`<!--_html_template_start_-->
+ <settings-section page-title="$i18n{aboutPageTitle}">
+-  <div class="cr-row two-line first">
++  <div class="first" id="releaseHeading">
+     <img id="productLogo" @click="${this.onProductLogoClick_}"
+         srcset="chrome://theme/current-channel-logo@1x 1x,
+                 chrome://theme/current-channel-logo@2x 2x"
+         alt="$i18n{aboutProductLogoAlt}"
+         role="presentation">
+-    <div class="product-title" id="hrenoviumBuild">$i18n{personalBuildLabel}</div>
++    <div id="releaseText">
++      <div class="product-title" id="hrenoviumBuild">$i18n{personalBuildLabel}</div>
++      <div class="secondary">$i18n{aboutBrowserVersion}</div>
++    </div>
++    <a id="openUpdates" href="chrome://settings/#updates-title">
++      $i18n{personalUpdates}
++    </a>
+   </div>
+   <div class="cr-row two-line">
+     <!-- Set the icon from the iconset (when it's obsolete/EOL and
+@@ -55,9 +61,18 @@
+         </a>
+       </span>
+ </if>
+-      <div class="secondary">$i18n{aboutBrowserVersion}</div>
+       <a id="browserGuide" href="chrome://ungoogled-first-run/">
+-        $i18n{personalHelpLink}
++        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor"
++            stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"
++            aria-hidden="true">
++          <path d="M10 5Q6 2 2 4v12q4-2 8 1 4-3 8-1V4Q14 2 10 5v12"></path>
++        </svg>
++        <span>$i18n{personalHelpLink}</span>
++        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor"
++            stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"
++            aria-hidden="true">
++          <path d="m8 5 5 5-5 5"></path>
++        </svg>
+       </a>
+     </div>
+ <if expr="not is_chromeos">
+@@ -109,7 +124,6 @@
+ <settings-section>
+   <div class="info-sections">
+     <div class="info-section">
+-      <div class="secondary">$i18n{aboutProductTitle}</div>
+       <div class="secondary">$i18n{aboutProductCopyright}</div>
+     </div>
+ 
+diff --git a/chrome/browser/resources/settings/about_page/about_page.css b/chrome/browser/resources/settings/about_page/about_page.css
+--- a/chrome/browser/resources/settings/about_page/about_page.css
++++ b/chrome/browser/resources/settings/about_page/about_page.css
+@@ -14,22 +14,30 @@
+ }
+ 
+ .info-sections {
+-  padding: var(--cr-section-vertical-padding) var(--cr-section-padding);
++  color: var(--cr-secondary-text-color);
++  font-size: 13px;
++  line-height: 1.55;
++  overflow-wrap: anywhere;
++  padding: 18px 22px;
++  text-wrap: pretty;
+ }
+ 
+ .info-section {
+-  margin-bottom: 12px;
++  margin-bottom: 4px;
+ }
+ 
+ .product-title {
+-  font-size: 153.85%;  /* 20px / 13px */
++  font-size: 23px;
++  letter-spacing: -.025em;
+   font-weight: 600;
+   margin-bottom: auto;
+   margin-top: auto;
+ }
+ 
+ #productLogo {
+-  margin-inline-end: var(--about-page-image-space);
++  height: 56px;
++  margin-inline-end: 14px;
++  width: 56px;
+ }
+ 
+ .icon-container {
+@@ -55,9 +63,84 @@
+   white-space: nowrap;
+ }
+ 
+-#browserGuide {
++#releaseHeading {
++  align-items: center;
++  display: flex;
++  padding: 24px 20px;
++}
++
++#releaseText {
++  flex: 1;
++  min-width: 0;
++  overflow-wrap: anywhere;
++}
++
++#releaseText .secondary {
++  font-size: 13px;
++  margin-top: 5px;
++}
++
++#browserGuide,
++#openUpdates {
++  align-items: center;
+   color: var(--hrenovium-accent-ink, LinkText);
+-  display: inline-block;
+-  margin-block: 8px 4px;
++  display: flex;
++  font-weight: 500;
++  gap: 12px;
++  text-decoration: none;
+   text-underline-offset: 3px;
+ }
++
++#browserGuide {
++  align-self: stretch;
++  min-height: 36px;
++}
++
++#browserGuide span {
++  flex: 1;
++}
++
++#browserGuide svg {
++  flex: none;
++  height: 19px;
++  width: 19px;
++}
++
++#browserGuide svg:last-child {
++  color: var(--cr-secondary-text-color);
++  height: 16px;
++  width: 16px;
++}
++
++#openUpdates {
++  border-radius: 9px;
++  justify-content: center;
++  line-height: 20px;
++  margin-inline-start: 16px;
++  padding: 6px 14px;
++}
++
++#browserGuide:hover span,
++#openUpdates:hover {
++  text-decoration: underline;
++}
++@media (forced-colors: none) {
++  #openUpdates {
++    background: light-dark(#eff0f3,#424348);
++  }
++  #openUpdates:hover {
++    background: light-dark(#e2e4e9,#515258);
++  }
++}
++@media (width <= 610px) {
++  #releaseHeading {
++    flex-direction: column;
++    text-align: center;
++  }
++  #openUpdates {
++    margin: 14px 0 0;
++  }
++  #productLogo {
++    margin: 0 0 8px;
++  }
++}
+diff --git a/chrome/browser/resources/intro/sign_in_promo_refresh.css b/chrome/browser/resources/intro/sign_in_promo_refresh.css
+--- a/chrome/browser/resources/intro/sign_in_promo_refresh.css
++++ b/chrome/browser/resources/intro/sign_in_promo_refresh.css
+@@ -141,7 +141,6 @@
+ 
+ cr-button {
+   --cr-button-height: 36px;
+-  --cr-button-text-color: var(--ink);
+   border: none;
+   border-radius: 10px;
+   font-size: 14px;
+@@ -174,3 +173,14 @@
+   }
+ }
+ 
++
++@media (forced-colors: none) {
++  cr-button.action-button {
++    --cr-button-text-color: var(--color-button-foreground-prominent);
++    background-color: var(--color-button-background-prominent);
++    color: var(--color-button-foreground-prominent);
++  }
++  cr-button.tonal-button {
++    --cr-button-text-color: var(--ink);
++  }
++}
+diff --git a/chrome/browser/resources/default_browser/visual_guided_setter/visual_guided_setter.css b/chrome/browser/resources/default_browser/visual_guided_setter/visual_guided_setter.css
+--- a/chrome/browser/resources/default_browser/visual_guided_setter/visual_guided_setter.css
++++ b/chrome/browser/resources/default_browser/visual_guided_setter/visual_guided_setter.css
+@@ -361,3 +361,17 @@
+   max-width: 580px;
+   text-align: center;
+ }
++
++#content:has(#instructions[hidden]) #content-description {
++  max-width: 432px;
++  font-size: 14px;
++  margin-inline: auto;
++  text-wrap: pretty;
++}
++@media (forced-colors: none) {
++  body #container #illustration-container:not(.docked, .error) #open-settings-link {
++    color: light-dark(white, #0d223e);
++    background-color: light-dark(#0862ca, #85baff);
++    border: 0;
++  }
++}

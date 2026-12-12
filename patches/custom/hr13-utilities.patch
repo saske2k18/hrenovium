@@ -1,0 +1,349 @@
+diff --git a/chrome/browser/resources/hrenovium_sites/options.js b/chrome/browser/resources/hrenovium_sites/options.js
+--- a/chrome/browser/resources/hrenovium_sites/options.js
++++ b/chrome/browser/resources/hrenovium_sites/options.js
+@@ -45,7 +45,7 @@
+ });
+ document.querySelector('form').addEventListener('submit', async e => {
+   e.preventDefault();
+-  const status = document.querySelector('output');
++  const status = el('preferences-result');
+   const slower = el('slower').value, faster = el('faster').value, resetSpeed = el('resetSpeed').value, pipKey = el('pipKey').value;
+   if (new Set([slower, faster, resetSpeed, pipKey]).size < 4) {
+     status.value = 'Выберите четыре разные клавиши управления видео.';
+@@ -66,7 +66,15 @@
+   const exceptSites = parseDomainLines(el('exceptSites').value);
+   const adExceptSites = parseDomainLines(el('adExceptSites').value);
+   if (!exceptSites || !adExceptSites) {
+-    status.value = 'Введите только доменное имя сайта.'; return;
++    const bad = el(!adExceptSites ? 'adExceptSites' : 'exceptSites');
++    const details = bad.closest('details');
++    if (details) details.open = true;
++    bad.setAttribute('aria-invalid', 'true');
++    bad.addEventListener('input', () => bad.removeAttribute('aria-invalid'), {once:true});
++    bad.focus();
++    bad.scrollIntoView({block:'center'});
++    status.value = 'Укажите домен без протокола и пути, например example.org.';
++    return;
+   }
+   const filterSubscriptionUrls = el('filterSubscriptionUrls').value.trim().split(/\s+/).filter(Boolean);
+   await chrome.storage.local.set({
+diff --git a/chrome/browser/resources/hrenovium_sites/options.html b/chrome/browser/resources/hrenovium_sites/options.html
+--- a/chrome/browser/resources/hrenovium_sites/options.html
++++ b/chrome/browser/resources/hrenovium_sites/options.html
+@@ -5,7 +5,7 @@
+ <link rel="stylesheet" href="options.css">
+ <main><h1>Сайты и видео</h1>
+ <nav aria-label="Разделы настроек">
+-  <a href="#studio">Перевод</a><a href="#privacy">Защита</a><a href="#speed">Скорость</a>
++  <a href="#studio">Видео</a><a href="#privacy">Защита</a><a href="#speed">Клавиши</a>
+ </nav>
+ <section id="studio">
+ <h2>Видео и перевод</h2>
+@@ -38,7 +38,8 @@
+ <section id="privacy"><h2>Приватность и фильтры</h2>
+ <label class="toggle"><input id="blockAds" type="checkbox"><span>Блокировать рекламу и трекеры, включая рекламу плеера YouTube</span></label>
+ <label class="toggle"><input id="skipSponsors" type="checkbox"><span>Пропускать размеченные рекламные вставки авторов YouTube через SponsorBlock. Сервис получает только начало хеша идентификатора ролика.</span></label>
+-<label class="toggle"><input id="stripTracking" type="checkbox"><span>Автоматически вырезать трекинг-параметры (utm, fbclid, yclid...) при переходах</span></label>
++<label class="toggle"><input id="stripTracking" type="checkbox"><span>Удалять метки отслеживания из ссылок (utm, fbclid, yclid)</span></label>
++<details class="advanced"><summary>Исключения, свои фильтры и подписки</summary>
+ <label for="adExceptSites">Исключения блокировщика рекламы и трекеров</label>
+ <textarea id="adExceptSites" rows="2" placeholder="Один домен в строке" spellcheck="false"></textarea>
+ <label for="customFilterRules">Пользовательские фильтры (домены, hosts, ||domain.com^, $third-party и @@||domain.com^)</label>
+@@ -48,15 +49,16 @@
+ <label for="filterSubscriptionUrls">Подписки на списки фильтров (URL, один в строке)</label>
+ <textarea id="filterSubscriptionUrls" rows="2" placeholder="https://easylist.to/easylist/easylist.txt" spellcheck="false"></textarea>
+ <div class="sub-row"><button id="refreshSubscriptionsBtn" type="button">Обновить подписки</button> <span id="subscriptionStatus"></span></div>
++</details>
+ <label class="toggle"><input id="rejectConsent" type="checkbox"><span>Отклонять необязательные cookies в распознанных баннерах</span></label>
+-<label class="toggle"><input id="blockAnnoyances" type="checkbox"><span>Скрывать назойливые оверлеи подписки и блокировку прокрутки</span></label>
+-<label for="exceptSites">Сайты без автоотказа в баннерах и оверлеях</label>
++<label class="toggle"><input id="blockAnnoyances" type="checkbox"><span>Скрывать окна подписки и возвращать прокрутку</span></label>
++<label for="exceptSites">Не скрывать баннеры и окна на этих сайтах</label>
+ <textarea id="exceptSites" rows="2" placeholder="Один домен в строке" spellcheck="false"></textarea>
+-</section><section id="speed"><h2>Скорость видео (шаг 0,05×)</h2>
++</section><section id="speed"><h2>Клавиши управления видео</h2>
+ <label for="slower">Замедлить на 0,05×</label><select id="slower"></select>
+ <label for="faster">Ускорить на 0,05×</label><select id="faster"></select>
+ <label for="resetSpeed">Сброс скорости на 1,00×</label><select id="resetSpeed"></select>
+ <label for="pipKey">Картинка в картинке (PiP)</label><select id="pipKey"></select>
+ <label class="toggle"><input id="rememberVideoSpeed" type="checkbox"><span>Запоминать выбранную скорость отдельно для каждого сайта</span></label>
+-</section><button type="submit">Сохранить</button> <output aria-live="polite"></output>
++</section><div class="preferences"><button type="submit">Сохранить</button> <output id="preferences-result" aria-live="polite"></output></div>
+ </form></main><script src="options.js"></script></html>
+diff --git a/chrome/browser/resources/hrenovium_sites/popup.js b/chrome/browser/resources/hrenovium_sites/popup.js
+--- a/chrome/browser/resources/hrenovium_sites/popup.js
++++ b/chrome/browser/resources/hrenovium_sites/popup.js
+@@ -25,6 +25,7 @@
+ 
+ async function init() {
+   const {host, origin, tabId, tabUrl} = await resolveTarget();
++  document.querySelector('main').toggleAttribute('data-not-site', !host);
+   const hostEl = el('site-host');
+   const adsEl = el('site-ads');
+   const consentEl = el('site-consent');
+diff --git a/chrome/browser/resources/hrenovium_sites/popup.html b/chrome/browser/resources/hrenovium_sites/popup.html
+--- a/chrome/browser/resources/hrenovium_sites/popup.html
++++ b/chrome/browser/resources/hrenovium_sites/popup.html
+@@ -99,33 +99,42 @@
+     main > .links button::after { content: '›'; float: right; color: var(--dusk-muted); }
+     output:empty { display: none; }
+     output { overflow-wrap: anywhere; }
++    .not-site, main[data-not-site]:has(#site-ads) .shield-badge .badge-off { display: none; }
++    main[data-not-site]:has(#site-ads) .shield-badge .not-site { display: inline; }
++    main[data-not-site]:has(#site-ads) .shield-badge { background: var(--dusk-input); color: var(--dusk-muted); border: 0; }
++    main[data-not-site]:has(#site-ads) #site-controls, main[data-not-site]:has(#site-ads) section:has(#site-reader) { display: none; }
++    .header-row h1 { font-size: 17px; }
++    .header-row .host-pill { overflow-wrap: anywhere; }
++    .header-row > div { min-width: 0; }
++    .header-row .shield-badge { white-space: nowrap; }
++    section .switch + .switch { padding-top: 8px; border-top: 1px solid var(--dusk-border); }
+   </style>
+ </head>
+ <body>
+   <main>
+     <div class="header-row">
+       <div>
+-        <h1>Щит приватности</h1>
++        <h1>Защита сайта</h1>
+         <div id="site-host" class="host-pill">...</div>
+       </div>
+       <span class="shield-badge" aria-live="polite">
+-        <span class="badge-on">Активен</span>
+-        <span class="badge-off">Ослаблен</span>
++        <span class="badge-on">Активна</span>
++        <span class="badge-off">Частичная</span><span class="not-site">Вне сайта</span>
+       </span>
+     </div>
+     <section id="site-controls">
+-      <h2>Защита сайта</h2>
++      <h2>Приватность</h2>
+       <label class="switch">
+         <input id="site-ads" type="checkbox">
+         <span>Блокировать рекламу и трекеры</span>
+       </label>
+       <label class="switch">
+         <input id="site-consent" type="checkbox">
+-        <span>Отклонять лишние cookies</span>
++        <span>Отклонять необязательные cookie</span>
+       </label>
+       <label class="switch">
+         <input id="site-cookies-allow" type="checkbox">
+-        <span>Разрешить cookies для сайта</span>
++        <span>Разрешить cookie на этом сайте</span>
+       </label>
+       <div class="links">
+         <button id="clear-site-data" type="button">Очистить данные</button>
+@@ -147,7 +156,7 @@
+     <div class="links">
+       <button id="open-research" type="button">Поиск по вкладкам</button>
+       <button id="open-options" type="button">Фильтры и видео</button>
+-      <button id="open-privacy" type="button">Строгие cookies</button>
++      <button id="open-privacy" type="button">Настроить cookie</button>
+     </div>
+   </main>
+   <script src="popup.js"></script>
+diff --git a/chrome/browser/resources/hrenovium_sites/research.html b/chrome/browser/resources/hrenovium_sites/research.html
+--- a/chrome/browser/resources/hrenovium_sites/research.html
++++ b/chrome/browser/resources/hrenovium_sites/research.html
+@@ -6,4 +6,4 @@
+ <main><h1 id="heading">Поиск по тексту вкладок</h1>
+ <form id="search"><input id="query" type="search" aria-label="Фраза" placeholder="Фраза из открытой страницы" required maxlength="250" autofocus><button>Найти</button></form>
+ <section id="fragment" hidden><blockquote id="quote"></blockquote><form id="save"><input id="label" aria-label="Название закладки" placeholder="Название закладки" maxlength="160"><button>Сохранить закладку</button></form></section>
+-<p role="status" id="status"></p><ul id="results"></ul></main><script src="research.js"></script></html>
++<p class="search-hint">Укажите слово или фразу. Выберите результат, чтобы перейти к найденному месту на странице.</p><p role="status" id="status"></p><ul id="results"></ul></main><script src="research.js"></script></html>
+diff --git a/chrome/browser/resources/hrenovium_sites/import.html b/chrome/browser/resources/hrenovium_sites/import.html
+--- a/chrome/browser/resources/hrenovium_sites/import.html
++++ b/chrome/browser/resources/hrenovium_sites/import.html
+@@ -1,12 +1,12 @@
+ <!DOCTYPE html>
+ <html lang="ru"><meta charset="utf-8"><title>Перенос данных · HrenOvium</title>
+ <link rel="stylesheet" href="options.css"><main><h1>Перенос данных</h1>
+-<section><h2>Профиль источника</h2>
+-<label for="source">Из какого браузера переносим данные?</label>
++<section><h2>Откуда перенести данные</h2>
++<label for="source">Браузер</label>
+ <select id="source"><option>Яндекс Браузер</option><option>Firefox</option><option>Chrome</option><option>Edge</option></select>
+ <p id="instructions"></p></section>
+ <section><h2>Закладки с папками</h2>
+-<p>Выберите HTML из нужного профиля. Закладки появятся в новой папке на панели закладок.</p>
++<p>Экспортируйте закладки в файл HTML в исходном браузере и выберите этот файл здесь. Закладки появятся в новой папке на панели закладок.</p>
+ <input type="file" id="bookmarks" accept=".html,.htm,text/html"><button id="import" disabled>Перенести закладки</button>
+ <p role="status" id="result"></p></section>
+ <section id="password-step" hidden><h2>Сохранённые пароли</h2>
+diff --git a/chrome/browser/resources/hrenovium_sites/options.css b/chrome/browser/resources/hrenovium_sites/options.css
+--- a/chrome/browser/resources/hrenovium_sites/options.css
++++ b/chrome/browser/resources/hrenovium_sites/options.css
+@@ -7,9 +7,9 @@
+   --dusk-rim: light-dark(rgba(0, 0, 0, 0.08), rgba(215, 230, 255, 0.23));
+   --dusk-ink: light-dark(#1d1d1f, #f5f5f7);
+   --dusk-muted: light-dark(#4b5970, #b9c5d8);
+-  --dusk-accent: light-dark(#245db7, #94b5ff);
++  --dusk-accent: light-dark(#0066cd, #83bfff);
+   --dusk-accent-soft: light-dark(rgba(0, 113, 227, 0.12), rgba(148, 181, 255, 0.2));
+-  --dusk-input: light-dark(#f4f7fc, #363b45);
++  --dusk-input: light-dark(#eef0f4, #393b41);
+ }
+ * { box-sizing: border-box; }
+ body {
+@@ -213,3 +213,32 @@
+ #studio p {color:var(--dusk-muted)}
+ #studio label:not(.toggle){display:block;margin:10px 0 4px}
+ #studio-result {display:block;margin:8px 0;overflow-wrap:anywhere}
++
++#privacy textarea[aria-invalid="true"] { border-color: light-dark(#be3535, #ff8989); }
++main:has(#studio) { max-width: 680px; }
++main:has(#studio) section { scroll-margin-top: 68px; }
++main > nav { background: light-dark(#e4e6eb, #38393f); }
++main > nav a { min-width: 0; overflow-wrap: anywhere; }
++main > form .preferences { display: flex; align-items: center; gap: 12px; }
++.preferences output { overflow-wrap: anywhere; }
++main:has(#studio) label.toggle { padding-block: 10px; margin: 0; }
++main:has(#studio) label.toggle + label.toggle { border-top: 1px solid var(--dusk-border); }
++main:has(#studio) .advanced { border-block: 1px solid var(--dusk-border); margin: 0; padding-block: 14px; }
++main:has(#studio) .advanced[open] summary { margin-bottom: 16px; }
++#speed { display: grid; align-items: center; grid-template-columns: minmax(0, 1fr) 82px; gap: 8px; }
++#speed :is(h2, .toggle) { grid-column: 1 / -1; }
++#speed :is(label, select) { margin: 0; }
++#speed select, #source { width: 100%; }
++#studio-info, #instructions, .search-hint { color: var(--dusk-muted); line-height: 1.5; }
++main:has(#studio) h2, main:has(#source) h2 { font-size: 17px; }
++#search[hidden] ~ .search-hint, #search:has(input:not(:placeholder-shown)) ~ .search-hint { display: none; }
++#results { border-radius: 14px; overflow: hidden; }
++#results li button { border-radius: 0; }
++#results li button:focus-visible { outline-offset: -3px; }
++#bookmarks { display: block; max-width: 100%; margin-block: 16px; }
++#bookmarks::file-selector-button { padding: 8px 12px; background: var(--dusk-input); color: inherit; border: 0; border-radius: 8px; }
++#fragment blockquote { margin-inline: 0; padding-inline-start: 16px; border-inline-start: 3px solid var(--dusk-accent); }
++@media (max-width: 510px) {
++  #fragment #save { flex-direction: column; }
++  main > form .preferences { align-items: start; flex-direction: column; }
++}
+diff --git a/chrome/browser/resources/new_tab_page_incognito_guest/incognito_tab.css b/chrome/browser/resources/new_tab_page_incognito_guest/incognito_tab.css
+--- a/chrome/browser/resources/new_tab_page_incognito_guest/incognito_tab.css
++++ b/chrome/browser/resources/new_tab_page_incognito_guest/incognito_tab.css
+@@ -322,3 +322,52 @@
+     padding-inline-start: 24px;
+   }
+ }
++
++body .content {
++  padding: clamp(24px, 8vh, 80px) clamp(18px, 4vw, 40px);
++}
++
++.content h1 {
++  font-size: clamp(21px, 3vw, 28px);
++  font-weight: 600;
++  letter-spacing: -.025em;
++  line-height: 1.22;
++}
++
++.content .icon {
++  width: clamp(60px, 10vw, 86px);
++  height: auto;
++  margin-block: 0 16px;
++}
++
++.content .bulletpoints {
++  min-width: 0;
++  flex-shrink: 1;
++  overflow-wrap: anywhere;
++}
++
++.content #cookie-controls {
++  border-radius: 16px;
++  padding: 18px 20px;
++}
++
++@media (forced-colors: none) {
++  html:not([hascustombackground='true']) body {
++    min-height: 100vh;
++    background: #1c1d21;
++  }
++
++  .content #cookie-controls {
++    background: #2b2d32;
++  }
++
++  .content :is(a, .learn-more-button) {
++    color: #86c2ff;
++  }
++}
++
++@media (max-width: 720px) {
++  .content .bulletpoints.first {
++    margin-inline-end: 0;
++  }
++}
+diff --git a/chrome/browser/resources/new_tab_page_incognito_guest/incognito_and_guest_tab.css b/chrome/browser/resources/new_tab_page_incognito_guest/incognito_and_guest_tab.css
+--- a/chrome/browser/resources/new_tab_page_incognito_guest/incognito_and_guest_tab.css
++++ b/chrome/browser/resources/new_tab_page_incognito_guest/incognito_and_guest_tab.css
+@@ -91,3 +91,19 @@
+     margin: auto;
+   }
+ }
++
++body .content {
++  min-width: 0;
++  overflow-wrap: anywhere;
++}
++
++.content h1 {
++  font-weight: 600;
++  line-height: 1.2;
++  letter-spacing: -.02em;
++}
++
++.content .learn-more-button {
++  margin-top: 12px;
++  border-radius: 10px;
++}
+diff --git a/ui/webui/resources/css/text_defaults_md.css b/ui/webui/resources/css/text_defaults_md.css
+--- a/ui/webui/resources/css/text_defaults_md.css
++++ b/ui/webui/resources/css/text_defaults_md.css
+@@ -44,3 +44,21 @@
+ button {
+   font-family: $i18nRaw{fontfamilyMd};
+ }
++
++<if expr="is_win">
++@media (forced-colors: none) {
++  :where(html) {
++    accent-color: light-dark(#0067d2, #76b8ff);
++  }
++
++  :where(button, select, input, textarea, a, summary):focus-visible {
++    outline: 2px solid light-dark(#0067d2, #76b8ff);
++    outline-offset: 2px;
++  }
++
++  :where(body) ::selection {
++    background-color: light-dark(#c1dfff, #24558e);
++    color: light-dark(#102138, #fff);
++  }
++}
++</if>
+diff --git a/ui/webui/resources/css/text_defaults.css b/ui/webui/resources/css/text_defaults.css
+--- a/ui/webui/resources/css/text_defaults.css
++++ b/ui/webui/resources/css/text_defaults.css
+@@ -23,3 +23,21 @@
+ button {
+   font-family: $i18nRaw{fontfamily};
+ }
++
++<if expr="is_win">
++@media (forced-colors: none) {
++  :where(html) {
++    accent-color: light-dark(#0067d2, #76b8ff);
++  }
++
++  :where(button, select, input, textarea, a, summary):focus-visible {
++    outline: 2px solid light-dark(#0067d2, #76b8ff);
++    outline-offset: 2px;
++  }
++
++  :where(body) ::selection {
++    background-color: light-dark(#c1dfff, #24558e);
++    color: light-dark(#102138, #fff);
++  }
++}
++</if>

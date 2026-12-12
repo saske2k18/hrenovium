@@ -1,0 +1,53 @@
+diff --git a/chrome/browser/ui/views/frame/browser_view.cc b/chrome/browser/ui/views/frame/browser_view.cc
+--- a/chrome/browser/ui/views/frame/browser_view.cc
++++ b/chrome/browser/ui/views/frame/browser_view.cc
+@@ -1008,8 +1008,22 @@
+ 
+     // Leave the entire page hit-testable. Require a deliberate pause at the
+     // actual client edge, independent of the maximized frame's resize border.
+-    if (event.type() != ui::EventType::kMouseMoved ||
+-        mouse->IsAnyButton() || !AtEdge()) {
++    if (!AtEdge()) {
++      dwell_.Stop();
++      // Re-arm only on a real move away, never on a button-up or a
++      // synthesized post-click move at the same pixel.
++      if (event.type() == ui::EventType::kMouseMoved &&
++          !mouse->IsAnyButton() && !event.IsSynthesized()) {
++        require_edge_exit_ = false;
++      }
++      return;
++    }
++    if (event.type() != ui::EventType::kMouseMoved || mouse->IsAnyButton()) {
++      require_edge_exit_ = true;
++      dwell_.Stop();
++      return;
++    }
++    if (require_edge_exit_ || event.IsSynthesized()) {
+       dwell_.Stop();
+       return;
+     }
+@@ -1026,7 +1040,7 @@
+   bool AtEdge() const {
+     auto* widget = browser_view_->GetWidget();
+     if (!widget || !widget->IsActive() || !widget->IsMaximized() ||
+-        widget->IsMouseButtonDown() || browser_view_->IsFullscreen() ||
++        browser_view_->IsFullscreen() ||
+         browser_view_->ShouldDrawVerticalTabStrip()) {
+       return false;
+     }
+@@ -1042,6 +1056,7 @@
+ 
+   void RevealAfterDwell() {
+     if (!browser_view_->IsPersonalTopBarRevealed() && AtEdge() &&
++        !browser_view_->GetWidget()->IsMouseButtonDown() &&
+         !browser_view_->suppress_layout_for_teardown_) {
+       browser_view_->personal_top_bar_hide_timer_.Stop();
+       browser_view_->personal_top_bar_mouse_hot_ = true;
+@@ -1051,6 +1066,7 @@
+ 
+   base::OneShotTimer dwell_;
+   int anchor_x_ = 0;
++  bool require_edge_exit_ = false;
+   const raw_ptr<BrowserView> browser_view_;
+   base::TimeTicks last_middle_press_;
+   gfx::Point last_middle_pos_;

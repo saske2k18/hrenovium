@@ -1,0 +1,1064 @@
+diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.ts b/chrome/browser/resources/settings/settings_ui/settings_ui.ts
+--- a/chrome/browser/resources/settings/settings_ui/settings_ui.ts
++++ b/chrome/browser/resources/settings/settings_ui/settings_ui.ts
+@@ -101,15 +101,15 @@
+       loadTimeData.valueExists('unifiedHrenoviumSettings') &&
+       loadTimeData.getBoolean('unifiedHrenoviumSettings');
+   protected readonly personalSections_ = [
+-    ['layout-title', loadTimeData.getString('personalWindow')],
+-    ['tabs-title', loadTimeData.getString('personalTabsAndMemory')],
+-    ['appearance-title', loadTimeData.getString('personalAppearance')],
+-    ['toolbar-title', loadTimeData.getString('personalButtons')],
+-    ['shortcuts-title', loadTimeData.getString('personalKeyboardShortcuts')],
+-    ['privacy-title', loadTimeData.getString('personalHrenOviumPrivacy')],
+-    ['import-title', loadTimeData.getString('personalImport')],
+-    ['backup-title', loadTimeData.getString('personalBackup')],
+-    ['updates-title', loadTimeData.getString('personalUpdates')],
++    ['layout-title', loadTimeData.getString('personalWindow'), 'settings20:web'],
++    ['tabs-title', loadTimeData.getString('personalTabsAndMemory'), 'settings20:dashboard'],
++    ['appearance-title', loadTimeData.getString('personalAppearance'), 'settings20:background-replace'],
++    ['toolbar-title', loadTimeData.getString('personalButtons'), 'settings20:apps'],
++    ['shortcuts-title', loadTimeData.getString('personalKeyboardShortcuts'), 'settings20:keyboard-lock'],
++    ['privacy-title', loadTimeData.getString('personalHrenOviumPrivacy'), 'settings20:shield'],
++    ['import-title', loadTimeData.getString('personalImport'), 'settings20:file-save'],
++    ['backup-title', loadTimeData.getString('personalBackup'), 'settings20:archive'],
++    ['updates-title', loadTimeData.getString('personalUpdates'), 'settings:refresh'],
+   ] as const;
+   private personalPositions_: Record<string, number> = {};
+   private pendingPersonalSection_ = '';
+diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.html b/chrome/browser/resources/settings/settings_ui/settings_ui.html
+--- a/chrome/browser/resources/settings/settings_ui/settings_ui.html
++++ b/chrome/browser/resources/settings/settings_ui/settings_ui.html
+@@ -30,10 +30,14 @@
+       <div id="left"
+           ?hidden="${this.getLeftMenuHidden_()}"
+           ?collapsed="${this.getLeftMenuCollapsed_()}">
++        <div id="sectionList">
+         ${this.unifiedSettings_ ? html`
+           <nav id="personalLinks" aria-label="$i18n{personalSettingsTitle}">
+-            ${this.personalSections_.map(([id, title]) => html`
+-              <a href="#${id}" @click="${this.onPersonalSectionClick_}">${title}</a>
++            ${this.personalSections_.map(([id, title, icon]) => html`
++              <a href="#${id}" @click="${this.onPersonalSectionClick_}">
++                <cr-icon icon="${icon}" aria-hidden="true"></cr-icon>
++                <span>${title}</span>
++              </a>
+             `)}
+           </nav>
+         ` : ''}
+@@ -42,13 +46,14 @@
+             .collapsed="${this.getLeftMenuCollapsed_()}"
+             @iron-activate="${this.onIronActivate_}">
+         </settings-menu>
++        </div>
+       </div>
+       <div id="contentColumn">
+         ${this.unifiedSettings_ ? html`
+           <div id="personalControls" ?hidden="${!this.showPersonalControls_}">
+             <select id="personalJump" aria-label="$i18n{personalPersonalSettingsShortcuts}"
+                 @change="${this.onPersonalJumpChange_}">
+-              <option value="">$i18n{personalSettingsTitle}</option>
++              <option value="">$i18n{personalPersonalSettingsShortcuts}</option>
+               ${this.personalSections_.map(([id, title]) => html`
+                 <option value="${id}">${title}</option>
+               `)}
+diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.css b/chrome/browser/resources/settings/settings_ui/settings_ui.css
+--- a/chrome/browser/resources/settings/settings_ui/settings_ui.css
++++ b/chrome/browser/resources/settings/settings_ui/settings_ui.css
+@@ -248,6 +248,10 @@
+   border: 0;
+ }
+ 
++#sectionList {
++  display: contents;
++}
++
+ #personalLinks {
+   display: grid;
+   padding-block-end: 6px;
+@@ -258,7 +262,14 @@
+ #personalLinks a {
+   border-radius: 8px;
+   color: var(--cr-primary-text-color);
+-  padding: 6px 9px;
++  display: flex;
++  align-items: center;
++  gap: 8px;
++  min-height: 32px;
++  box-sizing: border-box;
++  padding: 5px 7px;
++  font-size: 13px;
++  overflow-wrap: anywhere;
+   text-decoration: none;
+   line-height: 18px;
+ }
+@@ -336,8 +347,10 @@
+   :host-context([unified-hrenovium-settings]) {
+     --settings-sheet: color-mix(in srgb, var(--hrenovium-card) 30%, light-dark(#fff, #25262a));
+     --cr-card-background-color: var(--settings-sheet);
+-    background-color: light-dark(#f5f5f3, #1d1e21);
+-    background-image: linear-gradient(140deg, var(--hrenovium-selection), transparent 38%);
++    --settings-highlight: color-mix(in srgb, var(--hrenovium-accent) 20%, #0757be);
++    background: var(--hrenovium-canvas);
++    --color-toggle-button-track-on: var(--settings-highlight);
++    --color-toggle-button-thumb-on: white;
+   }
+ 
+   #toolbar::part(search-field) {
+@@ -350,24 +363,29 @@
+   }
+ 
+   #personalLinks a[aria-current='location'] {
+-    color: var(--hrenovium-ink);
+-    background: var(--hrenovium-selection);
+-    box-shadow: inset 3px 0 var(--hrenovium-accent);
+-    font-weight: 650;
++    color: white;
++    background: var(--settings-highlight);
++    font-weight: 600;
+   }
+ 
+   @media (width >= 980px) {
+-    :host-context([unified-hrenovium-settings]) {
+-      --hrenovium-rail: 218px;
+-    }
+-
+     #left:has(#personalLinks) {
+-      padding-block-start: 88px;
+-      background: color-mix(in srgb, var(--settings-sheet) 75%, var(--hrenovium-control));
++      padding: 82px 0 8px;
++      background: color-mix(in srgb, var(--hrenovium-sidebar) 60%, var(--hrenovium-control));
+       border: 0;
+-      border-radius: 15px;
+-      box-shadow: none;
++      border-radius: 14px;
++      box-shadow: var(--hrenovium-flat-card);
++      overflow: visible;
++    }
++
++    /* The toolbar is positioned above the list. Only links should scroll. */
++    #sectionList:has(#personalLinks) {
++      display: block;
++      overflow: auto;
++      overscroll-behavior: contain;
+       scrollbar-width: thin;
++      padding: 2px 7px;
++      scroll-padding-block: 4px;
+     }
+ 
+     #toolbar:has(~ #container #personalLinks) {
+@@ -383,3 +401,74 @@
+     padding: 9px 12px;
+   }
+ }
++
++@media (forced-colors: none) {
++  #personalLinks a cr-icon {
++    box-sizing: border-box;
++    flex: none;
++    width: 21px;
++    height: 21px;
++    padding: 2px;
++    margin: 0;
++    border-radius: 5px;
++    --iron-icon-fill-color: white;
++    fill: white;
++    background: linear-gradient(#fff2, #0001), var(--symbol-color, #1669ce);
++    box-shadow: inset 0 1px #fff3, inset 0 0 0 1px #0000000d;
++    pointer-events: none;
++  }
++
++  #personalLinks a[href='#layout-title'] {
++    --symbol-color: #1971cb;
++  }
++
++  #personalLinks a[href='#tabs-title'] {
++    --symbol-color: #5651bc;
++  }
++
++  #personalLinks a[href='#appearance-title'] {
++    --symbol-color: #b93977;
++  }
++
++  #personalLinks a[href='#toolbar-title'] {
++    --symbol-color: #546377;
++  }
++
++  #personalLinks a[href='#shortcuts-title'] {
++    --symbol-color: #596574;
++  }
++
++  #personalLinks a[href='#privacy-title'] {
++    --symbol-color: #187965;
++  }
++
++  #personalLinks a[href='#import-title'] {
++    --symbol-color: #1574b8;
++  }
++
++  #personalLinks a[href='#backup-title'] {
++    --symbol-color: #6555be;
++  }
++
++  #personalLinks a[href='#updates-title'] {
++    --symbol-color: #477440;
++  }
++
++  #personalLinks a:focus-visible {
++    outline: 2px solid var(--hrenovium-accent-ink);
++    outline-offset: 0;
++  }
++
++  #toolbar::part(search-field) {
++    --cr-toolbar-search-field-background: var(--settings-sheet);
++    border-radius: 8px;
++    box-shadow: var(--hrenovium-flat-card);
++  }
++}
++
++@media (forced-colors: active) {
++  #personalLinks a[aria-current='location'] {
++    outline: 2px solid Highlight;
++    outline-offset: -2px;
++  }
++}
+diff --git a/chrome/browser/resources/settings/settings_menu/settings_menu.css b/chrome/browser/resources/settings/settings_menu/settings_menu.css
+--- a/chrome/browser/resources/settings/settings_menu/settings_menu.css
++++ b/chrome/browser/resources/settings/settings_menu/settings_menu.css
+@@ -106,109 +106,134 @@
+ 
+ <if expr="is_win">
+ @media (forced-colors: none) {
+-  #menu {
++  :host-context([unified-hrenovium-settings]) #menu {
++    min-width: 0;
+     color: var(--hrenovium-ink);
+-    padding-block: 6px;
+-  }
+-
+-  :host-context([settings-refresh-2026]) .cr-nav-menu-item {
+-    --cr-nav-menu-item-background-color-selected: var(--hrenovium-selection);
++  }
++
++  :host-context([unified-hrenovium-settings]) #menu > .cr-nav-menu-item {
+     --cr-nav-menu-item-color: var(--hrenovium-ink);
+-    --cr-nav-menu-item-color-selected: var(--hrenovium-ink);
+-    --cr-nav-menu-item-icon-color: var(--hrenovium-muted);
+-    --cr-nav-menu-item-icon-color-selected: var(--hrenovium-accent);
+-    border-radius: 12px;
+-  }
+-}
+-</if>
+-
+-<if expr="is_win">
+-@media (forced-colors: none) {
+-  :host-context([settings-refresh-2026]) {
+-    .cr-nav-menu-item {
+-      --cr-nav-menu-item-background-color-selected: var(--hrenovium-accent);
+-      --cr-nav-menu-item-color: var(--hrenovium-ink);
+-      --cr-nav-menu-item-color-selected: var(--hrenovium-on-accent);
+-      --cr-nav-menu-item-icon-color-selected: var(--hrenovium-on-accent);
+-      box-sizing: border-box;
+-      border-radius: 8px;
+-      font-size: 13px;
+-      font-weight: 500;
+-      line-height: 18px;
+-      min-height: 31px;
+-      margin: 2px 0;
+-      padding: 6px 9px;
+-    }
+-
+-    .cr-nav-menu-item:is([selected], .selected, [aria-current]) {
+-      background: var(--hrenovium-nav-fill);
+-      color: var(--hrenovium-on-accent);
+-    }
+-
+-    .cr-nav-menu-item cr-icon {
+-      flex: none;
+-      width: 15px;
+-      height: 15px;
+-      margin-inline-end: 8px;
+-    }
+-  }
+-
+-  #menu {
++    --cr-nav-menu-item-background-color-hover: var(--hrenovium-hover);
++    --cr-nav-menu-item-background-color-selected: var(--settings-highlight);
++    --cr-nav-menu-item-color-selected: white;
++    gap: 8px;
++    border-radius: 8px;
++    margin: 0;
++    padding: 5px 7px;
++    min-height: 32px;
++    font-size: 13px;
++    font-weight: 400;
++    line-height: 18px;
++  }
++
++  #menu > a .menu-label {
+     min-width: 0;
+-    padding: 0;
+-  }
+-
+-  .menu-label {
++    overflow-wrap: anywhere;
+     white-space: normal;
+-    overflow-wrap: anywhere;
++  }
++
++  :host-context([unified-hrenovium-settings]) #menu > a cr-icon {
++    box-sizing: border-box;
++    flex: none;
++    width: 21px;
++    height: 21px;
++    padding: 2px;
++    margin: 0;
++    border-radius: 5px;
++    --iron-icon-fill-color: white;
++    fill: white;
++    background: linear-gradient(#fff2, #0001), var(--symbol-color, #1669ce);
++    box-shadow: inset 0 1px #fff3, inset 0 0 0 1px #0000000d;
++    pointer-events: none;
++  }
++
++  #extensionsLink > .cr-icon {
++    width: 14px;
++    height: 14px;
++    flex: none;
++    margin-inline: auto 0;
+   }
+ 
+   .menu-separator {
+-    margin: 4px 0;
+-  }
+-}
+-</if>
+-
+-<if expr="is_win">
+-@media (forced-colors: none) {
+-  @media (width >= 980px) {
+-    #menu > .cr-nav-menu-item {
+-      --cr-nav-menu-item-color: var(--hrenovium-ink);
+-      --cr-nav-menu-item-color-selected: var(--hrenovium-on-accent);
+-      --cr-nav-menu-item-background-color-selected: var(--hrenovium-accent);
+-      border-radius: 8px;
+-      min-height: 31px;
+-      padding: 6px 9px;
+-      margin: 2px 0;
+-      line-height: 18px;
+-      font-size: 13px;
+-      font-weight: 500;
+-    }
+-
+-    #menu > .cr-nav-menu-item[selected] {
+-      background: var(--hrenovium-nav-fill);
+-      color: var(--hrenovium-on-accent);
+-    }
+-
+-    #menu > .cr-nav-menu-item cr-icon,
+-    #menu > .cr-nav-menu-item .cr-icon {
+-      display: none;
+-    }
+-  }
+-}
+-</if>
+-
+-
+-@media (forced-colors: none) {
++    margin: 6px 0;
++    border-color: var(--hrenovium-line);
++  }
++
+   :host([overview-location]) #menu > .cr-nav-menu-item[selected]:not([aria-current]) {
+     color: var(--hrenovium-ink);
+     background: transparent;
+   }
+ 
+-  :host([overview-location]) #menu > .cr-nav-menu-item[aria-current='location'] {
+-    color: var(--hrenovium-ink);
+-    background: var(--hrenovium-selection);
+-    box-shadow: inset 3px 0 var(--hrenovium-accent);
+-    font-weight: 650;
+-  }
+-}
++  :host([overview-location]) #menu > .cr-nav-menu-item[aria-current='location'],
++  :host(:not([overview-location])) #menu > .cr-nav-menu-item[selected] {
++    color: white;
++    background: var(--settings-highlight);
++    font-weight: 600;
++  }
++
++  #menu > a:focus-visible {
++    outline: 2px solid var(--hrenovium-accent-ink);
++    outline-offset: -2px;
++  }
++
++  #people {
++    --symbol-color: #596577;
++  }
++
++  #autofill {
++    --symbol-color: #b66710;
++  }
++
++  #privacy {
++    --symbol-color: #167e65;
++  }
++
++  #performance {
++    --symbol-color: #357945;
++  }
++
++  #appearance {
++    --symbol-color: #ad3c73;
++  }
++
++  #search {
++    --symbol-color: #5365af;
++  }
++
++  #defaultBrowser {
++    --symbol-color: #2469c8;
++  }
++
++  #onStartup {
++    --symbol-color: #218048;
++  }
++
++  #languages {
++    --symbol-color: #236db0;
++  }
++
++  #downloads {
++    --symbol-color: #17796b;
++  }
++
++  #accessibility {
++    --symbol-color: #2469c8;
++  }
++
++  #system {
++    --symbol-color: #596577;
++  }
++
++  #reset {
++    --symbol-color: #b4493a;
++  }
++
++  #extensionsLink {
++    --symbol-color: #6555be;
++  }
++
++  #about-menu {
++    --symbol-color: #596577;
++  }
++}
++</if>
+diff --git a/chrome/browser/resources/settings/settings_page/settings_section.css b/chrome/browser/resources/settings/settings_page/settings_section.css
+--- a/chrome/browser/resources/settings/settings_page/settings_section.css
++++ b/chrome/browser/resources/settings/settings_page/settings_section.css
+@@ -117,8 +117,9 @@
+ 
+ :host-context([unified-hrenovium-settings]) #header .title {
+   margin: 0;
+-  padding: 18px 20px 8px;
+-  font-size: clamp(18px, 2.2vw, 22px);
++  padding: 0 3px 8px;
++  overflow-wrap: anywhere;
++  font-size: 18px;
+   line-height: 1.22;
+   font-weight: 620;
+   letter-spacing: -.025em;
+@@ -131,16 +132,16 @@
+ 
+ @media (forced-colors: none) {
+   :host-context([unified-hrenovium-settings]) {
+-    background: var(--cr-card-background-color);
++    background: transparent;
+     border: 0;
+-    border-block-end: 1px solid var(--hrenovium-line);
+-    border-radius: 12px;
+-    margin-block-end: 8px;
++    border-radius: 0;
++    margin-block-end: 20px;
+   }
+ 
+   :host-context([unified-hrenovium-settings]) #card {
+-    background: transparent;
+-    border-radius: 0 0 12px 12px;
+-    box-shadow: none;
++    background: var(--settings-sheet);
++    border-radius: 12px;
++    box-shadow: var(--hrenovium-flat-card);
++    row-gap: 0;
+   }
+ }
+diff --git a/chrome/browser/resources/settings/settings_shared_lit.css b/chrome/browser/resources/settings/settings_shared_lit.css
+--- a/chrome/browser/resources/settings/settings_shared_lit.css
++++ b/chrome/browser/resources/settings/settings_shared_lit.css
+@@ -456,3 +456,36 @@
+   }
+ }
+ </if>
++
++@media (forced-colors: none) {
++  :host-context([unified-hrenovium-settings]) {
++    --cr-section-min-height: 38px;
++    --cr-card-border-radius: 12px;
++    --cr-separator-line: 1px solid var(--hrenovium-line);
++
++    .cr-row,
++    cr-link-row,
++    .settings-box,
++    settings-toggle-button {
++      --cr-section-vertical-padding: 9px;
++      padding-inline: 16px;
++      min-height: 38px;
++    }
++
++    .cr-row:has(> select, > settings-dropdown-menu) {
++      column-gap: 12px;
++      row-gap: 4px;
++      flex-wrap: wrap;
++      padding-block: 4px;
++    }
++
++    .cr-row:has(> select, > settings-dropdown-menu) > .flex {
++      flex: 1 1 134px;
++      overflow-wrap: anywhere;
++    }
++
++    .cr-row > settings-dropdown-menu {
++      max-width: 100%;
++    }
++  }
++}
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.html b/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
+@@ -43,6 +43,7 @@
+ 
+     <section class="card" aria-labelledby="layout-title">
+       <h2 id="layout-title">$i18n{personalPanelsAndInterface}</h2>
++      <div class="settings-group">
+       <label class="toggle-row">
+         <span>$i18n{personalPinTopBar}</span>
+         <input id="pref-top-bar-pinned" type="checkbox">
+@@ -55,10 +56,12 @@
+         <span>$i18n{personalConfirmWindowClose}</span>
+         <input id="pref-confirm-window-close" type="checkbox">
+       </label>
++      </div>
+     </section>
+ 
+     <section class="card" aria-labelledby="tabs-title">
+       <h2 id="tabs-title">$i18n{personalTabsAndMemory}</h2>
++      <div class="settings-group">
+       <label class="toggle-row">
+         <span>$i18n{personalAutomaticallyPutInactiveTabsToSleepMemory}</span>
+         <input id="pref-memory-saver" type="checkbox">
+@@ -107,10 +110,12 @@
+         <div id="discard-exceptions-list" class="chip-list"></div>
+       </details>
+       <span id="memory-title"></span>
++      </div>
+     </section>
+ 
+     <section class="card" aria-labelledby="appearance-title">
+       <h2 id="appearance-title">$i18n{personalThemeAndTabCarousel}</h2>
++      <div class="settings-group">
+       <label class="number-field">
+         <span>$i18n{personalBuiltInTheme}</span>
+         <select id="pref-theme">
+@@ -212,10 +217,12 @@
+       <div class="inline-actions">
+         <button id="reset-colors-btn" type="button">$i18n{personalRestoreTheDefaultTheme}</button>
+       </div>
++      </div>
+     </section>
+ 
+     <section class="card" aria-labelledby="toolbar-title">
+       <h2 id="toolbar-title">$i18n{personalTopBarButtons}</h2>
++      <div class="settings-group">
+       <div class="toolbar-toggles">
+         <label class="toggle-chip"><input id="btn-back" type="checkbox"><span>$i18n{personalBack}</span></label>
+         <label class="toggle-chip"><input id="btn-forward" type="checkbox"><span>$i18n{personalForward}</span></label>
+@@ -228,10 +235,12 @@
+         <label class="toggle-chip"><input id="btn-pin-top-bar" type="checkbox"><span>$i18n{personalPinTopBarButton}</span></label>
+         <label class="toggle-chip"><input id="btn-app-menu" type="checkbox"><span>$i18n{personalMenu}</span></label>
+       </div>
++      </div>
+     </section>
+ 
+     <section class="card" aria-labelledby="shortcuts-title">
+       <h2 id="shortcuts-title">$i18n{personalCustomKeyboardShortcuts}</h2>
++      <div class="settings-group">
+       <p class="hint">$i18n{personalRecordShortcutHint}</p>
+ 
+       <div class="shortcut-item">
+@@ -273,10 +282,12 @@
+         </div>
+         <p id="sc-command-palette-msg" class="shortcut-msg" role="status"></p>
+       </div>
++      </div>
+     </section>
+ 
+     <section class="card" aria-labelledby="privacy-title">
+       <h2 id="privacy-title">$i18n{personalPrivacyCookiesAndPermissions}</h2>
++      <div class="settings-group">
+       <label class="toggle-row">
+         <span>$i18n{personalStrictCookieModeBlockAllCookiesExcept}</span>
+         <input id="pref-strict-cookies" type="checkbox">
+@@ -298,10 +309,12 @@
+         <a class="nav-link" href="chrome-extension://ndhjhjmpgogamhnpmmbofookpjppfdln/options.html" target="_top">$i18n{personalAdBlockerBannersAndVideosSD}</a>
+         <a class="nav-link" href="chrome://settings/content" target="_top">$i18n{personalCameraMicrophoneAndLocationPermissions}</a>
+       </div>
++      </div>
+     </section>
+ 
+     <section class="card" aria-labelledby="browser-general-title">
+       <h2 id="browser-general-title">$i18n{personalGeneralBrowserSettings}</h2>
++      <div class="settings-group">
+       <p class="hint">$i18n{personalSystemSettingsUseTheLiquidGlassAppearance}</p>
+       <div class="quick-links-grid">
+         <a class="nav-link" href="chrome://settings/search" target="_top">$i18n{personalDefaultSearchEngine}</a>
+@@ -312,10 +325,12 @@
+         <a class="nav-link" href="chrome://settings/reset" target="_top">$i18n{personalResetSettings}</a>
+         <a class="nav-link" href="chrome://settings" target="_top">$i18n{personalAllChromiumSettings}</a>
+       </div>
++      </div>
+     </section>
+ 
+     <section class="card" aria-labelledby="import-title">
+       <h2 id="import-title" tabindex="-1">$i18n{personalTransferData}</h2>
++      <div class="settings-group">
+       <p class="hint">$i18n{personalTransferProfileHint}</p>
+       <div class="inline-actions">
+         <a class="nav-link" href="chrome://password-manager/settings" target="_top">$i18n{personalImportPasswordsFromCSVAndResolveConflicts}</a>
+@@ -342,10 +357,12 @@
+         <a class="nav-link" href="chrome-extension://ndhjhjmpgogamhnpmmbofookpjppfdln/import.html" target="_top">$i18n{personalManualHTMLImportWizard}</a>
+       </div>
+       <p id="import-status" class="shortcut-msg" role="status"></p>
++      </div>
+     </section>
+ 
+     <section class="card" aria-labelledby="backup-title">
+       <h2 id="backup-title">$i18n{personalEncryptedProfileBackup}</h2>
++      <div class="settings-group">
+       <p class="hint">$i18n{personalBackupFilePrefix} <code>.hrenbak</code> $i18n{personalBackupContents}</p>
+       <div class="field-grid">
+         <label class="number-field">
+@@ -362,10 +379,12 @@
+         <button id="restore-backup-btn" type="button">$i18n{personalRestoreFromFile}</button>
+       </div>
+       <p id="backup-status" class="shortcut-msg" role="status"></p>
++      </div>
+     </section>
+ 
+     <section class="card" aria-labelledby="updates-title">
+       <h2 id="updates-title">$i18n{personalLocalHrenOviumUpdates}</h2>
++      <div class="settings-group">
+       <p class="hint">$i18n{personalUpdateVerificationHint}</p>
+       <div id="update-summary" class="hint">$i18n{personalCheckingLocalBuilds}</div>
+       <label class="toggle-chip">
+@@ -379,10 +398,12 @@
+       <p id="update-status" class="shortcut-msg" role="status"></p>
+       <progress id="update-download-progress" max="100"
+           aria-label="$i18n{personalDownloadingTheHrenOviumUpdate}" hidden></progress>
++      </div>
+     </section>
+ 
+     <section class="card" aria-labelledby="system-hub-title">
+       <h2 id="system-hub-title">$i18n{personalSystemBrowserSettings}</h2>
++      <div class="settings-group">
+       <p class="hint">$i18n{personalOpenAdvancedBrowserSettings}</p>
+       <div class="system-hub-grid">
+         <a class="system-hub-tile" href="chrome://settings/searchEngines" target="_top">$i18n{personalSearchEngines}</a>
+@@ -395,6 +416,7 @@
+         <a class="system-hub-tile" href="chrome://settings/system" target="_top">$i18n{personalSystemAndAcceleration}</a>
+         <a class="system-hub-tile" href="chrome://settings/help" target="_top">$i18n{personalAboutHrenOvium}</a>
+       </div>
++      </div>
+     </section>
+     </main>
+   </div>
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+@@ -80,13 +80,6 @@
+   display: none;
+ }
+ 
+-.card h2 {
+-  margin: 0 0 2px;
+-  font-size: 14px;
+-  font-weight: 650;
+-  letter-spacing: -0.01em;
+-}
+-
+ .toggle-row {
+   display: flex;
+   justify-content: space-between;
+@@ -332,7 +325,7 @@
+   width: min(1100px, calc(100% - 36px));
+   margin: 34px auto 56px;
+   display: grid;
+-  grid-template-columns: 190px minmax(0, 1fr);
++  grid-template-columns: var(--hrenovium-rail, 216px) minmax(0, 1fr);
+   align-items: start;
+   gap: 28px;
+ }
+@@ -820,7 +813,7 @@
+     align-items: center;
+     gap: 12px;
+     margin: 0;
+-    padding: 4px 2px 14px;
++    padding: 2px 3px 0;
+   }
+ 
+   .page-header > .nav-link {
+@@ -828,10 +821,10 @@
+   }
+ 
+   .page-header h1 {
+-    font-size: clamp(26px, 4vw, 36px);
+-    line-height: 1.12;
+-    letter-spacing: -.038em;
+-    font-weight: 630;
++    font-size: clamp(22px, 3vw, 26px);
++    line-height: 1.2;
++    letter-spacing: -.025em;
++    font-weight: 640;
+   }
+ 
+   .page-header .subtitle {
+@@ -839,21 +832,8 @@
+   }
+ 
+   .settings-shell main {
+-    gap: 0;
+-  }
+-
+-  .card {
+-    border-radius: 0;
+-    padding: 20px clamp(14px, 3vw, 25px);
+-    gap: 8px;
+-  }
+-
+-  .card h2 {
+-    font-size: clamp(18px, 2.4vw, 22px);
+-    line-height: 1.22;
+-    font-weight: 620;
+-    letter-spacing: -.025em;
+-    margin-bottom: 5px;
++    gap: 20px;
++    padding-block-end: 20px;
+   }
+ 
+   .theme-gallery {
+@@ -884,62 +864,6 @@
+   h2:focus-visible {
+     outline: 2px solid Highlight;
+     outline-offset: 2px;
+-  }
+-}
+-
+-@media (forced-colors: none) {
+-  :root[embedded-settings] {
+-    .card {
+-      --hrenovium-card: color-mix(in srgb, var(--hrenovium-tab-tone) 3%, light-dark(#fff, #25262a));
+-      --action-ink: color-mix(in srgb, var(--accent) 30%, light-dark(#241747, #f2edff));
+-      border-radius: 0 !important;
+-      box-shadow: none;
+-      border: 0;
+-      border-block-end: 1px solid var(--line);
+-    }
+-
+-    .card:not([hidden]):not(.card:not([hidden]) ~ .card) {
+-      border-start-start-radius: 16px !important;
+-      border-start-end-radius: 16px !important;
+-    }
+-
+-    .card:not(:has(~ .card:not([hidden]))) {
+-      border-end-start-radius: 16px !important;
+-      border-end-end-radius: 16px !important;
+-    }
+-
+-    :is(.mac-disclosure summary, .nav-link) {
+-      color: var(--action-ink);
+-    }
+-
+-    .toggle-row input[type='checkbox'] {
+-      border-color: transparent;
+-      background: light-dark(#626773, #989daa);
+-    }
+-
+-    .toggle-row input[type='checkbox']::after {
+-      background: light-dark(white, #25262a);
+-    }
+-
+-    .toggle-row input[type='checkbox']:checked {
+-      background: var(--action-ink);
+-    }
+-
+-    .toggle-row input[type='checkbox']:checked::after {
+-      background: light-dark(white, #22232a);
+-    }
+-
+-    .theme-swatch {
+-      border: 1px solid transparent;
+-      background: transparent;
+-      box-shadow: none;
+-    }
+-
+-    .theme-swatch[aria-selected='true'] {
+-      outline: 2px solid var(--accent);
+-      outline-offset: -2px;
+-      background: var(--surface-alt);
+-    }
+   }
+ }
+ 
+@@ -995,3 +919,242 @@
+     grid-column: 1 / -1;
+   }
+ }
++
++
++/* Keep the section label and any search breadcrumbs above the grouped rows. */
++html:root main section.card {
++  padding: 0;
++  background: transparent !important;
++  border: none;
++  box-shadow: none;
++}
++
++.card h2 {
++  margin: 0;
++  padding-inline: 3px;
++  font-size: 18px;
++  line-height: 1.22;
++  font-weight: 620;
++  letter-spacing: -.025em;
++}
++
++.settings-group {
++  display: grid;
++  grid-template-columns: minmax(0, 1fr);
++  padding: 12px 16px;
++  gap: 10px;
++  border-radius: 12px;
++  background: var(--surface);
++  box-shadow: inset 0 0 0 1px var(--line);
++  overflow-wrap: anywhere;
++}
++
++.settings-group:has(> .toggle-row:first-child) {
++  padding-block-start: 2px;
++}
++
++.settings-group:has(> .toggle-row:last-child) {
++  padding-block-end: 2px;
++}
++
++.settings-group > .toggle-row {
++  min-height: 40px;
++  padding: 6px 0;
++}
++
++.settings-group > .toggle-row + .toggle-row {
++  margin-block-start: -10px;
++  min-height: 40px;
++}
++
++.settings-group > .toggle-row:has(+ .field-grid) {
++  border-block-end: 1px solid var(--line);
++}
++
++.settings-group :is(.field-grid, .number-field, input, select, button, .toolbar-toggles) {
++  min-width: 0;
++  max-width: 100%;
++}
++
++.settings-group .number-field {
++  gap: 6px;
++  font-size: 13px;
++}
++
++.settings-group .field-grid {
++  column-gap: 22px;
++}
++
++.settings-group .memory-actions {
++  justify-content: flex-end;
++}
++
++.settings-group .number-slider input[type='number'] {
++  text-align: center;
++  font-weight: 600;
++}
++
++.number-field:has(> #pref-theme) {
++  grid-template-columns: minmax(0, 1fr) minmax(0, 44%);
++  align-items: center;
++}
++
++.settings-group .wallpaper-controls {
++  background: transparent;
++  border: 0;
++  border-radius: 0;
++  border-block-start: 1px solid var(--line);
++  margin: 0;
++  padding: 12px 0 0;
++}
++
++.settings-group .wallpaper-controls .file-picker-name {
++  white-space: normal;
++  overflow-wrap: anywhere;
++  overflow: visible;
++}
++
++.shortcut-item + .shortcut-item {
++  border-block-start: 1px solid var(--line);
++  padding-block-start: 10px;
++}
++
++.shortcut-msg:empty,
++#save-status:empty {
++  display: none;
++}
++
++.settings-group .toggle-chip {
++  min-height: 30px;
++}
++
++.settings-group .mac-disclosure summary {
++  display: flex;
++  align-items: center;
++  gap: 10px;
++  min-height: 30px;
++  font-size: 13px;
++}
++
++.mac-disclosure summary::before {
++  content: '';
++  width: 6px;
++  height: 6px;
++  flex: none;
++  border-block-start: 2px solid;
++  border-inline-end: 2px solid;
++  transform: rotate(45deg);
++}
++
++.mac-disclosure[open] summary::before {
++  transform: rotate(135deg);
++}
++
++.mac-disclosure[open] > * + * {
++  margin-block-start: 8px;
++}
++
++.settings-search-jump {
++  justify-self: start;
++}
++
++@media (forced-colors: none) {
++  html:root {
++    --settings-highlight: color-mix(in srgb, var(--accent) 20%, #0757be);
++    --glass-selected: linear-gradient(#ffffff12, transparent), var(--settings-highlight);
++    --glass-button: linear-gradient(#ffffff12, transparent), var(--hrenovium-field);
++    --on-accent: white;
++    --surface: color-mix(in srgb, var(--hrenovium-card) 30%, light-dark(#fff, #25262a));
++    --surface-alt: var(--hrenovium-field);
++  }
++
++  .settings-nav a[href^='#'] {
++    display: flex;
++    align-items: center;
++    gap: 8px;
++    min-height: 32px;
++    padding: 5px 7px;
++  }
++
++  .toggle-row input[type='checkbox'] {
++    background: linear-gradient(#ffffff12, transparent), light-dark(#737782, #71747f);
++    border-color: transparent;
++  }
++
++  .toggle-row input[type='checkbox']:checked {
++    background: var(--glass-selected);
++    border-color: transparent;
++  }
++
++  .toggle-row input[type='checkbox']::after {
++    background: white;
++    margin-inline: 2px auto;
++  }
++
++  .toggle-row input[type='checkbox']:checked::after {
++    margin-inline: auto 2px;
++  }
++
++  .nav-link,
++  .mac-disclosure summary,
++  .wallpaper-range-heading output,
++  .status-banner {
++    color: var(--hrenovium-accent-ink);
++  }
++
++  .inline-actions .nav-link {
++    display: flex;
++    align-items: center;
++    font-weight: 500;
++    border-radius: 8px;
++  }
++
++  :is(button, input, select, a, summary):focus-visible {
++    outline: 2px solid var(--hrenovium-accent-ink);
++    outline-offset: 2px;
++  }
++
++  input[type='range']::-webkit-slider-runnable-track {
++    background: linear-gradient(to right, var(--settings-highlight) var(--range-position, 0%),
++        var(--line) var(--range-position, 0%));
++  }
++
++  input[type='range']::-webkit-slider-thumb {
++    background: white;
++    border-color: #0003;
++  }
++
++  .settings-group .theme-swatch {
++    background: transparent;
++    border: 1px solid transparent;
++    box-shadow: none;
++    font-size: 12px;
++  }
++
++  .settings-group .theme-swatch:hover {
++    background: var(--hrenovium-hover);
++  }
++
++  .settings-group .theme-swatch[aria-selected='true'] {
++    outline: 2px solid var(--hrenovium-accent-ink);
++    outline-offset: -2px;
++  }
++
++  html:root .settings-group .theme-swatch-preview {
++    height: 38px;
++  }
++}
++
++@media (width <= 480px) {
++  .settings-group .memory-actions {
++    justify-content: start;
++  }
++
++  .settings-group {
++    padding-inline: 12px;
++  }
++
++  .number-field:has(> #pref-theme) {
++    grid-template-columns: minmax(0, 1fr);
++  }
++}

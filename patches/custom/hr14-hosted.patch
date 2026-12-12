@@ -1,0 +1,747 @@
+diff --git a/chrome/browser/resources/intro/sign_in_promo_refresh.css b/chrome/browser/resources/intro/sign_in_promo_refresh.css
+--- a/chrome/browser/resources/intro/sign_in_promo_refresh.css
++++ b/chrome/browser/resources/intro/sign_in_promo_refresh.css
+@@ -371,3 +371,140 @@
+   }
+   </if>
+ }
++
++/* Keep every consent option within the scrolling region, even at high zoom. */
++:host(:not([hidden])) {
++  justify-content: safe center;
++  gap: clamp(18px, 4vh, 32px);
++  padding: clamp(20px, 5vh, 52px) clamp(16px, 4vw, 36px);
++  overflow-wrap: anywhere;
++}
++
++:host > :is(#product-logo-container, .title, #textContainer, #buttonContainer) {
++  flex: none;
++  max-width: 100%;
++}
++
++:host .title {
++  font-size: clamp(22px, 3.2vw, 32px);
++  font-weight: 600;
++  line-height: 1.2;
++  letter-spacing: -.025em;
++  text-wrap: balance;
++}
++
++:host #textContainer {
++  width: min(680px, 100%);
++  gap: 16px;
++}
++
++:host #benefitCardsContainer {
++  display: grid;
++  grid-template-columns: repeat(3, minmax(0, 1fr));
++  width: 100%;
++  gap: 0;
++  border-radius: 14px;
++}
++
++:host .benefit-card {
++  width: auto;
++  padding: 18px 16px;
++  background: none;
++  box-shadow: none;
++  border-radius: 0;
++  gap: 5px;
++}
++
++:host .benefit-card + .benefit-card {
++  border-inline-start: var(--cr-separator-line);
++}
++
++:host .benefit-card h2 {
++  font-size: .94rem;
++  font-weight: 600;
++  line-height: 1.32;
++  text-wrap: balance;
++}
++
++:host .benefit-card-description {
++  font-size: .875rem;
++  line-height: 1.4;
++}
++
++:host #buttonContainer {
++  flex-wrap: wrap;
++  gap: 10px;
++}
++
++:host #managedDeviceDisclaimer {
++  padding: 12px 16px;
++  border-radius: 12px;
++}
++
++:host #iconContainer {
++  flex: none;
++}
++
++@media (forced-colors: none) {
++  :host {
++    color-scheme: light dark;
++    --card-icon-background-color: light-dark(#1464c9, #85baff);
++    --card-description-color: light-dark(#4a505b, #c0c3cb);
++    --color-button-background-tonal: light-dark(#e2e5eb, #3c3e44);
++    --color-button-foreground-tonal: light-dark(#1d1d1f, #f8f8fa);
++    --color-button-background-prominent: light-dark(#0862ca, #85baff);
++    --color-button-foreground-prominent: light-dark(white, #0d223e);
++  }
++
++  #benefitCardsContainer {
++    background: light-dark(#f5f6f8, #2a2b30);
++    box-shadow: inset 0 0 0 1px light-dark(#17203814, #ffffff1c);
++  }
++
++  .animation {
++    opacity: .38;
++  }
++}
++
++@media (width <= 680px) {
++  :host #textContainer {
++    width: min(460px, 100%);
++  }
++
++  :host #benefitCardsContainer {
++    grid-template-columns: minmax(0, 1fr);
++  }
++
++  :host .benefit-card {
++    display: grid;
++    grid-template-columns: 30px minmax(0, 1fr);
++    gap: 4px 12px;
++    padding: 15px 16px;
++    text-align: start;
++  }
++
++  :host .benefit-card + .benefit-card {
++    border-inline-start: 0;
++    border-block-start: var(--cr-separator-line);
++  }
++
++  .benefit-card .cr-icon {
++    grid-row: 1 / 3;
++    --cr-icon-size: 30px;
++  }
++
++  :host .benefit-card h2 {
++    text-wrap: pretty;
++  }
++}
++
++@media (prefers-reduced-motion: reduce) {
++  .fade-in,
++  .fast-fade-in {
++    animation: none;
++  }
++
++  .animation {
++    display: none;
++  }
++}
+diff --git a/chrome/browser/resources/browser_switch/app.css b/chrome/browser/resources/browser_switch/app.css
+--- a/chrome/browser/resources/browser_switch/app.css
++++ b/chrome/browser/resources/browser_switch/app.css
+@@ -41,3 +41,43 @@
+   margin-top: -0.4rem;
+   width: 24px;
+ }
++
++:host(:not([hidden])) {
++  box-sizing: border-box;
++  width: min(500px, 100% - 32px);
++  margin: auto;
++  padding: 20px;
++  border-radius: 14px;
++}
++
++:host h1 {
++  display: flex;
++  align-items: flex-start;
++  line-height: 1.35;
++  padding-block-end: 8px;
++  gap: 10px;
++}
++
++:host cr-icon {
++  flex: none;
++  width: 22px;
++  height: 22px;
++  margin: 0;
++}
++
++:host p {
++  line-height: 1.48;
++  padding-inline-start: 32px;
++}
++
++@media (forced-colors: none) {
++  :host {
++    background: light-dark(white, #2c2d31);
++    color: light-dark(#1d1d1f, #f5f5f7);
++    box-shadow: 0 1px 3px #0001, inset 0 0 0 1px light-dark(#15182118, #ffffff20);
++  }
++
++  p {
++    color: light-dark(#50535b, #c4c6ce);
++  }
++}
+diff --git a/chrome/browser/resources/default_browser/default_browser_modal/app.css b/chrome/browser/resources/default_browser/default_browser_modal/app.css
+--- a/chrome/browser/resources/default_browser/default_browser_modal/app.css
++++ b/chrome/browser/resources/default_browser/default_browser_modal/app.css
+@@ -150,3 +150,61 @@
+     line-height: 1.25;
+   }
+ }
++
++:host #top-section {
++  --space-gap: 18px;
++  padding: 20px clamp(16px, 5vw, 36px) 12px;
++}
++
++:host #header-background {
++  width: min(220px, 62vw);
++  height: auto;
++}
++
++:host(:not([use-settings-illustration])) #icon-container #icon {
++  --icon-size: 60px;
++}
++
++:host #text-content {
++  max-width: 480px;
++  margin-inline: auto;
++  width: 100%;
++  overflow-wrap: anywhere;
++}
++
++:host #title {
++  font-size: 21px;
++  line-height: 1.25;
++  font-weight: 600;
++  letter-spacing: -.02em;
++  text-wrap: balance;
++}
++
++:host #body-text {
++  font-size: 14px;
++  line-height: 1.48;
++}
++
++:host #bottom-section {
++  padding: 12px 16px 20px;
++}
++
++:host #button-row {
++  flex-wrap: wrap;
++  justify-content: center;
++  gap: 8px;
++}
++
++@media (forced-colors: none) {
++  :host {
++    display: block;
++    color-scheme: light dark;
++    background: light-dark(white, #121212);
++    --cr-primary-text-color: light-dark(#1d1d1f, #f6f6f8);
++    --cr-secondary-text-color: light-dark(#50535b, #c4c6ce);
++    --color-button-foreground: var(--cr-primary-text-color);
++    --color-button-border: light-dark(#b4bac4, #74777f);
++    --color-button-background-prominent: light-dark(#0862ca, #85baff);
++    --color-button-foreground-prominent: light-dark(white, #0d223e);
++  }
++}
+diff --git a/chrome/browser/resources/default_browser/visual_guided_setter/visual_guided_setter.css b/chrome/browser/resources/default_browser/visual_guided_setter/visual_guided_setter.css
+--- a/chrome/browser/resources/default_browser/visual_guided_setter/visual_guided_setter.css
++++ b/chrome/browser/resources/default_browser/visual_guided_setter/visual_guided_setter.css
+@@ -238,3 +238,126 @@
+     text-align: start;
+   }
+ }
++
++/* Keep the Windows Settings anchor measurable even before a window docks. */
++body #header {
++  padding: clamp(24px, 7vh, 64px) 16px 0;
++  gap: 16px;
++}
++
++body #icon {
++  width: 60px;
++  height: auto;
++}
++
++body h1 {
++  font-size: clamp(22px, 3vw, 32px);
++  font-weight: 600;
++  letter-spacing: -.025em;
++  line-height: 1.25;
++  overflow-wrap: anywhere;
++  text-wrap: balance;
++}
++
++body #content {
++  padding: clamp(20px, 5vh, 48px) 16px;
++  gap: clamp(16px, 4vw, 56px);
++}
++
++body #instruction-container {
++  min-width: 0;
++  overflow-wrap: anywhere;
++}
++
++body #content-description {
++  line-height: 1.5;
++  margin-bottom: 12px;
++}
++
++body .instructions {
++  font-size: 14px;
++  line-height: 1.5;
++}
++
++body .instructions[hidden] {
++  display: none;
++}
++
++body #illustration-container {
++  max-width: 100%;
++}
++
++/* The direct route has no docked window. Reuse its existing manual link. */
++#illustration-container:not(.docked, .error) #docking-placeholder {
++  border: none;
++  background: transparent;
++  box-shadow: none;
++  padding: 8px;
++}
++
++#illustration-container:not(.docked, .error) #docking-placeholder > #didnt-work-container {
++  display: flex;
++}
++
++#illustration-container:not(.docked, .error) #didnt-work-text {
++  display: none;
++}
++
++#illustration-container:not(.docked, .error) #open-settings-link {
++  display: inline-flex;
++  align-items: center;
++  min-height: 36px;
++  padding: 4px 16px;
++  border-radius: 10px;
++  border: 1px solid currentColor;
++  text-decoration: none;
++  overflow-wrap: anywhere;
++}
++
++#illustration-container:not(.docked, .error) #open-settings-link:hover {
++  text-decoration: underline;
++}
++
++@media (forced-colors: none) {
++  body {
++    background: light-dark(#f5f5f7, #202124);
++    --color-sys-on-surface: light-dark(#1d1d1f, #f5f5f7);
++    --color-sys-on-surface-subtle: light-dark(#51545c, #c0c3ca);
++    --color-sys-base-container-elevated: light-dark(white, #303138);
++    --color-sys-primary: light-dark(#075fc8, #8bc2ff);
++    --color-sys-primary-hover: light-dark(#034b9b, #bdddff);
++  }
++}
++
++body #didnt-work-container {
++  flex-wrap: wrap;
++  justify-content: center;
++}
++
++/* A floating window leaves the fallback message and action on this page. */
++@media (width <= 660px) {
++  #illustration-container:not(.docked) #docking-placeholder {
++    inset-inline: 0;
++    min-width: 0;
++    height: auto;
++    min-height: 180px;
++    padding: 16px;
++    overflow-wrap: anywhere;
++  }
++}
++
++body #illustration-container:not(.docked, .error) #docking-placeholder {
++  justify-content: flex-start;
++}
++
++#content:has(#instructions[hidden]) {
++  align-items: center;
++  flex-direction: column;
++  gap: 12px;
++}
++
++#content:has(#instructions[hidden]) #instruction-container {
++  order: -1;
++  max-width: 580px;
++  text-align: center;
++}
+diff --git a/chrome/browser/resources/signin/profile_picker/profile_picker_main_view.css b/chrome/browser/resources/signin/profile_picker/profile_picker_main_view.css
+--- a/chrome/browser/resources/signin/profile_picker/profile_picker_main_view.css
++++ b/chrome/browser/resources/signin/profile_picker/profile_picker_main_view.css
+@@ -186,3 +186,65 @@
+     --iron-icon-stroke-color: rgb(48, 48, 50);
+   }
+ }
++
++:host .title {
++  font-size: clamp(22px, 3vw, 28px);
++  font-weight: 600;
++  letter-spacing: -.025em;
++  line-height: 1.24;
++  overflow-wrap: anywhere;
++  margin: 16px 0 8px;
++}
++
++:host .subtitle {
++  font-size: 14px;
++  line-height: 1.4;
++  overflow-wrap: anywhere;
++}
++
++:host .profile-item {
++  border-radius: 13px;
++}
++
++:host #profilesWrapper {
++  margin-inline: clamp(8px, 4vw, 64px);
++}
++
++@media (width < 700px), (height < 600px) {
++  .flex-container {
++    height: auto;
++    min-height: 0;
++    gap: 12px;
++    justify-content: safe center;
++  }
++
++  .title-container {
++    padding-inline: 16px;
++    margin-top: 20px;
++  }
++
++  :host #profilesWrapper {
++    margin-inline: 8px;
++    flex: none;
++  }
++
++  #profilesContainer {
++    max-height: none;
++  }
++
++  .footer {
++    box-sizing: border-box;
++    position: static;
++    justify-content: center;
++    align-items: center;
++    gap: 16px;
++    padding: 16px 12px 24px;
++    flex-wrap: wrap;
++  }
++
++  #browseAsGuestButton,
++  #ask-on-startup-container,
++  cr-checkbox {
++    margin: 0;
++  }
++}
+diff --git a/chrome/browser/resources/signin/profile_picker/profile_picker_app.css b/chrome/browser/resources/signin/profile_picker/profile_picker_app.css
+--- a/chrome/browser/resources/signin/profile_picker/profile_picker_app.css
++++ b/chrome/browser/resources/signin/profile_picker/profile_picker_app.css
+@@ -103,3 +103,11 @@
+   min-height: var(--view-min-size);
+   min-width: min(var(--view-min-size), 100%);
+ }
++
++@media (width < 700px), (height < 600px) {
++  cr-view-manager > #mainView {
++    box-sizing: border-box;
++    min-height: 0;
++    overflow: auto;
++  }
++}
+diff --git a/chrome/browser/resources/signin/sync_confirmation/sync_disabled_confirmation_app.css b/chrome/browser/resources/signin/sync_confirmation/sync_disabled_confirmation_app.css
+--- a/chrome/browser/resources/signin/sync_confirmation/sync_disabled_confirmation_app.css
++++ b/chrome/browser/resources/signin/sync_confirmation/sync_disabled_confirmation_app.css
+@@ -23,3 +23,26 @@
+   margin-top: 16px;
+   padding: 0 24px;
+ }
++
++.container .top-title-bar {
++  box-sizing: border-box;
++  height: auto;
++  min-height: 52px;
++  padding: 14px 20px;
++  font-size: 17px;
++  font-weight: 600;
++  line-height: 1.25;
++  overflow-wrap: anywhere;
++}
++
++.container #syncDisabledDetails {
++  padding-inline: 20px;
++  line-height: 1.48;
++  margin: 14px 0 8px;
++  overflow-wrap: anywhere;
++}
++
++.container .action-container {
++  flex-wrap: wrap;
++  row-gap: 8px;
++}
+diff --git a/chrome/browser/resources/signin/cross_device_signin_qr_bubble/cross_device_signin_qr_bubble_app.css b/chrome/browser/resources/signin/cross_device_signin_qr_bubble/cross_device_signin_qr_bubble_app.css
+--- a/chrome/browser/resources/signin/cross_device_signin_qr_bubble/cross_device_signin_qr_bubble_app.css
++++ b/chrome/browser/resources/signin/cross_device_signin_qr_bubble/cross_device_signin_qr_bubble_app.css
+@@ -92,3 +92,25 @@
+   line-height: 18px;
+   word-break: break-all;
+ }
++
++:host #bubble-container {
++  padding: 12px 16px 20px;
++  font-family: 'Segoe UI Variable', 'Segoe UI', sans-serif;
++  max-width: 448px;
++}
++
++:host #subtitle {
++  margin: 4px 0 16px;
++  font-size: 14px;
++  line-height: 1.45;
++  overflow-wrap: anywhere;
++}
++
++:host #user-details {
++  min-width: 0;
++  max-width: 100%;
++}
++
++#card-container:not(:has(#qr-code)):has(#full-name:empty):has(#email:empty) {
++  display: none;
++}
+diff --git a/chrome/browser/resources/support_tool/support_tool.css b/chrome/browser/resources/support_tool/support_tool.css
+--- a/chrome/browser/resources/support_tool/support_tool.css
++++ b/chrome/browser/resources/support_tool/support_tool.css
+@@ -19,3 +19,20 @@
+ cr-button {
+   margin-inline-start: 8px;
+ }
++
++:host(:not([hidden])) {
++  box-sizing: border-box;
++  width: min(568px, 100% - 16px);
++  margin: clamp(16px, 7vh, 68px) auto 24px;
++  padding: clamp(14px, 3vw, 24px);
++  overflow-wrap: anywhere;
++  border-radius: 14px;
++}
++
++@media (forced-colors: none) {
++  :host {
++    color-scheme: light dark;
++    background: light-dark(white, #2b2c31);
++    box-shadow: inset 0 0 0 1px light-dark(#17182018, #ffffff1a);
++  }
++}
+diff --git a/chrome/browser/resources/support_tool/url_generator.css b/chrome/browser/resources/support_tool/url_generator.css
+--- a/chrome/browser/resources/support_tool/url_generator.css
++++ b/chrome/browser/resources/support_tool/url_generator.css
+@@ -26,3 +26,31 @@
+   margin-inline-start: 12px;
+   margin-top: -8px;
+ }
++
++:host(:not([hidden])) {
++  box-sizing: border-box;
++  width: min(568px, 100% - 16px);
++  margin: clamp(16px, 7vh, 68px) auto 24px;
++  padding: clamp(14px, 3vw, 24px);
++  overflow-wrap: anywhere;
++  border-radius: 14px;
++}
++
++@media (forced-colors: none) {
++  :host {
++    color-scheme: light dark;
++    background: light-dark(white, #2b2c31);
++    box-shadow: inset 0 0 0 1px light-dark(#17182018, #ffffff1a);
++  }
++}
++
++:host #info-text {
++  display: block;
++  line-height: 1.45;
++}
++
++:host cr-button.navigation-buttons {
++  margin: 4px 8px 4px 0;
++  float: none;
++  max-width: 100%;
++}
+diff --git a/chrome/browser/resources/support_tool/support_tool_shared_lit.css b/chrome/browser/resources/support_tool/support_tool_shared_lit.css
+--- a/chrome/browser/resources/support_tool/support_tool_shared_lit.css
++++ b/chrome/browser/resources/support_tool/support_tool_shared_lit.css
+@@ -51,3 +51,57 @@
+   border-bottom: var(--cr-separator-line);
+   padding-bottom: 16px;
+ }
++
++:host h1 {
++  font-weight: 600;
++  line-height: 1.3;
++  letter-spacing: -.02em;
++  margin-top: 0;
++}
++
++:host .support-tool-title {
++  font-weight: 500;
++  margin: 16px 0 6px;
++}
++
++:host .support-case-id {
++  height: 36px;
++  width: 100%;
++}
++
++:host .data-collector-list {
++  width: auto;
++}
++
++:host .data-collector-checkbox {
++  display: flex;
++  box-sizing: border-box;
++  min-height: 38px;
++}
++
++:host .data-collector-checkbox + .data-collector-checkbox {
++  border-top: var(--cr-separator-line);
++}
++
++:host div.navigation-buttons:not([hidden]) {
++  display: flex;
++  flex-wrap: wrap;
++  justify-content: flex-end;
++  gap: 8px;
++  margin: 20px 0 0;
++  float: none;
++}
++
++:host div.navigation-buttons cr-button {
++  margin: 0;
++  max-width: 100%;
++}
++
++:host cr-toast {
++  min-width: 0;
++  max-width: calc(100vw - 32px);
++  margin: 16px;
++  inset-inline-start: 0;
++  flex-wrap: wrap;
++  padding-block: 8px;
++}
+diff --git a/chrome/browser/resources/support_tool/issue_details.css b/chrome/browser/resources/support_tool/issue_details.css
+--- a/chrome/browser/resources/support_tool/issue_details.css
++++ b/chrome/browser/resources/support_tool/issue_details.css
+@@ -21,3 +21,17 @@
+   height: 120px;
+   width: min(520px, calc(100vw - 64px));
+ }
++
++:host .md-select,
++:host #description {
++  width: 100%;
++  height: auto;
++  min-height: 36px;
++}
++
++#description-hint {
++  color: var(--cr-secondary-text-color);
++  font-size: 13px;
++  line-height: 1.45;
++  margin: 0 0 8px;
++}
+diff --git a/chrome/browser/resources/support_tool/pii_selection.css b/chrome/browser/resources/support_tool/pii_selection.css
+--- a/chrome/browser/resources/support_tool/pii_selection.css
++++ b/chrome/browser/resources/support_tool/pii_selection.css
+@@ -65,3 +65,27 @@
+ cr-button {
+   margin-inline-start: 12px;
+ }
++
++:host #pii-warning-text,
++:host #radio-group,
++:host #detected-pii-container {
++  width: auto;
++  overflow-wrap: anywhere;
++}
++
++:host cr-expand-button {
++  height: auto;
++  min-height: 32px;
++}
++
++:host #privacy-disclaimer {
++  margin-top: 0;
++  margin-bottom: 12px;
++}
++
++@media (width < 460px) {
++  #detected-pii-container,
++  .pii-item-collapse {
++    margin-inline-start: 12px;
++  }
++}
+diff --git a/chrome/browser/resources/default_browser/visual_guided_setter/visual_guided_setter.html b/chrome/browser/resources/default_browser/visual_guided_setter/visual_guided_setter.html
+--- a/chrome/browser/resources/default_browser/visual_guided_setter/visual_guided_setter.html
++++ b/chrome/browser/resources/default_browser/visual_guided_setter/visual_guided_setter.html
+@@ -33,7 +33,6 @@
+ 
+       <section id="instruction-container" aria-labelledby="content-title">
+         <text id="content-title">$i18nRaw{contentTitle}</text>
+-        </br>
+         <text id="content-description">$i18n{contentDescription}</text>
+ 
+         <ol id="instructions" class="instructions">
+diff --git a/chrome/browser/resources/default_browser/visual_guided_setter/visual_guided_setter.ts b/chrome/browser/resources/default_browser/visual_guided_setter/visual_guided_setter.ts
+--- a/chrome/browser/resources/default_browser/visual_guided_setter/visual_guided_setter.ts
++++ b/chrome/browser/resources/default_browser/visual_guided_setter/visual_guided_setter.ts
+@@ -65,6 +65,16 @@
+ function initialize() {
+   ColorChangeUpdater.forDocument().start();
+ 
++  // Some translations use the same heading for the page and the steps.
++  const heading = document.getElementById('header-title');
++  const subtitle = document.getElementById('content-title');
++  if (heading && subtitle && !subtitle.childElementCount &&
++      heading.textContent.trim() === subtitle.textContent.trim()) {
++    subtitle.hidden = true;
++    document.getElementById('instruction-container')
++        ?.setAttribute('aria-labelledby', heading.id);
++  }
++
+   // Hide the second step if the user cannot pin to taskbar.
+   if (!loadTimeData.getBoolean('canPinToTaskbar')) {
+     const instructions = document.getElementById('instructions');
+diff --git a/chrome/browser/resources/support_tool/issue_details.html.ts b/chrome/browser/resources/support_tool/issue_details.html.ts
+--- a/chrome/browser/resources/support_tool/issue_details.html.ts
++++ b/chrome/browser/resources/support_tool/issue_details.html.ts
+@@ -25,9 +25,10 @@
+ <div id="description-title" class="support-tool-title" aria-hidden="true">
+   ${this.i18n('describeIssueText')}
+ </div>
++<p id="description-hint">${this.i18n('issueDescriptionPlaceholder')}</p>
+ <cr-textarea id="description" spellcheck="true"
+     .value="${this.issueDescription_}" aria-labelledby="description-title"
+-    placeholder="${this.i18n('issueDescriptionPlaceholder')}"
++    aria-describedby="description-hint"
+     @input="${this.onIssueDescriptionInput_}">
+ </cr-textarea>
+ <!--html_template_end_-->`;

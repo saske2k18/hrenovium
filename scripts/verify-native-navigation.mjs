@@ -21,6 +21,11 @@ const savedLayout = savedLayoutCapacity || process.argv.includes('--saved-layout
 const savedLayoutTitle = 'Проверка четырёх областей';
 const oldestLayoutTitle = 'Самая ранняя раскладка';
 const toolbarChecks = process.argv.includes('--toolbar-checks');
+const edgeFlag = process.argv.find(arg => arg.startsWith('--edge-delay='));
+const edgeDelay = edgeFlag ? Number(edgeFlag.slice('--edge-delay='.length)) : 320;
+assert([0, 180, 320, 650].includes(edgeDelay), 'Unexpected reveal delay');
+const edgeOnly = Boolean(edgeFlag) || process.argv.includes('--edge-only');
+const captionChecks = process.argv.includes('--window-buttons');
 const siteNavigation = process.argv.includes('--site-navigation');
 const profile = await mkdtemp(join(tmpdir(), 'hrenovium-native-nav-'));
 await mkdir(join(profile, 'Default'));
@@ -29,6 +34,7 @@ await writeFile(join(profile, 'Default', 'Preferences'), JSON.stringify({
   personal_browser: {
     ...(siteNavigation ? {colors: {theme: 'emerald'}} : {}),
     top_bar_pinned: splitOnly || siteNavigation,
+    ...(edgeFlag ? {top_bar_dwell_ms: edgeDelay} : {}),
     ...(savedLayoutCapacity ? {saved_split_layouts: Array.from({length: 24}, (_, index) => ({
       title: index === 0 ? oldestLayoutTitle
         : index === 23 ? savedLayoutTitle : 'Старая раскладка ' + index,
@@ -182,6 +188,8 @@ function assertViewportMotion(recording, width, fromHeight, toHeight, label) {
 }
 
 async function check(label, fn) {
+  if (edgeOnly && !/^(auto-hide|pointer|Ctrl\+L)/.test(label)) return;
+  if (captionChecks !== label.startsWith('caption:')) return;
   if (previewOnly !== label.startsWith('preview:')) return;
   if (quoteOnly !== label.startsWith('quote:')) return;
   if (splitOnly && !label.startsWith('split:')) return;
@@ -251,12 +259,12 @@ try {
     return (await rpc('screenColor', {x: center(rect).x, y: rect.top + 57})).color !== pageColor;
   };
   await browser.send('Target.activateTarget', {targetId: leftTarget.id});
-  if (previewOnly || quoteOnly || siteNavigation) {
+  if (previewOnly || quoteOnly || siteNavigation || captionChecks) {
     await left.send('Page.bringToFront');
     await waitFor(async () => (await rpc('focusWindow', {focusFixture: true})).foreground,
       'foreground for isolated browser');
   } else if (!toolbarChecks && !siteNavigation) {
-    await waitFor(async () => (await rpc('focusWindow')).foreground, 'foreground for isolated browser');
+    await waitFor(async () => (await rpc('focusWindow',{focusFixture:true})).foreground, 'foreground for isolated browser');
     await focusContent(await client());
     if (process.argv.includes('--diagnose')) {
       console.log('At-rest geometry:', await client(), await size(left),
@@ -266,9 +274,51 @@ try {
 
   async function webContextMenu(element, name) {
     await rpc('clickPoint', {...center(element.rect), rightButton: true});
-    await poll(async () => (await rpc('activate', {name, controlType: 'ControlType.MenuItem',
-      includeOwnedWindows: true})).activated, 'Missing native command: ' + name);
+    try {
+      await poll(async () => (await rpc('activate', {name, controlType: 'ControlType.MenuItem',
+        includeOwnedWindows: true})).activated, 'Missing native command: ' + name);
+    } catch (error) {
+      console.error('Test menu items', (await nativeElements({
+        controlType: 'ControlType.MenuItem', includeOwnedWindows: true,
+      })).map(el=>el.name));
+      throw error;
+    }
   }
+
+  await check('caption: minimize, maximize, restore and close the isolated window', async () => {
+    const state=async()=> (await browser.send('Browser.getWindowBounds',{windowId})).bounds.windowState;
+    const caption = async pattern => {
+      const rect=await client();
+      const match = await poll(async()=>{
+        const buttons=(await nativeElements({controlType:'ControlType.Button'})).filter(b=>
+          b.rect.right>rect.right-230 && b.rect.top>=rect.top-10 &&
+          b.rect.top<rect.top+55 && b.rect.width>0 && b.rect.height>0);
+        const matches=buttons.filter(b=>pattern.test(b.name));
+        return matches.length===1 && matches;
+      },'Visible caption button '+pattern,2500);
+      await click(match[0].rect);
+    };
+    await delay(500);
+    await caption(/^(Свернуть|Minimize)$/i);
+    await poll(async()=>await state()==='minimized','Window did not minimize');
+    await browser.send('Browser.setWindowBounds',{windowId,bounds:{windowState:'normal'}});
+    await poll(async()=> (await rpc('focusWindow')).foreground,'Window did not restore');
+    await delay(400);
+    await caption(/^(Развернуть|Maximize)$/i);
+    await poll(async()=>await state()==='maximized','Window did not maximize');
+    await delay(500);
+    const rect=await client();
+    await focusContent(rect);
+    await poll(async()=>!(await covered()),'Toolbar did not settle after maximizing');
+    await delay(450);
+    await rpc('moveMouse',{x:center(rect).x,y:rect.top+1});
+    await delay(750);
+    await caption(/^(Восстановить|Вернуть.*|Restore.*)$/i);
+    await poll(async()=>await state()==='normal','Window did not return to normal');
+    await delay(450);
+    await caption(/^(Закрыть|Закрыть окно|Close|Close window)$/i);
+    await poll(()=>proc.exitCode!==null,'Isolated browser did not exit',12000);
+  });
 
   await check('preview: open beside the source, dismiss, reuse, and keep the live page', async () => {
     await evaluate(left, `document.body.style.padding = "18vh 5vw"; document.body.innerHTML =
@@ -362,6 +412,9 @@ try {
 
   await check('quote: save a selected passage through the native context menu', async () => {
     const phrase = 'Native quotation fixture';
+    await poll(async () => (await listTargets()).some(t=>t.type==='service_worker' &&
+      t.url.endsWith('/worker.js')), 'Bundled sites worker has not started');
+    await delay(450);
     await evaluate(left, `document.body.style.padding = '18vh 5vw';
       document.body.innerHTML = '<p id="quote-source">Native quotation fixture</p>';
       const text = document.getElementById('quote-source').firstChild;
@@ -369,6 +422,7 @@ try {
     const words = await poll(async () => (await nativeElements({
       controlType: 'ControlType.Text', name: phrase,
     }))[0], 'Selected passage missing');
+    assert.equal(await evaluate(left, 'getSelection().toString()'), phrase);
     await webContextMenu(words, 'Сохранить фрагмент в закладки');
     const target = await poll(async () => (await listTargets()).find(candidate =>
       new URL(candidate.url).pathname === '/research.html'), 'Editor tab did not open');
@@ -462,10 +516,14 @@ try {
     await waitFor(async () => (await rpc('focusWindow', {focusFixture: true})).foreground,
                   'foreground for isolated browser');
     await browser.send('Browser.setWindowBounds', {windowId, bounds: {windowState: 'maximized'}});
+    await poll(async () =>
+      (await browser.send('Browser.getWindowBounds', {windowId})).bounds.windowState === 'maximized',
+      'Windows did not maximize the update test window');
+    await delay(450);
     const rect = await client();
     await focusContent(rect);
     await poll(async () => !(await covered()), 'The top bar did not hide');
-    await rpc('moveMouse', {x: center(rect).x, y: rect.top + 2});
+    await rpc('moveMouse', {x: center(rect).x, y: rect.top + 1});
     const update = () => nativeElements({
       controlType: 'ControlType.Button', nameContains: 'Обновление 158.',
     });
@@ -476,6 +534,7 @@ try {
     const confirmation = () => nativeButton('Установить и перезапустить');
     await poll(async () => (await confirmation()).length,
                'The update confirmation did not open');
+    await capture('update-confirmation');
     await rpc('moveMouse', {x: center(rect).x, y: rect.top + 400});
     await delay(1000);
     assert(await covered(), 'The address bar hid while the update confirmation was open');
@@ -498,17 +557,72 @@ try {
     await delay(550);  // Finish the slide before recording the reverse motion.
   });
 
-  await check('pointer reveals animated top bar shrinking the page and restores it', async () => {
+  await check('auto-hide leaves the top of the website interactive and ignores a passing pointer', async () => {
+    const rect = await client();
+    const x = center(rect).x;
+    const initial = await size(left);
+    await evaluate(left, `(() => {
+      const b = document.createElement('button');
+      b.id = 'edge-probe';
+      b.style.cssText = 'position:fixed;inset:0 0 auto;height:23px;border:0;z-index:99';
+      b.textContent = 'Проверка верхнего края сайта';
+      b.onclick = () => b.dataset.hit = 'yes';
+      document.body.append(b);
+    })()`);
+    try {
+      const outside = Math.max(3, Math.ceil(2 * await evaluate(left, 'devicePixelRatio')));
+      for (const offset of [17, 7, outside]) {
+        await rpc('moveMouse', {x, y: rect.top + offset});
+        await delay(550);
+        assert(!(await covered()), 'Spurious reveal at +' + offset);
+      }
+      await rpc('clickPoint', {x, y: rect.top + 7});
+      await poll(() => evaluate(left, "document.getElementById('edge-probe').dataset.hit === 'yes'"),
+                 'Click did not reach the topmost website control');
+      await rpc('moveMouse', {x, y: rect.top + 1});
+      await delay(80);
+      await rpc('moveMouse', {x, y: rect.top + 12});
+      await delay(480);
+      assert(!(await covered()), 'Brief edge pass opened the toolbar');
+      await evaluate(left, "delete document.getElementById('edge-probe').dataset.hit");
+      await rpc('moveMouse', {x, y: rect.top + 1});
+      await rpc('clickPoint', {x, y: rect.top + 1});
+      await poll(() => evaluate(left, "document.getElementById('edge-probe').dataset.hit === 'yes'"),
+                 'Click at +1 did not reach the page');
+      await delay(500);
+      assert(!(await covered()), 'A page click triggered the toolbar');
+      await rpc('moveMouse', {x, y: rect.top + 16});
+      for (let i = 0; i < 9; i++) {
+        await rpc('moveMouse', {x: x + i * 22, y: rect.top});
+        await delay(65);
+      }
+      assert(!(await covered()), 'Moving along the edge should not open the toolbar');
+      await rpc('moveMouse', {x, y: rect.top + 15});
+      assert.equal((await size(left)).height, initial.height);
+    } finally {
+      await evaluate(left, "document.getElementById('edge-probe')?.remove()");
+      await move(rect);
+    }
+  });
+
+  await check(edgeDelay === 0 ? 'pointer disabled leaves the page untouched' :
+      'pointer reveals animated top bar after ' + edgeDelay + ' ms and restores the page', async () => {
     const initial = await size(left);
     const rect = await client();
     const midpoint = center(rect).x;
     await startViewportRecording(left);
     // Physical points start at the client edge, not the outer resize border.
-    for (const offset of [1, 3, 7, 11]) {
-      await rpc('moveMouse', {x: midpoint, y: rect.top + offset});
-      await delay(100);
-      if (await covered()) break;
+    await rpc('moveMouse', {x: midpoint, y: rect.top + 1});
+    if (!edgeDelay) {
+      await delay(1200);
+      assert(!(await covered()), 'Keyboard-only mode still responds to the pointer');
+      assert.equal((await size(left)).height, initial.height);
+      await stopViewportRecording(left);
+      await move(rect);
+      return;
     }
+    await delay(edgeDelay === 650 ? 400 : edgeDelay === 180 ? 50 : 110);
+    assert(!(await covered()), 'The intentional edge delay was skipped');
     await poll(covered,
                'Top-edge hover did not reveal the native address field', 2000);
     await poll(async () => (await size(left)).height < initial.height,
@@ -566,9 +680,11 @@ try {
     await enterAddress(left, '/maximized-entry');
   });
 
-  await navigate(left, '/history-seed');
-  await poll(async () => await urlOf(left) === origin + '/history-seed', 'Seed visit did not load');
-  await delay(450);
+  if (!captionChecks) {
+    await navigate(left, '/history-seed');
+    await poll(async () => await urlOf(left) === origin + '/history-seed', 'Seed visit did not load');
+    await delay(450);
+  }
 
   let hasPanel = false;
   await check('right panel opens without shrinking the page and Ctrl+L still navigates', async () => {
@@ -696,8 +812,10 @@ try {
     }
   });
 
-  await navigate(left, '/before-split');
-  await poll(async () => await urlOf(left) === origin + '/before-split', 'Left test page did not load');
+  if (!captionChecks) {
+    await navigate(left, '/before-split');
+    await poll(async () => await urlOf(left) === origin + '/before-split', 'Left test page did not load');
+  }
   let rightTarget;
   await check('split: create two panes and navigate between them', async () => {
     const before = await size(left);
@@ -761,7 +879,7 @@ try {
       const pair = await size(left);
       async function openSplitMenu() {
         const rect = await client();
-        await rpc('moveMouse', {x: center(rect).x, y: rect.top + 6});
+        await rpc('moveMouse', {x: center(rect).x, y: rect.top + 1});
         const button = await poll(async () =>
           (await nativeElements({className: 'SplitTabsToolbarButton'}))[0],
         'Split View toolbar button is missing');
@@ -853,6 +971,14 @@ try {
           return visibility.every(state => state === 'visible');
         }, 'Restored pages are not simultaneously visible');
         await capture('split-restored');
+        // A restored four-pane group has a divider at the centre sample point.
+        // Leave the original test tab active for the single-page F11 check.
+        for (const target of restored.reverse()) {
+          await browser.send('Target.closeTarget', {targetId: target.id});
+        }
+        await browser.send('Target.activateTarget', {targetId: leftTarget.id});
+        await poll(() => evaluate(left, "document.visibilityState === 'visible'"),
+            'Original page was not visible after leaving the restored group');
       }
     });
   }

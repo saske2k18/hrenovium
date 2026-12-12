@@ -1,0 +1,91 @@
+diff --git a/chrome/browser/ui/views/frame/browser_view.cc b/chrome/browser/ui/views/frame/browser_view.cc
+--- a/chrome/browser/ui/views/frame/browser_view.cc
++++ b/chrome/browser/ui/views/frame/browser_view.cc
+@@ -998,12 +998,59 @@
+       }
+     }
+ #endif
+-    browser_view_->HandlePersonalTopBarPointerEvent(
+-        mouse->root_location(),
+-        event.type() == ui::EventType::kMouseExited);
++    if (browser_view_->IsPersonalTopBarRevealed()) {
++      dwell_.Stop();
++      browser_view_->HandlePersonalTopBarPointerEvent(
++          mouse->root_location(),
++          event.type() == ui::EventType::kMouseExited);
++      return;
++    }
++
++    // Leave the entire page hit-testable. Require a deliberate pause at the
++    // actual client edge, independent of the maximized frame's resize border.
++    if (event.type() != ui::EventType::kMouseMoved ||
++        mouse->IsAnyButton() || !AtEdge()) {
++      dwell_.Stop();
++      return;
++    }
++    const int x = mouse->root_location().x();
++    if (dwell_.IsRunning() && std::abs(x - anchor_x_) <= 5) {
++      return;
++    }
++    anchor_x_ = x;
++    dwell_.Start(FROM_HERE, base::Milliseconds(320), this,
++                 &PersonalTopBarEventObserver::RevealAfterDwell);
+   }
+ 
+  private:
++  bool AtEdge() const {
++    auto* widget = browser_view_->GetWidget();
++    if (!widget || !widget->IsActive() || !widget->IsMaximized() ||
++        widget->IsMouseButtonDown() || browser_view_->IsFullscreen() ||
++        browser_view_->ShouldDrawVerticalTabStrip()) {
++      return false;
++    }
++    auto* screen = display::Screen::Get();
++    const auto client = widget->GetClientAreaBoundsInScreen();
++    const auto work = screen->GetDisplayNearestWindow(
++        widget->GetNativeWindow()).work_area();
++    const auto point = screen->GetCursorScreenPoint();
++    const int top = std::max(client.y(), work.y());
++    return point.x() >= client.x() && point.x() < client.right() &&
++           point.y() >= top && point.y() < top + 2;
++  }
++
++  void RevealAfterDwell() {
++    if (!browser_view_->IsPersonalTopBarRevealed() && AtEdge() &&
++        !browser_view_->suppress_layout_for_teardown_) {
++      browser_view_->personal_top_bar_hide_timer_.Stop();
++      browser_view_->personal_top_bar_mouse_hot_ = true;
++      browser_view_->UpdatePersonalTopBarState();
++    }
++  }
++
++  base::OneShotTimer dwell_;
++  int anchor_x_ = 0;
+   const raw_ptr<BrowserView> browser_view_;
+   base::TimeTicks last_middle_press_;
+   gfx::Point last_middle_pos_;
+@@ -5417,7 +5464,8 @@
+     personal_top_bar_event_monitor_ = views::EventMonitor::CreateWindowMonitor(
+         personal_top_bar_event_observer_.get(), GetWidget()->GetNativeWindow(),
+         {ui::EventType::kMouseMoved, ui::EventType::kMouseExited,
+-         ui::EventType::kMousePressed});
++         ui::EventType::kMousePressed, ui::EventType::kMouseDragged,
++         ui::EventType::kMousewheel});
+   }
+ 
+   // At this point a ToolbarButtonProvider must have been set. It is set only
+@@ -6617,12 +6665,9 @@
+     return;
+   }
+ 
+-  const bool maximized = GetWidget() && GetWidget()->IsMaximized();
+-  const int collapsed_trigger_bottom = maximized ? 22 : 16;
+   const bool inside_hot_zone =
+-      personal_top_bar_revealed_
+-          ? (pt.y() >= -8 && pt.y() <= std::max(revealed_bottom + 14, 24))
+-          : (pt.y() >= -4 && pt.y() <= collapsed_trigger_bottom);
++      personal_top_bar_revealed_ && pt.y() >= -8 &&
++      pt.y() <= std::max(revealed_bottom + 14, 24);
+ 
+   if (inside_hot_zone) {
+     personal_top_bar_hide_timer_.Stop();

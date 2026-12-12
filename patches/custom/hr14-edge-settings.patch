@@ -1,0 +1,273 @@
+diff --git a/chrome/browser/ui/personal_top_bar_prefs.h b/chrome/browser/ui/personal_top_bar_prefs.h
+new file mode 100644
+--- /dev/null
++++ b/chrome/browser/ui/personal_top_bar_prefs.h
+@@ -0,0 +1,22 @@
++#ifndef CHROME_BROWSER_UI_PERSONAL_TOP_BAR_PREFS_H_
++#define CHROME_BROWSER_UI_PERSONAL_TOP_BAR_PREFS_H_
++
++namespace hrenovium {
++inline constexpr char kTopBarDwellMs[] = "personal_browser.top_bar_dwell_ms";
++inline constexpr int kDefaultTopBarDwellMs = 320;
++
++// Zero disables only the pointer gesture. Keyboard focus remains immediate.
++constexpr int TopBarDwellMs(int value) {
++  switch (value) {
++    case 0:
++    case 180:
++    case kDefaultTopBarDwellMs:
++    case 650:
++      return value;
++    default:
++      return kDefaultTopBarDwellMs;
++  }
++}
++}  // namespace hrenovium
++
++#endif  // CHROME_BROWSER_UI_PERSONAL_TOP_BAR_PREFS_H_
+diff --git a/chrome/browser/ui/browser_ui_prefs.cc b/chrome/browser/ui/browser_ui_prefs.cc
+--- a/chrome/browser/ui/browser_ui_prefs.cc
++++ b/chrome/browser/ui/browser_ui_prefs.cc
+@@ -3,6 +3,8 @@
+ // found in the LICENSE file.
+ 
+ #include "chrome/browser/ui/browser_ui_prefs.h"
++
++#include "chrome/browser/ui/personal_top_bar_prefs.h"
+ 
+ #include <memory>
+ #include <string>
+@@ -133,6 +135,8 @@
+                                 pref_registration_flags);
+   registry->RegisterStringPref(kHrenoviumSecondAccountId, std::string());
+   registry->RegisterBooleanPref(prefs::kPersonalTopBarPinned, false);
++  registry->RegisterIntegerPref(hrenovium::kTopBarDwellMs,
++                                hrenovium::kDefaultTopBarDwellMs);
+   registry->RegisterBooleanPref(prefs::kPersonalShowBackButton, true);
+   registry->RegisterBooleanPref(prefs::kPersonalShowReloadButton, true);
+   registry->RegisterBooleanPref(prefs::kPersonalShowSplitTabsButton, true);
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
+@@ -72,6 +72,7 @@
+ 
+ struct PersonalSettingsState {
+   bool top_bar_pinned;
++  int32 top_bar_dwell_ms = 320;
+   bool side_panel_overlay;
+   int32 tab_normal_width;
+   int32 discard_minutes = 15;
+@@ -96,6 +97,7 @@
+ // Absent fields leave the corresponding preference unchanged.
+ struct PersonalSettingsChanges {
+   bool? top_bar_pinned;
++  int32? top_bar_dwell_ms;
+   bool? side_panel_overlay;
+   bool? confirm_window_close;
+   bool? memory_saver_enabled;
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+@@ -3,6 +3,8 @@
+ // found in the LICENSE file.
+ 
+ #include "chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h"
++
++#include "chrome/browser/ui/personal_top_bar_prefs.h"
+ 
+ #include <algorithm>
+ #include <memory>
+@@ -741,6 +743,8 @@
+   }
+ 
+   state->top_bar_pinned = prefs->GetBoolean(prefs::kPersonalTopBarPinned);
++  state->top_bar_dwell_ms = hrenovium::TopBarDwellMs(
++      prefs->GetInteger(hrenovium::kTopBarDwellMs));
+   state->side_panel_overlay =
+       prefs->GetBoolean(prefs::kPersonalSidePanelOverlay);
+   state->discard_minutes =
+@@ -868,6 +872,10 @@
+     }
+   };
+   set_bool(prefs::kPersonalTopBarPinned, changes->top_bar_pinned);
++  if (changes->top_bar_dwell_ms.has_value()) {
++    prefs->SetInteger(hrenovium::kTopBarDwellMs,
++                      hrenovium::TopBarDwellMs(*changes->top_bar_dwell_ms));
++  }
+   set_bool(prefs::kPersonalSidePanelOverlay, changes->side_panel_overlay);
+   set_bool(prefs::kPersonalConfirmWindowClose, changes->confirm_window_close);
+   if (changes->memory_saver_enabled.has_value()) {
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.cc b/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.cc
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.cc
+@@ -1,4 +1,6 @@
+ #include "chrome/browser/ui/webui/new_tab_page_third_party/personal_data_exchange.h"
++
++#include "chrome/browser/ui/personal_top_bar_prefs.h"
+ 
+ #include <algorithm>
+ #include <cstdint>
+@@ -1904,6 +1906,8 @@
+     settings_dict.Set("wallpaper_clock", prefs->GetBoolean(prefs::kPersonalWallpaperShowClock));
+     settings_dict.Set("wallpaper_primary", prefs->GetString(prefs::kPersonalWallpaperPrimaryColor));
+     settings_dict.Set("wallpaper_accent", prefs->GetString(prefs::kPersonalWallpaperAccentColor));
++    settings_dict.Set("top_bar_dwell_ms",
++                      prefs->GetInteger(hrenovium::kTopBarDwellMs));
+     settings_dict.Set("top_bar_pinned",
+                       prefs->GetBoolean(prefs::kPersonalTopBarPinned));
+     settings_dict.Set("side_panel_overlay",
+@@ -2194,6 +2198,10 @@
+                   prefs->SetInteger(prefs::kPersonalWallpaperVersion,
+                                     prefs->GetInteger(prefs::kPersonalWallpaperVersion) + 1);
+                 copy_bool("top_bar_pinned", prefs::kPersonalTopBarPinned);
++                if (auto dwell = s->FindInt("top_bar_dwell_ms")) {
++                  prefs->SetInteger(hrenovium::kTopBarDwellMs,
++                                    hrenovium::TopBarDwellMs(*dwell));
++                }
+                 copy_bool("side_panel_overlay", prefs::kPersonalSidePanelOverlay);
+                 copy_int("tab_normal_width", prefs::kPersonalTabNormalWidth);
+                 copy_int("tab_min_width", prefs::kPersonalTabMinWidth);
+diff --git a/chrome/browser/ui/views/frame/browser_view.cc b/chrome/browser/ui/views/frame/browser_view.cc
+--- a/chrome/browser/ui/views/frame/browser_view.cc
++++ b/chrome/browser/ui/views/frame/browser_view.cc
+@@ -3,6 +3,8 @@
+ // found in the LICENSE file.
+ 
+ #include "chrome/browser/ui/views/frame/browser_view.h"
++
++#include "chrome/browser/ui/personal_top_bar_prefs.h"
+ 
+ #include "chrome/browser/ui/views/tabs/dragging/tab_drag_context.h"
+ #include "ui/native_theme/translucent_surfaces.h"
+@@ -971,6 +973,8 @@
+       : browser_view_(browser_view) {}
+   ~PersonalTopBarEventObserver() override = default;
+ 
++  void CancelPendingReveal() { dwell_.Stop(); }
++
+   void OnEvent(const ui::Event& event) override {
+     if (!event.IsMouseEvent()) {
+       return;
+@@ -1034,8 +1038,15 @@
+     if (dwell_.IsRunning() && std::abs(x - anchor_x_) <= 5) {
+       return;
+     }
++    const int delay = hrenovium::TopBarDwellMs(
++        browser_view_->GetProfile()->GetPrefs()->GetInteger(
++            hrenovium::kTopBarDwellMs));
++    if (delay == 0) {
++      dwell_.Stop();
++      return;
++    }
+     anchor_x_ = x;
+-    dwell_.Start(FROM_HERE, base::Milliseconds(320), this,
++    dwell_.Start(FROM_HERE, base::Milliseconds(delay), this,
+                  &PersonalTopBarEventObserver::RevealAfterDwell);
+   }
+ 
+@@ -1286,6 +1297,10 @@
+       base::BindRepeating(&BrowserView::UpdateFullscreenAllowedFromPolicy,
+                           base::Unretained(this), CanFullscreen()));
+   registrar_.Add(
++      hrenovium::kTopBarDwellMs,
++      base::BindRepeating(&BrowserView::UpdatePersonalTopBarPrefs,
++                          base::Unretained(this)));
++  registrar_.Add(
+       prefs::kPersonalTopBarPinned,
+       base::BindRepeating(&BrowserView::UpdatePersonalTopBarPrefs,
+                           base::Unretained(this)));
+@@ -4497,6 +4512,9 @@
+ 
+ void BrowserView::OnWidgetActivationChanged(views::Widget* widget,
+                                             bool active) {
++  if (!active && personal_top_bar_event_observer_) {
++    personal_top_bar_event_observer_->CancelPendingReveal();
++  }
+   if (browser_->GetWindow()) {
+     if (active) {
+       if (restore_focus_on_activation_.has_value() &&
+@@ -6647,6 +6665,9 @@
+ }
+ 
+ void BrowserView::UpdatePersonalTopBarPrefs() {
++  if (personal_top_bar_event_observer_) {
++    personal_top_bar_event_observer_->CancelPendingReveal();
++  }
+   UpdatePersonalTopBarLayerOrder();
+   UpdatePersonalTopBarState();
+   if (GetFrameView()) {
+diff --git a/chrome/browser/ui/webui/personal_ui_strings.cc b/chrome/browser/ui/webui/personal_ui_strings.cc
+--- a/chrome/browser/ui/webui/personal_ui_strings.cc
++++ b/chrome/browser/ui/webui/personal_ui_strings.cc
+@@ -267,6 +267,14 @@
+        "Window, tabs, privacy and data transfer"},
+       {"personalGoToHome", "На главную", "Go to home"},
+       {"personalPanelsAndInterface", "Панели и интерфейс", "Panels and interface"},
++      {"personalTopBarGesture", "Показ у верхнего края", "Reveal at the top edge"},
++      {"personalBarFast", "Быстро · 0,18 с", "Fast · 0.18 s"},
++      {"personalBarDefault", "Обычно · 0,32 с", "Standard · 0.32 s"},
++      {"personalBarSlow", "С паузой · 0,65 с", "Longer pause · 0.65 s"},
++      {"personalBarKeyboard", "Только клавиши", "Keyboard only"},
++      {"personalBarTip",
++       "Ctrl + L открывает адресную строку сразу. Наведение работает в развёрнутом окне.",
++       "Ctrl + L opens the address bar immediately. Hover works in maximized windows."},
+       {"personalPinTopBar",
+        "Закрепить верхнюю панель (вкладки и адресная строка)",
+        "Pin the top bar (tabs and address bar)"},
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.html b/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
+@@ -48,6 +48,16 @@
+         <span>$i18n{personalPinTopBar}</span>
+         <input id="pref-top-bar-pinned" type="checkbox">
+       </label>
++      <div id="edge-behavior">
++        <label for="pref-dwell">$i18n{personalTopBarGesture}</label>
++        <select id="pref-dwell" aria-describedby="edge-help">
++          <option value="180">$i18n{personalBarFast}</option>
++          <option value="320" selected>$i18n{personalBarDefault}</option>
++          <option value="650">$i18n{personalBarSlow}</option>
++          <option value="0">$i18n{personalBarKeyboard}</option>
++        </select>
++        <span id="edge-help">$i18n{personalBarTip}</span>
++      </div>
+       <label class="toggle-row">
+         <span>$i18n{personalOverlaySidePanel}</span>
+         <input id="pref-side-panel-overlay" type="checkbox">
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+@@ -25,6 +25,7 @@
+ window.addEventListener('hashchange', updateSettingsLocation);
+ updateSettingsLocation();
+ 
++const elDwell = document.querySelector<HTMLSelectElement>('#pref-dwell')!;
+ const elTopPinned = document.querySelector<HTMLInputElement>('#pref-top-bar-pinned')!;
+ const elSideOverlay = document.querySelector<HTMLInputElement>('#pref-side-panel-overlay')!;
+ const elConfirmClose = document.querySelector<HTMLInputElement>('#pref-confirm-window-close')!;
+@@ -193,6 +194,7 @@
+   }
+   lastManualValues = values;
+   elTopPinned.checked = state.topBarPinned;
++  elDwell.value = String(state.topBarDwellMs);
+   elSideOverlay.checked = state.sidePanelOverlay;
+   elConfirmClose.checked = state.confirmWindowClose;
+   elMemorySaver.checked = state.memorySaverEnabled;
+@@ -425,6 +427,7 @@
+ 
+ const noChanges: PersonalSettingsChanges = {
+   topBarPinned: null,
++  topBarDwellMs: null,
+   sidePanelOverlay: null,
+   confirmWindowClose: null,
+   memorySaverEnabled: null,
+@@ -546,6 +549,9 @@
+     void saveSettings({[field]: input.checked});
+   });
+ }
++elDwell.addEventListener('change', () => {
++  void saveSettings({topBarDwellMs: Number(elDwell.value)});
++});
+ elCarouselBg.addEventListener('change', () => {
+   void saveSettings({carouselBackground: elCarouselBg.value});
+ });

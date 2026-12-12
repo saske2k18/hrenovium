@@ -1,4 +1,8 @@
-"""Exercise the native Windows upload picker using an isolated browser profile."""
+"""Exercise the Windows upload picker in an isolated profile.
+
+Run on an interactive Windows desktop with aiohttp, psutil and pywinauto.
+Pass the chrome.exe extracted from the release ZIP.
+"""
 
 import argparse
 import asyncio

@@ -1,0 +1,691 @@
+diff --git a/chrome/browser/resources/hrenovium_sites/content.js b/chrome/browser/resources/hrenovium_sites/content.js
+--- a/chrome/browser/resources/hrenovium_sites/content.js
++++ b/chrome/browser/resources/hrenovium_sites/content.js
+@@ -476,6 +476,26 @@
+     }
+     :host([data-panel-above]) #details { top: auto; bottom: calc(100% + 6px); }
+     #details { overflow: auto; overscroll-behavior: contain; }
++    #details { width:min(286px,calc(100vw - 12px)); padding:9px; gap:6px; border-radius:15px; }
++    #details > div:not(#download-status), #items {display:grid; gap:6px; min-width:0;}
++    #details button {font-weight:550; min-width:0; text-align:left; justify-content:start; border-radius:9px;}
++    #details [id^="back-"] {font-size:14px; border:0;background:transparent;}
++    #details :is(#save-file,#start-dub){background:#d6ceff;color:#201935;justify-content:center}
++    #details label {display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:space-between;padding:3px 4px;overflow-wrap:anywhere}
++    #details select {min-width:0;max-width:100%;border-radius:8px;padding:6px 5px;color:CanvasText;background:Canvas;font:inherit;}
++    #details input[type=range]{width:100%;margin:1px;accent-color:#9984ec;}
++    #transcript:not(:empty){padding:6px;overflow-wrap:anywhere;border-inline-start:2px solid currentColor}
++    #captions {position:fixed;transform:translateY(-100%);pointer-events:none;white-space:pre-line;
++      font:600 clamp(14px,1.6vw,23px)/1.4 system-ui,sans-serif; text-align:center;
++      color:white;background:#10121cde;border-radius:9px;padding:5px;box-sizing:border-box;overflow-wrap:anywhere;}
++    @media(forced-colors:none) and (prefers-reduced-transparency:no-preference) {
++      #details {backdrop-filter:blur(24px) saturate(135%);}
++    }
++    @media(prefers-reduced-transparency:reduce) {
++      #details,#captions {backdrop-filter:none;background:Canvas;color:CanvasText;}
++      #details button {color:ButtonText;background:ButtonFace;}
++    }
++    @media(forced-colors:active){#captions{color:CanvasText;background:Canvas}}
+     #module-help {
+       padding: 5px; font: 600 13px/1.35 system-ui, sans-serif;
+       color: var(--media-ink, #fff); text-decoration: underline;
+@@ -828,6 +848,390 @@
+     return svg;
+   }
+ 
++  // Owned by the selected player. Session data never enters the page world.
++  function studio(control,shadow) {
++    const {media:m,details:box,host,status} = control;
++    const add=(parent,tag,text,id)=>{
++      const el=document.createElement(tag);
++      if(id) el.id=id;
++      if(text) el.textContent=text;
++      if(tag==='button') el.type='button';
++      parent.append(el);
++      return el;
++    };
++    const btn=(p,name,id,fn)=>{
++      const b=add(p,'button',name,id);
++      b.addEventListener('click',e=>{
++        if(e.isTrusted) Promise.resolve().then(()=>fn(b)).catch(error=>note(error.message));
++      });
++      return b;
++    };
++    const note=text=>{setStatus(control,text);};
++    const row=(p,title,id,values)=>{
++      const label=add(p,'label',title);
++      const el=add(label,'select','',id);
++      for(const [key,value] of Object.entries(values)) el.add(new Option(value,key));
++      return el;
++    };
++    const range=(p,title,id,initial)=>{
++      const label=add(p,'label',title);
++      const out=add(label,'output',initial+'%');
++      const el=add(label,'input','',id);
++      el.type='range'; el.value=initial;
++      el.oninput=()=>{out.textContent=el.value+'%'; if(el===gain && mix) mix.gain.value=+el.value/100;};
++      return el;
++    };
++    let seq=0, channel, session, mix, audio, generation=0, sourceNode, playing, current;
++    let original, previousVolume, saved=[], trackMode, track, lastTime=0, recording, tick, observer;
++    const awaiting=new Map();
++    const cache=new Map();
++    const port=()=>{
++      if(channel) return channel;
++      const link=chrome.runtime.connect({name:'studio'});
++      const fail=reason=>{
++        for(const entry of awaiting.values()) entry.reject(new Error(reason));
++        awaiting.clear();
++      };
++      link.onDisconnect.addListener(()=>{
++        void chrome.runtime.lastError;
++        if(channel===link) {channel=null;fail('Сеанс завершён');}
++      });
++      link.onMessage.addListener(msg=>{
++        if(msg.fatal) {fail(msg.error);return;}
++        const cb=awaiting.get(msg.id);
++        if(!cb) return;
++        if(msg.progress){note(msg.progress);return;}
++        awaiting.delete(msg.id);
++        if(msg.error) cb.reject(new Error(msg.error));
++        else cb.resolve(msg);
++      });
++      channel=link;
++      return link;
++    };
++    function request(data) {
++      const id=++seq;
++      return new Promise((resolve,reject)=>{
++        awaiting.set(id,{resolve,reject});
++        port().postMessage({...data,id});
++      });
++    }
++    const target=()=>{
++      const state=mediaStates.get(m);
++      const data=state && downloadTarget(m,state);
++      if(!data || JSON.stringify(data)!==control.targetKey) throw Error('Видео изменилось. Повторите выбор.');
++      return data;
++    };
++    const lang={en:'Английский',ru:'Русский',de:'Немецкий',fr:'Французский',es:'Испанский'};
++    const main=add(box,'div','','studio-main');
++    const pages={};
++    const show=name=>{
++      main.hidden=!!name;
++      for(const b of control.buttons) b.hidden=!!name;
++      for(const [key,el] of Object.entries(pages)) el.hidden=key!==name;
++      box.scrollTop=0; positionPanel(control);
++    };
++    const page=(name,title)=>{
++      const section=add(box,'div','','studio-'+name);
++      section.hidden=true; pages[name]=section;
++      btn(section,'‹  '+title,'back-'+name,()=>show(''));
++      return section;
++    };
++    const files=page('files','Сохранить медиа');
++    const dub=page('dub','Перевод видео');
++    btn(main,'Качество и дорожки','formats',()=>show('files'));
++    const openDub=btn(main,'Перевести видео','translate',()=>show('dub'));
++    btn(main,'Картинка в картинке','pop-out',async()=>{
++      await m.requestPictureInPicture();setExpanded(control,false);
++    }).hidden=!document.pictureInPictureEnabled || m.disablePictureInPicture;
++    const prefs=()=>chrome.runtime.sendMessage({type:'openStudio'});
++    btn(main,'Настройки видео','video-options',prefs);
++    const mode=row(files,'Сохранить','file-mode',{video:'Видео со звуком',mp3:'Аудио MP3',m4a:'Аудио M4A',source:'Исходное аудио'});
++    const format=row(files,'Видео','format',{best:'Лучшее доступное'});
++    const sound=row(files,'Аудиодорожка','track',{best:'Автоматически'});
++    const playlist=add(files,'label','Список воспроизведения');
++    const list=add(playlist,'input','','playlist');
++    list.type='checkbox';
++    const items=add(files,'div','','items');
++    const remember=()=>chrome.storage.local.set({studioQuality:format.selectedOptions[0]?.dataset.height || '',studioMode:mode.value});
++    let preferred='';
++    chrome.storage.local.get(['studioMode','studioQuality']).then(o=>{
++      preferred=o.studioQuality;
++      if(o.studioMode) mode.value=o.studioMode;
++    });
++    function loadChoices(select,values) {
++      select.length=1;
++      for(const item of values||[]){
++        const opt=new Option(item.label,item.id);
++        opt.dataset.height=item.height||'';
++        select.add(opt);
++        if(preferred && String(item.height)===preferred && select.selectedIndex===0) opt.selected=true;
++      }
++    }
++    list.onchange=()=>{items.replaceChildren();format.length=sound.length=1;};
++    btn(files,'Показать доступные варианты','inspect',async b=>{
++      b.disabled=true;
++      try{
++        note('Получаю данные записи…');
++        const result=await request({action:'probe',...target(),playlist:list.checked});
++        loadChoices(format,result.video);
++        loadChoices(sound,result.audio);
++        items.replaceChildren();
++        for(const item of result.items||[]){
++          const l=add(items,'label',item.title);
++          const input=add(l,'input');input.type='checkbox';input.value=item.index;
++        }
++        note(result.items?.length?'Выберите записи из списка.':'Показаны доступные форматы.');
++      }finally{b.disabled=false;}
++    });
++    let working=false;
++    const commands=add(files,'div','','commands');
++    commands.hidden=true;
++    const pause=btn(commands,'Пауза','pause-job',b=>{
++      const wait=b.textContent==='Пауза';
++      port().postMessage({action:wait?'pause':'resume'});
++      b.textContent=wait?'Продолжить':'Пауза';
++    });
++    btn(commands,'Отмена','cancel-job',()=>port().postMessage({action:'cancel'}));
++    async function save(render=false) {
++      if(working) return;
++      const indices=[...items.querySelectorAll('input:checked')].map(e=>Number(e.value));
++      if(!render && list.checked && !indices.length) throw Error('Получите список и отметьте записи.');
++      if(render && !saved.length) throw Error('Сначала переведите фрагмент.');
++      const data=target();
++      working=true; commands.hidden=false;pause.textContent='Пауза';
++      try{
++        await remember();
++        const result=await request({...data,action:render?'render':'save',format:format.value,track:sound.value,
++          mode:render?'video':mode.value, playlist:!render && list.checked,indices,
++          captions:render?saved:[],target:to.value,voice:voice.value,volume:+volume.value/100});
++        note('Сохранено в Загрузки/HrenOvium · '+result.file);
++      }finally{working=false;commands.hidden=true;}
++    }
++    btn(files,'Скачать','save-file',()=>save());
++    const from=row(dub,'Язык видео','from',{auto:'Определить',...lang});
++    const to=row(dub,'Перевести на','to',lang);to.value='ru';
++    const method=row(dub,'Источник','method',{auto:'Субтитры или речь',live:'Распознать звук'});
++    const voice=row(dub,'Озвучка','voice',{auto:'Автоматически',multi:'По дикторам',none:'Только субтитры'});
++    const display=row(dub,'Субтитры','display',{both:'Два языка',one:'Только перевод',off:'Выключены'});
++    const volume=range(dub,'Оригинал','original',30);
++    const gain=range(dub,'Перевод','gain',90);
++    const start=btn(dub,'Начать перевод','start-dub',()=>session?stop():begin());
++    const output=add(dub,'div','','transcript');
++    btn(dub,'Сохранить субтитры','save-srt',()=>{
++      if(!saved.length) throw Error('Пока нет переведённых фраз.');
++      const stamp=t=>new Date(Math.round(t*1000)).toISOString().slice(11,23).replace('.',',');
++      const text=saved.map((v,i)=>[i+1,stamp(v.start)+' --> '+stamp(v.end),v.text,v.translation,''].join('\r\n')).join('\r\n');
++      const url=URL.createObjectURL(new Blob(['\ufeff',text],{type:'text/plain;charset=utf-8'}));
++      const link=document.createElement('a'); link.href=url;link.download='HrenOvium.srt';link.click();
++      setTimeout(()=>URL.revokeObjectURL(url),30000);
++    });
++    btn(dub,'Сохранить видео с озвученными фразами','render',()=>save(true));
++    btn(dub,'Языки, голоса и словарь','studio-settings',prefs);
++    const caption=add(shadow,'div','','captions');
++    caption.hidden=true;
++    control.caption=caption;
++    function captionPosition() {
++      const r=m.getBoundingClientRect();
++      Object.assign(caption.style,{left:Math.max(0,r.left+6)+'px',width:Math.max(0,r.width-12)+'px',
++        top:Math.max(0,r.bottom-Math.min(60,r.height*.19))+'px'});
++    }
++    const preferences=['from','to','method','voice','display','original','gain'];
++    const fields=[from,to,method,voice,display,volume,gain];
++    async function load() {
++      const {dubPrefs:p={}}=await chrome.storage.local.get('dubPrefs');
++      for(const [i,k] of preferences.entries()) if(p[k]!=null && i!==3) fields[i].value=p[k];
++      volume.oninput();gain.oninput();
++      return p;
++    }
++    const ready=load();
++    async function readVoices(){
++      const p=await ready;
++      const status=await request({action:'status'});
++      const prev=voice.value==='auto'?p.voice:voice.value;
++      voice.length=3;
++      for(const v of status.voices||[]) voice.add(new Option(v,v));
++      if([...voice.options].some(o=>o.value===prev)) voice.value=prev;
++      return status;
++    }
++    openDub.addEventListener('click',e=>{if(e.isTrusted) readVoices().catch(e=>note(e.message));});
++    function line(item) {
++      current=item;
++      output.textContent=item.translation;
++      caption.textContent=display.value==='both'?item.text+'\n'+item.translation:item.translation;
++      caption.hidden=display.value==='off';
++      captionPosition();
++    }
++    function silence(){
++      if(playing){try{playing.stop();}catch{} playing=null;}
++      caption.hidden=true; current=null;
++      if(previousVolume!=null && Math.abs(m.volume-previousVolume)<.01) m.volume=original;
++      previousVolume=null;
++    }
++    function play(item) {
++      silence();line(item);
++      if(!item.audio || !audio || m.paused) return;
++      playing=audio.createBufferSource(); playing.buffer=item.audio;
++      const remaining=Math.max(.4,item.live?item.end-item.start:item.end-m.currentTime);
++      playing.playbackRate.value=Math.min(2.5,Math.max(.92,item.audio.duration/remaining)*m.playbackRate);
++      playing.connect(mix);
++      original=m.volume;previousVolume=original*(+volume.value/100);m.volume=previousVolume;
++      const ref=playing;
++      ref.onended=()=>{if(ref===playing){if(Math.abs(m.volume-previousVolume)<.01)m.volume=original;previousVolume=null;playing=null;}};
++      playing.start();
++    }
++    function reset(){
++      generation++;silence();lastTime=m.currentTime;
++      recording?.reset();
++    }
++    function stop(quiet=false){
++      generation++;session=false;
++      clearInterval(tick);
++      observer?.abort();recording?.stop();recording=null;
++      silence();audio?.close().catch(()=>{});audio=null;
++      if(track && track.mode==='hidden') track.mode=trackMode;
++      track=null;cache.clear();
++      openDub.textContent='Перевести видео';start.textContent='Начать перевод';
++      for(const el of [from,to,voice,method]) el.disabled=false;
++      if(!working && channel) {
++        channel.disconnect(); channel=null;
++        for(const cb of awaiting.values()) cb.reject(Error('Перевод остановлен'));
++        awaiting.clear();
++      }
++      if(!quiet) note('Перевод остановлен');
++    }
++    control.endSession=()=>{stop(true);saved=[];output.textContent='';};
++    async function translate(data,live=false) {
++      const epoch=generation;
++      const response=await request({action:live?'listen':'translate',source:from.value,target:to.value,
++        voice:voice.value,rate:m.playbackRate,...data});
++      if(!session || epoch!==generation || !response.text) return null;
++      const item={start:data.start,end:data.end,text:response.text,translation:response.translation,live};
++      if(response.audio) {
++        const bytes=Uint8Array.from(atob(response.audio),ch=>ch.charCodeAt(0));
++        item.audio=await audio.decodeAudioData(bytes.buffer);
++      }
++      if(!session || generation!==epoch) return null;
++      const record={start:item.start,end:item.end,text:item.text,translation:item.translation,voice:response.voice};
++      if(!saved.some(v=>Math.abs(v.start-item.start)<.03)){
++        saved.push(record);saved.sort((a,b)=>a.start-b.start);
++      }
++      return item;
++    }
++    async function subtitles(){
++      if(m.paused || m.seeking || !track?.cues) return;
++      const t=m.currentTime;
++      if(current && t>=current.end) silence();
++      for(const cue of track.cues){
++        if(cue.endTime<=t)continue;
++        if(cue.startTime>t+15)break;
++        if(cache.has(cue)){
++          const item=cache.get(cue);
++          if(item && item!==current && t>=cue.startTime && t<cue.endTime) play(item);
++          continue;
++        }
++        if([...cache.values()].filter(i=>!i).length>=2) break;
++        cache.set(cue,null);
++        const text=cue.text.replace(/<[^>]*>/g,'').trim().slice(0,2000);
++        if(!text){cache.delete(cue);continue;}
++        const speaker=/^<v\s+([^>]+)>/.exec(cue.text)?.[1]||'';
++        const result=await translate({text,speaker,source:from.value==='auto'?track.language?.split('-')[0]||'auto':from.value,
++          start:cue.startTime,end:cue.endTime});
++        if(!session)return;
++        if(!result){cache.delete(cue);return;}
++        cache.set(cue,result);
++        if(cache.size>90)cache.delete(cache.keys().next().value);
++        break;
++      }
++    }
++
++    function listen(){
++      const stream=m.captureStream();
++      if(!stream.getAudioTracks().length) throw Error('Нет доступного звука. Проверьте субтитры или запустите видео.');
++      sourceNode=audio.createMediaStreamSource(stream);
++      const processor=audio.createScriptProcessor(4096,1,1);
++      const silent=audio.createGain();silent.gain.value=0;
++      sourceNode.connect(processor); processor.connect(silent); silent.connect(audio.destination);
++      let samples=[],busy=false,beginTime=m.currentTime,quiet=0;
++      function flush(){
++        const data=Int16Array.from(samples);samples=[];
++        const start=beginTime,end=m.currentTime;beginTime=end;
++        const bytes=new Uint8Array(data.buffer);
++        let raw='';
++        for(let i=0;i<bytes.length;i+=16384) raw+=String.fromCharCode(...bytes.subarray(i,i+16384));
++        busy=true;
++        const epoch=generation;
++        translate({pcm:btoa(raw),start,end},true).then(item=>{
++          if(item && !m.paused && epoch===generation){
++            play(item);note('Речь · '+lang[to.value]);
++            lastTime=m.currentTime+Math.max(3,item.audio?.duration||0);
++          }
++        }).catch(e=>{if(session && epoch===generation){stop(true);note(e.message);}}).finally(()=>{busy=false;});
++      }
++      processor.onaudioprocess=e=>{
++        if(!session || m.paused || m.seeking)return;
++        if(current && m.currentTime>lastTime) silence();
++        const pcm=e.inputBuffer.getChannelData(0);
++        let level=0;
++        for(const v of pcm){samples.push(Math.round(Math.min(1,Math.max(-1,v))*32767));level+=v*v;}
++        quiet=level/pcm.length<.000001?quiet+1:0;
++        if(quiet===16)note('Нет звука. Проверьте доступ к дорожке или выберите субтитры.');
++        if(samples.length>128000){samples.splice(0,32000); beginTime+=2*m.playbackRate;}
++        if(!busy && (samples.length>=64000 || quiet>=1 && samples.length>=32000))flush();
++      };
++      return {reset(){samples=[];beginTime=m.currentTime;},stop(){
++        processor.onaudioprocess=null;processor.disconnect();sourceNode.disconnect();
++        for(const t of stream.getTracks())t.stop();
++      }};
++    }
++    async function begin(){
++      target();
++      session=true; const epoch=++generation;
++      audio=new AudioContext({sampleRate:16000});
++      mix=audio.createGain();mix.gain.value=+gain.value/100;mix.connect(audio.destination);
++      observer=new AbortController();
++      const on=(name,cb)=>m.addEventListener(name,cb,{signal:observer.signal});
++      on('pause',reset);on('seeking',reset);on('ratechange',reset);
++      on('emptied',()=>stop(true));on('ended',()=>stop());
++      for(const el of [from,to,voice,method])el.disabled=true;
++      start.textContent='Остановить перевод';openDub.textContent='Управлять переводом';
++      saved=[];output.textContent='';
++      note('Подготовка перевода…');
++      try{
++        await audio.resume();
++        await chrome.storage.local.set({dubPrefs:Object.fromEntries(preferences.map((k,i)=>[k,fields[i].value]))});
++        const info=await request({action:'status'});
++        if(!session)return;
++        const {studioConfig:settings={}}=await chrome.storage.local.get('studioConfig');
++        if(!info.local && (!settings.mode || settings.mode==='local'))throw Error('Добавьте локальные языковые пакеты в настройках видео.');
++        if(method.value==='auto'){
++          const tracks=[...m.textTracks].filter(t=>['captions','subtitles'].includes(t.kind));
++          track=tracks.find(t=>t.mode==='showing') || tracks.find(t=>t.language.startsWith(from.value)) || tracks[0];
++          if(track){
++            trackMode=track.mode;track.mode='hidden';
++            for(let i=0;i<20 && session && !track?.cues?.length;i++)await new Promise(r=>setTimeout(r,100));
++            if(!session)return;
++            if(!track.cues?.length){track.mode=trackMode;track=null;}
++          }
++        }
++        if(track){
++          let dispatch=false;
++          tick=setInterval(async()=>{
++            if(dispatch || !session)return;
++            dispatch=true;
++            try{await subtitles();}catch(e){if(session){stop(true);note(e.message);}}finally{dispatch=false;}
++          },110);
++          note('Перевод по субтитрам · '+lang[to.value]);
++        } else {
++          recording=listen();
++          note('Распознаю речь · '+lang[to.value]);
++        }
++        if(m.paused)note('Запустите видео, чтобы услышать перевод.');
++      }catch(e){if(session){stop(true);note(e.message);}}
++    }
++    addEventListener('pagehide',()=>{if(session)stop(true);},{once:true,signal:control.life.signal});
++  }
++
++
+   function createControl(media, target) {
+     const host = document.createElement('div');
+     hosts.add(host);
+@@ -851,7 +1255,8 @@
+     help.href = 'https://github.com/saske2k18/hrenovium/tree/main/tools/media-downloader';
+     help.rel = 'noopener noreferrer';
+     help.target = '_blank';
+-    help.textContent = 'Как подключить модуль';
++    help.textContent = 'Выбрать компоненты';
++    help.addEventListener('click',e=>{e.preventDefault();if(e.isTrusted)chrome.runtime.sendMessage({type:'openStudio'});});
+     const control = {
+       host, media, toggle, details, status, help, buttons: [], pending: false,
+       mediaType: target.mediaType, targetKey: JSON.stringify(target), rect: null,
+@@ -876,6 +1281,8 @@
+         control.buttons.push(button);
+       }
+       details.append(...control.buttons);
++      control.life=new AbortController();
++      studio(control,shadow);
+       toggle.addEventListener('click', event => {
+         if (event.isTrusted) setExpanded(control, details.hidden);
+       });
+@@ -960,6 +1367,14 @@
+       if (!target) {
+         if (state.control) {
+           setExpanded(state.control, false);
++          if (!connected || encrypted.has(media) || media.mediaKeys || media.srcObject ||
++              state.control.page !== location.href || state.control.src !== media.currentSrc) {
++            state.control.endSession?.();
++            state.control.life?.abort();
++          } else if (state.control.endSession) {
++            state.control.host.hidden = true;
++            continue;
++          }
+           state.control.host.remove();
+           state.control = null;
+         }
+@@ -974,11 +1389,15 @@
+       const control = state.control || (state.control = createControl(media, target));
+       const targetKey = JSON.stringify(target);
+       if (control.targetKey !== targetKey) {
++        control.endSession?.();
+         control.targetKey = targetKey;
+         setStatus(control, '');
+         setExpanded(control, false);
+       }
+       const host = control.host;
++      host.hidden=false;
++      control.page=location.href;
++      control.src=media.currentSrc;
+       const dock = actionRow(media, target);
+       const rowControl = dock?.row.querySelector('[data-hrenovium-media-download]');
+       const useDock = dock && (!rowControl || rowControl === host);
+@@ -994,7 +1413,7 @@
+       const y = anchor ? anchor.top : isAudio && right + buttonSize + gap * 2 > innerWidth ?
+           (top >= buttonSize + gap ? top - buttonSize - gap : rect.bottom + gap) :
+           top + (isAudio ? 0 : gap);
+-      const panelWidth = Math.min(174, innerWidth - gap * 2);
++      const panelWidth = Math.min(286, innerWidth - gap * 2);
+       if (!anchor) {
+         host.style.left = `${x}px`;
+         host.style.top = `${Math.min(y, innerHeight - buttonSize - gap)}px`;
+diff --git a/chrome/browser/resources/hrenovium_sites/worker.js b/chrome/browser/resources/hrenovium_sites/worker.js
+--- a/chrome/browser/resources/hrenovium_sites/worker.js
++++ b/chrome/browser/resources/hrenovium_sites/worker.js
+@@ -581,3 +581,100 @@
+   const unique = [...new Set(matches)];
+   reply({url: unique.length === 1 ? unique[0] : ''});
+ });
++
++// Keep credentials in the trusted extension process. A page may only select
++// operations on its own media. Paths, providers and models are not page input.
++const studioHome = chrome.runtime.getURL('options.html') + '#studio';
++const studioQueue = [];
++let runningJob;
++function nextStudioJob() {
++  if (runningJob || !studioQueue.length) return;
++  runningJob = studioQueue.shift();
++  runningJob.start();
++}
++chrome.runtime.onMessage.addListener((msg, sender) => {
++  if (msg?.type === 'openStudio' && sender.id === chrome.runtime.id)
++    void chrome.tabs.create({url:studioHome});
++});
++chrome.runtime.onConnect.addListener(client => {
++  if (client.name !== 'studio' || client.sender?.id !== chrome.runtime.id) return;
++  const settings = client.sender.url?.split('#')[0] === chrome.runtime.getURL('options.html');
++  if (!settings && (!client.sender.tab || !mediaHttpUrl(client.sender.url))) return;
++  let native, closed = false, job;
++  function post(message) {
++    if (!closed) client.postMessage(message);
++  }
++  function finish() {
++    if (!job) return;
++    if (job === runningJob) runningJob = null;
++    const i = studioQueue.indexOf(job);
++    if (i !== -1) studioQueue.splice(i,1);
++    job = null;
++    nextStudioJob();
++  }
++  function send(request) {
++    if (closed) return;
++    if (!native) {
++      native = chrome.runtime.connectNative('org.hrenovium.studio');
++      native.onMessage.addListener(data => {
++        post(data);
++        if (job && data.id === job.id && !data.progress) finish();
++      });
++      native.onDisconnect.addListener(() => {
++        const reason = chrome.runtime.lastError?.message || '';
++        native = null;
++        finish();
++        post({fatal:true, error:/not found|forbidden|not registered/i.test(reason) ?
++          'Откройте установщик HrenOvium и выберите компоненты для видео.' :
++          'Связь с обработчиком прервана. Попробуйте ещё раз.'});
++      });
++    }
++    native.postMessage(request);
++  }
++  client.onDisconnect.addListener(() => {
++    closed = true;
++    native?.disconnect();
++    finish();
++  });
++  client.onMessage.addListener(async data => {
++    const {action,id} = data;
++    if (settings) {
++      if (['status','manage','clear','update'].includes(action)) send({action,id});
++      return;
++    }
++    if (!['translate','listen','probe','save','render','cancel','pause','resume','status'].includes(action)) return;
++    if (['pause','resume','cancel'].includes(action)) {
++      if (job && runningJob !== job && action === 'cancel') {
++        post({id:job.id,error:'Отменено'}); finish();
++      } else if (native) send({action,id});
++      return;
++    }
++    const cfg = await chrome.storage.local.get({studioConfig:{}});
++    const options = cfg.studioConfig;
++    const {studioKey} = await chrome.storage.session.get('studioKey');
++    const req = {action,id, options:{...options,key:studioKey || ''}};
++    if (action === 'status') return send({action,id});
++    if (['listen','translate'].includes(action)) {
++      Object.assign(req, {text:data.text,pcm:data.pcm,source:data.source,
++        target:data.target,voice:data.voice,rate:data.rate,speaker:data.speaker});
++      return send(req);
++    }
++    const origin = mediaHttpUrl(client.sender.url);
++    const page = mediaHttpUrl(data.pageUrl);
++    const dest = mediaHttpUrl(data.platform ? data.targetPageUrl : data.url);
++    if (!origin || !page || page.origin !== origin.origin || !dest ||
++        (data.platform && (!mediaPlatform(origin) || mediaPlatform(origin) !== mediaPlatform(dest)))) {
++      return post({id,error:'Не удалось определить источник.'});
++    }
++    Object.assign(req, {url:dest.href, format:data.format, track:data.track, mode:data.mode,
++      captions:data.captions, target:data.target, voice:data.voice, volume:data.volume,
++      playlist:data.playlist, indices:data.indices});
++    if (action === 'probe') return send(req);
++    if (job) return post({id,error:'Дождитесь окончания предыдущей загрузки.'});
++    job = {id, start:()=>send(req)};
++    studioQueue.push(job);
++    post({id, progress:runningJob ? 'В очереди' : 'Подготовка…'});
++    nextStudioJob();
++  });
++});
++
+diff --git a/chrome/browser/resources/hrenovium_sites/options.html b/chrome/browser/resources/hrenovium_sites/options.html
+--- a/chrome/browser/resources/hrenovium_sites/options.html
++++ b/chrome/browser/resources/hrenovium_sites/options.html
+@@ -4,6 +4,31 @@
+ <title>Сайты и видео · HrenOvium</title>
+ <link rel="stylesheet" href="options.css">
+ <main><h1>Сайты и видео</h1>
++<section id="studio">
++<h2>Видео и перевод</h2>
++<p id="studio-info" role="status">Проверяю установленные компоненты…</p>
++<div class="sub-row"><button type="button" id="manage">Выбрать компоненты</button>
++<button type="button" id="update-tools">Обновить загрузчик</button>
++<button type="button" id="forget">Очистить кеш перевода</button></div>
++<label for="processing">Обработка речи</label>
++<select id="processing"><option value="local">На компьютере</option>
++<option value="hybrid">Гибридная · отправлять только текст</option>
++<option value="cloud">В облаке · отправлять звук и текст</option></select>
++<div id="remote" hidden>
++<p>Совместимый с OpenAI сервер получает фрагменты только при включённом переводе. Используйте доверенный адрес. Ключ хранится до закрытия браузера.</p>
++<label for="server">Адрес API (HTTPS)</label><input id="server" type="url" placeholder="https://…/v1">
++<label for="secret">Ключ для текущего сеанса</label><input id="secret" type="password" autocomplete="off">
++<label for="engine">Модель перевода</label><input id="engine" type="text" placeholder="Название модели на сервере">
++</div>
++<label for="device">Локальные вычисления</label>
++<select id="device"><option value="auto">Автоматически</option><option value="cpu">Процессор</option><option value="cuda">NVIDIA CUDA</option></select>
++<label for="glossary">Словарь · одна пара на строку</label>
++<textarea id="glossary" rows="3" placeholder="render = рендеринг"></textarea>
++<label class="toggle"><input id="cache" type="checkbox"><span>Хранить переведённые фразы на компьютере для повторного просмотра</span></label>
++<p>В плеере нажмите ↓ и выберите «Перевести видео». Остановка возвращает исходную громкость. При записи звука вкладки другие вкладки и микрофон не используются.</p>
++<button type="button" id="apply-studio">Сохранить параметры перевода</button>
++<output aria-live="polite" id="studio-result"></output>
++</section>
+ <form>
+ <section><h2>Приватность и фильтры</h2>
+ <label class="toggle"><input id="blockAds" type="checkbox"><span>Блокировать рекламу и трекеры, включая рекламу плеера YouTube</span></label>
+diff --git a/chrome/browser/resources/hrenovium_sites/options.js b/chrome/browser/resources/hrenovium_sites/options.js
+--- a/chrome/browser/resources/hrenovium_sites/options.js
++++ b/chrome/browser/resources/hrenovium_sites/options.js
+@@ -84,3 +84,41 @@
+   status.value = 'Сохранено в этом профиле.';
+ });
+ init();
++
++
++(async () => {
++  const report=t=>el('studio-result').textContent=t;
++  function command(action){
++    const port=chrome.runtime.connect({name:'studio'});
++    port.onDisconnect.addListener(()=>{void chrome.runtime.lastError;report('Запустите единый установщик HrenOvium.');});
++    port.onMessage.addListener(msg=>{
++      if(msg.error) report(msg.error);
++      else if(action==='status') el('studio-info').textContent=msg.summary;
++      else report(msg.message||'Готово');
++      if(!msg.progress)port.disconnect();
++    });
++    port.postMessage({id:1,action});
++  }
++  const {studioConfig:c={}}=await chrome.storage.local.get('studioConfig');
++  el('processing').value=c.mode||'local';
++  el('processing').onchange=()=>el('remote').hidden=el('processing').value==='local';
++  el('processing').onchange();
++  for(const field of ['server','engine','glossary'])el(field).value=c[field]||'';
++  el('secret').value=(await chrome.storage.session.get('studioKey')).studioKey||'';
++  el('cache').checked=!!c.cache;
++  el('device').value=c.device||'auto';
++  el('apply-studio').onclick=async()=>{
++    const mode=el('processing').value;
++    const server=el('server').value.trim().replace(/\/+$/,'');
++    const engine=el('engine').value.trim();
++    if(mode!=='local' && (!/^https:\/\/[^/]+/i.test(server)||!engine))return report('Укажите HTTPS-адрес и модель перевода.');
++    await chrome.storage.local.set({studioConfig:{mode,server,engine,device:el('device').value,
++      glossary:el('glossary').value.slice(0,8000),cache:el('cache').checked}});
++    await chrome.storage.session.set({studioKey:mode==='local'?'':el('secret').value.trim()});
++    report('Сохранено');
++  };
++  el('manage').onclick=()=>command('manage');
++  el('update-tools').onclick=()=>command('update');
++  el('forget').onclick=()=>command('clear');
++  command('status');
++})();
+diff --git a/chrome/browser/resources/hrenovium_sites/options.css b/chrome/browser/resources/hrenovium_sites/options.css
+--- a/chrome/browser/resources/hrenovium_sites/options.css
++++ b/chrome/browser/resources/hrenovium_sites/options.css
+@@ -157,3 +157,11 @@
+     display: none;
+   }
+ }
++
++#studio {scroll-margin-top:12px}
++#studio input:not([type=checkbox]), #studio select {display:block;width:100%;font:inherit;padding:9px 10px;background:var(--dusk-input);color:inherit;border:1px solid var(--dusk-border);border-radius:9px}
++#studio [hidden]{display:none}
++#studio .sub-row {flex-wrap:wrap}
++#studio p {color:var(--dusk-muted)}
++#studio label:not(.toggle){display:block;margin:10px 0 4px}
++#studio-result {display:block;margin:8px 0;overflow-wrap:anywhere}
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
+@@ -51,7 +51,7 @@
+ 
+ namespace {
+ 
+-constexpr int kCurrentHrenoviumBuildRevision = 10;
++constexpr int kCurrentHrenoviumBuildRevision = 11;
+ 
+ constexpr char kDefaultPublicUpdateManifestUrl[] =
+     "https://github.com/saske2k18/hrenovium/releases/latest/download/"

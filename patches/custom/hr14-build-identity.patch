@@ -1,0 +1,200 @@
+diff --git a/chrome/browser/ui/webui/hrenovium_build_version.h b/chrome/browser/ui/webui/hrenovium_build_version.h
+new file mode 100644
+--- /dev/null
++++ b/chrome/browser/ui/webui/hrenovium_build_version.h
+@@ -0,0 +1,7 @@
++#ifndef CHROME_BROWSER_UI_WEBUI_HRENOVIUM_BUILD_VERSION_H_
++#define CHROME_BROWSER_UI_WEBUI_HRENOVIUM_BUILD_VERSION_H_
++
++// One revision for About, Settings, chrome://version and the updater.
++inline constexpr int kCurrentHrenoviumBuildRevision = 14;
++
++#endif  // CHROME_BROWSER_UI_WEBUI_HRENOVIUM_BUILD_VERSION_H_
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
+@@ -1,4 +1,6 @@
+ #include "chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.h"
++
++#include "chrome/browser/ui/webui/hrenovium_build_version.h"
+ 
+ #include <algorithm>
+ #include <array>
+@@ -50,8 +52,6 @@
+ #include "url/gurl.h"
+ 
+ namespace {
+-
+-constexpr int kCurrentHrenoviumBuildRevision = 13;
+ 
+ constexpr char kDefaultPublicUpdateManifestUrl[] =
+     "https://github.com/saske2k18/hrenovium/releases/latest/download/"
+diff --git a/chrome/browser/ui/webui/personal_ui_strings.cc b/chrome/browser/ui/webui/personal_ui_strings.cc
+--- a/chrome/browser/ui/webui/personal_ui_strings.cc
++++ b/chrome/browser/ui/webui/personal_ui_strings.cc
+@@ -8,7 +8,9 @@
+ #include <string_view>
+ 
+ #include "base/containers/span.h"
++#include "base/strings/string_number_conversions.h"
+ #include "chrome/browser/browser_process.h"
++#include "chrome/browser/ui/webui/hrenovium_build_version.h"
+ #include "content/public/browser/web_ui_data_source.h"
+ 
+ namespace hrenovium {
+@@ -32,7 +34,11 @@
+ }  // namespace
+ 
+ void AddPersonalShellStrings(content::WebUIDataSource* source) {
++  source->AddString("personalBuildLabel",
++                    "HrenOvium r" +
++                        base::NumberToString(kCurrentHrenoviumBuildRevision));
+   static constexpr PersonalUiString kStrings[] = {
++      {"personalHelpLink", "Как пользоваться браузером", "Browser guide"},
+       {"personalWindow", "Окно", "Window"},
+       {"personalTabsAndMemory", "Вкладки и память", "Tabs and memory"},
+       {"personalAppearance", "Оформление", "Appearance"},
+diff --git a/chrome/browser/ui/webui/version/version_ui.cc b/chrome/browser/ui/webui/version/version_ui.cc
+--- a/chrome/browser/ui/webui/version/version_ui.cc
++++ b/chrome/browser/ui/webui/version/version_ui.cc
+@@ -3,6 +3,8 @@
+ // found in the LICENSE file.
+ 
+ #include "chrome/browser/ui/webui/version/version_ui.h"
++
++#include "chrome/browser/ui/webui/hrenovium_build_version.h"
+ 
+ #include <memory>
+ #include <string>
+@@ -252,7 +254,12 @@
+   html_source->AddString(version_ui::kVersionSuffix,
+                          GetVersionInformationalSuffix());
+ 
+-  html_source->AddString(version_ui::kVersionModifier, GetProductModifier());
++  std::string modifier = GetProductModifier();
++  if (!modifier.empty()) {
++    modifier += " · ";
++  }
++  modifier += "HrenOvium r" + std::to_string(kCurrentHrenoviumBuildRevision);
++  html_source->AddString(version_ui::kVersionModifier, modifier);
+ 
+   html_source->AddString(version_ui::kJSEngine, "V8");
+   html_source->AddString(version_ui::kJSVersion, V8_VERSION_STRING);
+diff --git a/chrome/browser/resources/settings/about_page/about_page.html.ts b/chrome/browser/resources/settings/about_page/about_page.html.ts
+--- a/chrome/browser/resources/settings/about_page/about_page.html.ts
++++ b/chrome/browser/resources/settings/about_page/about_page.html.ts
+@@ -18,7 +18,7 @@
+                 chrome://theme/current-channel-logo@2x 2x"
+         alt="$i18n{aboutProductLogoAlt}"
+         role="presentation">
+-    <div class="product-title">$i18n{aboutProductTitle}</div>
++    <div class="product-title" id="hrenoviumBuild">$i18n{personalBuildLabel}</div>
+   </div>
+   <div class="cr-row two-line">
+     <!-- Set the icon from the iconset (when it's obsolete/EOL and
+@@ -56,6 +56,9 @@
+       </span>
+ </if>
+       <div class="secondary">$i18n{aboutBrowserVersion}</div>
++      <a id="browserGuide" href="chrome://ungoogled-first-run/">
++        $i18n{personalHelpLink}
++      </a>
+     </div>
+ <if expr="not is_chromeos">
+     <div class="separator" ?hidden="${!this.showButtonContainer_}"></div>
+diff --git a/chrome/browser/resources/settings/about_page/about_page.css b/chrome/browser/resources/settings/about_page/about_page.css
+--- a/chrome/browser/resources/settings/about_page/about_page.css
++++ b/chrome/browser/resources/settings/about_page/about_page.css
+@@ -23,7 +23,7 @@
+ 
+ .product-title {
+   font-size: 153.85%;  /* 20px / 13px */
+-  font-weight: 400;
++  font-weight: 600;
+   margin-bottom: auto;
+   margin-top: auto;
+ }
+@@ -54,3 +54,10 @@
+ cr-button {
+   white-space: nowrap;
+ }
++
++#browserGuide {
++  color: var(--hrenovium-accent-ink, LinkText);
++  display: inline-block;
++  margin-block: 8px 4px;
++  text-underline-offset: 3px;
++}
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.html b/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
+@@ -12,7 +12,7 @@
+ <body>
+   <div class="settings-shell">
+     <nav class="settings-nav" aria-label="$i18n{personalSettingsSections}">
+-      <a class="settings-wordmark" href="chrome://newtab" target="_top">HrenOvium</a>
++      <a class="settings-wordmark" href="chrome://newtab" target="_top">$i18n{personalBuildLabel}</a>
+       <input id="settings-search-input" type="search" placeholder="$i18n{personalSearchSettings}" aria-label="$i18n{personalSearchSettingsLabel}">
+       <a href="#layout-title">$i18n{personalWindow}</a>
+       <a href="#tabs-title">$i18n{personalTabs}</a>
+@@ -34,7 +34,7 @@
+     <header class="page-header">
+       <div>
+         <h1>$i18n{personalSettingsTitle}</h1>
+-        <p class="subtitle">$i18n{personalWindowTabsPrivacyAndDataTransfer}</p>
++        <p class="subtitle"><a id="build-link" href="chrome://settings/help" target="_top">$i18n{personalBuildLabel}</a> · $i18n{personalWindowTabsPrivacyAndDataTransfer}</p>
+       </div>
+       <a class="nav-link" href="chrome://newtab" target="_top">$i18n{personalGoToHome}</a>
+     </header>
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+@@ -1158,3 +1158,48 @@
+     grid-template-columns: minmax(0, 1fr);
+   }
+ }
++
++#build-link {
++  color: var(--hrenovium-accent-ink, LinkText);
++  text-decoration: none;
++  white-space: nowrap;
++}
++
++#build-link:hover {
++  text-decoration: underline;
++  text-underline-offset: 3px;
++}
++
++#edge-behavior {
++  display: grid;
++  grid-template-columns: minmax(0, 1fr) auto;
++  align-items: center;
++  column-gap: 12px;
++  row-gap: 4px;
++  margin-block: -10px;
++  padding-block: 9px;
++  border-block: 1px solid var(--line);
++}
++
++#edge-help {
++  color: var(--muted);
++  font-size: 12px;
++  line-height: 1.4;
++  grid-column: 1 / -1;
++}
++
++.settings-group:has(#pref-top-bar-pinned:checked) #edge-behavior {
++  display: none;
++}
++
++.settings-group:has(#pref-top-bar-pinned:checked) #edge-behavior + label {
++  border-top: 1px solid var(--line);
++  margin-top: -10px;
++}
++
++@media (max-width: 460px) {
++  #edge-behavior {
++    grid-template-columns: minmax(0, 1fr);
++  }
++}
++

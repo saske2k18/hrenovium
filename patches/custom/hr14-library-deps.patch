@@ -1,0 +1,167 @@
+diff --git a/chrome/browser/resources/bookmarks/list.ts b/chrome/browser/resources/bookmarks/list.ts
+--- a/chrome/browser/resources/bookmarks/list.ts
++++ b/chrome/browser/resources/bookmarks/list.ts
+@@ -2,6 +2,8 @@
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
+ 
++import 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
++import 'chrome://resources/cr_elements/icons.html.js';
+ import 'chrome://resources/cr_elements/cr_lazy_list/cr_lazy_list.js';
+ import '/strings.m.js';
+ import './item.js';
+diff --git a/chrome/browser/resources/history/history_list.ts b/chrome/browser/resources/history/history_list.ts
+--- a/chrome/browser/resources/history/history_list.ts
++++ b/chrome/browser/resources/history/history_list.ts
+@@ -2,6 +2,8 @@
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
+ 
++import 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
++import 'chrome://resources/cr_elements/icons.html.js';
+ import 'chrome://resources/cr_elements/cr_action_menu/cr_action_menu.js';
+ import 'chrome://resources/cr_elements/cr_button/cr_button.js';
+ import 'chrome://resources/cr_elements/cr_dialog/cr_dialog.js';
+diff --git a/chrome/browser/resources/downloads/manager.ts b/chrome/browser/resources/downloads/manager.ts
+--- a/chrome/browser/resources/downloads/manager.ts
++++ b/chrome/browser/resources/downloads/manager.ts
+@@ -2,6 +2,8 @@
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
+ 
++import 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
++import 'chrome://resources/cr_elements/icons.html.js';
+ import '/strings.m.js';
+ import './bypass_warning_confirmation_dialog.js';
+ import './item.js';
+diff --git a/chrome/browser/resources/extensions/item_list.ts b/chrome/browser/resources/extensions/item_list.ts
+--- a/chrome/browser/resources/extensions/item_list.ts
++++ b/chrome/browser/resources/extensions/item_list.ts
+@@ -2,6 +2,8 @@
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
+ 
++import 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
++import 'chrome://resources/cr_elements/icons.html.js';
+ import 'chrome://resources/cr_components/managed_footnote/managed_footnote.js';
+ import 'chrome://resources/cr_elements/cr_toggle/cr_toggle.js';
+ import './item.js';
+diff --git a/chrome/browser/resources/password_manager/passwords_section.ts b/chrome/browser/resources/password_manager/passwords_section.ts
+--- a/chrome/browser/resources/password_manager/passwords_section.ts
++++ b/chrome/browser/resources/password_manager/passwords_section.ts
+@@ -1,6 +1,8 @@
+ // Copyright 2022 The Chromium Authors
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
++import 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
++import 'chrome://resources/cr_elements/icons.html.js';
+ import 'chrome://resources/cr_elements/cr_button/cr_button.js';
+ import 'chrome://resources/polymer/v3_0/iron-list/iron-list.js';
+ import 'chrome://resources/cr_elements/cr_shared_style.css.js';
+diff --git a/chrome/installer/mini_installer/installer_ui.cc b/chrome/installer/mini_installer/installer_ui.cc
+--- a/chrome/installer/mini_installer/installer_ui.cc
++++ b/chrome/installer/mini_installer/installer_ui.cc
+@@ -26,7 +26,7 @@
+ namespace mini_installer {
+ namespace {
+ 
+-constexpr wchar_t kTitle[] = L"HrenOvium C";
++constexpr wchar_t kTitle[] = L"HrenOvium";
+ constexpr wchar_t kWindowClass[] = L"HrenOviumInstallerWizardClass";
+ 
+ constexpr int kClientWidth = 500;
+@@ -44,39 +44,39 @@
+ constexpr int kIdClose = 1002;
+ constexpr int kMaxButtons = 2;
+ 
+-// Dusk palette colors.
+-constexpr COLORREF kColorBg = RGB(0x23, 0x1E, 0x33);
+-constexpr COLORREF kColorCard = RGB(0x32, 0x2B, 0x4A);
+-constexpr COLORREF kColorCardBorder = RGB(0x57, 0x4C, 0x71);
+-constexpr COLORREF kColorDivider = RGB(0x4D, 0x43, 0x5F);
+-constexpr COLORREF kColorTextPrimary = RGB(0xF5, 0xF1, 0xFC);
+-constexpr COLORREF kColorTextSecondary = RGB(0xC8, 0xBD, 0xD9);
+-constexpr COLORREF kColorTextMuted = RGB(0xBC, 0xB1, 0xCF);
+-constexpr COLORREF kColorTextStepDone = RGB(0xE6, 0xDD, 0xF4);
+-constexpr COLORREF kColorAccentTint = RGB(0xD6, 0xCE, 0xFF);
+-constexpr COLORREF kColorAccent = RGB(0x6D, 0x57, 0xA6);
+-constexpr COLORREF kColorAccentBright = RGB(0x78, 0x5F, 0xB8);
+-constexpr COLORREF kColorAccentPressed = RGB(0x57, 0x43, 0x82);
+-constexpr COLORREF kColorPercent = RGB(0xD6, 0xCE, 0xFF);
+-constexpr COLORREF kColorTrackBg = RGB(0x2D, 0x26, 0x3F);
+-constexpr COLORREF kColorTrackBorder = RGB(0x51, 0x46, 0x63);
+-constexpr COLORREF kColorSuccess = RGB(0x4A, 0xDE, 0x80);
+-constexpr COLORREF kColorSuccessStart = RGB(0x34, 0xD3, 0x99);
+-constexpr COLORREF kColorError = RGB(0xF8, 0x71, 0x71);
+-constexpr COLORREF kColorErrorStart = RGB(0xEF, 0x44, 0x44);
+-constexpr COLORREF kColorBtnSecondary = RGB(0x2D, 0x26, 0x3F);
+-constexpr COLORREF kColorBtnSecondaryHover = RGB(0x3C, 0x33, 0x53);
+-constexpr COLORREF kColorBtnSecondaryPress = RGB(0x24, 0x1E, 0x35);
+-constexpr COLORREF kColorBtnSecondaryBorder = RGB(0x52, 0x46, 0x6E);
+-constexpr COLORREF kColorBtnDisabled = RGB(0x2B, 0x24, 0x3E);
+-constexpr COLORREF kColorBtnDisabledBorder = RGB(0x43, 0x39, 0x55);
++// Desktop installer colours.
++constexpr COLORREF kColorBg = RGB(0x1D, 0x1D, 0x1F);
++constexpr COLORREF kColorCard = RGB(0x2B, 0x2B, 0x2E);
++constexpr COLORREF kColorCardBorder = RGB(0x40, 0x40, 0x44);
++constexpr COLORREF kColorDivider = RGB(0x45, 0x45, 0x4A);
++constexpr COLORREF kColorTextPrimary = RGB(0xF5, 0xF5, 0xF7);
++constexpr COLORREF kColorTextSecondary = RGB(0xC5, 0xC6, 0xCC);
++constexpr COLORREF kColorTextMuted = RGB(0xB5, 0xB7, 0xBE);
++constexpr COLORREF kColorTextStepDone = RGB(0xE8, 0xE8, 0xEC);
++constexpr COLORREF kColorAccentTint = RGB(0xAF, 0xD2, 0xFF);
++constexpr COLORREF kColorAccent = RGB(0x17, 0x6B, 0xCE);
++constexpr COLORREF kColorAccentBright = RGB(0x25, 0x79, 0xE0);
++constexpr COLORREF kColorAccentPressed = RGB(0x0F, 0x55, 0xAD);
++constexpr COLORREF kColorPercent = RGB(0xAB, 0xD2, 0xFF);
++constexpr COLORREF kColorTrackBg = RGB(0x22, 0x22, 0x26);
++constexpr COLORREF kColorTrackBorder = RGB(0x3F, 0x40, 0x45);
++constexpr COLORREF kColorSuccess = RGB(0x54, 0xCE, 0x89);
++constexpr COLORREF kColorSuccessStart = RGB(0x42, 0xC8, 0x80);
++constexpr COLORREF kColorError = RGB(0xFF, 0x84, 0x82);
++constexpr COLORREF kColorErrorStart = RGB(0xFF, 0x69, 0x61);
++constexpr COLORREF kColorBtnSecondary = RGB(0x36, 0x36, 0x3B);
++constexpr COLORREF kColorBtnSecondaryHover = RGB(0x40, 0x40, 0x46);
++constexpr COLORREF kColorBtnSecondaryPress = RGB(0x30, 0x30, 0x35);
++constexpr COLORREF kColorBtnSecondaryBorder = RGB(0x56, 0x56, 0x5D);
++constexpr COLORREF kColorBtnDisabled = RGB(0x30, 0x30, 0x33);
++constexpr COLORREF kColorBtnDisabledBorder = RGB(0x47, 0x47, 0x4B);
+ 
+ constexpr int kStageCount = 4;
+ 
+ const wchar_t* const kStepLabels[kStageCount] = {
+-    L"1. Подготовка рабочей папки",
+-    L"2. Распаковка архива и компонентов HrenOvium",
+-    L"3. Установка HrenOvium и настройка ярлыков",
++    L"1. Подготовка",
++    L"2. Распаковка файлов",
++    L"3. Установка браузера и ярлыков",
+     L"4. Очистка временных файлов",
+ };
+ 
+@@ -669,14 +669,14 @@
+   const wchar_t* subtitle = L"Установщик браузера для Windows x64";
+   if (state->mode == WizardMode::kProgress) {
+     if (state->stage == InstallerProgress::Stage::kSucceeded) {
+-      subtitle = L"Установка успешно завершена";
++      subtitle = L"Готово";
+     } else if (state->stage == InstallerProgress::Stage::kFailed) {
+       constexpr DWORD kSetupInstallFailed = 7;  // installer::INSTALL_FAILED
+       subtitle = state->exit_code == kSetupInstallFailed
+                      ? L"Если HrenOvium открыт, закройте его и повторите установку"
+                      : L"Установка завершилась с ошибкой";
+     } else {
+-      subtitle = L"Установка для текущего пользователя Windows x64";
++      subtitle = L"Обновление файлов браузера";
+     }
+   }
+   RECT sub_rc = {Scale(76, d), Scale(44, d), client.right - Scale(24, d),
+@@ -684,7 +684,7 @@
+   DrawWizardText(hdc, state->font_small, kColorTextSecondary, subtitle, &sub_rc,
+                  DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+ 
+-  // Main Dusk glass card.
++  // Installation steps.
+   RECT card_rc = {Scale(24, d), Scale(78, d), client.right - Scale(24, d),
+                   Scale(280, d)};
+   FillRoundRect(hdc, card_rc, Scale(14, d), kColorCard, kColorCardBorder);

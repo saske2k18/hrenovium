@@ -1,0 +1,21 @@
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+@@ -1838,6 +1838,8 @@
+ }
+ 
+ #overview-columns .overview-col {
++  width: min(100%, 540px);
++  justify-self: center;
+   padding: 16px;
+ }
+ 
+@@ -2100,8 +2102,3 @@
+ main:has(+ #welcome[open]) {
+   opacity: 0;
+ }
+-
+-#overview-columns:has(.overview-col:only-child),
+-#overview-columns:not(:has(.overview-col:has(a) ~ .overview-col:has(a))) {
+-  max-width: 580px;
+-}

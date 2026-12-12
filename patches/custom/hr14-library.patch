@@ -1,0 +1,1058 @@
+diff --git a/chrome/browser/resources/bookmarks/app.css b/chrome/browser/resources/bookmarks/app.css
+--- a/chrome/browser/resources/bookmarks/app.css
++++ b/chrome/browser/resources/bookmarks/app.css
+@@ -212,3 +212,40 @@
+   }
+ }
+ </if>
++
++/* The saved splitter width only describes the side-by-side layout. */
++@media (width <= 680px) {
++  #main-container {
++    flex-direction: column;
++    padding: 8px 10px 0;
++    gap: 10px;
++  }
++
++  #splitter {
++    display: none;
++  }
++
++  #sidebar {
++    width: 100% !important;
++    max-width: none;
++    max-height: clamp(72px, 30vh, 200px);
++    min-height: 0;
++    margin: 0;
++    flex-shrink: 0;
++    overflow: auto;
++    border-radius: 12px;
++  }
++
++  #sidebar-folders {
++    flex: none;
++  }
++
++  bookmarks-folder-node {
++    padding: 4px 0;
++    overflow-y: visible;
++  }
++
++  bookmarks-list {
++    min-height: 0;
++  }
++}
+diff --git a/chrome/browser/resources/bookmarks/folder_node.css b/chrome/browser/resources/bookmarks/folder_node.css
+--- a/chrome/browser/resources/bookmarks/folder_node.css
++++ b/chrome/browser/resources/bookmarks/folder_node.css
+@@ -199,3 +199,31 @@
+   }
+ }
+ </if>
++
++@media (width <= 680px) {
++  #container {
++    min-width: 0;
++    margin: 2px 5px;
++  }
++
++  #inner-container {
++    grid-template-columns: 28px 20px minmax(0, 1fr);
++    min-width: 0;
++    padding-inline-start: min(64px, calc(var(--node-depth, 0) * 12px + 4px));
++  }
++
++  #inner-container:not(:has(#arrow)) {
++    grid-template-columns: 4px 20px minmax(0, 1fr);
++  }
++
++  #arrow {
++    --cr-icon-button-size: 28px;
++  }
++
++  .menu-label {
++    padding: 2px 8px;
++    white-space: normal;
++    overflow-wrap: anywhere;
++    line-height: 18px;
++  }
++}
+diff --git a/chrome/browser/resources/bookmarks/list.css b/chrome/browser/resources/bookmarks/list.css
+--- a/chrome/browser/resources/bookmarks/list.css
++++ b/chrome/browser/resources/bookmarks/list.css
+@@ -91,3 +91,19 @@
+   }
+ }
+ </if>
++
++@media (width <= 680px) {
++  :host {
++    padding: 0 0 12px;
++  }
++
++  .card {
++    min-width: 0;
++    padding-block: 4px;
++  }
++
++  .centered-message {
++    white-space: normal;
++    overflow-wrap: anywhere;
++  }
++}
+diff --git a/chrome/browser/resources/bookmarks/item.css b/chrome/browser/resources/bookmarks/item.css
+--- a/chrome/browser/resources/bookmarks/item.css
++++ b/chrome/browser/resources/bookmarks/item.css
+@@ -206,3 +206,30 @@
+     --cr-icon-button-fill-color: var(--hrenovium-ink);
+   }
+ }
++
++@media (width <= 680px) {
++  :host {
++    padding-inline-start: 10px;
++  }
++
++  #website-text {
++    min-width: 0;
++    flex-direction: column;
++  }
++
++  #website-title,
++  #website-url {
++    margin-inline: 10px 6px;
++    min-width: 0;
++    flex: none;
++    line-height: 18px;
++  }
++
++  #website-url {
++    line-height: 16px;
++  }
++
++  cr-icon-button {
++    margin-inline-end: 4px;
++  }
++}
+diff --git a/chrome/browser/resources/bookmarks/toolbar.css b/chrome/browser/resources/bookmarks/toolbar.css
+--- a/chrome/browser/resources/bookmarks/toolbar.css
++++ b/chrome/browser/resources/bookmarks/toolbar.css
+@@ -69,3 +69,28 @@
+   }
+ }
+ </if>
++
++@media (width <= 680px) {
++  cr-toolbar-selection-overlay {
++    --cr-toolbar-selection-overlay-padding: 6px;
++    --cr-toolbar-selection-overlay-slot-gap: 6px;
++    --cr-toolbar-field-margin: 0px;
++    border-radius: inherit;
++  }
++
++  cr-toolbar-selection-overlay::part(clearIcon) {
++    margin-inline-end: 6px;
++  }
++
++  cr-toolbar-selection-overlay cr-button {
++    min-width: 0;
++    padding-inline: 10px;
++  }
++}
++
++/* Keep navigation in the rail when actions move to the bottom tray. */
++@media (forced-colors: none) and (width >= 1024px) {
++  cr-toolbar[has-overlay] {
++    visibility: visible;
++  }
++}
+diff --git a/chrome/browser/resources/history/history_toolbar.css b/chrome/browser/resources/history/history_toolbar.css
+--- a/chrome/browser/resources/history/history_toolbar.css
++++ b/chrome/browser/resources/history/history_toolbar.css
+@@ -40,7 +40,7 @@
+ 
+ <if expr="is_win">
+ @media (forced-colors: none) {
+-  @media (width >= 980px) {
++  @media (width >= 1024px) {
+     :host(:not([narrow_])) cr-toolbar-selection-overlay {
+       --cr-toolbar-field-margin: 0;
+       --cr-toolbar-selection-overlay-padding: 12px;
+@@ -62,3 +62,28 @@
+   }
+ }
+ </if>
++
++@media (width <= 680px) {
++  cr-toolbar-selection-overlay {
++    --cr-toolbar-selection-overlay-padding: 6px;
++    --cr-toolbar-selection-overlay-slot-gap: 6px;
++    --cr-toolbar-field-margin: 0px;
++    border-radius: inherit;
++  }
++
++  cr-toolbar-selection-overlay::part(clearIcon) {
++    margin-inline-end: 6px;
++  }
++
++  cr-toolbar-selection-overlay cr-button {
++    min-width: 0;
++    padding-inline: 10px;
++  }
++}
++
++/* Keep navigation in the rail when actions move to the bottom tray. */
++@media (forced-colors: none) and (width >= 1024px) {
++  cr-toolbar[has-overlay] {
++    visibility: visible;
++  }
++}
+diff --git a/chrome/browser/resources/history/app.css b/chrome/browser/resources/history/app.css
+--- a/chrome/browser/resources/history/app.css
++++ b/chrome/browser/resources/history/app.css
+@@ -181,7 +181,7 @@
+ 
+ <if expr="is_win">
+ @media (forced-colors: none) {
+-  @media (width >= 980px) {
++  @media (width >= 1024px) {
+     :host {
+       position: relative;
+       --side-bar-width: var(--hrenovium-rail);
+@@ -247,3 +247,37 @@
+   }
+ }
+ </if>
++
++@media (width < 1024px) {
++  :host {
++    --card-min-width: 0px;
++    --card-padding-side: 0px;
++    --first-card-padding-top: 0px;
++    --card-first-last-item-padding: 4px;
++  }
++
++  #content {
++    padding-inline: 10px;
++    box-sizing: border-box;
++  }
++
++  #tabsScrollContainer {
++    scrollbar-gutter: auto;
++  }
++
++  #tabs {
++    max-width: 100%;
++    box-sizing: border-box;
++  }
++}
++
++@media (width <= 680px) {
++  #tabs cr-tabs {
++    --cr-tabs-tab-inline-padding: 9px;
++    --cr-tabs-icon-margin-end: 5px;
++    max-width: 100%;
++    box-sizing: border-box;
++    height: auto;
++    min-height: 38px;
++  }
++}
+diff --git a/chrome/browser/resources/history/history_item.css b/chrome/browser/resources/history/history_item.css
+--- a/chrome/browser/resources/history/history_item.css
++++ b/chrome/browser/resources/history/history_item.css
+@@ -408,3 +408,70 @@
+     box-shadow: none;
+   }
+ }
++
++@media (forced-colors: none) {
++  :host([selected]) #item-container {
++    background: var(--hrenovium-selection);
++    border-radius: 8px;
++  }
++}
++
++@media (width <= 680px) {
++  :host {
++    --item-container-padding-start: 2px;
++    --website-title-margin-start: 6px;
++    --item-height: 48px;
++  }
++
++  #date-accessed {
++    padding: 12px;
++    white-space: normal;
++    overflow-wrap: anywhere;
++  }
++
++  #date-accessed [role=heading] {
++    font-size: 15px;
++  }
++
++  #timeAccessed {
++    margin-inline-start: 0;
++    min-width: 38px;
++  }
++
++  #title-and-domain {
++    flex-direction: column;
++    justify-content: center;
++    align-items: stretch;
++    height: auto;
++    gap: 1px;
++  }
++
++  .website-link {
++    min-width: 0;
++    max-width: 100%;
++  }
++
++  .website-title {
++    font-size: 13px;
++    line-height: 18px;
++  }
++
++  #domain {
++    margin-inline-start: calc(var(--favicon-size) + var(--website-title-margin-start));
++    line-height: 16px;
++  }
++
++  #icons {
++    padding-inline-end: 0;
++  }
++
++  #menuButton {
++    --cr-icon-button-size: 28px;
++    --cr-icon-button-margin-end: 4px;
++  }
++
++  #bookmark-star,
++  #expand-button {
++    --cr-icon-button-margin-start: 2px;
++  }
++}
+diff --git a/chrome/browser/resources/history/synced_device_manager.css b/chrome/browser/resources/history/synced_device_manager.css
+--- a/chrome/browser/resources/history/synced_device_manager.css
++++ b/chrome/browser/resources/history/synced_device_manager.css
+@@ -163,3 +163,17 @@
+   margin: 16px 0;
+ }
+ </if>
++
++@media (forced-colors: none) {
++  #noSyncedTabs {
++    height: auto;
++    min-height: var(--hrenovium-empty-min-height);
++    padding: var(--hrenovium-empty-padding);
++    border: var(--hrenovium-outline);
++    border-radius: var(--cr-card-border-radius);
++    background-color: var(--hrenovium-card);
++    justify-content: flex-start;
++    box-sizing: border-box;
++    color: var(--hrenovium-muted);
++  }
++}
+diff --git a/chrome/browser/resources/downloads/item.css b/chrome/browser/resources/downloads/item.css
+--- a/chrome/browser/resources/downloads/item.css
++++ b/chrome/browser/resources/downloads/item.css
+@@ -423,3 +423,46 @@
+     text-decoration: underline;
+   }
+ }
++
++@media (width <= 680px) {
++  #details {
++    padding: 12px 4px;
++  }
++
++  #title-area {
++    flex-wrap: wrap;
++  }
++
++  #name,
++  #fileLink,
++  #initiator-origin,
++  #tag {
++    white-space: normal;
++    overflow-wrap: anywhere;
++    word-break: normal;
++    line-height: 19px;
++  }
++
++  #fileLink,
++  #name {
++    font-size: 14px;
++  }
++
++  #tag {
++    margin-inline-start: 0;
++    padding-inline-end: 6px;
++  }
++
++  #action-icon-buttons {
++    gap: 0;
++    margin-inline: 0 4px;
++  }
++
++  .icon-wrapper {
++    margin: 12px 8px;
++  }
++
++  #safe:not(:has(> span:not([hidden]))) {
++    margin-top: 0;
++  }
++}
+diff --git a/chrome/browser/resources/downloads/manager.css b/chrome/browser/resources/downloads/manager.css
+--- a/chrome/browser/resources/downloads/manager.css
++++ b/chrome/browser/resources/downloads/manager.css
+@@ -216,3 +216,10 @@
+   }
+ }
+ </if>
++
++@media (width <= 680px) {
++  #no-downloads {
++    margin-inline: 10px;
++    width: auto;
++  }
++}
+diff --git a/chrome/browser/resources/downloads/toolbar.css b/chrome/browser/resources/downloads/toolbar.css
+--- a/chrome/browser/resources/downloads/toolbar.css
++++ b/chrome/browser/resources/downloads/toolbar.css
+@@ -37,3 +37,10 @@
+   }
+ }
+ </if>
++
++@media (width <= 680px) {
++  #clearAll {
++    padding-inline: 9px;
++    min-width: 0;
++  }
++}
+diff --git a/chrome/browser/resources/password_manager/passwords_section.html b/chrome/browser/resources/password_manager/passwords_section.html
+--- a/chrome/browser/resources/password_manager/passwords_section.html
++++ b/chrome/browser/resources/password_manager/passwords_section.html
+@@ -51,6 +51,24 @@
+       border-radius: var(--cr-card-border-radius);
+     }
+   }
++
++@media (forced-colors: none) {
++  #importPasswords,
++  #trustedVaultUnlock,
++  #noPasswordsFound {
++    padding: var(--hrenovium-empty-padding);
++    line-height: 1.5;
++    background: var(--hrenovium-card);
++    color: var(--hrenovium-muted);
++    border: var(--hrenovium-outline);
++    border-radius: var(--cr-card-border-radius);
++    overflow-wrap: anywhere;
++  }
++
++  #importPasswords a {
++    text-underline-offset: 3px;
++  }
++}
+ </style>
+ <template is="dom-if" if="[[shouldShowNotificationCard_]]" restamp>
+   <notification-card id="notificationCard" class="card"
+diff --git a/chrome/browser/resources/password_manager/password_list_item.html b/chrome/browser/resources/password_manager/password_list_item.html
+--- a/chrome/browser/resources/password_manager/password_list_item.html
++++ b/chrome/browser/resources/password_manager/password_list_item.html
+@@ -65,6 +65,23 @@
+     color: var(--cr-secondary-text-color);
+   }
+ }
++
++@media (width <= 680px) {
++  #borderPart {
++    min-width: 0;
++    grid-template-columns: minmax(0, 1fr) auto;
++  }
++
++  #favicon {
++    margin-inline: 12px;
++  }
++
++  .label {
++    white-space: normal;
++    overflow-wrap: anywhere;
++    padding-block: 8px;
++  }
++}
+ </style>
+ <div id="container" class="flex-centered">
+   <!-- TODO(crbug.com/40234318): Support icons for android apps. -->
+diff --git a/chrome/browser/resources/extensions/item_list.html.ts b/chrome/browser/resources/extensions/item_list.html.ts
+--- a/chrome/browser/resources/extensions/item_list.html.ts
++++ b/chrome/browser/resources/extensions/item_list.html.ts
+@@ -34,7 +34,9 @@
+ 
+     <div id="no-items" class="empty-list-message"
+         ?hidden="${!this.shouldShowEmptyItemsMessage_()}">
+-      <span>$i18n{noExtensionsOrApps}</span>
++      <span>${this.matches(':lang(ru)') ?
++          'Здесь появятся установленные расширения. Их можно будет включать, отключать и удалять.' :
++          this.i18n('noExtensionsOrApps')}</span>
+     </div>
+ 
+     <div id="no-search-results" class="empty-list-message"
+diff --git a/chrome/browser/resources/extensions/keyboard_shortcuts.html.ts b/chrome/browser/resources/extensions/keyboard_shortcuts.html.ts
+--- a/chrome/browser/resources/extensions/keyboard_shortcuts.html.ts
++++ b/chrome/browser/resources/extensions/keyboard_shortcuts.html.ts
+@@ -7,9 +7,18 @@
+ import type {KeyboardShortcutsElement} from './keyboard_shortcuts.js';
+ 
+ export function getHtml(this: KeyboardShortcutsElement) {
++  const shown = this.calculateShownItems_();
+   // clang-format off
+   return html`<!--_html_template_start_--><div id="container">
+-  ${this.calculateShownItems_().map(item => html`
++  ${shown.length === 0 ? html`
++    <div id="noShortcuts" role="status">
++      <h2>$i18n{keyboardShortcuts}</h2>
++      ${this.matches(':lang(ru)') ?
++          'Здесь можно назначить сочетания клавиш для команд расширений. Пока доступных команд нет.' :
++          this.i18n('noSearchResults')}
++    </div>
++  ` : ''}
++  ${shown.map(item => html`
+     <div class="shortcut-card">
+       <div class="card-title cr-title-text">
+         <img class="icon" src="${item.iconUrl}" alt="">
+diff --git a/chrome/browser/resources/extensions/keyboard_shortcuts.css b/chrome/browser/resources/extensions/keyboard_shortcuts.css
+--- a/chrome/browser/resources/extensions/keyboard_shortcuts.css
++++ b/chrome/browser/resources/extensions/keyboard_shortcuts.css
+@@ -21,7 +21,8 @@
+   color: var(--cr-primary-text-color);
+   margin: 0 auto 16px auto;
+   padding-bottom: 8px;
+-  width: var(--cr-toolbar-field-width);
++  width: 100%;
++  max-width: 860px;
+ }
+ 
+ .shortcut-card:last-of-type {
+@@ -31,7 +32,7 @@
+ #container {
+   box-sizing: border-box;
+   height: 100%;
+-  padding-top: 24px;
++  padding: 14px 12px 32px;
+ }
+ 
+ /* Each extension command row is a horizontal flex container containing:
+@@ -103,3 +104,63 @@
+   margin-inline-end: 20px;
+   margin-inline-start: 60px;
+ }
++
++#noShortcuts {
++  font-size: 14px;
++  line-height: 1.5;
++  padding: 14px 18px;
++}
++
++#noShortcuts h2 {
++  margin: 0 0 4px;
++  font-weight: 600;
++  font-size: 16px;
++}
++
++@media (forced-colors: none) {
++  #noShortcuts {
++    background: var(--hrenovium-card);
++    border-radius: var(--cr-card-border-radius);
++    border: var(--hrenovium-outline);
++    color: var(--hrenovium-muted);
++  }
++
++  #noShortcuts h2 {
++    color: var(--hrenovium-ink);
++  }
++}
++
++@media (width >= 1000px) {
++  #container {
++    padding-block-start: 0;
++    padding-inline-start: 0;
++  }
++}
++
++@media (width <= 760px) {
++  .command-entry {
++    flex-direction: column;
++    align-items: stretch;
++    gap: 8px;
++    padding-block: 12px;
++  }
++
++  .command-entry + .command-entry {
++    border-top: var(--cr-separator-line);
++  }
++
++  .command-name,
++  .shortcut-input-container {
++    margin-inline-end: 0;
++    min-width: 0;
++  }
++
++  .command-name,
++  .card-title {
++    overflow-wrap: anywhere;
++  }
++
++  .card-controls {
++    margin-inline: 16px;
++  }
++}
+diff --git a/chrome/browser/resources/extensions/manager.css b/chrome/browser/resources/extensions/manager.css
+--- a/chrome/browser/resources/extensions/manager.css
++++ b/chrome/browser/resources/extensions/manager.css
+@@ -116,7 +116,7 @@
+ 
+ <if expr="is_win">
+ @media (forced-colors: none) {
+-  @media (width >= 980px) {
++  @media (width >= 1000px) {
+     #container {
+       width: min(var(--hrenovium-shell), 100% - 36px);
+       margin-inline: auto;
+@@ -160,7 +160,7 @@
+ 
+ <if expr="is_win">
+ @media (forced-colors: none) {
+-  @media (width >= 980px) {
++  @media (width >= 1000px) {
+     :host {
+       position: relative;
+     }
+diff --git a/chrome/browser/resources/extensions/toolbar.css b/chrome/browser/resources/extensions/toolbar.css
+--- a/chrome/browser/resources/extensions/toolbar.css
++++ b/chrome/browser/resources/extensions/toolbar.css
+@@ -100,7 +100,7 @@
+ 
+ <if expr="is_win">
+ @media (forced-colors: none) {
+-  @media (width >= 980px) {
++  @media (width >= 1000px) {
+     cr-toolbar {
+       height: auto;
+     }
+diff --git a/chrome/browser/resources/extensions/item_list.css b/chrome/browser/resources/extensions/item_list.css
+--- a/chrome/browser/resources/extensions/item_list.css
++++ b/chrome/browser/resources/extensions/item_list.css
+@@ -34,6 +34,8 @@
+   font-weight: 500;
+   margin-top: 80px;
+   text-align: center;
++  line-height: 1.5;
++  text-wrap: pretty;
+ }
+ 
+ @media (prefers-color-scheme: dark) {
+@@ -123,7 +125,7 @@
+ 
+ <if expr="is_win">
+ @media (forced-colors: none) {
+-  @media (width >= 980px) {
++  @media (width >= 1000px) {
+     #content-wrapper {
+       margin: 0;
+       max-width: none;
+diff --git a/chrome/browser/resources/side_panel/shared/sp_empty_state.css b/chrome/browser/resources/side_panel/shared/sp_empty_state.css
+--- a/chrome/browser/resources/side_panel/shared/sp_empty_state.css
++++ b/chrome/browser/resources/side_panel/shared/sp_empty_state.css
+@@ -41,3 +41,27 @@
+   margin-block-end: 12px;
+   max-width: 229px;
+ }
++
++/* The bookmark and reading-list panels put their actions beside the
++   explanation. Other consumers retain the illustrated layout. */
++@container style(--hrenovium-compact-state: 1) {
++  picture {
++    display: none;
++  }
++
++  #heading,
++  #body {
++    text-align: start;
++    max-width: none;
++    width: 100%;
++    overflow-wrap: anywhere;
++    text-wrap: pretty;
++    margin: 0;
++  }
++
++  #heading {
++    font-weight: 600;
++    letter-spacing: -.01em;
++    margin-block-end: 4px;
++  }
++}
+diff --git a/chrome/browser/resources/side_panel/reading_list/reading_list_app.css b/chrome/browser/resources/side_panel/reading_list/reading_list_app.css
+--- a/chrome/browser/resources/side_panel/reading_list/reading_list_app.css
++++ b/chrome/browser/resources/side_panel/reading_list/reading_list_app.css
+@@ -44,3 +44,29 @@
+     margin-top: 0;
+   }
+ }
++
++.sp-scroller:has(sp-empty-state) {
++  flex: 0 1 auto;
++  scrollbar-gutter: auto;
++}
++
++sp-empty-state {
++  --hrenovium-compact-state: 1;
++  padding: 16px 16px 8px;
++}
++
++#footer:not([pinned]) {
++  padding: 8px;
++  flex-shrink: 0;
++}
++
++#currentPageActionButton {
++  width: 100%;
++  justify-content: center;
++}
++
++@media (prefers-reduced-motion: reduce) {
++  reading-list-item:first-of-type:last-of-type {
++    transition: none;
++  }
++}
+diff --git a/chrome/browser/resources/side_panel/reading_list/reading_list_app.ts b/chrome/browser/resources/side_panel/reading_list/reading_list_app.ts
+--- a/chrome/browser/resources/side_panel/reading_list/reading_list_app.ts
++++ b/chrome/browser/resources/side_panel/reading_list/reading_list_app.ts
+@@ -324,6 +324,9 @@
+    * @return The appropriate text for the empty state subheader
+    */
+   protected getEmptyStateSubheaderText_(): string {
++    if (this.matches(':lang(ru)')) {
++      return 'Откройте статью и нажмите «Добавить текущую вкладку», чтобы вернуться к ней позже.';
++    }
+     return loadTimeData.getString('emptyStateAddFromDialogSubheader');
+   }
+ 
+diff --git a/chrome/browser/resources/side_panel/bookmarks/power_bookmarks_app.css b/chrome/browser/resources/side_panel/bookmarks/power_bookmarks_app.css
+--- a/chrome/browser/resources/side_panel/bookmarks/power_bookmarks_app.css
++++ b/chrome/browser/resources/side_panel/bookmarks/power_bookmarks_app.css
+@@ -122,3 +122,19 @@
+   justify-content: center;
+   border-radius: 12px;
+ }
++
++sp-empty-state,
++sp-empty-state[guest] {
++  --hrenovium-compact-state: 1;
++  padding: 12px 16px;
++}
++
++@media (forced-colors: none) {
++  cr-toolbar-search-field {
++    --cr-toolbar-search-field-background: var(--hrenovium-field);
++  }
++
++  #addCurrentTabButton {
++    border-radius: 10px;
++  }
++}
+diff --git a/chrome/browser/resources/side_panel/bookmarks/power_bookmarks_list.css b/chrome/browser/resources/side_panel/bookmarks/power_bookmarks_list.css
+--- a/chrome/browser/resources/side_panel/bookmarks/power_bookmarks_list.css
++++ b/chrome/browser/resources/side_panel/bookmarks/power_bookmarks_list.css
+@@ -28,9 +28,10 @@
+   box-sizing: border-box;
+   /* Keep in sync with FOLDER_EMPTY_STATE_HEIGHT in
+    * power_bookmarks_list.ts */
+-  height: 300px;
+-  padding-top: 40px;
+-  padding-bottom: 40px;
++  height: 144px;
++  --hrenovium-compact-state: 1;
++  padding: 12px 16px;
++  overflow-y: auto;
+ }
+ /* LINT.ThenChange(power_bookmarks_list.ts:FolderEmptyStateHeight) */
+ 
+@@ -192,3 +193,13 @@
+     transform: translateX(0);
+   }
+ }
++
++@media (prefers-reduced-motion: reduce) {
++  #listContainer {
++    transition-duration: 1ms;
++  }
++
++  #listContainer .list-wrapper {
++    animation-duration: 1ms;
++  }
++}
+diff --git a/chrome/browser/resources/side_panel/bookmarks/power_bookmarks_list.ts b/chrome/browser/resources/side_panel/bookmarks/power_bookmarks_list.ts
+--- a/chrome/browser/resources/side_panel/bookmarks/power_bookmarks_list.ts
++++ b/chrome/browser/resources/side_panel/bookmarks/power_bookmarks_list.ts
+@@ -44,7 +44,7 @@
+ // Height of the sp-empty-state folder empty state inside list buffers.
+ // Matches the CSS height defined in power_bookmarks_list.css.
+ // LINT.IfChange(FolderEmptyStateHeight)
+-const FOLDER_EMPTY_STATE_HEIGHT: number = 300;
++const FOLDER_EMPTY_STATE_HEIGHT: number = 144;
+ // LINT.ThenChange(power_bookmarks_list.css:FolderEmptyStateHeight)
+ 
+ // Constants for bookmark item heights in compact and expanded views.
+diff --git a/chrome/browser/resources/side_panel/bookmarks/power_bookmarks_list_header.css b/chrome/browser/resources/side_panel/bookmarks/power_bookmarks_list_header.css
+--- a/chrome/browser/resources/side_panel/bookmarks/power_bookmarks_list_header.css
++++ b/chrome/browser/resources/side_panel/bookmarks/power_bookmarks_list_header.css
+@@ -15,7 +15,8 @@
+   align-items: center;
+   justify-content: space-between;
+   height: 36px;
+-  margin: 0 14px;
++  margin-inline: 12px 8px;
++  gap: 6px;
+ }
+ 
+ #navigation-container {
+@@ -47,7 +48,7 @@
+   color: var(--cr-primary-text-color);
+   flex: 1;
+   font-size: 14px;
+-  font-weight: 500;
++  font-weight: 600;
+   line-height: 20px;
+   margin: 0;
+   overflow: hidden;
+@@ -57,14 +58,14 @@
+ 
+ #actions-container .metadata {
+   color: var(--cr-secondary-text-color);
+-  flex-shrink: 0;
+-  font-size: 11px;
++  flex-shrink: 1;
++  font-size: 12px;
+   font-weight: 400;
+   line-height: 16px;
+   overflow: hidden;
+   text-overflow: ellipsis;
+   white-space: nowrap;
+-  margin-inline-end: 8px;
++  margin-inline-end: 2px;
+ }
+ 
+ #folder-header {
+@@ -248,3 +249,21 @@
+     opacity: 1;
+   }
+ }
++
++#actions-container cr-icon-button {
++  --cr-icon-button-size: 30px;
++  --cr-icon-button-icon-size: 18px;
++}
++
++@media (width < 380px) {
++  #actions-container .metadata {
++    display: none;
++  }
++}
++
++@media (forced-colors: none) {
++  #editButton[aria-pressed='true'] {
++    background-color: var(--hrenovium-selection);
++    --cr-icon-button-fill-color: var(--hrenovium-accent-ink);
++  }
++}
+diff --git a/chrome/browser/resources/tab_search/app.css b/chrome/browser/resources/tab_search/app.css
+--- a/chrome/browser/resources/tab_search/app.css
++++ b/chrome/browser/resources/tab_search/app.css
+@@ -36,3 +36,16 @@
+ 
+   user-select: none;
+ }
++
++@media (forced-colors: none) {
++  :host {
++    --cr-primary-text-color: var(--hrenovium-ink);
++    --cr-secondary-text-color: var(--hrenovium-muted);
++    --mwb-background-color: var(--hrenovium-canvas);
++    --mwb-icon-button-fill-color: var(--hrenovium-muted);
++    --mwb-list-item-selected-background-color: var(--hrenovium-selection);
++    --mwb-primary-text-font-size: 13px;
++    --mwb-secondary-text-font-size: 12px;
++    --mwb-list-item-horizontal-margin: 12px;
++  }
++}
+diff --git a/chrome/browser/resources/tab_search/tab_search_page.css b/chrome/browser/resources/tab_search/tab_search_page.css
+--- a/chrome/browser/resources/tab_search/tab_search_page.css
++++ b/chrome/browser/resources/tab_search/tab_search_page.css
+@@ -157,3 +157,70 @@
+ tab-search-item:focus-within {
+   content-visibility: visible !important;
+ }
++
++#searchWrapper,
++#searchInput {
++  min-width: 0;
++}
++
++@media (forced-colors: none) {
++  #searchField {
++    height: 52px;
++    position: relative;
++    padding-inline: 18px;
++    isolation: isolate;
++  }
++
++  #searchField::before {
++    content: '';
++    position: absolute;
++    inset: 8px;
++    border-radius: 9px;
++    background-color: var(--hrenovium-field);
++    border: 1px solid var(--hrenovium-field-edge);
++    pointer-events: none;
++    z-index: -1;
++  }
++
++  #searchField:focus-within::before {
++    outline: 2px solid var(--hrenovium-accent-ink);
++    outline-offset: -1px;
++  }
++
++  #searchIcon {
++    padding-inline-end: 7px;
++  }
++
++  #searchLabel > span:nth-child(2) {
++    font-size: 12px;
++  }
++
++  #divider {
++    background-color: transparent;
++  }
++
++  .list-section-title {
++    height: 34px;
++    font-weight: 600;
++    padding-inline: 14px;
++  }
++
++  .mwb-list-item {
++    margin-inline: 6px;
++    box-sizing: border-box;
++    max-width: calc(100% - 12px);
++    border-radius: 9px;
++    padding-inline: 8px;
++  }
++
++  .mwb-list-item:focus-visible {
++    outline: 2px solid var(--hrenovium-accent-ink);
++    outline-offset: -2px;
++  }
++
++  #no-results {
++    color: var(--hrenovium-muted);
++    text-align: start;
++    padding: 12px 16px;
++  }
++}
+diff --git a/chrome/browser/resources/tab_search/tab_search_item.css b/chrome/browser/resources/tab_search/tab_search_item.css
+--- a/chrome/browser/resources/tab_search/tab_search_item.css
++++ b/chrome/browser/resources/tab_search/tab_search_item.css
+@@ -217,3 +217,24 @@
+     font-size: 12px;
+   }
+ }
++
++@media (forced-colors: none) {
++  :host {
++    --tab-search-item-icon-margin: 9px;
++    --tab-search-favicon-background: var(--hrenovium-card);
++  }
++
++  :host(:not([size=large], [size=compact])) #iconContainer {
++    height: 32px;
++    width: 32px;
++  }
++
++  .button-container cr-icon-button {
++    --cr-icon-button-size: 30px;
++  }
++
++  .search-highlight-hit {
++    background-color: var(--hrenovium-selection);
++    color: var(--hrenovium-accent-ink);
++  }
++}
+diff --git a/chrome/browser/resources/history/history_item.html.ts b/chrome/browser/resources/history/history_item.html.ts
+--- a/chrome/browser/resources/history/history_item.html.ts
++++ b/chrome/browser/resources/history/history_item.html.ts
+@@ -56,7 +56,7 @@
+                   title="${this.item?.title}" search-term="${this.searchTerm}">
+               </history-searched-label>
+             </a>
+-            <span id="domain">${this.item?.domain}</span>
++            <span id="domain" title="${this.item?.domain || ''}">${this.item?.domain}</span>
+           </div>
+           <div id="icons">
+             ${this.shouldShowActorTooltip_() ? html`
+diff --git a/chrome/browser/resources/history/history_toolbar.ts b/chrome/browser/resources/history/history_toolbar.ts
+--- a/chrome/browser/resources/history/history_toolbar.ts
++++ b/chrome/browser/resources/history/history_toolbar.ts
+@@ -204,7 +204,8 @@
+       return loadTimeData.getString('historyEmbeddingsSearchPrompt');
+     }
+ 
+-    return loadTimeData.getString('searchPrompt');
++    return this.matches(':lang(ru)') ? 'Искать в истории' :
++                                      loadTimeData.getString('searchPrompt');
+   }
+ }
+ 
+diff --git a/chrome/browser/resources/downloads/toolbar.html.ts b/chrome/browser/resources/downloads/toolbar.html.ts
+--- a/chrome/browser/resources/downloads/toolbar.html.ts
++++ b/chrome/browser/resources/downloads/toolbar.html.ts
+@@ -2,6 +2,7 @@
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
+ 
++import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
+ import {html} from '//resources/lit/v3_0/lit.rollup.js';
+ 
+ import type {DownloadsToolbarElement} from './toolbar.js';
+@@ -9,7 +10,8 @@
+ export function getHtml(this: DownloadsToolbarElement) {
+   return html`<!--_html_template_start_-->
+ <cr-toolbar id="toolbar" page-name="$i18n{title}" autofocus always-show-logo
+-    search-prompt="$i18n{search}" clear-label="$i18n{clearSearch}"
++    search-prompt="${this.matches(':lang(ru)') ?
++        'Искать в загрузках' : loadTimeData.getString('search')}" clear-label="$i18n{clearSearch}"
+     .spinnerActive="${this.spinnerActive}"
+     @search-changed="${this.onSearchChanged_}">
+   <cr-button id="clearAll" @click="${this.onClearAllClick_}">
+diff --git a/chrome/browser/resources/history/side_bar.html.ts b/chrome/browser/resources/history/side_bar.html.ts
+--- a/chrome/browser/resources/history/side_bar.html.ts
++++ b/chrome/browser/resources/history/side_bar.html.ts
+@@ -2,6 +2,7 @@
+ // Use of this source code is governed by a BSD-style license that can be
+ // found in the LICENSE file.
+ 
++import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
+ import {html} from '//resources/lit/v3_0/lit.rollup.js';
+ 
+ import type {HistorySideBarElement} from './side_bar.js';
+@@ -17,7 +18,8 @@
+       href="${this.getHistoryItemHref_()}" path="${this.getHistoryItemPath_()}"
+       @click="${this.onItemClick_}">
+     <cr-icon icon="cr:history"></cr-icon>
+-    $i18n{historyMenuItem}
++    ${this.matches(':lang(ru)') ? 'На этом устройстве' :
++        loadTimeData.getString('historyMenuItem')}
+     <cr-ripple></cr-ripple>
+   </a>
+   <a role="menuitem" id="clear-browsing-data" class="cr-nav-menu-item"

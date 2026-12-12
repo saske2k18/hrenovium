@@ -51,6 +51,9 @@ try {
       {type, code: 'Key' + code, key: code.toLowerCase(), windowsVirtualKeyCode: code.charCodeAt(0)});
   };
   if (!testExtension) {
+    await waitFor(() => evaluate(page,
+        'document.readyState === "complete" && !!document.querySelector("link[rel=stylesheet]")'),
+        'new tab stylesheet');
     const wall = await evaluate(page, "(async()=>{const i=new Image();i.src=document.querySelector('link[rel=stylesheet]').href.replace(/[^/]+$/,'dusk.webp');await i.decode();return [i.naturalWidth,i.naturalHeight]})()");
     assert.deepEqual(wall, [1672, 941]);
     const cells = await evaluate(page, "Array.from(document.querySelectorAll('.slot .add'),el=>({text:el.textContent,align:getComputedStyle(el).placeItems,ink:getComputedStyle(el,'::before').backgroundImage}))");

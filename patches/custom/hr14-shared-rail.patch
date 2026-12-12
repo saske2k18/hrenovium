@@ -1,0 +1,23 @@
+diff --git a/ui/webui/resources/css/hrenovium_surfaces.css b/ui/webui/resources/css/hrenovium_surfaces.css
+--- a/ui/webui/resources/css/hrenovium_surfaces.css
++++ b/ui/webui/resources/css/hrenovium_surfaces.css
+@@ -8,7 +8,7 @@
+   html:root {
+     color-scheme: light dark;
+     --hrenovium-shell: 1100px;
+-    --hrenovium-rail: 216px;
++    --hrenovium-rail: 236px;
+     --hrenovium-heading-weight: 600;
+     --hrenovium-heading-tracking: -.015em;
+     --hrenovium-gap: 28px;
+diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.css b/chrome/browser/resources/settings/settings_ui/settings_ui.css
+--- a/chrome/browser/resources/settings/settings_ui/settings_ui.css
++++ b/chrome/browser/resources/settings/settings_ui/settings_ui.css
+@@ -148,7 +148,6 @@
+   @media (width >= 980px) {
+     :host {
+       position: relative;
+-      --hrenovium-rail: clamp(216px, 20vw, 236px);
+       --settings-menu-width: var(--hrenovium-rail);
+       --cr-centered-card-max-width: 100%;
+       --cr-centered-card-width-percentage: 100%;

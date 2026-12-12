@@ -183,6 +183,33 @@ async function capture(open, output) {
       await writeFile(join(output, name + '-' + scheme + '.png'), Buffer.from(shot.data, 'base64'));
       console.log(name, scheme, titles.length, resolve(output));
     }
+    if (name === 'history') {
+      await evaluate(page, `(() => {
+        function find(root, tag) {
+          for (const el of root.querySelectorAll('*')) {
+            if (el.localName === tag && el.offsetHeight) return el;
+            if (el.shadowRoot) {
+              const found = find(el.shadowRoot,tag);
+              if (found) return found;
+            }
+          }
+        }
+        window.findFixtureElement = find;
+        find(document, 'history-item').shadowRoot.querySelector('#checkbox').click();
+      })()`);
+      await waitFor(() => evaluate(page,
+          "window.findFixtureElement(document,'cr-toolbar-selection-overlay')?.hasAttribute('show')"), 'selection toolbar');
+      await delay(350);
+      const state = await evaluate(page, `(() => {
+        const el = window.findFixtureElement(document, 'cr-toolbar-selection-overlay');
+        const r = el.getBoundingClientRect();
+        return {width:r.width, visible:r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth,
+          overflow:el.scrollWidth - el.clientWidth};
+      })()`);
+      console.log('Selection', state);
+      const shot = await page.send('Page.captureScreenshot', {format:'png'});
+      await writeFile(join(output,'history-selected.png'),Buffer.from(shot.data,'base64'));
+    }
   }
 }
 

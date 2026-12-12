@@ -1,0 +1,15 @@
+diff --git a/components/webui/version/resources/about_version.css b/components/webui/version/resources/about_version.css
+--- a/components/webui/version/resources/about_version.css
++++ b/components/webui/version/resources/about_version.css
+@@ -145,7 +145,10 @@
+ }
+ 
+ @media (width < 840px) {
+-  #inner, #inner tbody, #inner tr, #inner td {
++  #inner,
++  #inner tbody,
++  #inner tr,
++  #inner td {
+     display: block;
+     box-sizing: border-box;
+     width: 100%;

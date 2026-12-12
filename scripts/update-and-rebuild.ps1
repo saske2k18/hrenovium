@@ -257,7 +257,7 @@ try {
             sha256 = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
         }
     })
-    $updaterSource = Join-Path $buildSource "chrome\browser\ui\webui\new_tab_page_third_party\personal_local_updater.cc"
+    $updaterSource = Join-Path $buildSource "chrome\browser\ui\webui\hrenovium_build_version.h"
     $buildRevision = if ($customPatches.Count -gt 0) {
         $revisionMatch = Select-String -LiteralPath $updaterSource -Pattern 'kCurrentHrenoviumBuildRevision = (\d+);'
         if (-not $revisionMatch) { throw "Не найдена ревизия HrenOvium." }

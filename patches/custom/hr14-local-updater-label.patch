@@ -1,0 +1,15 @@
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
+@@ -392,8 +392,9 @@
+       parsed.available = hash_ok;
+       parsed.message =
+           hash_ok
+-              ? (PersonalText("Доступно обновление ", "Update available: ") +
+-                 "HrenOvium r" + base::NumberToString(revision) +
++              ? (PersonalText("Доступно обновление HrenOvium r",
++                              "Update available: HrenOvium r") +
++                 base::NumberToString(revision) +
+                  " (" + parsed.tag + ").")
+               : (PersonalText("Найдена сборка ", "Build found: ") + parsed.tag +
+                  PersonalText(", но контрольная сумма SHA-256 не совпала.",

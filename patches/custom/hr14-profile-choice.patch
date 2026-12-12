@@ -1,0 +1,1294 @@
+diff --git a/chrome/browser/resources/intro/sign_in_promo_refresh.css b/chrome/browser/resources/intro/sign_in_promo_refresh.css
+--- a/chrome/browser/resources/intro/sign_in_promo_refresh.css
++++ b/chrome/browser/resources/intro/sign_in_promo_refresh.css
+@@ -11,500 +11,166 @@
+  * #include=cr-icons-lit cr-hidden-style-lit
+  * #css_wrapper_metadata_end */
+ 
++/* Profile choices live on one surface. There is deliberately no moving
++ * illustration behind the text or the managed-device disclosure. */
+ :host {
+-  --card-background-color: var(--cr-fallback-color-surface);
+-  --card-icon-background-color: var(--cr-fallback-color-on-surface);
+-  --card-bottom-padding: 1.5rem;
+-  --card-description-color: var(--cr-secondary-text-color);
+-  --card-description-font-size: 0.81rem;
+-  --card-horizontal-padding: 1.5rem;
+-  --card-horizontal-size:
+-      calc(var(--card-width) + 2 * var(--card-horizontal-padding));
+-  --card-title-font-size: 0.94rem;
+-  --card-top-padding: 1.5rem;
+-  --card-width: 11.75rem;
+-  --content-width:
+-      calc(3 * var(--card-horizontal-size) + 2 * var(--gap-between-cards));
+-  --disclaimer-border-color: var(--cr-fallback-color-surface-variant);
+-  --disclaimer-color: var(--google-grey-700);
+-  --gap-between-cards: 0.75rem;
+-  --product-logo-size: 72px;
++  --ink: light-dark(#1d1d1f, #f5f5f7);
++  --muted: light-dark(#565960, #bcbdc5);
++  --hairline: light-dark(#18181b1c, #ffffff24);
++  --paper: light-dark(#fff, #222224);
++  --accent: light-dark(#1266cc, #82b8ff);
++  --color-button-background-tonal: light-dark(#e8e8ed, #38383c);
++  --color-button-foreground-tonal: var(--ink);
++  --color-button-background-prominent: light-dark(#0862ca, #85baff);
++  --color-button-foreground-prominent: light-dark(white, #0d223e);
+   align-items: center;
++  background: var(--paper);
+   box-sizing: border-box;
+-  color: var(--cr-primary-text-color);
++  color: var(--ink);
++  color-scheme: light dark;
+   display: flex;
+   flex-direction: column;
+-  gap: 3rem;
+-  height: 100%;
+-  justify-content: center;
+-  overflow-y: auto;
+-  text-align: center;
++  font-family: 'Segoe UI Variable', 'Segoe UI', sans-serif;
++  height: 100dvh;
++  overflow: auto;
++  padding: clamp(20px, 5vh, 60px) 20px;
+ }
+ 
+-@media (prefers-color-scheme: dark) {
+-  :host {
+-    --card-background-color: var(--cr-fallback-color-surface2);
+-    --card-description-color: var(--cr-fallback-color-on-surface);
+-    --disclaimer-border-color: var(--google-grey-600);
+-    --disclaimer-color: var(--google-grey-100);
+-  }
++:host > * {
++  flex: none;
++  max-width: 100%;
+ }
+ 
+-@media screen and ((max-width: 780px) or (max-height: 600px)) {
+-  :host {
+-    --card-description-font-size: 0.75rem;
+-    --card-title-font-size: 0.81rem;
+-    --card-width: 152px;
+-    --product-logo-size: 48px;
+-    gap: 1.5rem;
+-  }
++#product-logo-container {
++  height: 82px;
++  margin-block: auto 8px;
++  width: 82px;
+ }
+ 
+-@media screen and (max-width: 780px) {
+-  :host {
+-    --card-horizontal-padding: 8px;
+-  }
+-}
+-
+-@media screen and (max-height: 600px) {
+-  :host {
+-    --card-bottom-padding: 12px;
+-    --card-top-padding: 15px;
+-  }
+-}
+-
+-@media screen and ((max-width: 900px) or (max-height: 650px)) {
+-  .animation {
+-    display: none;
+-  }
+-}
+-
+-@media screen and ((max-width: 1000px) or (max-height: 750px)) {
+-  :host([is-pre-first-run-desktop-refresh-enabled_]) .animation {
+-    display: none;
+-  }
+-}
+-
+-@keyframes fade-in-animation {
+-  0% {
+-    opacity: 0;
+-  }
+-  100% {
+-    opacity: 100%;
+-  }
+-}
+-
+-p {
+-  margin: 0;
+-}
+-
+-.animation {
+-  position: fixed;
+-  z-index: -1;
+-  pointer-events: none;
+-}
+-
+-#leftAnimation {
+-  top: 35%;
+-  /* Check how much space is between 50% of screen width and 50% of content
+-   * width, then subtract 100% of the animation's size (arbitrary value) to push
+-   * it to the edge of the content. If the result is positive, min it with 0 to
+-   * prevent the animation from being pulled from left edge to the center. */
+-  transform: translate(
+-    min(0px, calc(50vw - var(--content-width) / 2 - 100%)),
+-    -50%);
+-  left: 0;
+-  height: 62.5vh;
+-  aspect-ratio: 288 / 620; /* To prevent cr-lottie from adding white padding. */
+-}
+-
+-:host([is-pre-first-run-desktop-refresh-enabled_]) #leftAnimation {
+-  height: 75vh;
+-}
+-
+-#rightAnimation {
+-  top: 50%;
+-  /* First push the animation by 70%  (arbitrary value) of its size and check
+-   * how much space is between 50% of screen width and 50% of content width.
+-   * Dividing by 2 makes the animation push out smoother, 1px of animation size
+-   * for every 2px of space shrank.
+-   * Everything is maxed with 0 to prevent the animation from being pulled
+-   * from the right edge to the center of the screen. */
+-  transform: translate(
+-    max(0px, calc(70% - (50vw - var(--content-width) / 2) / 2)),
+-    -50%);
+-  right: 0;
+-  height: 65vh;
+-  width: auto;
+-  aspect-ratio: 311 / 657;
+-}
+-
+-:host([is-pre-first-run-desktop-refresh-enabled_]) #rightAnimation {
+-  height: 80vh;
+-}
+-
+-#bottomAnimation {
+-  bottom: -5px;
+-  left: 20%;
+-  /* First push the animation by 50% of its size and check how much space is
+-   * between 50% of screen height and 300px (arbitrary value, around half of
+-   * the screen height we cut out the animations at).
+-   * Dividing it by 2 makes the animation push out smoother, 1px of animation
+-   * for every 2px of space shrank.
+-   * Everything is maxed with 0 to prevent the animation from being
+-   * pushed out of the bottom edge to the center of the screen. */
+-  transform: translate(-50%, max(0px, calc(50% - (50vh - 300px) / 2)));
+-  width: 40vw;
+-  height: auto;
+-  aspect-ratio: 600 / 215;
+-}
+-
+-:host([is-pre-first-run-desktop-refresh-enabled_]) #bottomAnimation {
+-  transform: translate(-50%, max(0px, calc(35% - (50vh - 300px) / 2)));
+-}
+-
+-/* For RTL languages, flip the direction */
+-:host-context([dir=rtl]) #leftAnimation {
+-  left: auto;
+-  right: 0;
+-  transform: scaleX(-1) translate(
+-    min(0px, calc(50vw - var(--content-width) / 2 - 100%)),
+-    -50%);
+-}
+-
+-:host-context([dir=rtl]) #rightAnimation {
+-  left: 0;
+-  right: auto;
+-  transform: scaleX(-1) translate(
+-    max(0px, calc(70% - (50vw - var(--content-width) / 2) / 2)),
+-    -50%);
+-}
+-
+-:host-context([dir=rtl]) #bottomAnimation {
+-  left: auto;
+-  right: 20%;
+-  transform: scaleX(-1) translate(-50%, max(0px, calc(50% - (50vh - 300px) / 2)));
+-}
+-
+-:host-context([dir=rtl]):host([is-pre-first-run-desktop-refresh-enabled_]) #bottomAnimation {
+-  transform: scaleX(-1) translate(-50%, max(0px, calc(35% - (50vh - 300px) / 2)));
++#product-logo-animation {
++  height: 100%;
++  width: 100%;
+ }
+ 
+ .title {
+-  font-size: 2.5rem;
+-  font-weight: 700;
++  font-size: clamp(22px, 3.3vw, 29px);
++  font-weight: 650;
++  letter-spacing: -.025em;
++  line-height: 1.22;
+   margin: 0;
+-  max-width: var(--content-width);
++  overflow-wrap: anywhere;
++  text-align: center;
++  text-wrap: balance;
+ }
+ 
+-h2 {
+-  font-size: var(--card-title-font-size);
+-  font-weight: 500;
+-  line-height: 22px;
+-  margin: 0;
+-}
+-
+-.fade-in {
+-  animation: fade-in-animation 500ms ease-in-out;
+-}
+-
+-.fast-fade-in {
+-  animation: fade-in-animation 300ms ease-in-out;
+-}
+-
+-#product-logo-container {
+-  width: var(--product-logo-size);
+-  height: var(--product-logo-size);
+-}
+-
+-#textContainer  {
+-  align-items: center;
+-  display: flex;
+-  flex-direction: column;
+-  gap: 1.5rem;
+-  width: var(--content-width);
+-}
+-
+-@media screen and ((max-width: 780px) or (max-height: 600px)) {
+-  .title {
+-    font-size: 1.5rem;
+-  }
+-
+-  h2 {
+-    font-size: 0.81rem;
+-  }
+-
+-   #textContainer {
+-    gap: 1rem;
+-  }
+-}
+-
+-#product-logo-animation {
+-  /* Because 50% of the svg file is the padding, we scale it by 2. */
+-  height: calc(var(--product-logo-size) * 2);
+-  width: calc(var(--product-logo-size) * 2);
+-  /* Center the ball exactly in the middle of the parent container. */
+-  transform: translate(-25%, -25%);
+-}
+-
+-:host-context([dir=rtl]) #product-logo-animation {
+-  transform: translate(25%, -25%);
++#textContainer {
++  margin-block: 24px;
++  width: 436px;
+ }
+ 
+ #benefitCardsContainer {
+-  display: flex;
+-  flex-direction: row;
+-  justify-content: center;
+-  gap: var(--gap-between-cards);
++  background: var(--paper);
+ }
+ 
+ .benefit-card {
+   align-items: center;
+-  background: var(--card-background-color);
+-  border-radius: 1.5rem;
+-  box-shadow: 0 1px 5px 0 rgba(0, 0, 0, 0.25);
+-  display: flex;
+-  flex-direction: column;
+-  gap: 0.25rem;
+-  padding: var(--card-top-padding) var(--card-horizontal-padding)
+-      var(--card-bottom-padding);
+-  width: var(--card-width);
++  column-gap: 16px;
++  display: grid;
++  grid-template-columns: 32px minmax(0, 1fr);
++  overflow-wrap: anywhere;
++  padding: 14px 0;
++  row-gap: 3px;
++  text-align: start;
+ }
+ 
+-.benefit-card-description {
+-  color: var(--card-description-color);
+-  font-size: var(--card-description-font-size);
+-  font-weight: 400;
++.benefit-card + .benefit-card {
++  border-block-start: 1px solid var(--hairline);
++}
++
++.benefit-card h2 {
++  color: var(--ink);
++  font-size: 15px;
++  font-weight: 600;
+   line-height: 20px;
++  margin: 0;
++}
++
++.benefit-card-description,
++#profileGuide,
++#managedDeviceDisclaimer {
++  color: var(--muted);
++  font-size: 14px;
++  line-height: 1.4;
++  margin: 0;
++}
++
++.benefit-card svg {
++  color: var(--accent);
++  grid-row: 1 / 3;
++  height: 30px;
++  justify-self: center;
++  width: 30px;
++}
++
++#managedDeviceDisclaimer:not([hidden]) {
++  align-items: center;
++  border-block-start: 1px solid var(--hairline);
++  display: flex;
++  gap: 12px;
++}
++
++.temporarily-hidden {
++  visibility: hidden;
++}
++
++#profileGuide {
++  box-sizing: border-box;
++  padding-block: 0 16px;
++  text-align: center;
++  text-wrap: pretty;
++  width: 428px;
+ }
+ 
+ #buttonContainer {
+   display: flex;
+-  flex-direction: row;
+-  gap: 12px;
++  flex-wrap: wrap;
++  gap: 10px;
+   justify-content: center;
++  margin-block-end: auto;
+ }
+ 
+-.tangible-button {
+-  min-width: 133px;
++cr-button {
++  --cr-button-height: 36px;
++  --cr-button-text-color: var(--ink);
++  border: none;
++  border-radius: 10px;
++  font-size: 14px;
++  font-weight: 550;
++  height: auto;
++  max-width: 100%;
++  min-height: 36px;
++  padding: 7px 17px;
++  text-align: center;
++  white-space: normal;
+ }
+-
+-#managedDeviceDisclaimer {
+-  align-items: center;
+-  align-self: stretch;
+-  border: 1px solid var(--disclaimer-border-color);
+-  border-radius: 1.5rem;
+-  box-sizing: border-box;
+-  color: var(--disclaimer-color);
+-  display: flex;
+-  flex-direction: row;
+-  gap: 0.5rem;
+-  padding: 1.5rem;
+-  max-width: var(--content-width);
+-
+-  font-size: var(--card-description-font-size);
++@media (height <= 615px) {
++  :host {
++    padding-block: 14px;
++  }
++  #product-logo-container {
++    height: 60px;
++    width: 60px;
++  }
++  #textContainer {
++    margin-block: 12px;
++  }
++  .benefit-card {
++    padding-block: 10px;
++  }
+ }
+-
+-#managedDeviceDisclaimer.temporarily-hidden {
+-  visibility: hidden;
+-}
+-
+-#managedDeviceDisclaimer > p {
+-  flex-grow: 1;
+-  text-align: start;
+-}
+-
+-#iconContainer {
+-  --icon-container-size: 20px;
+-  border-radius: 50%;
+-  height: var(--icon-container-size);
+-  width: var(--icon-container-size);
+-}
+-
+-#iconContainer cr-icon {
+-  --iron-icon-width: 20px;
+-  --iron-icon-height: 20px;
+-  top: 50%;
+-  transform: translateY(-50%);
+-}
+-
+-#security {
+-  <if expr="not _google_chrome">
+-  --cr-icon-image: url(images/security_old.svg);
+-  </if>
+-  <if expr="_google_chrome">
+-  --cr-icon-image: url(images/gshield.svg);
+-  </if>
+-}
+-
+-#devices {
+-  --cr-icon-image: url(images/devices_old.svg);
+-}
+-
+-#cloud-upload {
+-  --cr-icon-image: url(images/cloud_upload_old.svg);
+-}
+-
+-.cr-icon {
+-  --cr-icon-size: 36px;
+-  background-color: var(--card-icon-background-color);
+-  margin: 0;
+-}
+-
+-/* Prevent the icons from being flipped in RTL mode. */
+-:host-context([dir=rtl]) .cr-icon {
+-  transform: scaleX(1);
+-}
+-
+-:host-context([webui-rounded-icons]) {
+-  #devices {
+-    --cr-icon-image: url(images/devices.svg);
+-  }
+-
+-  #cloud-upload {
+-    --cr-icon-image: url(images/cloud_upload.svg);
+-  }
+-
+-  <if expr="not _google_chrome">
+-  #security {
+-    --cr-icon-image: url(images/security.svg);
+-  }
+-  </if>
+-}
+-
+-/* Keep every consent option within the scrolling region, even at high zoom. */
+-:host(:not([hidden])) {
+-  justify-content: safe center;
+-  gap: clamp(18px, 4vh, 32px);
+-  padding: clamp(20px, 5vh, 52px) clamp(16px, 4vw, 36px);
+-  overflow-wrap: anywhere;
+-}
+-
+-:host > :is(#product-logo-container, .title, #textContainer, #buttonContainer) {
+-  flex: none;
+-  max-width: 100%;
+-}
+-
+-:host .title {
+-  font-size: clamp(22px, 3.2vw, 32px);
+-  font-weight: 600;
+-  line-height: 1.2;
+-  letter-spacing: -.025em;
+-  text-wrap: balance;
+-}
+-
+-:host #textContainer {
+-  width: min(680px, 100%);
+-  gap: 16px;
+-}
+-
+-:host #benefitCardsContainer {
+-  display: grid;
+-  grid-template-columns: repeat(3, minmax(0, 1fr));
+-  width: 100%;
+-  gap: 0;
+-  border-radius: 14px;
+-}
+-
+-:host .benefit-card {
+-  width: auto;
+-  padding: 18px 16px;
+-  background: none;
+-  box-shadow: none;
+-  border-radius: 0;
+-  gap: 5px;
+-}
+-
+-:host .benefit-card + .benefit-card {
+-  border-inline-start: var(--cr-separator-line);
+-}
+-
+-:host .benefit-card h2 {
+-  font-size: .94rem;
+-  font-weight: 600;
+-  line-height: 1.32;
+-  text-wrap: balance;
+-}
+-
+-:host .benefit-card-description {
+-  font-size: .875rem;
+-  line-height: 1.4;
+-}
+-
+-:host #buttonContainer {
+-  flex-wrap: wrap;
+-  gap: 10px;
+-}
+-
+-:host #managedDeviceDisclaimer {
+-  padding: 12px 16px;
+-  border-radius: 12px;
+-}
+-
+-:host #iconContainer {
+-  flex: none;
+-}
+-
+-@media (forced-colors: none) {
+-  :host {
+-    color-scheme: light dark;
+-    --card-icon-background-color: light-dark(#1464c9, #85baff);
+-    --card-description-color: light-dark(#4a505b, #c0c3cb);
+-    --color-button-background-tonal: light-dark(#e2e5eb, #3c3e44);
+-    --color-button-foreground-tonal: light-dark(#1d1d1f, #f8f8fa);
+-    --color-button-background-prominent: light-dark(#0862ca, #85baff);
+-    --color-button-foreground-prominent: light-dark(white, #0d223e);
+-  }
+-
+-  #benefitCardsContainer {
+-    background: light-dark(#f5f6f8, #2a2b30);
+-    box-shadow: inset 0 0 0 1px light-dark(#17203814, #ffffff1c);
+-  }
+-
+-  .animation {
+-    opacity: .38;
++@media (forced-colors: active) {
++  cr-button {
++    border: 1px solid ButtonText;
+   }
+ }
+ 
+-@media (width <= 680px) {
+-  :host #textContainer {
+-    width: min(460px, 100%);
+-  }
+-
+-  :host #benefitCardsContainer {
+-    grid-template-columns: minmax(0, 1fr);
+-  }
+-
+-  :host .benefit-card {
+-    display: grid;
+-    grid-template-columns: 30px minmax(0, 1fr);
+-    gap: 4px 12px;
+-    padding: 15px 16px;
+-    text-align: start;
+-  }
+-
+-  :host .benefit-card + .benefit-card {
+-    border-inline-start: 0;
+-    border-block-start: var(--cr-separator-line);
+-  }
+-
+-  .benefit-card .cr-icon {
+-    grid-row: 1 / 3;
+-    --cr-icon-size: 30px;
+-  }
+-
+-  :host .benefit-card h2 {
+-    text-wrap: pretty;
+-  }
+-}
+-
+-@media (prefers-reduced-motion: reduce) {
+-  .fade-in,
+-  .fast-fade-in {
+-    animation: none;
+-  }
+-
+-  .animation {
+-    display: none;
+-  }
+-}
+diff --git a/chrome/browser/resources/intro/intro_refresh.html b/chrome/browser/resources/intro/intro_refresh.html
+--- a/chrome/browser/resources/intro/intro_refresh.html
++++ b/chrome/browser/resources/intro/intro_refresh.html
+@@ -2,13 +2,15 @@
+ <html dir="$i18n{textdirection}" lang="$i18n{language}" $i18n{webuiRoundedIconsAttribute}>
+   <head>
+     <meta charset="utf-8">
++    <meta name="color-scheme" content="light dark">
++    <title>$i18n{pageTitle}</title>
+     <link rel="stylesheet" href="chrome://resources/css/md_colors.css">
+     <link rel="stylesheet" href="chrome://resources/css/text_defaults.css">
+     <style>
+       body {
+         height: 100vh;
+         margin: 0;
+-        width: 100vw;
++        width: 100%;
+       }
+       @media (prefers-color-scheme: dark) {
+         body {
+diff --git a/chrome/browser/resources/intro/sign_in_promo_refresh.html.ts b/chrome/browser/resources/intro/sign_in_promo_refresh.html.ts
+--- a/chrome/browser/resources/intro/sign_in_promo_refresh.html.ts
++++ b/chrome/browser/resources/intro/sign_in_promo_refresh.html.ts
+@@ -8,25 +8,10 @@
+ 
+ export function getHtml(this: SignInPromoRefreshElement) {
+   // clang-format off
+-  // TODO(crbug.com/504301457): Enable animations once there is a mechanism to
+-  // pause/stop them.
+   return html`<!--_html_template_start_-->
+-<cr-lottie id="leftAnimation" class="animation"
+-    animation-url="${this.getAnimationUrl_('left')}"
+-    ?autoplay="${!this.shouldDisableAnimations_}">
+-</cr-lottie>
+-<cr-lottie id="rightAnimation" class="animation"
+-    animation-url="${this.getAnimationUrl_('right')}"
+-    ?autoplay="${!this.shouldDisableAnimations_}">
+-</cr-lottie>
+-<cr-lottie id="bottomAnimation" class="animation"
+-    animation-url="${this.getAnimationUrl_('bottom')}"
+-    ?autoplay="${!this.shouldDisableAnimations_}">
+-</cr-lottie>
+-
+ <div id="product-logo-container">
+   <img id="product-logo-animation" src="images/product-logo-animation.svg"
+-      alt="$i18n{productLogoAltText}">
++      alt="">
+ </div>
+ 
+ <h1 class="title fade-in">$i18n{pageTitle}</h1>
+@@ -35,7 +20,11 @@
+   <div id="benefitCardsContainer">
+     ${this.benefitCards_.map(item => html`
+       <div class="benefit-card fade-in">
+-        <div id="${item.iconId}" class="cr-icon"></div>
++        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
++            stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"
++            aria-hidden="true">
++          <path d="${item.iconPath}"></path>
++        </svg>
+         <h2>${item.title}</h2>
+         <p class="benefit-card-description">${item.description}</p>
+       </div>
+@@ -51,26 +40,28 @@
+   </div>
+ </div>
+ 
+-<div id="buttonContainer" class="fade-in">
+-<if expr="not is_win">
+-  <cr-button id="declineSignInButton" class="tangible-button tonal-button"
++<p id="profileGuide" role="status" ?hidden="${!this.showProfileGuide_}">
++  ${this.isRussian_ ?
++      'Чтобы разделить работу и личные дела, создайте ещё один профиль через меню браузера. Каждый профиль хранит свои данные отдельно.' :
++      'Use the browser menu to create separate work and personal profiles. Each profile keeps its own data.'}
++</p>
++<div id="buttonContainer">
++  <cr-button id="acceptSignInButton" class="tonal-button"
++      ?disabled="${this.shouldDisableButtons_()}"
++      aria-controls="profileGuide"
++      aria-expanded="${this.showProfileGuide_}"
++      @click="${this.onAcceptSignInButtonClick_}">
++    ${this.localProfile_ ?
++        (this.showProfileGuide_ ? (this.isRussian_ ? 'Свернуть' : 'Show less') :
++            (this.isRussian_ ? 'О профилях' : 'About profiles')) :
++        this.i18n('acceptSignInButtonTitle')}
++  </cr-button>
++  <cr-button id="declineSignInButton" class="action-button"
+       ?disabled="${this.shouldDisableButtons_()}"
+       @click="${this.onDeclineSignInButtonClick_}">
+-    $i18n{declineSignInButtonTitle}
++    ${this.localProfile_ ? (this.isRussian_ ? 'Продолжить' : 'Continue') :
++                          this.i18n('declineSignInButtonTitle')}
+   </cr-button>
+-</if>
+-  <cr-button id="acceptSignInButton" class="tangible-button action-button"
+-      ?disabled="${this.shouldDisableButtons_()}"
+-      @click="${this.onAcceptSignInButtonClick_}">
+-    $i18n{acceptSignInButtonTitle}
+-  </cr-button>
+-<if expr="is_win">
+-  <cr-button id="declineSignInButton" class="tangible-button tonal-button"
+-      ?disabled="${this.shouldDisableButtons_()}"
+-      @click="${this.onDeclineSignInButtonClick_}">
+-    $i18n{declineSignInButtonTitle}
+-  </cr-button>
+-</if>
+ </div>
+ <!--_html_template_end_-->`;
+   // clang-format on
+diff --git a/chrome/browser/resources/intro/sign_in_promo_refresh.ts b/chrome/browser/resources/intro/sign_in_promo_refresh.ts
+--- a/chrome/browser/resources/intro/sign_in_promo_refresh.ts
++++ b/chrome/browser/resources/intro/sign_in_promo_refresh.ts
+@@ -4,18 +4,14 @@
+ 
+ import 'chrome://resources/cr_elements/cr_button/cr_button.js';
+ import 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
+-import 'chrome://resources/cr_components/cr_lottie/cr_lottie.js';
+ import 'chrome://resources/cr_elements/icons.html.js';
+ import '/strings.m.js';
+ 
+-import type {CrLottieElement} from 'chrome://resources/cr_components/cr_lottie/cr_lottie.js';
+ import type {CrButtonElement} from 'chrome://resources/cr_elements/cr_button/cr_button.js';
+ import {I18nMixinLit} from 'chrome://resources/cr_elements/i18n_mixin_lit.js';
+ import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
+ import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+ 
+-import type {IntroBrowserProxy as IntroMojoBrowserProxy} from './intro_browser_proxy.js';
+-import {IntroBrowserProxyImpl as IntroMojoBrowserProxyImpl} from './intro_browser_proxy.js';
+ import type {SignInPromoBrowserProxy} from './sign_in_promo_browser_proxy.js';
+ import {SignInPromoBrowserProxyImpl} from './sign_in_promo_browser_proxy.js';
+ import {getCss} from './sign_in_promo_refresh.css.js';
+@@ -23,9 +19,6 @@
+ 
+ export interface SignInPromoRefreshElement {
+   $: {
+-    leftAnimation: CrLottieElement,
+-    rightAnimation: CrLottieElement,
+-    bottomAnimation: CrLottieElement,
+     acceptSignInButton: CrButtonElement,
+     declineSignInButton: CrButtonElement,
+     disclaimerText: HTMLElement,
+@@ -36,7 +29,7 @@
+ export interface BenefitCard {
+   title: string;
+   description: string;
+-  iconId: string;
++  iconPath: string;
+ }
+ 
+ const SignInPromoRefreshElementBase = I18nMixinLit(CrLitElement);
+@@ -64,10 +57,7 @@
+       managedDeviceDisclaimer_: {type: String},
+       isDeviceManaged_: {type: Boolean},
+       anyButtonClicked_: {type: Boolean},
+-      shouldDisableAnimations_: {type: Boolean},
+-      // Exposed to CSS as 'is-pre-first-run-desktop-refresh-enabled_'.
+-      isPreFirstRunDesktopRefreshEnabled_: {type: Boolean, reflect: true},
+-      isDarkMode_: {type: Boolean},
++      showProfileGuide_: {type: Boolean},
+     };
+   }
+ 
+@@ -75,50 +65,50 @@
+   protected accessor managedDeviceDisclaimer_: string = '';
+   protected accessor isDeviceManaged_: boolean =
+       loadTimeData.getBoolean('isDeviceManaged');
+-  protected accessor isPreFirstRunDesktopRefreshEnabled_: boolean =
+-      loadTimeData.getBoolean('isPreFirstRunDesktopRefreshEnabled');
+-  // Animations are disabled if the feature is disabled (there is no mechanism
+-  // to stop animations) or if we are using "disable animations" test flag.
+-  protected accessor shouldDisableAnimations_: boolean =
+-      loadTimeData.getBoolean('disableAnimations') ||
+-      !loadTimeData.getBoolean('isFirstRunDesktopRevampEnabled');
+-  protected accessor isDarkMode_: boolean;
++  protected accessor showProfileGuide_: boolean = false;
++  protected readonly isRussian_ = document.documentElement.lang.startsWith('ru');
++  protected readonly localProfile_ = !this.isDeviceManaged_ &&
++      (this.isRussian_ || document.documentElement.lang.startsWith('en'));
+   private accessor anyButtonClicked_: boolean = false;
+-  private introBrowserProxy_: IntroMojoBrowserProxy =
+-      IntroMojoBrowserProxyImpl.getInstance();
+   private browserProxy_: SignInPromoBrowserProxy =
+       SignInPromoBrowserProxyImpl.getInstance();
+-  private darkModeListener_: (e: MediaQueryListEvent) => void;
+-  private matchMedia_: MediaQueryList;
+   private signInPromoListenerIds_: number[] = [];
+-  private introListenerIds_: number[] = [];
+ 
+   constructor() {
+     super();
+-    this.matchMedia_ =
+-        this.browserProxy_.matchMedia('(prefers-color-scheme: dark)');
+-    this.isDarkMode_ = this.matchMedia_.matches;
+-    this.darkModeListener_ = (e) => {
+-      this.isDarkMode_ = e.matches;
+-    };
++    const ru = this.isRussian_;
++    const local = this.localProfile_;
+     this.benefitCards_ = [
+       {
+-        title: this.i18n('devicesCardTitle'),
+-        description: this.i18n('devicesCardDescription'),
+-        iconId: 'devices',
++        title: local ? (ru ? 'На этом компьютере' : 'On this computer') :
++                       this.i18n('devicesCardTitle'),
++        description: local ?
++            (ru ? 'У каждого профиля свои закладки, история и вкладки.' :
++                  'Each profile has its own bookmarks, history and tabs.') :
++            this.i18n('devicesCardDescription'),
++        iconPath: 'M6 4h12q2 0 2 2v10H4V6q0-2 2-2ZM2 19h20M10 16v.5h4V16',
+       },
+       {
+-        title: this.i18n('securityCardTitle'),
+-        description: this.i18n('securityCardDescription'),
+-        iconId: 'security',
++        title: local ? (ru ? 'Доступ к устройствам' : 'Device access') :
++                       this.i18n('securityCardTitle'),
++        description: local ?
++            (ru ? 'Решайте, каким сайтам разрешить камеру и микрофон.' :
++                  'Choose which sites can use your camera and microphone.') :
++            this.i18n('securityCardDescription'),
++        iconPath: 'M12 2.5c2.4 1.7 5.3 2.6 8 3V11q0 6.7-8 10.4Q4 17.7 4 11V5.5c2.7-.4 5.6-1.3 8-3ZM8.5 11.6l2.4 2.5 4.8-5.2',
+       },
+       {
+-        title: this.i18n('backupCardTitle'),
+-        description: this.i18n('backupCardDescription'),
+-        iconId: 'cloud-upload',
++        title: local ? (ru ? 'Перенос данных' : 'Bring your data') :
++                       this.i18n('backupCardTitle'),
++        description: local ?
++            (ru ? 'В настройках можно импортировать закладки из другого браузера.' :
++                  'Import bookmarks from another browser in Settings.') :
++            this.i18n('backupCardDescription'),
++        iconPath: 'M3 9V6a2 2 0 0 1 2-2h4l2.2 2.5H19a2 2 0 0 1 2 2V9M3 9h18v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM12 11.7v5.1m-2.5-2.5 2.5 2.5 2.5-2.5',
+       },
+     ];
+   }
++
+ 
+   override connectedCallback() {
+     super.connectedCallback();
+@@ -134,24 +124,15 @@
+         this.browserProxy_.callbackRouter.onResetButtons.addListener(() => {
+           this.resetButtons_();
+         }));
+-    this.matchMedia_.addEventListener('change', this.darkModeListener_);
+-
+-    this.introListenerIds_.push(
+-        this.introBrowserProxy_.callbackRouter.toggleAnimations.addListener(
+-            (active: boolean) => this.toggleAnimations_(active)));
+   }
+ 
+   override disconnectedCallback() {
+     super.disconnectedCallback();
+-    this.matchMedia_.removeEventListener('change', this.darkModeListener_);
+ 
+     this.signInPromoListenerIds_.forEach(
+         id => this.browserProxy_.callbackRouter.removeListener(id));
+     this.signInPromoListenerIds_ = [];
+ 
+-    this.introListenerIds_.forEach(
+-        id => this.introBrowserProxy_.callbackRouter.removeListener(id));
+-    this.introListenerIds_ = [];
+   }
+ 
+   private resetButtons_() {
+@@ -173,6 +154,10 @@
+   }
+ 
+   protected onAcceptSignInButtonClick_() {
++    if (this.localProfile_) {
++      this.showProfileGuide_ = !this.showProfileGuide_;
++      return;
++    }
+     this.anyButtonClicked_ = true;
+     this.browserProxy_.handler.continueWithAccount();
+   }
+@@ -191,28 +176,6 @@
+                                                         'fast-fade-in';
+   }
+ 
+-  protected getAnimationUrl_(position: 'left'|'right'|'bottom'): string {
+-    // If animations are disabled entirely (e.g. via revamp disabled or
+-    // testing), we load static JSON files for the light theme that start from
+-    // frame 180 (resting state) instead of frame 0. We don't need separate
+-    // files for the dark theme because the dark JSON files starting from frame
+-    // 0 are acceptable from UX point of view.
+-    const staticSuffix =
+-        !this.isDarkMode_ && this.shouldDisableAnimations_ ? '_static' : '';
+-    const theme = this.isDarkMode_ ? 'dark' : 'light';
+-    return `chrome://intro/animations/signin_benefits_${theme}_${position}${
+-        staticSuffix}.json`;
+-  }
+-
+-  private toggleAnimations_(active: boolean) {
+-    if (this.shouldDisableAnimations_) {
+-      return;
+-    }
+-
+-    this.$.leftAnimation.setPlay(active);
+-    this.$.rightAnimation.setPlay(active);
+-    this.$.bottomAnimation.setPlay(active);
+-  }
+ }
+ 
+ declare global {
+diff --git a/chrome/browser/ui/webui/intro/intro_ui.cc b/chrome/browser/ui/webui/intro/intro_ui.cc
+--- a/chrome/browser/ui/webui/intro/intro_ui.cc
++++ b/chrome/browser/ui/webui/intro/intro_ui.cc
+@@ -37,7 +37,9 @@
+ #include "components/signin/public/identity_manager/identity_manager.h"
+ #include "components/strings/grit/components_branded_strings.h"
+ #include "components/sync/base/features.h"
++#include "content/public/browser/navigation_controller.h"
+ #include "content/public/browser/navigation_entry.h"
++#include "content/public/browser/web_contents.h"
+ #include "content/public/browser/web_ui_data_source.h"
+ #include "services/network/public/mojom/content_security_policy.mojom.h"
+ #include "ui/base/l10n/l10n_util.h"
+@@ -314,7 +316,22 @@
+ 
+ void IntroUI::HandleSigninChoice(IntroChoice choice) {
+   if (signin_choice_callback_->is_null()) {
+-    LOG(WARNING) << "Unexpected signin choice event";
++    // A standalone chrome://intro tab has no first-run owner. Complete a
++    // local choice in that same tab, without leaving both controls disabled.
++#if BUILDFLAG(ENABLE_DICE_SUPPORT)
++    if (choice == IntroChoice::kContinueWithoutAccount) {
++      web_ui()->GetWebContents()->GetController().LoadURL(
++          GURL(chrome::kChromeUINewTabURL), content::Referrer(),
++          ui::PAGE_TRANSITION_AUTO_TOPLEVEL, std::string());
++      return;
++    }
++#endif
++    {
++      intro_handler_->ResetIntroButtons();
++      if (sign_in_promo_handler_) {
++        sign_in_promo_handler_->ResetIntroButtons();
++      }
++    }
+   } else {
+     std::move(signin_choice_callback_.value()).Run(choice);
+   }
+diff --git a/chrome/browser/resources/default_browser/default_browser_modal/app.html.ts b/chrome/browser/resources/default_browser/default_browser_modal/app.html.ts
+--- a/chrome/browser/resources/default_browser/default_browser_modal/app.html.ts
++++ b/chrome/browser/resources/default_browser/default_browser_modal/app.html.ts
+@@ -10,25 +10,12 @@
+   return html`<!--_html_template_start_-->
+ <div id="container">
+   <div id="top-section">
+-    ${this.useSettingsIllustration ? html`
+-      <img id="icon" src="chrome_logo.svg" alt="">
+-    ` : html`
+-      <div id="icon-container">
+-        <img id="header-background" alt="">
+-        <img id="icon" src="chrome_logo.svg" alt="">
+-      </div>
+-    `}
+-
++    <img id="icon" src="chrome_logo.svg" alt="">
+     <div id="text-content">
+-      <div id="title">$i18n{title}</div>
++      <div id="title" role="heading" aria-level="1">$i18n{title}</div>
+       <div id="body-text">$i18n{bodyText}</div>
+     </div>
+ 
+-    ${this.useSettingsIllustration ? html`
+-      <div id="illustration">
+-        <img src="settings_illustration.svg" alt="">
+-      </div>
+-    ` : ''}
+   </div>
+   <div id="bottom-section">
+     <div id="button-row">
+diff --git a/chrome/browser/resources/default_browser/default_browser_modal/app.css b/chrome/browser/resources/default_browser/default_browser_modal/app.css
+--- a/chrome/browser/resources/default_browser/default_browser_modal/app.css
++++ b/chrome/browser/resources/default_browser/default_browser_modal/app.css
+@@ -9,202 +9,107 @@
+  * #include=cr-shared-style-lit
+  * #css_wrapper_metadata_end */
+ 
+-#top-section {
+-  --space-gap: 36px;
++:host {
++  --paper: light-dark(#fff, #232326);
++  --ink: light-dark(#1d1d1f, #f6f6f8);
++  --secondary: light-dark(#505159, #c0c1c9);
++  --color-button-background-prominent: light-dark(#0862ca, #85baff);
++  --color-button-foreground-prominent: light-dark(white, #0d223e);
++  background: var(--paper);
++  color: var(--ink);
++  color-scheme: light dark;
++  display: block;
++  font-family: 'Segoe UI Variable', 'Segoe UI', sans-serif;
++}
++
++#container {
++  align-items: center;
++  box-sizing: border-box;
+   display: flex;
+-  padding: var(--space-gap) 56px;
+   flex-direction: column;
+   justify-content: center;
+-  align-items: center;
+-  gap: var(--space-gap);
++  min-height: 100dvh;
++  padding: 24px clamp(18px, 5vw, 38px);
++  text-align: center;
+ }
+ 
+-#text-content {
+-  display: flex;
+-  flex-direction: column;
+-  gap: 8px;
+-  align-self: stretch;
+-  align-items: center;
+-}
+-
+-:host([use-settings-illustration]) #text-content {
+-  align-items: flex-start;
+-}
+-
+-#icon-container {
+-  display: grid;
+-  place-items: center;
+-  position: relative;
+-}
+-
+-#header-background {
+-  grid-area: 1 / 1;
+-  width: 277px;
+-  height: 217px;
+-  content: url(header_background.svg);
+-  object-fit: contain;
+-}
+-
+-@media (prefers-color-scheme: dark) {
+-  #header-background {
+-    content: url(header_background_dark.svg);
+-  }
++#top-section {
++  max-width: 392px;
++  overflow-wrap: anywhere;
+ }
+ 
+ #icon {
+-  --icon-size: 40px;
+-  height: var(--icon-size);
+-  object-fit: contain;
+-  width: var(--icon-size);
+-  z-index: 1;
+-}
+-
+-:host(:not([use-settings-illustration])) #icon {
+-  --icon-size: 74px;
+-  grid-area: 1/1;
++  height: 72px;
++  margin-block-end: 10px;
++  width: 72px;
+ }
+ 
+ #title {
+-  color: var(--cr-primary-text-color);
+-  font-size: 24px;
+-  font-weight: 500;
+-  line-height: 32px;
+-  word-wrap: break-word;
++  font-size: clamp(20px, 3.4vw, 24px);
++  font-weight: 650;
++  letter-spacing: -.02em;
++  line-height: 1.2;
++  margin-block-end: 10px;
++  text-wrap: balance;
+ }
+ 
+ #body-text {
+-  color: var(--cr-secondary-text-color);
+-  font-size: 16px;
+-  font-weight: 400;
+-  line-height: 24px;
+-}
+-
+-:host(:not([use-settings-illustration])) #title,
+-:host(:not([use-settings-illustration])) #body-text {
+-  text-align: center;
+-}
+-
+-#illustration {
+-  flex: 1;
+-  position: relative;
+-  display: flex;
+-  justify-content: center;
+-  align-items: center;
+-  overflow: hidden;
+-  background-color: var(--color-sys-base-tonal-container);
+-  border-radius: 8px;
+-}
+-
+-#illustration img {
+-  width: 100%;
+-  height: 100%;
+-  object-fit: contain;
+-  padding-top: 32px;
+-  padding-inline-end: 32px;
+-  box-shadow: 0 6px 10px 4px rgba(0, 0, 0, 0.15),
+-    0 2px 3px 0 rgba(0, 0, 0, 0.30);
++  color: var(--secondary);
++  font-size: 14px;
++  line-height: 1.45;
++  text-wrap: pretty;
+ }
+ 
+ #bottom-section {
+-  --space-gap: 24px;
+-  display: flex;
+-  padding-block: 16px var(--space-gap);
+-  padding-inline: 56px var(--space-gap);
+-  flex-direction: column;
+-  align-items: center;
+-  gap: var(--space-gap);
+-  align-self: stretch;
++  margin-block-start: 24px;
++  max-width: 100%;
+ }
+ 
+ #button-row {
+   display: flex;
+-  justify-content: flex-end;
+-  align-items: flex-start;
+-  gap: 16px;
+-  align-self: stretch;
++  flex-wrap: wrap;
++  gap: 10px;
++  justify-content: center;
+ }
+ 
+ cr-button {
+-  font-weight: 500;
++  --cr-button-height: 36px;
++  border: 0;
++  border-radius: 10px;
++  font-size: 14px;
++  font-weight: 550;
++  height: auto;
++  max-width: 100%;
++  min-height: 36px;
++  padding: 7px 17px;
++  text-align: center;
++  white-space: normal;
+ }
+-
+-@media (max-width: 614px) {
+-  #top-section,
+-  #bottom-section {
+-    --space-gap: 16px;
+-    padding: 18px;
++@media (forced-colors: none) {
++  cr-button:not(.action-button) {
++    --cr-button-text-color: var(--ink);
++    background-color: light-dark(#ebebee, #414145);
++    color: var(--ink);
+   }
+-
+-  #button-row {
+-    flex-wrap: wrap;
+-    gap: 8px;
+-  }
+-
+-  #header-background {
+-    width: min(240px, 75vw);
+-    height: auto;
+-  }
+-
+-  #title {
+-    font-size: 21px;
+-    line-height: 1.25;
++  cr-button.action-button {
++    background-color: var(--color-button-background-prominent);
++    color: var(--color-button-foreground-prominent);
+   }
+ }
+-
+-:host #top-section {
+-  --space-gap: 18px;
+-  padding: 20px clamp(16px, 5vw, 36px) 12px;
+-}
+-
+-:host #header-background {
+-  width: min(220px, 62vw);
+-  height: auto;
+-}
+-
+-:host(:not([use-settings-illustration])) #icon-container #icon {
+-  --icon-size: 60px;
+-}
+-
+-:host #text-content {
+-  max-width: 480px;
+-  margin-inline: auto;
+-  width: 100%;
+-  overflow-wrap: anywhere;
+-}
+-
+-:host #title {
+-  font-size: 21px;
+-  line-height: 1.25;
+-  font-weight: 600;
+-  letter-spacing: -.02em;
+-  text-wrap: balance;
+-}
+-
+-:host #body-text {
+-  font-size: 14px;
+-  line-height: 1.48;
+-}
+-
+-:host #bottom-section {
+-  padding: 12px 16px 20px;
+-}
+-
+-:host #button-row {
+-  flex-wrap: wrap;
+-  justify-content: center;
+-  gap: 8px;
+-}
+-
+-@media (forced-colors: none) {
+-  :host {
+-    display: block;
+-    color-scheme: light dark;
+-    background: light-dark(white, #121212);
+-    --cr-primary-text-color: light-dark(#1d1d1f, #f6f6f8);
+-    --cr-secondary-text-color: light-dark(#50535b, #c4c6ce);
+-    --color-button-foreground: var(--cr-primary-text-color);
+-    --color-button-border: light-dark(#b4bac4, #74777f);
+-    --color-button-background-prominent: light-dark(#0862ca, #85baff);
+-    --color-button-foreground-prominent: light-dark(white, #0d223e);
++@media (max-height: 348px) {
++  #container {
++    padding-block: 12px;
++  }
++  #icon {
++    height: 54px;
++    width: 54px;
++  }
++  #bottom-section {
++    margin-block-start: 16px;
+   }
+ }
++@media (forced-colors: active) {
++  cr-button {
++    border: 1px solid ButtonText;
++  }
++}
+diff --git a/chrome/browser/resources/default_browser/default_browser_modal/default_browser_modal.html b/chrome/browser/resources/default_browser/default_browser_modal/default_browser_modal.html
+--- a/chrome/browser/resources/default_browser/default_browser_modal/default_browser_modal.html
++++ b/chrome/browser/resources/default_browser/default_browser_modal/default_browser_modal.html
+@@ -9,7 +9,7 @@
+ <head>
+   <meta charset="utf-8">
+   <meta name="color-scheme" content="light dark">
+-  <title>Default Browser Modal</title>
++  <title>$i18n{title}</title>
+   <link rel="stylesheet" href="chrome://resources/css/text_defaults.css">
+   <link rel="stylesheet" href="chrome://theme/colors.css?sets=ui,chrome">
+   <link rel="stylesheet" href="default_browser_modal.css">

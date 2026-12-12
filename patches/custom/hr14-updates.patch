@@ -1,0 +1,159 @@
+diff --git a/chrome/browser/ui/webui/personal_ui_strings.cc b/chrome/browser/ui/webui/personal_ui_strings.cc
+--- a/chrome/browser/ui/webui/personal_ui_strings.cc
++++ b/chrome/browser/ui/webui/personal_ui_strings.cc
+@@ -481,24 +481,24 @@
+       {"personalSaveBackup", "Сохранить резервную копию...", "Save backup…"},
+       {"personalRestoreFromFile", "Восстановить из файла...", "Restore from file…"},
+       {"personalLocalHrenOviumUpdates",
+-       "Локальные обновления HrenOvium",
+-       "Local HrenOvium updates"},
++       "Обновления HrenOvium",
++       "HrenOvium updates"},
+       {"personalUpdateVerificationHint",
+-       "Сборка проверяется по контрольной сумме SHA-256 и устанавливается только после явного подтверждения и перезапуска.",
+-       "The browser verifies the SHA-256 checksum and installs the build after you confirm and restart."},
++       "Браузер проверит подпись и контрольную сумму файла. Установка начнётся только после вашего подтверждения.",
++       "The browser checks the signature and file checksum. Installation begins only after you confirm."},
+       {"personalCheckingLocalBuilds",
+-       "Проверка локальных сборок...",
+-       "Checking local builds…"},
++       "Проверяем обновления…",
++       "Checking for updates…"},
+       {"personalConfirmUpdate",
+-       "Подтверждаю установку локального обновления и перезапуск браузера",
+-       "I confirm that I want to install the local update and restart the browser"},
++       "Разрешаю установить обновление и перезапустить браузер",
++       "Allow the update and restart the browser"},
+       {"personalCheckForUpdates", "Проверить обновления", "Check for updates"},
+       {"personalInstallAndRestart", "Установить и перезапустить", "Install and restart"},
+       {"personalSystemBrowserSettings",
+        "Системные параметры браузера",
+        "System browser settings"},
+       {"personalOpenAdvancedBrowserSettings",
+-       "Единый быстрый переход ко всем расширенным системным разделам в стиле HrenOvium.",
++       "Поиск, безопасность и другие настройки браузера.",
+        "Open advanced browser settings."},
+       {"personalCertificatesAndSecurity",
+        "Сертификаты и безопасность",
+@@ -592,6 +592,7 @@
+       {"personalCouldNotGetUpdateInformation",
+        "Не удалось получить сведения об обновлении.",
+        "Could not get update information."},
++      {"personalCheckedAt", "Проверка завершена в $1", "Checked at $1"},
+       {"personalCheckAgain", "Повторите проверку.", "Check again."},
+       {"personalCouldNotStartInstallationCheckAgain",
+        "Не удалось начать установку. Повторите проверку.",
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
+@@ -85,8 +85,8 @@
+ }
+ 
+ std::string CurrentBuildLabel() {
+-  return CurrentBuildTag() + PersonalText(" (сборка ", " (build ") +
+-         base::NumberToString(kCurrentHrenoviumBuildRevision) + ")";
++  return "HrenOvium r" + base::NumberToString(kCurrentHrenoviumBuildRevision) +
++         " (" + CurrentBuildTag() + ")";
+ }
+ 
+ base::Version BuildVersion(std::string tag) {
+@@ -289,9 +289,8 @@
+         comparison < 0 ||
+                 (comparison == 0 && revision < kCurrentHrenoviumBuildRevision)
+             ? PersonalText(
+-                  "Канал предлагает более раннюю сборку. Откат отклонён.",
+-                  "The update channel offered an older build. Downgrade "
+-                  "declined.")
++                  "У вас более новая версия, чем в канале обновлений.",
++                  "Your version is newer than the one in the update channel.")
+             : PersonalText("Установлена актуальная версия HrenOvium.",
+                            "HrenOvium is up to date.");
+     *out_info = std::move(info);
+@@ -300,11 +299,9 @@
+   info.available = is_remote;
+   if (is_remote) {
+     info.message =
+-        PersonalText("Доступен подписанный релиз ",
+-                     "Signed release available: ") +
+-        *tag +
+-        PersonalText(". Требуется ваше подтверждение, скачивание и перезапуск.",
+-                     ". Confirm to download and restart.");
++        PersonalText("Доступна версия HrenOvium r",
++                     "HrenOvium update available: r") +
++        base::NumberToString(revision) + " (" + *tag + ").";
+   }
+   *out_info = std::move(info);
+   *out_version = version;
+@@ -396,11 +393,8 @@
+       parsed.message =
+           hash_ok
+               ? (PersonalText("Доступно обновление ", "Update available: ") +
+-                 parsed.tag +
+-                 PersonalText(" (подпись и SHA-256 проверены). Требуется ваше "
+-                              "подтверждение и перезапуск.",
+-                              " (signature and SHA-256 verified). Confirm to "
+-                              "install and restart."))
++                 "HrenOvium r" + base::NumberToString(revision) +
++                 " (" + parsed.tag + ").")
+               : (PersonalText("Найдена сборка ", "Build found: ") + parsed.tag +
+                  PersonalText(", но контрольная сумма SHA-256 не совпала.",
+                               ", but its SHA-256 checksum did not match."));
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.html b/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
+@@ -426,14 +426,14 @@
+       <h2 id="updates-title">$i18n{personalLocalHrenOviumUpdates}</h2>
+       <div class="settings-group">
+       <p class="hint">$i18n{personalUpdateVerificationHint}</p>
+-      <div id="update-summary" class="hint">$i18n{personalCheckingLocalBuilds}</div>
+-      <label class="toggle-chip">
+-        <input id="confirm-local-update" type="checkbox">
++      <div id="update-summary" class="hint" role="status">$i18n{personalCheckingLocalBuilds}</div>
++      <label id="update-confirmation" class="toggle-chip" hidden>
++        <input id="confirm-local-update" type="checkbox" disabled>
+         <span>$i18n{personalConfirmUpdate}</span>
+       </label>
+       <div class="inline-actions">
+         <button id="check-update-btn" type="button"><svg class="setting-symbol" viewBox="0 0 20 20" aria-hidden="true"><use href="#hr-update"/></svg>$i18n{personalCheckForUpdates}</button>
+-        <button id="install-update-btn" type="button" class="primary" disabled><svg class="setting-symbol" viewBox="0 0 20 20" aria-hidden="true"><use href="#hr-install"/></svg>$i18n{personalInstallAndRestart}</button>
++        <button id="install-update-btn" type="button" class="primary" hidden disabled><svg class="setting-symbol" viewBox="0 0 20 20" aria-hidden="true"><use href="#hr-install"/></svg>$i18n{personalInstallAndRestart}</button>
+       </div>
+       <p id="update-status" class="shortcut-msg" role="status"></p>
+       <progress id="update-download-progress" max="100"
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+@@ -1237,3 +1237,8 @@
+   }
+ }
+ 
++
++#update-confirmation[hidden],
++#install-update-btn[hidden] {
++  display: none;
++}
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+@@ -1079,6 +1079,8 @@
+ let updateBusy = false;
+ function syncInstallUpdateButton(): void {
+   checkUpdateBtn.disabled = updateBusy;
++  confirmLocalUpdate.closest('label')!.hidden = !verifiedUpdateReady;
++  installUpdateBtn.hidden = !verifiedUpdateReady;
+   confirmLocalUpdate.disabled = updateBusy || !verifiedUpdateReady;
+   installUpdateBtn.disabled =
+       updateBusy || !verifiedUpdateReady || !confirmLocalUpdate.checked;
+@@ -1097,7 +1099,11 @@
+     updateSummary.textContent =
+         loadTimeData.getStringF('personalCurrentVersionStatus', status.currentVersion, status.message);
+     if (manual) {
+-      updateStatus.textContent = !status.available ? status.message :
++      const time = new Intl.DateTimeFormat(undefined, {
++        hour: '2-digit', minute: '2-digit',
++      }).format(new Date());
++      updateStatus.textContent = !status.available ?
++          loadTimeData.getStringF('personalCheckedAt', time) :
+           status.sha256Verified ? loadTimeData.getString('personalPackageVerifiedConfirmInstallation') :
+           loadTimeData.getString('personalReleaseSignatureVerifiedConfirmDownloadAndInstallation');
+     }

@@ -1,0 +1,20 @@
+diff --git a/chrome/browser/resources/hrenovium_sites/content.js b/chrome/browser/resources/hrenovium_sites/content.js
+--- a/chrome/browser/resources/hrenovium_sites/content.js
++++ b/chrome/browser/resources/hrenovium_sites/content.js
+@@ -928,6 +928,7 @@
+       main.hidden=!!name;
+       for(const b of control.buttons) b.hidden=!!name;
+       for(const [key,el] of Object.entries(pages)) el.hidden=key!==name;
++      (name ? pages[name] : main).querySelector('button').focus({preventScroll:true});
+       box.scrollTop=0; positionPanel(control);
+     };
+     const page=(name,title)=>{
+@@ -984,7 +985,7 @@
+       }finally{b.disabled=false;}
+     });
+     let working=false;
+-    const commands=add(files,'div','','commands');
++    const commands=add(box,'div','','commands');
+     commands.hidden=true;
+     const pause=btn(commands,'Пауза','pause-job',b=>{
+       const wait=b.textContent==='Пауза';

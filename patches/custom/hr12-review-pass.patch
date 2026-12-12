@@ -1,0 +1,196 @@
+diff --git a/chrome/app/resources/chromium_strings_ru.xtb b/chrome/app/resources/chromium_strings_ru.xtb
+--- a/chrome/app/resources/chromium_strings_ru.xtb
++++ b/chrome/app/resources/chromium_strings_ru.xtb
+@@ -216,6 +216,7 @@
+ <translation id="3068187312562070417">Другие профили Chromium</translation>
+ <translation id="3068290154869370196">Расширения – это дополнения, которые позволяют настраивать Chromium. Они помогают организовать работу, упростить повседневные задачи и настроить Chromium под себя.</translation>
+ <translation id="3068515742935458733">Помочь улучшить Chromium, отправляя в Google отчеты о сбоях и <ph name="UMA_LINK" /></translation>
++<translation id="3069274987863824168">О HrenOvium</translation>
+ <translation id="3071024987058544609">Пользуйтесь функциями безопасности Google в приложении Chromium на мобильных устройствах.</translation>
+ <translation id="3079753320517721795">{NUM_DEVICES,plural, =0{Одно или несколько расширений Chromium обращались к одному USB-устройству}=1{Одно или несколько расширений Chromium обращались к одному USB-устройству}one{Одно или несколько расширений Chromium обращались к # USB-устройству}few{Одно или несколько расширений Chromium обращались к # USB-устройствам}many{Одно или несколько расширений Chromium обращались к # USB-устройствам}other{Одно или несколько расширений Chromium обращались к # USB-устройства}}</translation>
+ <translation id="3090734884397229414">Чтобы получить доступ к списку для чтения и другим данным с <ph name="DEVICE" />, войдите в Chromium.</translation>
+diff --git a/chrome/browser/resources/print_preview/ui/sidebar.css b/chrome/browser/resources/print_preview/ui/sidebar.css
+--- a/chrome/browser/resources/print_preview/ui/sidebar.css
++++ b/chrome/browser/resources/print_preview/ui/sidebar.css
+@@ -54,7 +54,24 @@
+     background: var(--hrenovium-sidebar);
+     border: var(--hrenovium-outline);
+     border-radius: 16px;
++    box-sizing: border-box;
+     margin: 12px;
++    max-width: calc(100vw - 24px);
++  }
++
++  @media (width < 440px) {
++    :host {
++      --print-preview-sidebar-margin: 12px;
++      --print-preview-sidebar-width: min(384px, 100vw - 12px);
++      --print-preview-title-width: 100px;
++      --print-preview-dropdown-width: calc(var(--print-preview-sidebar-width) - 154px);
++      margin: 6px;
++      max-width: calc(100vw - 12px);
++    }
++
++    :host .settings-section {
++      margin-inline: 8px;
++    }
+   }
+ 
+   .settings-section {
+diff --git a/chrome/browser/resources/print_preview/ui/app.css b/chrome/browser/resources/print_preview/ui/app.css
+--- a/chrome/browser/resources/print_preview/ui/app.css
++++ b/chrome/browser/resources/print_preview/ui/app.css
+@@ -29,4 +29,5 @@
+   align-items: center;
+   background-color: var(--preview-area-background-color);
+   flex: 1;
++  min-width: 0;
+ }
+diff --git a/chrome/browser/resources/sandbox_internals/sandbox_internals.html b/chrome/browser/resources/sandbox_internals/sandbox_internals.html
+--- a/chrome/browser/resources/sandbox_internals/sandbox_internals.html
++++ b/chrome/browser/resources/sandbox_internals/sandbox_internals.html
+@@ -6,13 +6,32 @@
+     <meta name="viewport" content="width=device-width, initial-scale=1">
+     <title>Sandbox Status</title>
+     <link rel="stylesheet" href="chrome://resources/css/text_defaults.css">
++    <link rel="stylesheet" href="chrome://resources/css/hrenovium_surfaces.css">
+     <style type="text/css">
++      body {
++        margin: 20px auto;
++        width: min(1100px, 100% - 32px);
++      }
++      #raw-info {
++        white-space: pre-wrap;
++        overflow-wrap: anywhere;
++      }
+       #sandbox-status {
+-        border: 1px solid gray;
++        display: block;
++        overflow: auto;
++        max-width: 100%;
++        border-radius: 12px;
++        background: var(--hrenovium-card, Canvas);
+       }
++      @media (forced-colors: none) {
++        :is(.good, .bad, .medium, .info) {
++          color: #1d1d1f;
++        }
++      }
++
+       #sandbox-status td {
+-        border: 1px solid gray;
+-        padding: 3px;
++        border: var(--hrenovium-outline, 1px solid ButtonBorder);
++        padding: 6px 8px;
+         vertical-align: top;
+       }
+       #evaluation {
+diff --git a/chrome/browser/resources/hrenovium_sites/content.js b/chrome/browser/resources/hrenovium_sites/content.js
+--- a/chrome/browser/resources/hrenovium_sites/content.js
++++ b/chrome/browser/resources/hrenovium_sites/content.js
+@@ -962,7 +962,12 @@
+       const out=add(label,'output',initial+'%');
+       const el=add(label,'input','',id);
+       el.type='range'; el.value=initial;el.setAttribute('aria-label',title);
+-      el.oninput=()=>{out.textContent=el.value+'%';el.style.setProperty('--value',out.textContent); if(el===gain && mix) mix.gain.value=+el.value/100;};
++      el.oninput=()=>{
++        out.textContent=el.value+'%';
++        el.style.setProperty('--value',out.textContent);
++        if(el===gain && mix) mix.gain.value=+el.value/100;
++        if(el===volume) updateOriginalLevel();
++      };
+       return el;
+     };
+     let seq=0, channel, session, mix, audio, generation=0, sourceNode, playing, current;
+@@ -1174,7 +1179,7 @@
+       if(silent && display.value==='off')display.value='one';
+       display.querySelector('option[value="off"]').disabled=silent;
+     }
+-    voice.onchange=updateMode;
++    voice.onchange=()=>{updateMode();void commit();};
+     function reflect(){
+       box.toggleAttribute('data-live',!!session);
+       openDub.replaceChildren(icon('language'),session?'Управлять переводом':'Перевести видео');
+@@ -1224,7 +1229,8 @@
+     async function readVoices(){
+       const p=await ready;
+       const status=await request({action:'status'});
+-      const prev=voice.value==='auto'?p.voice:voice.value;
++      const prev=voice.dataset.ready?voice.value:p.voice;
++      voice.dataset.ready='true';
+       voice.length=3;
+       for(const v of status.voices||[]){
+         const label={'ru_RU-irina-medium':'Ирина · русский','ru_RU-dmitri-medium':'Дмитрий · русский',
+@@ -1243,6 +1249,13 @@
+       captionPosition();
+     }
+     const spokenQueue=[];
++    function updateOriginalLevel(){
++      if(!playing || previousVolume==null)return;
++      // Let the site's own volume control supersede our temporary mix.
++      if(Math.abs(m.volume-previousVolume)>=.01)return;
++      previousVolume=original*(+volume.value/100);
++      m.volume=previousVolume;
++    }
+     function silence(){
+       spokenQueue.length=0;
+       if(playing){try{playing.stop();}catch{} playing=null;}
+diff --git a/chrome/browser/resources/settings/clear_browsing_data_dialog/clear_browsing_data_time_picker.css b/chrome/browser/resources/settings/clear_browsing_data_dialog/clear_browsing_data_time_picker.css
+--- a/chrome/browser/resources/settings/clear_browsing_data_dialog/clear_browsing_data_time_picker.css
++++ b/chrome/browser/resources/settings/clear_browsing_data_dialog/clear_browsing_data_time_picker.css
+@@ -12,7 +12,9 @@
+ }
+ 
+ #timePicker {
++  flex-wrap: wrap;
+   max-width: 512px;
++  row-gap: 6px;
+ }
+ 
+ .dropdown-item {
+diff --git a/chrome/browser/resources/settings/people_page/manage_profile.css b/chrome/browser/resources/settings/people_page/manage_profile.css
+--- a/chrome/browser/resources/settings/people_page/manage_profile.css
++++ b/chrome/browser/resources/settings/people_page/manage_profile.css
+@@ -79,3 +79,18 @@
+   height: 15px;
+   width: 15px;
+ }
++
++@media (width < 760px) {
++  .content {
++    padding-inline-start: 0;
++  }
++
++  #nameInput {
++    width: min(288px, 100%);
++  }
++
++  .grid-container {
++    --icon-grid-gap: 12px;
++    --icon-size: clamp(32px, 10vw, 64px);
++  }
++}
+diff --git a/chrome/browser/resources/settings/system_page/system_page.css b/chrome/browser/resources/settings/system_page/system_page.css
+--- a/chrome/browser/resources/settings/system_page/system_page.css
++++ b/chrome/browser/resources/settings/system_page/system_page.css
+@@ -17,3 +17,9 @@
+   display: flex;
+   flex: 1;
+ }
++
++@media (width < 680px) {
++  #proxy-single-source-container .icon-external {
++    margin-inline-end: 0;
++  }
++}
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+@@ -990,6 +990,7 @@
+     overflow-wrap: anywhere;
+   }
+ 
++  .settings-nav .nav-save-wrap,
+   #settings-search-input {
+     grid-column: 1 / -1;
+   }

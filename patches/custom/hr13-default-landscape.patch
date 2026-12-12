@@ -1,0 +1,12 @@
+diff --git a/chrome/browser/ui/browser_ui_prefs.cc b/chrome/browser/ui/browser_ui_prefs.cc
+--- a/chrome/browser/ui/browser_ui_prefs.cc
++++ b/chrome/browser/ui/browser_ui_prefs.cc
+@@ -148,7 +148,7 @@
+   registry->RegisterStringPref(prefs::kPersonalShortcutSidePanel, "Ctrl+Shift+S");
+   registry->RegisterStringPref(prefs::kPersonalShortcutSplitView, "Alt+Shift+N");
+   registry->RegisterStringPref(prefs::kPersonalCarouselBackground, "wallpaper");
+-  registry->RegisterStringPref(prefs::kPersonalTheme, "dusk");
++  registry->RegisterStringPref(prefs::kPersonalTheme, "nordic");
+   registry->RegisterStringPref(prefs::kPersonalTopBarColor, "");
+   registry->RegisterStringPref(prefs::kPersonalTabActiveColor, "");
+   registry->RegisterStringPref(prefs::kPersonalTabInactiveColor, "");

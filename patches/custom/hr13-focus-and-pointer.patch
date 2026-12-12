@@ -1,0 +1,115 @@
+diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.ts b/chrome/browser/resources/settings/settings_ui/settings_ui.ts
+--- a/chrome/browser/resources/settings/settings_ui/settings_ui.ts
++++ b/chrome/browser/resources/settings/settings_ui/settings_ui.ts
+@@ -11,6 +11,7 @@
+  *    <settings-ui></settings-ui>
+  */
+ import 'chrome://resources/cr_elements/cr_drawer/cr_drawer.js';
++import 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
+ import 'chrome://resources/cr_elements/cr_lazy_render/cr_lazy_render_lit.js';
+ import 'chrome://resources/cr_elements/cr_toolbar/cr_toolbar.js';
+ import 'chrome://resources/cr_elements/cr_toolbar/cr_toolbar_search_field.js';
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+@@ -206,7 +206,10 @@
+ 
+ * { box-sizing: border-box; }
+ 
+-html { scrollbar-width: none; }
++html {
++  scrollbar-width: none;
++  scroll-padding-block-end: 112px;
++}
+ 
+ body { margin: 0; }
+ 
+@@ -1762,7 +1765,7 @@
+ 
+ .home-grid-col:has(.home-empty),
+ #overview-columns:has(a) .overview-col:not(:has(a)),
+-#welcome-import-options:disabled,
++#welcome-import-section:not(:has(#welcome-enable-import:checked)) #welcome-import-options,
+ #welcome-import-status:empty,
+ #welcome-default-status:empty {
+   display: none;
+@@ -2077,3 +2080,19 @@
+   }
+ }
+ 
++
++nav.collections :is(button, a):focus-visible {
++  outline: 2px solid var(--blue, Highlight);
++  outline-offset: -3px;
++}
++
++@media (max-width: 440px) {
++  #welcome .welcome-checks {
++    grid-template-columns: 1fr;
++  }
++
++  #welcome select {
++    min-width: 0;
++    max-width: 100%;
++  }
++}
+diff --git a/chrome/browser/ui/views/frame/browser_view.cc b/chrome/browser/ui/views/frame/browser_view.cc
+--- a/chrome/browser/ui/views/frame/browser_view.cc
++++ b/chrome/browser/ui/views/frame/browser_view.cc
+@@ -1008,7 +1008,8 @@
+ 
+     // Leave the entire page hit-testable. Require a deliberate pause at the
+     // actual client edge, independent of the maximized frame's resize border.
+-    if (!AtEdge()) {
++    const gfx::Point cursor = display::Screen::Get()->GetCursorScreenPoint();
++    if (!AtEdge(cursor)) {
+       dwell_.Stop();
+       // Re-arm only on a real move away, never on a button-up or a
+       // synthesized post-click move at the same pixel.
+@@ -1019,7 +1020,9 @@
+       return;
+     }
+     if (event.type() != ui::EventType::kMouseMoved || mouse->IsAnyButton()) {
+-      require_edge_exit_ = true;
++      if (event.type() != ui::EventType::kMouseExited) {
++        require_edge_exit_ = true;
++      }
+       dwell_.Stop();
+       return;
+     }
+@@ -1027,7 +1030,7 @@
+       dwell_.Stop();
+       return;
+     }
+-    const int x = mouse->root_location().x();
++    const int x = cursor.x();
+     if (dwell_.IsRunning() && std::abs(x - anchor_x_) <= 5) {
+       return;
+     }
+@@ -1037,7 +1040,7 @@
+   }
+ 
+  private:
+-  bool AtEdge() const {
++  bool AtEdge(const gfx::Point& point) const {
+     auto* widget = browser_view_->GetWidget();
+     if (!widget || !widget->IsActive() || !widget->IsMaximized() ||
+         browser_view_->IsFullscreen() ||
+@@ -1048,14 +1051,15 @@
+     const auto client = widget->GetClientAreaBoundsInScreen();
+     const auto work = screen->GetDisplayNearestWindow(
+         widget->GetNativeWindow()).work_area();
+-    const auto point = screen->GetCursorScreenPoint();
+     const int top = std::max(client.y(), work.y());
+     return point.x() >= client.x() && point.x() < client.right() &&
+            point.y() >= top && point.y() < top + 2;
+   }
+ 
+   void RevealAfterDwell() {
+-    if (!browser_view_->IsPersonalTopBarRevealed() && AtEdge() &&
++    const gfx::Point cursor = display::Screen::Get()->GetCursorScreenPoint();
++    if (!browser_view_->IsPersonalTopBarRevealed() && AtEdge(cursor) &&
++        std::abs(cursor.x() - anchor_x_) <= 5 &&
+         !browser_view_->GetWidget()->IsMouseButtonDown() &&
+         !browser_view_->suppress_layout_for_teardown_) {
+       browser_view_->personal_top_bar_hide_timer_.Stop();

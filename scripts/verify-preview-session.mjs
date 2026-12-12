@@ -6,9 +6,10 @@ import {createServer} from 'node:http';
 import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
 import {createInterface} from 'node:readline';
+import {setTimeout as delay} from 'node:timers/promises';
 import {fileURLToPath} from 'node:url';
 import {connect, evaluate, waitFor} from './chromium-test-cdp.mjs';
-import {startUiaHelper} from './native-browser-uia.mjs';
+import {removeNativeTestProfile, startUiaHelper} from './native-browser-uia.mjs';
 
 const executable = process.argv[2];
 const closeLastWindow = process.argv.includes('--close-window');
@@ -92,10 +93,9 @@ async function stop(viaWindow = false) {
     await uia.close();
     uia = undefined;
     if (!viaWindow) {
-      void browser.send('Browser.close').catch(() => {}).finally(() => browser.close());
-    } else {
-      browser.close();
+      await Promise.race([browser.send('Browser.close').catch(() => {}), delay(1000)]);
     }
+    browser.close();
     const result = await observed;
     assert.deepEqual(result, [0, null], 'Windows must confirm a clean browser exit before restart');
     cleanExit = true;
@@ -244,6 +244,6 @@ try {
     await uia?.close();
     server.closeAllConnections();
     await new Promise(r => server.close(r));
-    await rm(profile, {recursive: true, force: true, maxRetries: 8, retryDelay: 200});
+    await removeNativeTestProfile(profile);
   }
 }

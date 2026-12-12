@@ -1,7 +1,7 @@
 import {setTimeout as delay} from 'node:timers/promises';
 
-export async function waitFor(operation, label) {
-  const end = Date.now() + 15000;
+export async function waitFor(operation, label, timeoutMs = 15000) {
+  const end = Date.now() + timeoutMs;
   let lastError;
   while (Date.now() < end) {
     try {
@@ -42,10 +42,14 @@ export async function connect(url) {
     for (const task of pending.values()) {
       task.reject(new Error('CDP socket closed'));
     }
+    pending.clear();
   });
   await opened.promise;
   return {
     send(method, params = {}) {
+      if (socket.readyState !== WebSocket.OPEN) {
+        return Promise.reject(new Error('CDP socket closed before ' + method));
+      }
       const id = ++nextId;
       const task = Promise.withResolvers();
       pending.set(id, task);

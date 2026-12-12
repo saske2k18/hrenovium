@@ -1,0 +1,87 @@
+diff --git a/ui/webui/resources/css/hrenovium_surfaces.css b/ui/webui/resources/css/hrenovium_surfaces.css
+--- a/ui/webui/resources/css/hrenovium_surfaces.css
++++ b/ui/webui/resources/css/hrenovium_surfaces.css
+@@ -25,7 +25,7 @@
+         var(--hrenovium-frame-tone));
+     /* Keep a quiet hint of the window tint on chrome. Use a predictable
+        text pair for selections, including under light custom themes. */
+-    --hrenovium-accent: light-dark(#0665cc, #0d69cf);
++    --hrenovium-accent: var(--color-sys-primary, light-dark(#0665cc, #0d69cf));
+     --hrenovium-accent-ink: light-dark(#0759ae, #8ec6ff);
+     --hrenovium-field: light-dark(#fff, #343941);
+     --hrenovium-field-text: var(--hrenovium-ink);
+@@ -62,7 +62,7 @@
+     --hrenovium-card-shadow: var(--hrenovium-flat-card),
+         0 1px 3px var(--hrenovium-shadow);
+     --hrenovium-backdrop: blur(18px) saturate(1.12);
+-    --hrenovium-on-accent: #fff;
++    --hrenovium-on-accent: var(--color-sys-on-primary, light-dark(#fff, #101b32));
+     --hrenovium-control-gradient: linear-gradient(#ffffff0d, #00000004);
+     --cr-checkbox-checked-box-background-color: var(--hrenovium-control-gradient),
+         var(--hrenovium-accent);
+diff --git a/chrome/browser/resources/history/history_toolbar.css b/chrome/browser/resources/history/history_toolbar.css
+--- a/chrome/browser/resources/history/history_toolbar.css
++++ b/chrome/browser/resources/history/history_toolbar.css
+@@ -41,6 +41,21 @@
+ <if expr="is_win">
+ @media (forced-colors: none) {
+   @media (width >= 980px) {
++    :host(:not([narrow_])) cr-toolbar-selection-overlay {
++      --cr-toolbar-field-margin: 0;
++      --cr-toolbar-selection-overlay-padding: 12px;
++      position: fixed;
++      inset: auto 0 20px;
++      width: min(660px, calc(100vw - 48px));
++      margin: auto;
++      min-height: 54px;
++      z-index: 20;
++      background: var(--hrenovium-card);
++      border: 1px solid var(--hrenovium-line);
++      border-radius: 16px;
++      box-shadow: 0 4px 24px #051b3733;
++    }
++
+     cr-toolbar {
+       height: auto;
+     }
+diff --git a/chrome/browser/resources/bookmarks/toolbar.css b/chrome/browser/resources/bookmarks/toolbar.css
+--- a/chrome/browser/resources/bookmarks/toolbar.css
++++ b/chrome/browser/resources/bookmarks/toolbar.css
+@@ -39,6 +39,21 @@
+ <if expr="is_win">
+ @media (forced-colors: none) {
+   @media (width >= 980px) {
++    :host(:not([narrow_])) cr-toolbar-selection-overlay {
++      --cr-toolbar-field-margin: 0;
++      --cr-toolbar-selection-overlay-padding: 12px;
++      position: fixed;
++      inset: auto 0 20px;
++      width: min(660px, calc(100vw - 48px));
++      margin: auto;
++      min-height: 54px;
++      z-index: 20;
++      background: var(--hrenovium-card);
++      border: 1px solid var(--hrenovium-line);
++      border-radius: 16px;
++      box-shadow: 0 4px 24px #051b3733;
++    }
++
+     cr-toolbar {
+       height: auto;
+     }
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+@@ -2096,3 +2096,12 @@
+     max-width: 100%;
+   }
+ }
++
++main:has(+ #welcome[open]) {
++  opacity: 0;
++}
++
++#overview-columns:has(.overview-col:only-child),
++#overview-columns:not(:has(.overview-col:has(a) ~ .overview-col:has(a))) {
++  max-width: 580px;
++}

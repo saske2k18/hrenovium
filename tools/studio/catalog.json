@@ -1,0 +1,163 @@
+[
+  {
+    "group": "media",
+    "name": "media.zip",
+    "url": "https://github.com/saske2k18/hrenovium/releases/download/158.0.8127.88-1.1-r10/HrenOvium-Media-Module-x64.zip",
+    "hash": "e2be09417b35d86aaf6d2da009f0a6925ac99f9c4eb5c2f34a29f203eb872e85",
+    "size": 142535746
+  },
+  {
+    "group": "asr",
+    "name": "models/whisper/config.json",
+    "url": "https://huggingface.co/Systran/faster-whisper-base/resolve/ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66/config.json",
+    "hash": "56a6d8110d311f19c8f0471e562832c7527f146b567275bfca59fcf7c184da9a",
+    "size": 2309
+  },
+  {
+    "group": "asr",
+    "name": "models/whisper/tokenizer.json",
+    "url": "https://huggingface.co/Systran/faster-whisper-base/resolve/ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66/tokenizer.json",
+    "hash": "fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab",
+    "size": 2203239
+  },
+  {
+    "group": "asr",
+    "name": "models/whisper/vocabulary.txt",
+    "url": "https://huggingface.co/Systran/faster-whisper-base/resolve/ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66/vocabulary.txt",
+    "hash": "34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913",
+    "size": 459861
+  },
+  {
+    "group": "asr",
+    "name": "models/whisper/model.bin",
+    "url": "https://huggingface.co/Systran/faster-whisper-base/resolve/ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66/model.bin",
+    "hash": "d01c3014881c9c6f3133c182f3d2887eb6ca1c789a7538c5c007196857a0a6a9",
+    "size": 145217532
+  },
+  {
+    "group": "languages",
+    "name": "models/en-fr.zip",
+    "url": "https://argos-net.com/v1/translate-en_fr-1_9.argosmodel",
+    "hash": "3a65ed83364f4e7b06e30f9dd823db1934899ed3ce839e63f46dc7b09dc797b4",
+    "size": 65472327
+  },
+  {
+    "group": "languages",
+    "name": "models/en-de.zip",
+    "url": "https://argos-net.com/v1/translate-en_de-1_3.argosmodel",
+    "hash": "6cd847f0c06c9c66013e6b0932e07fd54a6d90894659c02bf6c5247b72fb25b1",
+    "size": 150508297
+  },
+  {
+    "group": "local",
+    "name": "models/en-ru.zip",
+    "url": "https://argos-net.com/v1/translate-en_ru-1_9.argosmodel",
+    "hash": "591d743ae103752b88ffc38785c50421320f4eff93c8967e0d3d2e14d4e27811",
+    "size": 195746693
+  },
+  {
+    "group": "languages",
+    "name": "models/en-es.zip",
+    "url": "https://argos-net.com/v1/translate-en_es-1_0.argosmodel",
+    "hash": "d698d0ef87ad70d5d184b7fa6965905bf4368f09a2bb9ffb165a79bac96af0c4",
+    "size": 87503191
+  },
+  {
+    "group": "languages",
+    "name": "models/fr-en.zip",
+    "url": "https://argos-net.com/v1/translate-fr_en-1_9.argosmodel",
+    "hash": "3b3052fee6bb1e8e8e632a26a723eb2a2c7710dfe73ba61ffd9b83e85d4f14c1",
+    "size": 66585033
+  },
+  {
+    "group": "languages",
+    "name": "models/de-en.zip",
+    "url": "https://argos-net.com/v1/translate-de_en-1_3.argosmodel",
+    "hash": "becc2b0011f8249fcb89be9ecb75ba0d876b1fab93c28ee6ff0420936897d637",
+    "size": 150512831
+  },
+  {
+    "group": "local",
+    "name": "models/ru-en.zip",
+    "url": "https://argos-net.com/v1/translate-ru_en-1_9.argosmodel",
+    "hash": "e9ba8bf722d10a4a4c39f74289d5938fd47eac08dbe4ed0afd22d89445a5c3ac",
+    "size": 156239112
+  },
+  {
+    "group": "languages",
+    "name": "models/es-en.zip",
+    "url": "https://argos-net.com/v1/translate-es_en-1_9.argosmodel",
+    "hash": "c54df2b62fceaf54a3ce5d97db6bf56efd7940063329f6778f4212d2acb370d4",
+    "size": 285208831
+  },
+  {
+    "group": "voices",
+    "name": "voices/ru_RU-irina-medium.onnx.json",
+    "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ru/ru_RU/irina/medium/ru_RU-irina-medium.onnx.json",
+    "hash": "f525573fbc96f2f8c07cb4a1299496bd1aee3b807c81a27f408a6a282310491f",
+    "size": 6142
+  },
+  {
+    "group": "voices",
+    "name": "voices/ru_RU-irina-medium.onnx",
+    "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ru/ru_RU/irina/medium/ru_RU-irina-medium.onnx",
+    "hash": "4b728cb782e535c3042df35a7f29c08a720e72ceb3ad681d5bc786db4011fadd",
+    "size": 63221984
+  },
+  {
+    "group": "voices",
+    "name": "voices/ru_RU-irina-medium.txt",
+    "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ru/ru_RU/irina/medium/MODEL_CARD",
+    "hash": "7c600e11a097c8a4ef23d37cdc3b728133b78bbe97cd832b218e832e9b438cdd",
+    "size": 448
+  },
+  {
+    "group": "voices",
+    "name": "voices/ru_RU-dmitri-medium.onnx.json",
+    "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ru/ru_RU/dmitri/medium/ru_RU-dmitri-medium.onnx.json",
+    "hash": "c3741c9c1558fc38e902fd80d39155c32a7d019d7d17e3a43eac66b7bd3fbe09",
+    "size": 6197
+  },
+  {
+    "group": "voices",
+    "name": "voices/ru_RU-dmitri-medium.onnx",
+    "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ru/ru_RU/dmitri/medium/ru_RU-dmitri-medium.onnx",
+    "hash": "9ed9941bac7373f2ec1be36627e0e71a349a59ca5522d4363fd50701db05193a",
+    "size": 63221984
+  },
+  {
+    "group": "voices",
+    "name": "voices/ru_RU-dmitri-medium.txt",
+    "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ru/ru_RU/dmitri/medium/MODEL_CARD",
+    "hash": "4da875aca6642bd96f0327705e874cbbcc44bc1790ee1d08b3fc0eb266523e5d",
+    "size": 454
+  },
+  {
+    "group": "voices",
+    "name": "voices/en_US-lessac-medium.onnx.json",
+    "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/medium/en_US-lessac-medium.onnx.json",
+    "hash": "efe19c417bed055f2d69908248c6ba650fa135bc868b0e6abb3da181dab690a0",
+    "size": 4885
+  },
+  {
+    "group": "voices",
+    "name": "voices/en_US-lessac-medium.onnx",
+    "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/medium/en_US-lessac-medium.onnx",
+    "hash": "5efe09e69902187827af646e1a6e9d269dee769f9877d17b16b1b46eeaaf019f",
+    "size": 63201294
+  },
+  {
+    "group": "voices",
+    "name": "voices/en_US-lessac-medium.txt",
+    "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/medium/MODEL_CARD",
+    "hash": "ce49eb457742208166d399a40cdec2c7fa9db77960930031564ab56f12882645",
+    "size": 351
+  },
+  {
+    "group": "gpu",
+    "name": "gpu.zip",
+    "hash": "623f43027d40d44ceadf0043f002bd25cf353e8f13ce90b9a87057019f560661",
+    "size": 553162896,
+    "url": "https://files.pythonhosted.org/packages/20/e2/fc9a0e985249d873150276d5afb02e39a66817fedbf1a385724393e505ed/nvidia_cublas_cu12-12.9.2.10-py3-none-win_amd64.whl"
+  }
+]

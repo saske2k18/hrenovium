@@ -633,7 +633,13 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
 
       if (-not $win) { Write-Output (ConvertTo-Json @{ok = $false; error = 'no_window'} -Compress); continue }
 
-      $all = $win.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
+      $condition = [System.Windows.Automation.Condition]::TrueCondition
+      if ($req.name) {
+        $condition = [System.Windows.Automation.PropertyCondition]::new(
+          [System.Windows.Automation.AutomationElement]::NameProperty, [string]$req.name,
+          [System.Windows.Automation.PropertyConditionFlags]::IgnoreCase)
+      }
+      $all = $win.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)
 
       $out = New-Object System.Collections.Generic.List[object]
 

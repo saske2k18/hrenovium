@@ -1,0 +1,168 @@
+diff --git a/chrome/browser/ui/views/frame/personal_command_palette.cc b/chrome/browser/ui/views/frame/personal_command_palette.cc
+--- a/chrome/browser/ui/views/frame/personal_command_palette.cc
++++ b/chrome/browser/ui/views/frame/personal_command_palette.cc
+@@ -21,6 +21,7 @@
+ #include "chrome/browser/bookmarks/bookmark_model_factory.h"
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
++#include "chrome/app/vector_icons/vector_icons.h"
+ #include "chrome/browser/ui/browser.h"
+ #include "chrome/browser/ui/browser_commands.h"
+ #include "chrome/browser/ui/browser_tabstrip.h"
+@@ -45,7 +46,9 @@
+ #include "content/public/browser/web_contents.h"
+ #include "extensions/browser/api/storage/session_storage_manager.h"
+ #include "ui/base/accelerators/accelerator.h"
++#include "components/vector_icons/vector_icons.h"
+ #include "ui/base/l10n/l10n_util.h"
++#include "ui/base/models/image_model.h"
+ #include "ui/base/metadata/metadata_header_macros.h"
+ #include "ui/base/metadata/metadata_impl_macros.h"
+ #include "ui/compositor/layer.h"
+@@ -58,6 +61,7 @@
+ #include "ui/views/controls/button/button.h"
+ #include "ui/views/controls/label.h"
+ #include "ui/views/controls/scroll_view.h"
++#include "ui/views/controls/image_view.h"
+ #include "ui/views/controls/textfield/textfield.h"
+ #include "ui/views/controls/textfield/textfield_controller.h"
+ #include "ui/views/layout/box_layout.h"
+@@ -77,7 +81,33 @@
+   std::u16string detail;
+   base::OnceClosure action;
+   base::OnceCallback<bool()> save_layout;
++  raw_ptr<const gfx::VectorIcon> symbol = &kHrenoviumSplitIcon;
+ };
++
++const gfx::VectorIcon& ActionSymbol(int command) {
++  switch (command) {
++    case IDC_PERSONAL_COPY_CLEAN_URL:
++      return vector_icons::kContentCopyIcon;
++    case IDC_PERSONAL_DISCARD_BACKGROUND_TABS:
++      return kTabIcon;
++    case IDC_PERSONAL_OPEN_IN_SANDBOX:
++      return kHrenoviumShieldIcon;
++    case IDC_PERSONAL_TOGGLE_SPLIT_VIEW:
++      return kHrenoviumSplitIcon;
++    case IDC_PERSONAL_TOGGLE_TOP_BAR_PIN:
++      return kHrenoviumPinIcon;
++    case IDC_PERSONAL_TOGGLE_SIDE_PANEL:
++      return kHrenoviumSidePanelIcon;
++    case IDC_PERSONAL_TOGGLE_TAB_CAROUSEL:
++      return kGridViewIcon;
++    case IDC_RESTORE_TAB:
++      return kHistoryIcon;
++    case IDC_PERSONAL_OPEN_SETTINGS:
++      return kSettingsIcon;
++    default:
++      return kListAltIcon;
++  }
++}
+ 
+ constexpr int kMaxPaletteHeight = 430;
+ constexpr size_t kMaxSavedLayouts = 24;
+@@ -228,17 +258,18 @@
+   PaletteRowButton(PressedCallback callback,
+                    const std::u16string& category,
+                    const std::u16string& title,
+-                   const std::u16string& detail)
+-      : views::Button(std::move(callback)) {
++                   const std::u16string& detail,
++                   const gfx::VectorIcon& icon)
++      : views::Button(std::move(callback)), icon_(&icon) {
+     auto* layout = SetLayoutManager(std::make_unique<views::FlexLayout>());
+     layout->SetOrientation(views::LayoutOrientation::kHorizontal);
+     layout->SetCrossAxisAlignment(views::LayoutAlignment::kCenter);
+     SetBorder(views::CreateEmptyBorder(gfx::Insets::VH(7, 10)));
+     SetFocusBehavior(FocusBehavior::ACCESSIBLE_ONLY);
+-    marker_ = AddChildView(std::make_unique<views::View>());
+-    marker_->SetPreferredSize(gfx::Size(3, 16));
+-    marker_->SetProperty(views::kMarginsKey, gfx::Insets::TLBR(0, 0, 0, 10));
+-    marker_->GetViewAccessibility().SetIsIgnored(true);
++    symbol_ = AddChildView(std::make_unique<views::ImageView>());
++    symbol_->SetImageSize(gfx::Size(20, 20));
++    symbol_->SetProperty(views::kMarginsKey, gfx::Insets::TLBR(0, 3, 0, 13));
++    symbol_->GetViewAccessibility().SetIsIgnored(true);
+ 
+     auto* text = AddChildView(std::make_unique<views::View>());
+     text->SetProperty(views::kFlexBehaviorKey,
+@@ -304,7 +335,7 @@
+     const ui::ColorId background = highlighted_ ? ui::kColorMenuItemBackgroundSelected :
+         GetState() == STATE_HOVERED ? ui::kColorSubtleEmphasisBackground : ui::kColorBubbleBackground;
+     SetBackground(views::CreateRoundedRectBackground(background, 9));
+-    marker_->SetBackground(highlighted_ ? views::CreateRoundedRectBackground(ui::kColorSysPrimary, 2) : nullptr);
++    symbol_->SetImage(ui::ImageModel::FromVectorIcon(*icon_, secondary, 20));
+     title_label_->SetEnabledColor(foreground);
+     category_label_->SetEnabledColor(secondary);
+     if (detail_label_) {
+@@ -313,7 +344,8 @@
+   }
+ 
+   bool highlighted_ = false;
+-  raw_ptr<views::View> marker_ = nullptr;
++  raw_ptr<const gfx::VectorIcon> icon_;
++  raw_ptr<views::ImageView> symbol_ = nullptr;
+   raw_ptr<views::Label> category_label_ = nullptr;
+   raw_ptr<views::Label> title_label_ = nullptr;
+   raw_ptr<views::Label> detail_label_ = nullptr;
+@@ -490,6 +522,7 @@
+                 chrome::AddTabAt(owner, target, -1, true);
+               },
+               browser, url),
++          {}, &kStarIcon,
+       });
+     }
+   }
+@@ -513,6 +546,7 @@
+       }
+       PaletteItem item;
+       item.category = l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_ACTION);
++      item.symbol = &ActionSymbol(cmd);
+       item.title = std::move(title);
+       item.detail = std::move(detail);
+       item.action = base::BindOnce(
+@@ -603,7 +637,7 @@
+                 update.Get().EraseIf([&](const base::Value& value) {
+                   return HasLayoutTitle(value, title);
+                 });
+-              }, profile, title)});
++              }, profile, title), {}, &kDeleteIcon});
+         } else if (MatchesQuery(query, title, l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_LAYOUT) + u" split")) {
+           items_.push_back({l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_LAYOUT), title, l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_OPEN_LAYOUT),
+                             base::BindOnce(&RestoreLayout, browser,
+@@ -663,6 +697,7 @@
+         if (MatchesQuery(query, title, base::UTF8ToUTF16(wc->GetVisibleURL().spec()))) {
+           PaletteItem item;
+           item.category = wc->WasDiscarded() ? l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_DISCARDED) : l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_TAB);
++          item.symbol = &kTabIcon;
+           item.title = title.empty() ? host : title;
+           item.detail = host;
+           item.action = base::BindOnce(
+@@ -714,6 +749,7 @@
+               group.title().empty() ? l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_UNNAMED_GROUP) : group.title();
+           if (MatchesQuery(query, title, l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_GROUP))) {
+             PaletteItem item;
++            item.symbol = &kGridViewIcon;
+             item.category = l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_GROUP);
+             item.title = title;
+             item.detail =
+@@ -741,7 +777,8 @@
+       items_.push_back({l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_ACTION),
+                         u"Поиск по тексту вкладок", std::u16string(raw_query),
+                         base::BindOnce(&OpenTabTextSearch, browser,
+-                                       std::u16string(raw_query.substr(0, 250)))});
++                                       std::u16string(raw_query.substr(0, 250))),
++                        {}, &kManageSearchIcon});
+     }
+     if (profile && !query.empty()) {
+       if (bookmarks::BookmarkModel* bm =
+@@ -776,7 +813,8 @@
+           std::make_unique<PaletteRowButton>(
+               base::BindRepeating(&PersonalCommandPalette::ActivateIndex,
+                                   base::Unretained(this), i),
+-              items_[i].category, items_[i].title, items_[i].detail));
++              items_[i].category, items_[i].title, items_[i].detail,
++              *items_[i].symbol));
+       row->SetHighlighted(i == selected_index_);
+       row->SetEnabled(items_[i].action || items_[i].save_layout);
+       row->GetViewAccessibility().SetPosInSet(i + 1);

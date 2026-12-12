@@ -1,0 +1,329 @@
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/personal_local_updater.cc
+@@ -51,7 +51,7 @@
+ 
+ namespace {
+ 
+-constexpr int kCurrentHrenoviumBuildRevision = 12;
++constexpr int kCurrentHrenoviumBuildRevision = 13;
+ 
+ constexpr char kDefaultPublicUpdateManifestUrl[] =
+     "https://github.com/saske2k18/hrenovium/releases/latest/download/"
+diff --git a/chrome/browser/themes/theme_service.cc b/chrome/browser/themes/theme_service.cc
+--- a/chrome/browser/themes/theme_service.cc
++++ b/chrome/browser/themes/theme_service.cc
+@@ -137,9 +137,9 @@
+ 
+ constexpr PersonalThemePreset kPersonalThemePresets[] = {
+     {"dusk",
+-     {0xffe6e1f3, 0xfff7f4fd, 0xffdbd4ec},
+-     {0xff2e2847, 0xff453c62, 0xff352e50},
+-     0xff50479b, 0xffd6ceff},
++     {0xffe5e8ed, 0xffffffff, 0xffe5e8ed},
++     {0xff242529, 0xff494a50, 0xff242529},
++     0xff0066d6, 0xff80bbff},
+     {"tide",
+      {0xffd1e8ef, 0xffedf8f9, 0xffbfdce5},
+      {0xff193b4a, 0xff355769, 0xff244153},
+@@ -350,7 +350,7 @@
+           dark ? SkColorSetRGB(0xf5, 0xf5, 0xf7)
+                : SkColorSetRGB(0x1d, 0x1d, 0x1f);
+       const SkColor omnibox_bg = color_utils::AlphaBlend(
+-          SK_ColorWHITE, toolbar, dark ? 0.14f : 0.62f);
++          SK_ColorWHITE, toolbar, dark ? 0.105f : 0.84f);
+       const SkColor omnibox_fg = color_utils::IsDark(omnibox_bg)
+                                      ? SkColorSetRGB(0xf5, 0xf5, 0xf7)
+                                      : SkColorSetRGB(0x1d, 0x1d, 0x1f);
+@@ -367,7 +367,8 @@
+       mixer[kColorTabBackgroundInactiveFrameInactive] = {SK_ColorTRANSPARENT};
+       mixer[kColorTabForegroundInactiveFrameActive] = {ui::SetAlpha(fg, 0xCC)};
+       mixer[kColorTabForegroundInactiveFrameInactive] = {ui::SetAlpha(fg, 0x99)};
+-      mixer[kColorToolbarButtonIcon] = {fg};
++      mixer[kColorToolbarButtonIcon] = {ui::SetAlpha(fg, 0xe0)};
++      mixer[kColorLocationBarBorder] = {ui::SetAlpha(fg, 0x28)};
+       mixer[kColorToolbarButtonIconDefault] = {fg};
+       mixer[kColorToolbarButtonIconHovered] = {fg};
+       mixer[kColorToolbarButtonIconPressed] = {fg};
+@@ -375,7 +376,7 @@
+       mixer[kColorToolbarTextDefault] = {fg};
+       mixer[kColorToolbarButtonText] = {fg};
+       mixer[kColorToolbarContentAreaSeparator] =
+-          ui::AlphaBlend(fg, toolbar, 0x20);
++          ui::AlphaBlend(fg, toolbar, 0x18);
+       mixer[kColorToolbarBackgroundSubtleEmphasis] = {omnibox_bg};
+       mixer[ui::kColorToolbarSearchFieldBackground] = {omnibox_bg};
+       mixer[kColorOmniboxResultsBackground] = {omnibox_bg};
+@@ -409,8 +410,8 @@
+ #if BUILDFLAG(IS_WIN)
+     if (!base_supplier_ && !key.app_controller) {
+       const SkColor fallback_accent =
+-          dark_mode ? SkColorSetRGB(0xd6, 0xce, 0xff)
+-                    : SkColorSetRGB(0x50, 0x47, 0x9b);
++          dark_mode ? SkColorSetRGB(0x80, 0xbb, 0xff)
++                    : SkColorSetRGB(0x00, 0x66, 0xd6);
+       const SkColor tone = top_bar.value_or(fallback_accent);
+       const SkColor preset_accent =
+           preset_ ? (dark_mode ? preset_->dark_accent : preset_->light_accent)
+diff --git a/chrome/browser/ui/color/win/native_chrome_color_mixer_win.cc b/chrome/browser/ui/color/win/native_chrome_color_mixer_win.cc
+--- a/chrome/browser/ui/color/win/native_chrome_color_mixer_win.cc
++++ b/chrome/browser/ui/color/win/native_chrome_color_mixer_win.cc
+@@ -284,10 +284,10 @@
+       !key.custom_theme && !key.user_color) {
+     const bool dark_mode =
+         key.color_mode == ui::ColorProviderKey::ColorMode::kDark;
+-    const SkColor dusk_surface = dark_mode ? SkColorSetRGB(0x26, 0x23, 0x38)
++    const SkColor dusk_surface = dark_mode ? SkColorSetRGB(0x24, 0x25, 0x29)
+                                            : SkColorSetRGB(0xf3, 0xf6, 0xfc);
+-    const SkColor dusk_accent = dark_mode ? SkColorSetRGB(0xd6, 0xce, 0xff)
+-                                          : SkColorSetRGB(0x50, 0x47, 0x9b);
++    const SkColor dusk_accent = dark_mode ? SkColorSetRGB(0x80, 0xbb, 0xff)
++                                          : SkColorSetRGB(0x00, 0x66, 0xd6);
+     const SkColor win_accent =
+         ui::AccentColorObserver::Get()->accent_color().value_or(dusk_accent);
+     const SkColor tinted_accent = color_utils::AlphaBlend(
+diff --git a/chrome/browser/ui/color/hrenovium_popup_colors.cc b/chrome/browser/ui/color/hrenovium_popup_colors.cc
+--- a/chrome/browser/ui/color/hrenovium_popup_colors.cc
++++ b/chrome/browser/ui/color/hrenovium_popup_colors.cc
+@@ -36,6 +36,7 @@
+   mixer[ui::kColorMenuSelectionBackground] = {selection};
+   mixer[ui::kColorMenuItemBackgroundSelected] = {selection};
+   mixer[ui::kColorMenuItemBackgroundHighlighted] = {selection};
++  mixer[ui::kColorMenuItemForegroundHighlighted] = {ink};
+   mixer[ui::kColorMenuItemForeground] = {ink};
+   mixer[ui::kColorMenuItemForegroundSelected] = {ink};
+   mixer[ui::kColorMenuItemForegroundSecondary] = {secondary};
+@@ -59,6 +60,25 @@
+                                             : SK_ColorWHITE,
+                               0.30f);
+ 
++  // Only neutral surfaces. Keep warning, permission, error and disabled
++  // colours supplied by Chromium and by the high-contrast theme.
++  mixer[ui::kColorButtonBackgroundTonal] = {footer};
++  mixer[ui::kColorButtonForegroundTonal] = {ink};
++  mixer[ui::kColorButtonBorder] = {border};
++  mixer[ui::kColorTextfieldFilledBackground] = {footer};
++  mixer[ui::kColorTextfieldForeground] = {ink};
++  mixer[ui::kColorTextfieldForegroundLabel] = {secondary};
++  mixer[kColorPageInfoForeground] = {ink};
++  mixer[kColorPageInfoSubtitleForeground] = {secondary};
++  mixer[kColorDownloadBubbleInfoBackground] = {footer};
++  mixer[kColorDownloadBubbleRowHover] = {selection};
++  mixer[kColorSidePanelBackground] = {surface};
++  mixer[kColorSidePanelSearchFieldBackground] = {footer};
++  mixer[kColorSidePanelContentAreaSeparator] = {separator};
++  mixer[kColorSidePanelCardPrimaryForeground] = {ink};
++  mixer[kColorSidePanelCardSecondaryForeground] = {secondary};
++  mixer[kColorSidePanelBookmarksSelectedFolderBackground] = {selection};
++  mixer[kColorSidePanelBookmarksSelectedFolderForeground] = {ink};
+   mixer[kColorProfileMenuBackground] = {surface};
+   mixer[kColorProfileMenuIdentityInfoBackground] = {footer};
+   mixer[kColorProfileMenuIdentityInfoTitle] = {ink};
+diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/browser/ui/views/location_bar/location_bar_view.cc
+--- a/chrome/browser/ui/views/location_bar/location_bar_view.cc
++++ b/chrome/browser/ui/views/location_bar/location_bar_view.cc
+@@ -191,7 +191,7 @@
+       return;
+     }
+     const SkColor highlight = SkColorSetA(
+-        gfx::Tween::ColorValueBetween(0.045, color_, SK_ColorWHITE),
++        gfx::Tween::ColorValueBetween(0.025, color_, SK_ColorWHITE),
+         SkColorGetA(color_));
+     cc::PaintFlags paint;
+     paint.setAntiAlias(true);
+@@ -1490,11 +1490,11 @@
+       !theme_service->GetUserColor();
+   if (use_glass) {
+     background_color_ = SkColorSetA(
+-        background_color_, input_in_progress || is_caret_visible ? 250 : 236);
++        background_color_, input_in_progress || is_caret_visible ? 255 : 242);
+     if (border_color == SK_ColorTRANSPARENT) {
+       border_color = (is_caret_visible || opacity > 0.0)
+                          ? color_provider->GetColor(kColorLocationBarBorder)
+-                         : SkColorSetA(color_provider->GetColor(kColorLocationBarBorder), 96);
++                         : SkColorSetA(color_provider->GetColor(kColorLocationBarBorder), 32);
+     }
+   }
+ #endif
+@@ -1504,7 +1504,7 @@
+ #if BUILDFLAG(IS_WIN)
+   } else if (use_glass) {
+     SetBackground(std::make_unique<PersonalLocationBarBackground>(
+-        background_color_, border_color, std::min(GetBorderRadius(), 9)));
++        background_color_, border_color, std::min(GetBorderRadius(), 14)));
+ #endif
+   } else {
+     SetBackground(CreateRoundRectBackground(
+diff --git a/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc b/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
+--- a/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
++++ b/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
+@@ -400,11 +400,11 @@
+   }
+ 
+   gfx::Rect card = view->GetLocalBounds();
+-  card.Inset(gfx::Insets::VH(4, tab_style()->GetTabOverlap() / 2 + 2));
++  card.Inset(gfx::Insets::VH(3, tab_style()->GetTabOverlap() / 2 + 1));
+   if (card.width() < 12 || card.height() < 12) {
+     return false;
+   }
+-  constexpr int kRadius = 8;
++  constexpr int kRadius = 10;
+   const auto state = GetSelectionState();
+   const bool active = state == TabStyle::TabSelectionState::kActive;
+   const bool hovered = IsHoverAnimationActive();
+@@ -412,6 +412,15 @@
+                          state == TabStyle::TabSelectionState::kSelected;
+   if (!prominent) {
+     return true;  // Inactive tabs share the site-tinted frame surface.
++  }
++  if (active) {
++    // A one-pixel lift separates the current tab from its neighbours.
++    gfx::Rect shadow = card;
++    shadow.Offset(0, 1);
++    cc::PaintFlags shade;
++    shade.setAntiAlias(true);
++    shade.setColor(SkColorSetA(SK_ColorBLACK, 30));
++    canvas->DrawRoundRect(shadow, kRadius, shade);
+   }
+   const SkColor base = GetCurrentTabBackgroundColor(state, hovered);
+   const SkColor highlight =
+@@ -429,7 +438,7 @@
+   paint.setStrokeWidth(1.0f);
+   paint.setColor(SkColorSetA(
+       gfx::Tween::ColorValueBetween(0.55, base, SK_ColorWHITE),
+-      active ? 112 : 64));
++      active ? 72 : 30));
+   gfx::RectF rim(card);
+   rim.Inset(0.5f);
+   canvas->DrawRoundRect(rim, kRadius - 0.5f, paint);
+diff --git a/chrome/browser/ui/views/side_panel/side_panel.cc b/chrome/browser/ui/views/side_panel/side_panel.cc
+--- a/chrome/browser/ui/views/side_panel/side_panel.cc
++++ b/chrome/browser/ui/views/side_panel/side_panel.cc
+@@ -85,8 +85,8 @@
+ // This is how many units of the toolbar are essentially expected to be
+ // background.
+ constexpr int kOverlapFromToolbar = 4;
+-constexpr int kOverlayCardRadius = 26;
+-constexpr int kOverlaySideBottomPadding = 15;
++constexpr int kOverlayCardRadius = 18;
++constexpr int kOverlaySideBottomPadding = 12;
+ constexpr int kOverlayHeaderTopPadding = 10;
+ 
+ bool ShouldBlurPanel(const views::View& view) {
+@@ -107,7 +107,7 @@
+     flags.setAntiAlias(true);
+     if (ShouldBlurPanel(*view)) {
+       const SkColor tint = color_utils::AlphaBlend(
+-          frame, base, static_cast<SkAlpha>(89));
++          frame, base, static_cast<SkAlpha>(30));
+       flags.setShader(gfx::CreateGradientShader(
+           gfx::Point(), gfx::Point(bounds.right(), bounds.bottom()),
+           SkColorSetA(tint, 239), SkColorSetA(base, 229)));
+diff --git a/ui/views/controls/menu/menu_config_win.cc b/ui/views/controls/menu/menu_config_win.cc
+--- a/ui/views/controls/menu/menu_config_win.cc
++++ b/ui/views/controls/menu/menu_config_win.cc
+@@ -31,9 +31,12 @@
+                              &high_contrast, 0) &&
+       (high_contrast.dwFlags & HCF_HIGHCONTRASTON);
+   if (!high_contrast_active) {
+-    corner_radius = 18;
+-    item_vertical_margin = 4;
+-    item_horizontal_border_padding = 12;
++    corner_radius = 14;
++    auxiliary_corner_radius = 12;
++    separator_height = 9;
++    separator_spacing_height = 3;
++    item_vertical_margin = 5;
++    item_horizontal_border_padding = 11;
+     between_item_vertical_padding = 1;
+     separator_horizontal_border_padding = 12;
+     item_corner_radius = 8;
+diff --git a/chrome/browser/ui/views/frame/personal_command_palette.cc b/chrome/browser/ui/views/frame/personal_command_palette.cc
+--- a/chrome/browser/ui/views/frame/personal_command_palette.cc
++++ b/chrome/browser/ui/views/frame/personal_command_palette.cc
+@@ -236,7 +236,7 @@
+     SetBorder(views::CreateEmptyBorder(gfx::Insets::VH(7, 10)));
+     SetFocusBehavior(FocusBehavior::ACCESSIBLE_ONLY);
+     marker_ = AddChildView(std::make_unique<views::View>());
+-    marker_->SetPreferredSize(gfx::Size(3, 22));
++    marker_->SetPreferredSize(gfx::Size(3, 16));
+     marker_->SetProperty(views::kMarginsKey, gfx::Insets::TLBR(0, 0, 0, 10));
+     marker_->GetViewAccessibility().SetIsIgnored(true);
+ 
+@@ -304,7 +304,7 @@
+     const ui::ColorId background = highlighted_ ? ui::kColorMenuItemBackgroundSelected :
+         GetState() == STATE_HOVERED ? ui::kColorSubtleEmphasisBackground : ui::kColorBubbleBackground;
+     SetBackground(views::CreateRoundedRectBackground(background, 9));
+-    marker_->SetBackground(highlighted_ ? views::CreateRoundedRectBackground(foreground, 2) : nullptr);
++    marker_->SetBackground(highlighted_ ? views::CreateRoundedRectBackground(ui::kColorSysPrimary, 2) : nullptr);
+     title_label_->SetEnabledColor(foreground);
+     category_label_->SetEnabledColor(secondary);
+     if (detail_label_) {
+@@ -335,11 +335,11 @@
+ 
+     panel_ = AddChildView(std::make_unique<views::View>());
+     auto* panel_layout = panel_->SetLayoutManager(std::make_unique<views::BoxLayout>(
+-        views::BoxLayout::Orientation::kVertical, gfx::Insets(14), 8));
++        views::BoxLayout::Orientation::kVertical, gfx::Insets(16), 10));
+     panel_->SetBackground(views::CreateRoundedRectBackground(
+         ui::kColorBubbleBackground, 18));
+     panel_->SetBorder(views::CreateRoundedRectBorder(
+-        1, 18, ui::kColorSysOutline));
++        1, 18, ui::kColorBubbleBorder));
+ 
+     heading_ = panel_->AddChildView(std::make_unique<views::Label>(
+         l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE)));
+@@ -349,8 +349,8 @@
+     heading_->SetEnabledColor(ui::kColorPrimaryForeground);
+ 
+     query_input_ = panel_->AddChildView(std::make_unique<views::Textfield>());
+-    query_input_->SetFontList(query_input_->GetFontList().DeriveWithSizeDelta(1));
+-    query_input_->SetExtraInsets(gfx::Insets::VH(4, 8));
++    query_input_->SetFontList(query_input_->GetFontList().DeriveWithSizeDelta(3));
++    query_input_->SetExtraInsets(gfx::Insets::VH(6, 10));
+     query_input_->SetPlaceholderText(
+         l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_PLACEHOLDER));
+     query_input_->SetController(this);
+diff --git a/chrome/browser/ui/views/frame/personal_tab_carousel.cc b/chrome/browser/ui/views/frame/personal_tab_carousel.cc
+--- a/chrome/browser/ui/views/frame/personal_tab_carousel.cc
++++ b/chrome/browser/ui/views/frame/personal_tab_carousel.cc
+@@ -248,7 +248,7 @@
+     header_ = AddChildView(std::make_unique<views::View>());
+     header_->SetBackground(views::CreateRoundedRectBackground(
+         ui::kColorBubbleBackground, 12));
+-    header_->SetBorder(views::CreateRoundedRectBorder(1, 12, ui::kColorSysOutline));
++    header_->SetBorder(views::CreateRoundedRectBorder(1, 12, ui::kColorBubbleBorder));
+     heading_ = header_->AddChildView(std::make_unique<views::Label>(
+         l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_CAROUSEL)));
+     heading_->SetHorizontalAlignment(gfx::ALIGN_LEFT);
+@@ -260,7 +260,7 @@
+     query_input_->SetExtraInsets(gfx::Insets::VH(0, 6));
+     query_input_->SetPlaceholderText(l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_CAROUSEL_PLACEHOLDER));
+     query_input_->SetCornerRadius(12);
+-    query_input_->SetBackgroundColor(ui::kColorBubbleBackground);
++    query_input_->SetBackgroundColor(ui::kColorTextfieldFilledBackground);
+     query_input_->SetSelectionBackgroundColorId(ui::kColorSysPrimary);
+     query_input_->SetSelectionTextColorId(ui::kColorSysOnPrimary);
+     query_input_->GetViewAccessibility().SetName(l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_CAROUSEL_SEARCH));
+@@ -904,7 +904,7 @@
+     const auto* cp = GetColorProvider();
+     const SkColor card_bg = cp->GetColor(ui::kColorBubbleBackground);
+     const SkColor accent_color = cp->GetColor(ui::kColorSysPrimary);
+-    const SkColor outline_color = cp->GetColor(ui::kColorSysOutline);
++    const SkColor outline_color = cp->GetColor(ui::kColorBubbleBorder);
+     const SkColor fg_primary = cp->GetColor(ui::kColorPrimaryForeground);
+     const SkColor fg_secondary = cp->GetColor(ui::kColorSecondaryForeground);
+ 
+@@ -921,9 +921,9 @@
+     canvas->DrawRoundRect(gfx::RectF(bounds), kCardRadius, border);
+ 
+     const gfx::ImageSkia image = ResolveCardImage(index, entry);
+-    const gfx::Rect preview_area(bounds.x() + 14, bounds.y() + 14,
+-                                 std::max(1, bounds.width() - 28),
+-                                 std::max(1, bounds.height() - 82));
++    const gfx::Rect preview_area(bounds.x() + 8, bounds.y() + 8,
++                                 std::max(1, bounds.width() - 16),
++                                 std::max(1, bounds.height() - 76));
+     if (!image.isNull() && preview_area.width() > 32 &&
+         preview_area.height() > 32) {
+       double scale = std::max(double(preview_area.width()) / image.width(),

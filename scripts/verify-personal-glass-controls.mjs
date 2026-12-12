@@ -119,9 +119,26 @@ try {
   }
   await checkLayout(1140);
   await checkLayout(390);
-  for (const selector of ['#save-btn', '#pref-memory-saver', '#btn-back']) {
-    assert.match(await read(`getComputedStyle(document.querySelector("${selector}")).backgroundImage`),
-                 /linear-gradient/, 'glass finish on ' + selector);
+  // Flat controls must retain a visible fill, hit area and selection feedback.
+  await viewport(1140, 900);
+  for (const [selector,width,height] of [['#save-btn',90,30], ['#pref-memory-saver',32,18], ['#btn-back',16,16]]) {
+    const state=()=>read(`(()=>{const e=document.querySelector("${selector}");
+      const {backgroundColor,backgroundImage,borderRadius}=getComputedStyle(e);
+      return {backgroundColor,backgroundImage,radius:parseFloat(borderRadius),
+              width:e.offsetWidth,height:e.offsetHeight,checked:e.checked,disabled:e.disabled};
+    })()`);
+    const before=await state();
+    assert(!before.disabled && before.width>=width && before.height>=height,selector+' bounds');
+    assert.equal(before.backgroundImage,'none',selector+' flat surface');
+    assert(before.backgroundColor!=='rgba(0, 0, 0, 0)' && before.radius>=4,selector+' visible rounded fill');
+    if(selector!=='#save-btn'){
+      const toggle=()=>read(`document.querySelector("${selector}").click()`);
+      await toggle();
+      await waitFor(async()=>{const changed=await state();return changed.checked!==before.checked &&
+          changed.backgroundColor!==before.backgroundColor;},selector+' feedback');
+      await toggle();
+      await waitFor(async()=>(await state()).checked===before.checked,selector+' restored');
+    }
   }
   await media('reduce');
   assert.equal(await read('getComputedStyle(document.querySelector(".settings-nav")).backdropFilter'), 'none');
