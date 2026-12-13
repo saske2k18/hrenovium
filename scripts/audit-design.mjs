@@ -12,6 +12,9 @@ if(!exe || !out) throw Error('Usage: node scripts/audit-design.mjs CHROME_EXE OU
 if(!['core','all','sample','extra','settings'].includes(scope))throw Error('Unknown scope');
 await mkdir(out,{recursive:true});
 const profile=await mkdtemp(join(tmpdir(),'hrenovium-ui-'));
+if (process.argv.includes('--liquid-glass')) {
+  await writeFile(join(profile,'Local State'),JSON.stringify({hrenovium:{glass_mode:1,glass_blur:25}}));
+}
 const child=spawn(resolve(exe),['--headless=new','--mute-audio','--no-default-browser-check','--no-first-run',
   '--disable-background-networking','--lang=ru','--user-data-dir='+profile,'--remote-debugging-port=0','about:blank'],{stdio:'ignore',windowsHide:true});
 const core=`chrome-urls newtab/?skipWelcome=1 personal-settings settings settings/privacy settings/clearBrowserData
@@ -37,7 +40,9 @@ const results=[];
 try{
  const endpoint=await waitFor(async()=>'http://127.0.0.1:'+(await readFile(join(profile,'DevToolsActivePort'),'utf8')).split(/\r?\n/)[0],'port');
  browser=await connect((await (await fetch(endpoint+'/json/version')).json()).webSocketDebuggerUrl);
- page=await connect((await (await fetch(endpoint+'/json/list')).json()).find(x=>x.type==='page').webSocketDebuggerUrl);
+ const first=await waitFor(async ()=>(await (await fetch(endpoint+'/json/list')).json())
+     .find(x=>x.type==='page'&&x.webSocketDebuggerUrl),'initial page');
+ page=await connect(first.webSocketDebuggerUrl);
  const active=scope==='settings'?core.filter(name=>name.startsWith('settings')):scope==='sample'?core.slice(0,18).concat(core.slice(50,62)):scope==='all'?[...core,...extra]:scope==='extra'?extra:core;
  for(const [i,name] of [...new Set(active)].entries()){
   const url=name.startsWith('@')?'chrome-extension://ndhjhjmpgogamhnpmmbofookpjppfdln/'+name.slice(1)+'.html':'chrome://'+name;

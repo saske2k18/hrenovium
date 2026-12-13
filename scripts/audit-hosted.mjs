@@ -21,6 +21,9 @@ async function inspect(name){
   const special=['incognito','guest'].includes(name);
   const target=special?'newtab':name;
   const profile=await mkdtemp(join(tmpdir(),'hr-hosted-'));
+  if(process.argv.includes('--liquid-glass')) {
+    await writeFile(join(profile,'Local State'),JSON.stringify({hrenovium:{glass_mode:1,glass_blur:25}}));
+  }
   const child=spawn(resolve(exe),['--headless=new','--mute-audio','--no-default-browser-check','--no-first-run',
     '--disable-background-networking','--lang=ru','--user-data-dir='+profile,'--remote-debugging-port=0',
     ...(special?['--'+name]:[]),'about:blank'],{stdio:'ignore',windowsHide:true});
@@ -29,7 +32,8 @@ async function inspect(name){
   try {
     const port=await waitFor(async()=>'http://127.0.0.1:'+(await readFile(join(profile,'DevToolsActivePort'),'utf8')).split(/\r?\n/)[0],'port',7000);
     browser=await connect((await (await fetch(port+'/json/version')).json()).webSocketDebuggerUrl);
-    const pageInfo=(await (await fetch(port+'/json/list')).json()).find(x=>x.type==='page');
+    const pageInfo=await waitFor(async ()=>(await (await fetch(port+'/json/list')).json())
+        .find(x=>x.type==='page' && x.webSocketDebuggerUrl),'initial page',7000);
     page=await connect(pageInfo.webSocketDebuggerUrl);
     const url='chrome://'+target+'/';
     const nav=await bound(page.send('Page.navigate',{url}));

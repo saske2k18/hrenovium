@@ -1,0 +1,174 @@
+diff --git a/chrome/browser/ui/views/frame/personal_tab_carousel.cc b/chrome/browser/ui/views/frame/personal_tab_carousel.cc
+--- a/chrome/browser/ui/views/frame/personal_tab_carousel.cc
++++ b/chrome/browser/ui/views/frame/personal_tab_carousel.cc
+@@ -1016,13 +1016,17 @@
+       shadow.Offset(0, 5);
+       fill.setColor(SkColorSetA(SK_ColorBLACK, 34));
+       canvas->DrawRoundRect(shadow, kCardRadius, fill);
++      // PaintFlags alpha also modulates the shader. The caption must cover
++      // any title or thumbnail behind it in the perspective stack.
++      fill.setColor(card_bg);
+       fill.setShader(gfx::CreateGradientShader(
+           bounds.origin(), gfx::Point(bounds.x(), bounds.bottom()),
+           SkColorSetA(color_utils::AlphaBlend(SK_ColorWHITE, card_bg, .24f), 210),
+-          SkColorSetA(card_bg, 228)));
++          card_bg));
+     }
+     canvas->DrawRoundRect(bounds, kCardRadius, fill);
+     fill.setShader(nullptr);
++    fill.setColor(card_bg);
+ 
+     cc::PaintFlags border;
+     border.setAntiAlias(true);
+diff --git a/ui/webui/resources/css/hrenovium_surfaces.css b/ui/webui/resources/css/hrenovium_surfaces.css
+--- a/ui/webui/resources/css/hrenovium_surfaces.css
++++ b/ui/webui/resources/css/hrenovium_surfaces.css
+@@ -190,11 +190,15 @@
+ 
+ @media (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
+   html:root {
+-    --hrenovium-rail-edge: inset 0 1px 0 light-dark(#fffe, #ffffff40), inset 0 0 0 1px light-dark(#1938611c, #ffffff1a), 0 6px 22px light-dark(#13284912, #0003);
++    --hrenovium-rail-edge: inset 0 1px 1px light-dark(#fffe, #ffffff61), inset 0 0 0 1px light-dark(#2b527f21, #ffffff21),
++        inset 0 -2px 6px #bde0ff0f, 0 7px 25px light-dark(#19385a18, #02061129);
+     --hrenovium-glass-shadow: var(--hrenovium-rail-edge);
+-    --hrenovium-sidebar: color-mix(in srgb, var(--hrenovium-card) 61%, transparent);
++    --hrenovium-control-gradient: linear-gradient(165deg, #ffffff29, transparent 52%, #03142b09);
++    --hrenovium-sidebar: color-mix(in srgb, var(--hrenovium-card) 49%, transparent);
+     --hrenovium-light: linear-gradient(145deg, light-dark(#fff9, #ffffff12), transparent 38%, transparent 79%, #ffffff08);
+-    --hrenovium-wash: radial-gradient(ellipse at 4% 0%, color-mix(in srgb, var(--hr-tint, var(--hr-accent, #629de0)) 17%, transparent), transparent 62%), radial-gradient(ellipse at 100% 100%, #839bdb14, transparent 53%);
++    --hrenovium-wash: radial-gradient(ellipse at 2% 12%, color-mix(in srgb, var(--hr-tint, #67b9ff) 34%, transparent), transparent 58%),
++        radial-gradient(ellipse at 92% 2%, light-dark(#a6cfff63, #4580d32e), transparent 60%),
++        radial-gradient(ellipse at 76% 108%, light-dark(#c1b6ff61, #735dc333), transparent 65%);
+     --hrenovium-flat-card: inset 0 1px var(--hrenovium-rim),
+         inset 0 0 0 1px var(--hrenovium-line), 0 3px 12px light-dark(#20366309, #0001);
+     background-image: var(--hrenovium-wash);
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+@@ -946,7 +946,9 @@
+ 
+ @media (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
+   html:root:not([embedded-settings]) {
+-    background-image: radial-gradient(ellipse at 4% 0%, color-mix(in srgb, var(--hr-tint, var(--hr-accent, #629de0)) 17%, transparent), transparent 62%), radial-gradient(ellipse at 100% 100%, #839bdb14, transparent 53%);
++    background-image: radial-gradient(ellipse at 2% 12%, color-mix(in srgb, var(--hr-tint, #67b9ff) 34%, transparent), transparent 58%),
++        radial-gradient(ellipse at 92% 2%, light-dark(#a6cfff63, #4580d32e), transparent 60%),
++        radial-gradient(ellipse at 76% 108%, light-dark(#c1b6ff61, #735dc333), transparent 65%);
+     background-attachment: fixed;
+     --rail: color-mix(in srgb, var(--surface) 68%, transparent);
+   }
+@@ -993,3 +995,18 @@
+   box-shadow: inset 0 1px 1px #fffa;
+   backdrop-filter: blur(calc(var(--hr-blur, 25) * .1px));
+ }
++
++@media (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
++  .settings-group {
++    background: linear-gradient(145deg, #ffffff0f, transparent 55%),
++        color-mix(in srgb, var(--surface) 78%, transparent);
++    box-shadow: var(--hrenovium-flat-card, var(--group-edge));
++  }
++  .settings-nav {
++    background-image: var(--hrenovium-light, none);
++    box-shadow: var(--hrenovium-rail-edge, var(--group-edge));
++  }
++  .toggle-row input[type='checkbox'] {
++    box-shadow: inset 0 1px 2px #001a3940, inset 0 -1px 1px #fff5;
++  }
++}
+diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.css b/chrome/browser/resources/settings/settings_ui/settings_ui.css
+--- a/chrome/browser/resources/settings/settings_ui/settings_ui.css
++++ b/chrome/browser/resources/settings/settings_ui/settings_ui.css
+@@ -514,7 +514,9 @@
+ 
+ @media (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
+   :host-context([unified-hrenovium-settings]) {
+-    background-image: radial-gradient(ellipse at 4% 0%, color-mix(in srgb, var(--hr-tint, var(--hr-accent, #629de0)) 17%, transparent), transparent 62%), radial-gradient(ellipse at 100% 100%, #839bdb14, transparent 53%);
++    background-image: radial-gradient(ellipse at 2% 12%, color-mix(in srgb, var(--hr-tint, #67b9ff) 34%, transparent), transparent 58%),
++        radial-gradient(ellipse at 92% 2%, light-dark(#a6cfff63, #4580d32e), transparent 60%),
++        radial-gradient(ellipse at 76% 108%, light-dark(#c1b6ff61, #735dc333), transparent 65%);
+     --settings-rail: color-mix(in srgb, var(--settings-sheet) 68%, transparent);
+   }
+ }
+diff --git a/chrome/browser/resources/password_manager/password_manager_app.html b/chrome/browser/resources/password_manager/password_manager_app.html
+--- a/chrome/browser/resources/password_manager/password_manager_app.html
++++ b/chrome/browser/resources/password_manager/password_manager_app.html
+@@ -136,6 +136,7 @@
+         padding: 100px 10px 10px;
+         min-height: 110px;
+         background: var(--hrenovium-sidebar);
++        background-image: var(--hrenovium-light, none);
+         border: var(--hrenovium-outline);
+         border-radius: 16px;
+         box-shadow: var(--hrenovium-rail-edge);
+diff --git a/chrome/browser/resources/extensions/manager.css b/chrome/browser/resources/extensions/manager.css
+--- a/chrome/browser/resources/extensions/manager.css
++++ b/chrome/browser/resources/extensions/manager.css
+@@ -174,6 +174,7 @@
+     #left {
+       align-self: start;
+       background: var(--hrenovium-sidebar, Canvas);
++      background-image: var(--hrenovium-light, none);
+       border: 1px solid var(--hrenovium-line, CanvasText);
+       border-radius: 16px;
+       box-shadow: var(--hrenovium-rail-edge);
+@@ -212,6 +213,7 @@
+ 
+     #toolbar {
+       background: var(--hrenovium-sidebar, Canvas);
++      background-image: var(--hrenovium-light, none);
+       border: 1px solid var(--hrenovium-line, CanvasText);
+       border-radius: 13px;
+       display: block;
+diff --git a/chrome/browser/resources/bookmarks/app.css b/chrome/browser/resources/bookmarks/app.css
+--- a/chrome/browser/resources/bookmarks/app.css
++++ b/chrome/browser/resources/bookmarks/app.css
+@@ -107,6 +107,7 @@
+ 
+   #sidebar {
+     background: var(--hrenovium-sidebar);
++    background-image: var(--hrenovium-light, none);
+     border: 1px solid var(--hrenovium-line);
+     border-radius: 18px;
+     box-shadow: var(--hrenovium-card-shadow);
+diff --git a/chrome/browser/resources/downloads/manager.css b/chrome/browser/resources/downloads/manager.css
+--- a/chrome/browser/resources/downloads/manager.css
++++ b/chrome/browser/resources/downloads/manager.css
+@@ -186,6 +186,7 @@
+       box-sizing: border-box;
+       border-radius: 16px;
+       background: var(--hrenovium-sidebar);
++      background-image: var(--hrenovium-light, none);
+       box-shadow: var(--hrenovium-rail-edge);
+     }
+ 
+diff --git a/chrome/browser/resources/hrenovium_sites/popup.html b/chrome/browser/resources/hrenovium_sites/popup.html
+--- a/chrome/browser/resources/hrenovium_sites/popup.html
++++ b/chrome/browser/resources/hrenovium_sites/popup.html
+@@ -255,6 +255,27 @@
+       label:has(input:focus-visible), button:focus-visible { outline-color: Highlight; }
+       input[type=checkbox] { appearance: auto; opacity: 1; width: 20px; }
+       input::after { display: none; }
++    }
++    @media (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
++      body {
++        background-image: radial-gradient(ellipse at 2% 12%, color-mix(in srgb, var(--hr-tint, #67b9ff) 34%, transparent), transparent 58%),
++        radial-gradient(ellipse at 92% 2%, light-dark(#a6cfff63, #4580d32e), transparent 60%),
++        radial-gradient(ellipse at 76% 108%, light-dark(#c1b6ff61, #735dc333), transparent 65%);
++      }
++      main {
++        background: color-mix(in srgb, var(--paper) 60%, transparent);
++        border-radius: 16px;
++        box-shadow: inset 0 1px 1px light-dark(#fffe, #ffffff61), inset 0 0 0 1px light-dark(#2b527f21, #ffffff21),
++        inset 0 -2px 6px #bde0ff0f, 0 7px 25px light-dark(#19385a18, #02061129);
++      }
++      .tools {
++        border-radius: 13px;
++        background: linear-gradient(150deg, #ffffff1f, #a4cdf409);
++        box-shadow: inset 0 1px 1px #fff4, inset 0 -1px 0 var(--line);
++      }
++      .tools button:enabled:hover {
++        box-shadow: inset 0 1px #fff5, 0 2px 6px #00142b1f;
++      }
+     }
+   </style>
+ </head>

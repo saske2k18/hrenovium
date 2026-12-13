@@ -1,0 +1,594 @@
+diff --git a/chrome/browser/ui/webui/hrenovium_build_version.h b/chrome/browser/ui/webui/hrenovium_build_version.h
+--- a/chrome/browser/ui/webui/hrenovium_build_version.h
++++ b/chrome/browser/ui/webui/hrenovium_build_version.h
+@@ -10,7 +10,7 @@
+ #include "base/strings/string_number_conversions.h"
+ 
+ // One revision for About, Settings, chrome://version and the updater.
+-inline constexpr int kCurrentHrenoviumBuildRevision = 18;
++inline constexpr int kCurrentHrenoviumBuildRevision = 19;
+ 
+ inline std::string HrenoviumReleaseLabel(int revision) {
+   return "HrenOvium Stable 1." + base::NumberToString(revision);
+diff --git a/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc b/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
+--- a/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
++++ b/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
+@@ -435,7 +435,7 @@
+   }
+   const float radius = std::min(bounds.height() * .5f,
+                                 std::min(bounds.width() * .5f,
+-                                         pinned ? 10.f : 11.f));
++                                         pinned ? 12.f : 15.f));
+   SkColor fill;
+   if (active) {
+     const SkColor active_fill = GetCurrentTabBackgroundColor(state, false);
+@@ -451,14 +451,29 @@
+         ink, frame, selected ? .18f : (pinned ? .06f : 0.f) + .09f * hover);
+   }
+   brush.setColor(fill);
++  const bool glass = !native_theme->prefers_reduced_transparency() &&
++                     (active || selected || hover > 0.f);
++  if (glass) {
++    const float strength = active ? .16f : (selected ? .10f : .07f * hover);
++    brush.setShader(gfx::CreateGradientShader(
++        gfx::Point(0, 0), gfx::Point(0, view->height()),
++        color_utils::AlphaBlend(SK_ColorWHITE, fill, strength), fill));
++  }
+   canvas->DrawRoundRect(bounds, radius, brush);
++  brush.setShader(nullptr);
+   if (active || selected) {
+     const SkColor edge = color_utils::IsDark(fill) ? SK_ColorWHITE : SK_ColorBLACK;
+     brush.setStyle(cc::PaintFlags::kStroke_Style);
+     brush.setStrokeWidth(1.f / canvas->image_scale());
+     brush.setColor(SkColorSetA(edge, color_utils::IsDark(fill) ? 42 : 29));
++    if (glass) {
++      brush.setShader(gfx::CreateGradientShader(
++          gfx::Point(0, 0), gfx::Point(0, view->height()),
++          SkColorSetA(SK_ColorWHITE, 138), SkColorSetA(edge, 28)));
++    }
+     bounds.Inset(.5f / canvas->image_scale());
+     canvas->DrawRoundRect(bounds, radius - .5f, brush);
++    brush.setShader(nullptr);
+   }
+   if (const auto group = delegate_->GetGroupColor(); group && active) {
+     brush.setStyle(cc::PaintFlags::kFill_Style);
+diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/browser/ui/views/location_bar/location_bar_view.cc
+--- a/chrome/browser/ui/views/location_bar/location_bar_view.cc
++++ b/chrome/browser/ui/views/location_bar/location_bar_view.cc
+@@ -191,7 +191,7 @@
+       return;
+     }
+     const SkColor highlight = SkColorSetA(
+-        gfx::Tween::ColorValueBetween(0.025, color_, SK_ColorWHITE),
++        gfx::Tween::ColorValueBetween(0.13, color_, SK_ColorWHITE),
+         SkColorGetA(color_));
+     cc::PaintFlags paint;
+     paint.setAntiAlias(true);
+@@ -201,7 +201,9 @@
+     canvas->DrawRoundRect(bounds, radius_, paint);
+ 
+     paint.setShader(nullptr);
+-    paint.setColor(stroke_);
++    paint.setShader(gfx::CreateGradientShader(
++        bounds.origin(), gfx::Point(0, bounds.bottom()),
++        SkColorSetA(SK_ColorWHITE, 108), stroke_));
+     paint.setStyle(cc::PaintFlags::kStroke_Style);
+     paint.setStrokeWidth(1.0f);
+     gfx::RectF rim(bounds);
+@@ -1490,7 +1492,7 @@
+       !theme_service->GetUserColor();
+   if (use_glass) {
+     background_color_ = SkColorSetA(
+-        background_color_, input_in_progress || is_caret_visible ? 255 : 242);
++        background_color_, input_in_progress || is_caret_visible ? 255 : 211);
+     if (border_color == SK_ColorTRANSPARENT) {
+       border_color = (is_caret_visible || opacity > 0.0)
+                          ? color_provider->GetColor(kColorLocationBarBorder)
+@@ -1504,7 +1506,7 @@
+ #if BUILDFLAG(IS_WIN)
+   } else if (use_glass) {
+     SetBackground(std::make_unique<PersonalLocationBarBackground>(
+-        background_color_, border_color, std::min(GetBorderRadius(), 14)));
++        background_color_, border_color, GetBorderRadius()));
+ #endif
+   } else {
+     SetBackground(CreateRoundRectBackground(
+diff --git a/chrome/browser/ui/color/hrenovium_popup_colors.cc b/chrome/browser/ui/color/hrenovium_popup_colors.cc
+--- a/chrome/browser/ui/color/hrenovium_popup_colors.cc
++++ b/chrome/browser/ui/color/hrenovium_popup_colors.cc
+@@ -16,16 +16,16 @@
+                            bool dark) {
+   // Keep the frame tint visible on a quiet neutral menu and dialog surface.
+   surface = color_utils::AlphaBlend(
+-      surface, dark ? SkColorSetRGB(0x2b, 0x2b, 0x2e) : SK_ColorWHITE, 0.12f);
++      surface, dark ? SkColorSetRGB(0x1d, 0x22, 0x2c) : SK_ColorWHITE, 0.32f);
+   const SkColor ink = dark ? SkColorSetRGB(0xf5, 0xf5, 0xf7)
+                            : SkColorSetRGB(0x1d, 0x1d, 0x1f);
+   const SkColor emphasis = color_utils::AlphaBlend(accent, ink, 0.55f);
+   const SkColor selection =
+-      color_utils::AlphaBlend(emphasis, surface, dark ? 0.27f : 0.13f);
++      color_utils::AlphaBlend(emphasis, surface, dark ? 0.32f : 0.17f);
+   const SkColor footer =
+       color_utils::AlphaBlend(ink, surface, dark ? 0.08f : 0.04f);
+   const SkColor border =
+-      color_utils::AlphaBlend(ink, surface, dark ? 0.18f : 0.11f);
++      color_utils::AlphaBlend(ink, surface, dark ? 0.26f : 0.15f);
+   const SkColor separator =
+       color_utils::AlphaBlend(ink, surface, dark ? 0.13f : 0.08f);
+   const SkColor secondary = color_utils::AlphaBlend(ink, surface, 0.68f);
+diff --git a/ui/views/controls/menu/menu_scroll_view_container.cc b/ui/views/controls/menu/menu_scroll_view_container.cc
+--- a/ui/views/controls/menu/menu_scroll_view_container.cc
++++ b/ui/views/controls/menu/menu_scroll_view_container.cc
+@@ -408,7 +408,7 @@
+       background_layer->SetFillsBoundsOpaquely(false);
+ #if BUILDFLAG(IS_WIN)
+       background_layer->SetBackgroundBlur(
+-          use_ash_system_ui_layout_ ? kBackgroundBlurSigma : 24.0f);
++          use_ash_system_ui_layout_ ? kBackgroundBlurSigma : 32.0f);
+ #else
+       background_layer->SetBackgroundBlur(kBackgroundBlurSigma);
+ #endif
+@@ -868,12 +868,12 @@
+       const auto* const color_provider = GetColorProvider();
+       const ui::ColorVariant bg =
+           color_provider
+-              ? ui::ColorVariant(SkColorSetA(color_provider->GetColor(id), 228))
++              ? ui::ColorVariant(SkColorSetA(color_provider->GetColor(id), 202))
+               : ui::ColorVariant(id);
+       background_view_->SetBackground(
+           CreateRoundedRectBackground(bg, background_rounded_corners_));
+       if (background_view_->layer()) {
+-        background_view_->layer()->SetBackgroundBlur(24.0f);
++        background_view_->layer()->SetBackgroundBlur(32.0f);
+         background_view_->layer()->SetBackdropFilterQuality(
+             kBackgroundBlurQuality);
+         background_view_->layer()->SetRoundedCornerRadius(
+diff --git a/ui/views/bubble/bubble_border.cc b/ui/views/bubble/bubble_border.cc
+--- a/ui/views/bubble/bubble_border.cc
++++ b/ui/views/bubble/bubble_border.cc
+@@ -34,6 +34,7 @@
+ #include "ui/gfx/scoped_canvas.h"
+ #include "ui/gfx/shadow_value.h"
+ #include "ui/gfx/skia_paint_util.h"
++#include "ui/native_theme/translucent_surfaces.h"
+ #include "ui/views/bubble/bubble_border_arrow_utils.h"
+ #include "ui/views/metadata/type_conversion.h"
+ #include "ui/views/view.h"
+@@ -782,7 +783,19 @@
+   cc::PaintFlags flags;
+   flags.setAntiAlias(true);
+   flags.setStyle(cc::PaintFlags::kFill_Style);
+-  flags.setColor(border_->color().ResolveToSkColor(view->GetColorProvider()));
++  const auto* colors = view->GetColorProvider();
++  const SkColor base = border_->color().ResolveToSkColor(colors);
++  flags.setColor(base);
++#if BUILDFLAG(IS_WIN)
++  if (colors && base == colors->GetColor(ui::kColorBubbleBackground) &&
++      ui::AllowsTranslucentSurfaces(view->GetNativeTheme())) {
++    flags.setShader(gfx::CreateGradientShader(
++        gfx::Point(), gfx::Point(view->width() / 3, view->height()),
++        SkColorSetARGB(SkColorGetA(base), SkColorGetR(base) * 9 / 10 + 25,
++                       SkColorGetG(base) * 9 / 10 + 25,
++                       SkColorGetB(base) * 9 / 10 + 25), base));
++  }
++#endif
+   gfx::RectF bounds(view->GetLocalBounds());
+   bounds.Inset(gfx::InsetsF(border_->GetInsets()));
+ 
+diff --git a/chrome/browser/ui/views/side_panel/side_panel.cc b/chrome/browser/ui/views/side_panel/side_panel.cc
+--- a/chrome/browser/ui/views/side_panel/side_panel.cc
++++ b/chrome/browser/ui/views/side_panel/side_panel.cc
+@@ -105,7 +105,7 @@
+     cc::PaintFlags flags;
+     flags.setAntiAlias(true);
+     // Keep the theme's panel tone intact, even over a colourful page.
+-    flags.setColor(ShouldBlurPanel(*view) ? SkColorSetA(base, 245) : base);
++    flags.setColor(ShouldBlurPanel(*view) ? SkColorSetA(base, 196) : base);
+     canvas->DrawRoundRect(bounds, kOverlayCardRadius, flags);
+   }
+ };
+@@ -796,7 +796,7 @@
+     layer()->SetRoundedCornerRadius(
+         gfx::RoundedCornersF(static_cast<float>(kOverlayCardRadius)));
+     layer()->SetIsFastRoundedCorner(true);
+-    layer()->SetBackgroundBlur(ShouldBlurPanel(*this) ? 24.0f : 0.0f);
++    layer()->SetBackgroundBlur(ShouldBlurPanel(*this) ? 32.0f : 0.0f);
+     if (!background()) {
+       SetBackground(std::make_unique<FloatingPanelBackground>());
+     }
+diff --git a/chrome/browser/ui/views/omnibox/rounded_omnibox_results_frame.cc b/chrome/browser/ui/views/omnibox/rounded_omnibox_results_frame.cc
+--- a/chrome/browser/ui/views/omnibox/rounded_omnibox_results_frame.cc
++++ b/chrome/browser/ui/views/omnibox/rounded_omnibox_results_frame.cc
+@@ -75,8 +75,8 @@
+     }
+     const SkColor tint = colors->GetColor(ui::kColorFrameActive);
+     const SkColor top = SkColorSetA(
+-        gfx::Tween::ColorValueBetween(0.19, surface, tint), 248);
+-    const SkColor bottom = SkColorSetA(surface, 234);
++        gfx::Tween::ColorValueBetween(0.24, surface, tint), 231);
++    const SkColor bottom = SkColorSetA(surface, 207);
+     cc::PaintFlags paint;
+     paint.setShader(gfx::CreateGradientShader(
+         bounds.origin(), gfx::Point(bounds.right(), bounds.bottom()), top,
+@@ -316,7 +316,7 @@
+                 view->layer()->SetIsFastRoundedCorner(true);
+ #if BUILDFLAG(IS_WIN)
+                 if (ShouldUseGlassResultsFrame(view->GetNativeTheme())) {
+-                  view->layer()->SetBackgroundBlur(22.0f);
++                  view->layer()->SetBackgroundBlur(30.0f);
+                   view->layer()->SetBackdropFilterQuality(0.33f);
+                 }
+ #endif
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+@@ -1674,7 +1674,7 @@
+   flex-direction: column;
+   gap: 4px;
+   padding: 7px clamp(6px, 1vw, 14px);
+-  border-radius: 18px;
++  border-radius: 10px;
+   font: 500 12px/1.2 'Segoe UI', sans-serif;
+ }
+ 
+@@ -1939,7 +1939,7 @@
+ }
+ @media (prefers-reduced-transparency: no-preference) and (forced-colors: none) {
+   :root {
+-    --pane: color-mix(in srgb, var(--paper) 89%, transparent);
++    --pane: color-mix(in srgb, var(--paper) 69%, transparent);
+   }
+   #grid .slot.empty {
+     background: light-dark(#ffffff9c, #23272eac);
+@@ -2185,7 +2185,7 @@
+   width: var(--tile-width);
+   height: min(74px, calc(var(--home-row) - 7px));
+   padding: 3px 6px;
+-  border-radius: 18px;
++  border-radius: 10px;
+   font: 500 12px/15px 'Segoe UI Variable', 'Segoe UI', sans-serif;
+   text-shadow: none;
+   text-align: center;
+@@ -2363,3 +2363,38 @@
+     color: LinkText;
+   }
+ }
++
++@media (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
++  :root {
++    --selected-surface: light-dark(#fffffff0, #172336cf);
++    --lens-edge: inset 0 1px 0 #ffffff80, inset 0 -1px 0 #ffffff21,
++        inset 1px 0 0 #ffffff26, inset -1px 0 0 #ffffff33;
++    --lens-light: linear-gradient(155deg, #ffffff2b, transparent 37%, transparent 76%, #ffffff12);
++  }
++  #search, nav.collections, #pin-dialog, dialog#welcome, main .overview-col,
++  main .slot, #manage-shortcuts, .home-sites li > a {
++    background-image: var(--lens-light);
++    backdrop-filter: blur(18px) saturate(155%);
++    box-shadow: var(--lens-edge), 0 3px 9px #07193426;
++  }
++  #search, nav.collections, #pin-dialog, dialog#welcome {
++    background-color: light-dark(#f6faffcf, #101c30c9);
++    backdrop-filter: blur(30px) saturate(165%);
++    box-shadow: var(--lens-edge), 0 2px 6px #08163221, 0 12px 32px #07163338;
++  }
++  nav.collections button[aria-pressed='true'] {
++    background-image: var(--lens-light);
++    box-shadow: var(--lens-edge), 0 2px 5px #07193429;
++  }
++  .home-sites li > a:is(:hover, :focus-visible) {
++    background-image: var(--lens-light);
++    box-shadow: var(--lens-edge), 0 5px 14px #00123344;
++  }
++}
++@media (forced-colors: none) and (prefers-reduced-motion: no-preference) {
++  .home-sites li > a, nav.collections :is(button, a) {
++    transition: transform 150ms ease-out, background-color 140ms, box-shadow 140ms;
++  }
++  .home-sites li > a:hover { transform: translateY(-2px); }
++  .home-sites li > a:active, nav.collections :is(button, a):active { transform: scale(.97); }
++}
+diff --git a/chrome/browser/ui/views/frame/browser_view.cc b/chrome/browser/ui/views/frame/browser_view.cc
+--- a/chrome/browser/ui/views/frame/browser_view.cc
++++ b/chrome/browser/ui/views/frame/browser_view.cc
+@@ -6961,10 +6961,12 @@
+         target_bounds,
+         SkColorSetA(SK_ColorBLACK, static_cast<SkAlpha>(dim_percent * 255 / 100)));
+   }
+-  canvas->FillRect(
+-      target_bounds,
+-      SkColorSetARGB(dark ? 68 : 48, dark ? 24 : 255, dark ? 24 : 255,
+-                     dark ? 28 : 255));
++  cc::PaintFlags sheen;
++  sheen.setShader(gfx::CreateGradientShader(
++      target_bounds.origin(), gfx::Point(0, target_bounds.bottom()),
++      dark ? SkColorSetARGB(82, 44, 58, 80) : SkColorSetARGB(116, 255, 255, 255),
++      dark ? SkColorSetARGB(65, 12, 21, 36) : SkColorSetARGB(44, 232, 241, 255)));
++  canvas->DrawRect(target_bounds, sheen);
+   canvas->Restore();
+   return true;
+ }
+diff --git a/ui/webui/resources/css/hrenovium_surfaces.css b/ui/webui/resources/css/hrenovium_surfaces.css
+--- a/ui/webui/resources/css/hrenovium_surfaces.css
++++ b/ui/webui/resources/css/hrenovium_surfaces.css
+@@ -34,7 +34,7 @@
+     --hrenovium-canvas: var(--hr-panel-bg, color-mix(in oklab,
+         var(--hrenovium-frame-tone) 3%, light-dark(#f8f9fb, #191b1e)));
+     --hrenovium-card: light-dark(#fff, #25282d);
+-    --hrenovium-glass: color-mix(in srgb, var(--hrenovium-card) 89%, transparent);
++    --hrenovium-glass: color-mix(in srgb, var(--hrenovium-card) 72%, transparent);
+     --hrenovium-sidebar: color-mix(in oklab,
+         var(--hr-tint, var(--hrenovium-tab-tone)) 6%, var(--hrenovium-canvas));
+     --hrenovium-control: light-dark(#e9edf3, #363b43);
+@@ -62,7 +62,7 @@
+         0 2px 10px var(--hrenovium-shadow);
+     --hrenovium-card-shadow: var(--hrenovium-flat-card),
+         0 1px 3px var(--hrenovium-shadow);
+-    --hrenovium-backdrop: blur(18px) saturate(1.12);
++    --hrenovium-backdrop: blur(26px) saturate(1.48);
+     --hrenovium-on-accent: var(--hr-on-accent, var(--color-sys-on-primary, light-dark(#fff, #101b32)));
+     --hrenovium-control-gradient: linear-gradient(#ffffff0d, #00000004);
+     --cr-checkbox-checked-box-background-color: var(--hrenovium-control-gradient),
+@@ -187,3 +187,21 @@
+     }
+   }
+ }
++
++@media (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
++  html:root {
++    --hrenovium-rail-edge: inset 0 1px 0 light-dark(#fffe, #ffffff40), inset 0 0 0 1px light-dark(#1938611c, #ffffff1a), 0 6px 22px light-dark(#13284912, #0003);
++    --hrenovium-glass-shadow: var(--hrenovium-rail-edge);
++    --hrenovium-sidebar: color-mix(in srgb, var(--hrenovium-card) 61%, transparent);
++    --hrenovium-light: linear-gradient(145deg, light-dark(#ffffff99, #ffffff12), transparent 38%, transparent 79%, #ffffff08);
++    --hrenovium-wash: radial-gradient(ellipse at 4% 0%, color-mix(in srgb, var(--hr-tint, var(--hr-accent, #629de0)) 17%, transparent), transparent 62%), radial-gradient(ellipse at 100% 100%, #839bdb14, transparent 53%);
++    --hrenovium-flat-card: inset 0 1px var(--hrenovium-rim),
++        inset 0 0 0 1px var(--hrenovium-line), 0 3px 12px light-dark(#20366309, #0001);
++    background-image: var(--hrenovium-wash);
++    background-attachment: fixed;
++  }
++  html:root cr-toolbar {
++    background-image: var(--hrenovium-light);
++    box-shadow: var(--hrenovium-glass-shadow);
++  }
++}
+diff --git a/ui/webui/resources/cr_elements/cr_dialog/cr_dialog.css b/ui/webui/resources/cr_elements/cr_dialog/cr_dialog.css
+--- a/ui/webui/resources/cr_elements/cr_dialog/cr_dialog.css
++++ b/ui/webui/resources/cr_elements/cr_dialog/cr_dialog.css
+@@ -175,6 +175,9 @@
+   @container style(--hrenovium-shell) {
+     dialog {
+       box-shadow: var(--hrenovium-popover-shadow);
++      background-color: var(--hrenovium-glass);
++      background-image: var(--hrenovium-light, none);
++      backdrop-filter: var(--hrenovium-backdrop);
+     }
+ 
+     dialog::backdrop {
+diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.css b/chrome/browser/resources/settings/settings_ui/settings_ui.css
+--- a/chrome/browser/resources/settings/settings_ui/settings_ui.css
++++ b/chrome/browser/resources/settings/settings_ui/settings_ui.css
+@@ -511,3 +511,18 @@
+     outline-offset: -2px;
+   }
+ }
++
++@media (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
++  :host-context([unified-hrenovium-settings]) {
++    background-image: radial-gradient(ellipse at 4% 0%, color-mix(in srgb, var(--hr-tint, var(--hr-accent, #629de0)) 17%, transparent), transparent 62%), radial-gradient(ellipse at 100% 100%, #839bdb14, transparent 53%);
++    --settings-rail: color-mix(in srgb, var(--settings-sheet) 68%, transparent);
++  }
++}
++
++@media (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
++  :host-context([unified-hrenovium-settings]) #left:has(#personalLinks) {
++    background-image: linear-gradient(145deg, light-dark(#ffffff99, #ffffff12), transparent 38%, transparent 79%, #ffffff08);
++    backdrop-filter: blur(26px) saturate(145%);
++    box-shadow: inset 0 1px 0 light-dark(#fffe, #ffffff40), inset 0 0 0 1px light-dark(#1938611c, #ffffff1a), 0 6px 22px light-dark(#13284912, #0003);
++  }
++}
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+@@ -943,3 +943,22 @@
+     scroll-behavior: auto !important;
+   }
+ }
++
++@media (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
++  html:root:not([embedded-settings]) {
++    background-image: radial-gradient(ellipse at 4% 0%, color-mix(in srgb, var(--hr-tint, var(--hr-accent, #629de0)) 17%, transparent), transparent 62%), radial-gradient(ellipse at 100% 100%, #839bdb14, transparent 53%);
++    background-attachment: fixed;
++    --rail: color-mix(in srgb, var(--surface) 68%, transparent);
++  }
++  :root {
++    --group-edge: inset 0 1px #ffffff18, inset 0 0 0 1px var(--line), 0 4px 14px #06183b0a;
++  }
++}
++
++@media (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
++  nav {
++    background-image: linear-gradient(145deg, light-dark(#ffffff99, #ffffff12), transparent 38%, transparent 79%, #ffffff08);
++    backdrop-filter: blur(26px) saturate(145%);
++    box-shadow: inset 0 1px 0 light-dark(#fffe, #ffffff40), inset 0 0 0 1px light-dark(#1938611c, #ffffff1a), 0 6px 22px light-dark(#13284912, #0003);
++  }
++}
+diff --git a/chrome/browser/resources/side_panel/bookmarks/power_bookmarks_app.css b/chrome/browser/resources/side_panel/bookmarks/power_bookmarks_app.css
+--- a/chrome/browser/resources/side_panel/bookmarks/power_bookmarks_app.css
++++ b/chrome/browser/resources/side_panel/bookmarks/power_bookmarks_app.css
+@@ -158,11 +158,13 @@
+     --cr-toolbar-search-field-input-text-color: var(--hrenovium-ink);
+     --cr-toolbar-search-field-prompt-color: var(--hrenovium-muted);
+     background: var(--hr-panel-bg, light-dark(#f7f8fb, #1f2024));
++    background-image: var(--hrenovium-wash, none);
+     color: var(--hrenovium-ink);
+   }
+ 
+   .column {
+     background: var(--hr-panel-bg, light-dark(#f7f8fb, #1f2024));
++    background-image: var(--hrenovium-wash, none);
+   }
+ 
+   cr-toolbar-search-field {
+diff --git a/chrome/browser/resources/side_panel/history/app.css b/chrome/browser/resources/side_panel/history/app.css
+--- a/chrome/browser/resources/side_panel/history/app.css
++++ b/chrome/browser/resources/side_panel/history/app.css
+@@ -108,6 +108,7 @@
+     --cr-toolbar-search-field-input-text-color: var(--hrenovium-ink);
+     --cr-toolbar-search-field-prompt-color: var(--hrenovium-muted);
+     background: var(--hr-panel-bg, light-dark(#f7f8fb, #1f2024));
++    background-image: var(--hrenovium-wash, none);
+     color: var(--hrenovium-ink);
+   }
+ 
+diff --git a/chrome/browser/resources/side_panel/reading_list/reading_list_app.css b/chrome/browser/resources/side_panel/reading_list/reading_list_app.css
+--- a/chrome/browser/resources/side_panel/reading_list/reading_list_app.css
++++ b/chrome/browser/resources/side_panel/reading_list/reading_list_app.css
+@@ -90,6 +90,7 @@
+     --cr-toolbar-search-field-input-text-color: var(--hrenovium-ink);
+     --cr-toolbar-search-field-prompt-color: var(--hrenovium-muted);
+     background: var(--hr-panel-bg, light-dark(#f7f8fb, #1f2024));
++    background-image: var(--hrenovium-wash, none);
+     color: var(--hrenovium-ink);
+   }
+ 
+@@ -106,6 +107,7 @@
+ 
+   #content {
+     background: var(--hr-panel-bg, light-dark(#f7f8fb, #1f2024));
++    background-image: var(--hrenovium-wash, none);
+   }
+ 
+   #readingListList {
+diff --git a/chrome/browser/resources/downloads/manager.css b/chrome/browser/resources/downloads/manager.css
+--- a/chrome/browser/resources/downloads/manager.css
++++ b/chrome/browser/resources/downloads/manager.css
+@@ -246,6 +246,7 @@
+     --cr-toolbar-search-field-input-text-color: var(--hrenovium-ink);
+     --cr-toolbar-search-field-prompt-color: var(--hrenovium-muted);
+     background: var(--hr-panel-bg, light-dark(#f7f8fb, #1f2024));
++    background-image: var(--hrenovium-wash, none);
+     color: var(--hrenovium-ink);
+     align-items: stretch;
+     flex-direction: column;
+diff --git a/chrome/browser/resources/hrenovium_sites/options.css b/chrome/browser/resources/hrenovium_sites/options.css
+--- a/chrome/browser/resources/hrenovium_sites/options.css
++++ b/chrome/browser/resources/hrenovium_sites/options.css
+@@ -252,3 +252,18 @@
+   #fragment #save { flex-direction: column; }
+   main > form .preferences { align-items: start; flex-direction: column; }
+ }
++
++@media (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
++  body {
++    background-image: radial-gradient(ellipse at 4% 0%, color-mix(in srgb, var(--hr-tint, var(--hr-accent, #629de0)) 17%, transparent), transparent 62%), radial-gradient(ellipse at 100% 100%, #839bdb14, transparent 53%);
++    background-attachment: fixed;
++  }
++}
++
++@media (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
++  main > nav, aside, header, dialog, [role="toolbar"] {
++    background-image: linear-gradient(145deg, light-dark(#ffffff99, #ffffff12), transparent 38%, transparent 79%, #ffffff08);
++    backdrop-filter: blur(26px) saturate(145%);
++    box-shadow: inset 0 1px 0 light-dark(#fffe, #ffffff40), inset 0 0 0 1px light-dark(#1938611c, #ffffff1a), 0 6px 22px light-dark(#13284912, #0003);
++  }
++}
+diff --git a/chrome/browser/resources/hrenovium_sites/projects.css b/chrome/browser/resources/hrenovium_sites/projects.css
+--- a/chrome/browser/resources/hrenovium_sites/projects.css
++++ b/chrome/browser/resources/hrenovium_sites/projects.css
+@@ -757,3 +757,18 @@
+     color: GrayText;
+   }
+ }
++
++@media (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
++  body {
++    background-image: radial-gradient(ellipse at 4% 0%, color-mix(in srgb, var(--hr-tint, var(--hr-accent, #629de0)) 17%, transparent), transparent 62%), radial-gradient(ellipse at 100% 100%, #839bdb14, transparent 53%);
++    background-attachment: fixed;
++  }
++}
++
++@media (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
++  main > nav, aside, header, dialog, [role="toolbar"] {
++    background-image: linear-gradient(145deg, light-dark(#ffffff99, #ffffff12), transparent 38%, transparent 79%, #ffffff08);
++    backdrop-filter: blur(26px) saturate(145%);
++    box-shadow: inset 0 1px 0 light-dark(#fffe, #ffffff40), inset 0 0 0 1px light-dark(#1938611c, #ffffff1a), 0 6px 22px light-dark(#13284912, #0003);
++  }
++}
+diff --git a/chrome/browser/resources/hrenovium_sites/notebook.css b/chrome/browser/resources/hrenovium_sites/notebook.css
+--- a/chrome/browser/resources/hrenovium_sites/notebook.css
++++ b/chrome/browser/resources/hrenovium_sites/notebook.css
+@@ -247,3 +247,18 @@
+ #jump-video:hover { background: var(--hover); }
+ #translation { margin-top: 6px; font-size: 15px; color: var(--muted); line-height: 1.52; }
+ #notes button[data-video] time { color: var(--link); font-variant-numeric: tabular-nums; font-weight: 600; }
++
++@media (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
++  body {
++    background-image: radial-gradient(ellipse at 4% 0%, color-mix(in srgb, var(--hr-tint, var(--hr-accent, #629de0)) 17%, transparent), transparent 62%), radial-gradient(ellipse at 100% 100%, #839bdb14, transparent 53%);
++    background-attachment: fixed;
++  }
++}
++
++@media (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
++  main > nav, aside, header, dialog, [role="toolbar"] {
++    background-image: linear-gradient(145deg, light-dark(#ffffff99, #ffffff12), transparent 38%, transparent 79%, #ffffff08);
++    backdrop-filter: blur(26px) saturate(145%);
++    box-shadow: inset 0 1px 0 light-dark(#fffe, #ffffff40), inset 0 0 0 1px light-dark(#1938611c, #ffffff1a), 0 6px 22px light-dark(#13284912, #0003);
++  }
++}
+diff --git a/chrome/browser/resources/hrenovium_sites/shot.css b/chrome/browser/resources/hrenovium_sites/shot.css
+--- a/chrome/browser/resources/hrenovium_sites/shot.css
++++ b/chrome/browser/resources/hrenovium_sites/shot.css
+@@ -588,3 +588,18 @@
+ 
+   canvas { outline: 1px solid CanvasText; }
+ }
++
++@media (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
++  body {
++    background-image: radial-gradient(ellipse at 4% 0%, color-mix(in srgb, var(--hr-tint, var(--hr-accent, #629de0)) 17%, transparent), transparent 62%), radial-gradient(ellipse at 100% 100%, #839bdb14, transparent 53%);
++    background-attachment: fixed;
++  }
++}
++
++@media (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
++  main > nav, aside, header, dialog, [role="toolbar"] {
++    background-image: linear-gradient(145deg, light-dark(#ffffff99, #ffffff12), transparent 38%, transparent 79%, #ffffff08);
++    backdrop-filter: blur(26px) saturate(145%);
++    box-shadow: inset 0 1px 0 light-dark(#fffe, #ffffff40), inset 0 0 0 1px light-dark(#1938611c, #ffffff1a), 0 6px 22px light-dark(#13284912, #0003);
++  }
++}
+diff --git a/chrome/browser/resources/hrenovium_sites/record.css b/chrome/browser/resources/hrenovium_sites/record.css
+--- a/chrome/browser/resources/hrenovium_sites/record.css
++++ b/chrome/browser/resources/hrenovium_sites/record.css
+@@ -435,3 +435,18 @@
+   #playhead { background: CanvasText; }
+   #editor input[type=number], #clipLimit, #sampleSeconds { border: 1px solid ButtonText; }
+ }
++
++@media (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
++  body {
++    background-image: radial-gradient(ellipse at 4% 0%, color-mix(in srgb, var(--hr-tint, var(--hr-accent, #629de0)) 17%, transparent), transparent 62%), radial-gradient(ellipse at 100% 100%, #839bdb14, transparent 53%);
++    background-attachment: fixed;
++  }
++}
++
++@media (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
++  main > nav, aside, header, dialog, [role="toolbar"] {
++    background-image: linear-gradient(145deg, light-dark(#ffffff99, #ffffff12), transparent 38%, transparent 79%, #ffffff08);
++    backdrop-filter: blur(26px) saturate(145%);
++    box-shadow: inset 0 1px 0 light-dark(#fffe, #ffffff40), inset 0 0 0 1px light-dark(#1938611c, #ffffff1a), 0 6px 22px light-dark(#13284912, #0003);
++  }
++}
+diff --git a/chrome/browser/resources/hrenovium_sites/content.js b/chrome/browser/resources/hrenovium_sites/content.js
+--- a/chrome/browser/resources/hrenovium_sites/content.js
++++ b/chrome/browser/resources/hrenovium_sites/content.js
+@@ -604,7 +604,7 @@
+       font:600 clamp(14px,1.6vw,23px)/1.4 system-ui,sans-serif;text-align:center;
+       color:#fff; background:#10121ce8;border-radius:10px;padding:6px 10px;box-sizing:border-box;overflow-wrap:anywhere}
+     @media(forced-colors:none) and (prefers-reduced-transparency:no-preference) {
+-      #details {background:#191c25e8;backdrop-filter:blur(24px) saturate(145%)}
++      #details {background:linear-gradient(145deg,#ffffff17,transparent 42%),#101927d9;backdrop-filter:blur(28px) saturate(155%);box-shadow:inset 0 1px #ffffff54,0 9px 30px #0005}
+     }
+     @media(prefers-reduced-transparency:reduce){#captions{background:#171922}}
+     @media(prefers-reduced-motion:no-preference) {

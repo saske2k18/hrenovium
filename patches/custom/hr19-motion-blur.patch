@@ -1,0 +1,1066 @@
+diff --git a/ui/native_theme/translucent_surfaces.h b/ui/native_theme/translucent_surfaces.h
+--- a/ui/native_theme/translucent_surfaces.h
++++ b/ui/native_theme/translucent_surfaces.h
+@@ -13,6 +13,12 @@
+ inline constexpr char kPersonalGlassMode[] = "hrenovium.glass_mode";
+ COMPONENT_EXPORT(NATIVE_THEME) void SetPersonalGlassMode(int mode);
+ COMPONENT_EXPORT(NATIVE_THEME) int GetPersonalGlassMode();
++inline constexpr char kPersonalGlassBlur[] = "hrenovium.glass_blur";
++COMPONENT_EXPORT(NATIVE_THEME) void SetPersonalGlassBlur(int percent);
++COMPONENT_EXPORT(NATIVE_THEME) int GetPersonalGlassBlur();
++inline float PersonalBlur(float full) {
++  return full * GetPersonalGlassBlur() / 100.f;
++}
+ 
+ inline bool AllowsTranslucentSurfaces(const NativeTheme* theme) {
+   const int mode = GetPersonalGlassMode();
+diff --git a/ui/native_theme/native_theme.cc b/ui/native_theme/native_theme.cc
+--- a/ui/native_theme/native_theme.cc
++++ b/ui/native_theme/native_theme.cc
+@@ -66,10 +66,19 @@
+ 
+ namespace {
+ std::atomic<int> personal_glass_mode{-1};
++std::atomic<int> personal_glass_blur{25};
+ }
+ 
+ void SetPersonalGlassMode(int mode) {
+   personal_glass_mode.store(mode == 0 || mode == 1 ? mode : -1);
++}
++
++void SetPersonalGlassBlur(int percent) {
++  personal_glass_blur.store(std::clamp(percent, 0, 100));
++}
++
++int GetPersonalGlassBlur() {
++  return personal_glass_blur.load();
+ }
+ 
+ int GetPersonalGlassMode() {
+diff --git a/chrome/browser/prefs/browser_prefs.cc b/chrome/browser/prefs/browser_prefs.cc
+--- a/chrome/browser/prefs/browser_prefs.cc
++++ b/chrome/browser/prefs/browser_prefs.cc
+@@ -1714,6 +1714,7 @@
+ 
+ void RegisterLocalState(PrefRegistrySimple* registry) {
+   registry->RegisterIntegerPref("hrenovium.glass_mode", -1);
++  registry->RegisterIntegerPref("hrenovium.glass_blur", 25);
+   // Call outs to individual subsystems that register Local State (browser-wide)
+   // prefs en masse. See RegisterProfilePrefs for per-profile prefs. Please
+   // keep this list alphabetized.
+diff --git a/chrome/browser/chrome_browser_main.cc b/chrome/browser/chrome_browser_main.cc
+--- a/chrome/browser/chrome_browser_main.cc
++++ b/chrome/browser/chrome_browser_main.cc
+@@ -1295,6 +1295,7 @@
+ 
+   PrefService* local_state = browser_process_->local_state();
+   ui::SetPersonalGlassMode(local_state->GetInteger(ui::kPersonalGlassMode));
++  ui::SetPersonalGlassBlur(local_state->GetInteger(ui::kPersonalGlassBlur));
+ 
+ #if BUILDFLAG(IS_CHROMEOS)
+   browser_process_->platform_part()->InitializeCrosSettings();
+diff --git a/chrome/browser/ui/webui/theme_source.cc b/chrome/browser/ui/webui/theme_source.cc
+--- a/chrome/browser/ui/webui/theme_source.cc
++++ b/chrome/browser/ui/webui/theme_source.cc
+@@ -20,6 +20,7 @@
+ #include "base/strings/stringprintf.h"
+ #include "base/timer/elapsed_timer.h"
+ #include "build/build_config.h"
++#include "ui/native_theme/translucent_surfaces.h"
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/resources_util.h"
+ #if !BUILDFLAG(IS_ANDROID)
+@@ -519,6 +520,7 @@
+ void AppendHrenOviumColors(std::string* css,
+                            const ThemeService& service,
+                            const ui::ColorProvider& provider) {
++  base::StringAppendF(css, "html:root{--hr-blur:%d;}", ui::GetPersonalGlassBlur());
+   const auto id = service.GetPersonalTheme();
+   for (bool dark : {false, true}) {
+     const auto palette = hrenovium::ColorsFor(
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
+@@ -73,6 +73,7 @@
+ struct PersonalSettingsState {
+   bool top_bar_pinned;
+   int32 top_bar_dwell_ms = 320;
++  int32 glass_blur;
+   bool liquid_glass;
+   bool side_panel_overlay;
+   int32 tab_normal_width;
+@@ -99,6 +100,7 @@
+ struct PersonalSettingsChanges {
+   bool? top_bar_pinned;
+   int32? top_bar_dwell_ms;
++  int32? glass_blur;
+   bool? liquid_glass;
+   bool? side_panel_overlay;
+   bool? confirm_window_close;
+@@ -243,7 +245,7 @@
+   OpenSavedGroup(string id) => (bool accepted);
+   CloseSavedGroup(string id) => (bool accepted);
+ 
+-  SetLiquidGlass(bool enabled) => ();
++  SetLiquidGlass(bool enabled, int32 blur) => ();
+   GetPersonalSettings() => (PersonalSettingsState state);
+   SetPersonalSettings(PersonalSettingsChanges changes)
+       => (PersonalSettingsState updated);
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
+@@ -81,7 +81,7 @@
+                       OpenSavedGroupCallback callback) override;
+   void CloseSavedGroup(const std::string& id,
+                        CloseSavedGroupCallback callback) override;
+-  void SetLiquidGlass(bool enabled, SetLiquidGlassCallback callback) override;
++  void SetLiquidGlass(bool enabled, int32_t blur, SetLiquidGlassCallback callback) override;
+   void GetPersonalSettings(GetPersonalSettingsCallback callback) override;
+   void SetPersonalSettings(
+       new_tab_page_third_party::mojom::PersonalSettingsChangesPtr changes,
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+@@ -782,6 +782,7 @@
+   state->top_bar_pinned = prefs->GetBoolean(prefs::kPersonalTopBarPinned);
+   state->top_bar_dwell_ms = hrenovium::TopBarDwellMs(
+       prefs->GetInteger(hrenovium::kTopBarDwellMs));
++  state->glass_blur = ui::GetPersonalGlassBlur();
+   state->liquid_glass = ui::GetPersonalGlassMode() == 1 ||
+       (ui::GetPersonalGlassMode() < 0 &&
+        !ui::NativeTheme::GetInstanceForNativeUi()->prefers_reduced_transparency());
+@@ -916,8 +917,10 @@
+     prefs->SetInteger(hrenovium::kTopBarDwellMs,
+                       hrenovium::TopBarDwellMs(*changes->top_bar_dwell_ms));
+   }
+-  if (changes->liquid_glass.has_value()) {
+-    SetLiquidGlass(*changes->liquid_glass, base::BindOnce([] {}));
++  if (changes->liquid_glass.has_value() || changes->glass_blur.has_value()) {
++    SetLiquidGlass(changes->liquid_glass.value_or(true),
++                   changes->glass_blur.value_or(ui::GetPersonalGlassBlur()),
++                   base::BindOnce([] {}));
+   }
+   set_bool(prefs::kPersonalSidePanelOverlay, changes->side_panel_overlay);
+   set_bool(prefs::kPersonalConfirmWindowClose, changes->confirm_window_close);
+@@ -1816,7 +1819,10 @@
+ }
+ 
+ void NewTabPageThirdPartyHandler::SetLiquidGlass(
+-    bool enabled, SetLiquidGlassCallback callback) {
++    bool enabled, int32_t blur, SetLiquidGlassCallback callback) {
++  ui::SetPersonalGlassBlur(blur);
++  g_browser_process->local_state()->SetInteger(ui::kPersonalGlassBlur,
++                                              ui::GetPersonalGlassBlur());
+   const int mode = enabled ? 1 : 0;
+   g_browser_process->local_state()->SetInteger(ui::kPersonalGlassMode, mode);
+   ui::SetPersonalGlassMode(mode);
+diff --git a/chrome/browser/ui/webui/personal_ui_strings.cc b/chrome/browser/ui/webui/personal_ui_strings.cc
+--- a/chrome/browser/ui/webui/personal_ui_strings.cc
++++ b/chrome/browser/ui/webui/personal_ui_strings.cc
+@@ -295,6 +295,7 @@
+       {"personalPinTopBar",
+        "Закрепить верхнюю панель (вкладки и адресная строка)",
+        "Pin the top bar (tabs and address bar)"},
++      {"personalGlassBlur", "Размытие", "Blur"},
+       {"personalGlassChoice",
+        "Liquid Glass во всех окнах HrenOvium",
+        "Liquid Glass in all HrenOvium windows"},
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.html b/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
+@@ -161,6 +161,12 @@
+         <span>$i18n{personalGlassChoice}</span>
+         <input id="pref-glass" type="checkbox" title="$i18n{personalGlassHint}">
+       </label>
++        <label class="glass-blur-row" hidden>
++          <span>$i18n{personalGlassBlur}</span>
++          <input id="pref-glass-blur" type="range" min="0" max="100" step="1" value="25">
++          <output for="pref-glass-blur">25%</output>
++          <span class="blur-swatch" aria-hidden="true"></span>
++        </label>
+       <label class="number-field">
+         <span>$i18n{personalBuiltInTheme}</span>
+         <select id="pref-theme">
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+@@ -958,7 +958,38 @@
+ @media (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
+   nav {
+     background-image: linear-gradient(145deg, light-dark(#fff9, #ffffff12), transparent 38%, transparent 79%, #ffffff08);
+-    backdrop-filter: blur(26px) saturate(145%);
++    backdrop-filter: blur(calc(var(--hr-blur, 25) * .48px)) saturate(145%);
+     box-shadow: inset 0 1px 0 light-dark(#fffe, #ffffff40), inset 0 0 0 1px light-dark(#1938611c, #ffffff1a), 0 6px 22px light-dark(#13284912, #0003);
+   }
+ }
++ 
++.glass-blur-row:not([hidden]) {
++  display: grid;
++  align-items: center;
++  grid-template-columns: auto minmax(48px, 1fr) 44px 54px;
++  gap: 8px;
++  padding: 8px 12px;
++  font-variant-numeric: tabular-nums;
++}
++
++.glass-blur-row input {
++  min-width: 0;
++  width: 100%;
++  accent-color: var(--hr-accent, Highlight);
++}
++
++.blur-swatch {
++  border-radius: 9px;
++  background: linear-gradient(125deg, #123274, #18c8ed 45%, #9f53ed 55%, #ff8e64);
++  padding: 4px;
++}
++
++.blur-swatch::before {
++  content: '';
++  display: block;
++  border-radius: 7px;
++  height: 22px;
++  background: #fff2;
++  box-shadow: inset 0 1px 1px #fffa;
++  backdrop-filter: blur(calc(var(--hr-blur, 25) * .1px));
++}
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
+@@ -111,6 +111,12 @@
+             $i18n{personalGlassHint}</span>
+           <input id="welcome-glass" type="checkbox">
+         </label>
++        <label class="glass-blur-row" hidden>
++          <span>$i18n{personalGlassBlur}</span>
++          <input id="welcome-glass-blur" type="range" min="0" max="100" step="1" value="25">
++          <output for="welcome-glass-blur">25%</output>
++          <span class="blur-swatch" aria-hidden="true"></span>
++        </label>
+         <fieldset id="welcome-import-section" class="welcome-section">
+           <div class="welcome-source">
+             <label><input id="welcome-enable-import" type="checkbox" disabled> $i18n{personalWelcomeImportFrom}</label>
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+@@ -238,7 +238,7 @@
+   color: var(--ink);
+   background: color-mix(in srgb, var(--hr-panel-bg, var(--surface)) 94%, transparent);
+   box-shadow: inset 0 1px 0 #ffffff35, 0 2px 4px #1509220c, 0 18px 54px #130b1b2b;
+-  backdrop-filter: blur(26px) saturate(135%);
++  backdrop-filter: blur(calc(var(--hr-blur, 25) * .48px)) saturate(135%);
+ }
+ 
+ .update-notice-heading {
+@@ -399,7 +399,7 @@
+   border: 1px solid #fff9;
+   border-radius: 100px;
+   background: var(--search-glass);
+-  backdrop-filter: blur(26px) saturate(1.35);
++  backdrop-filter: blur(calc(var(--hr-blur, 25) * .48px)) saturate(1.35);
+   box-shadow: 0 3px 14px #13141b2b;
+   color: #2c2338;
+   width: min(590px, 100%);
+@@ -621,7 +621,7 @@
+   color: var(--ink);
+   flex: none;
+   background: light-dark(rgba(255, 255, 255, 0.56), rgba(255, 255, 255, 0.14));
+-  backdrop-filter: blur(12px);
++  backdrop-filter: blur(calc(var(--hr-blur, 25) * .24px));
+   border: 1px solid rgba(255, 255, 255, 0.42);
+   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+   font-size: 18px;
+@@ -883,7 +883,7 @@
+   border-radius: 999px;
+   border: 1px solid rgba(255,255,255,0.3);
+   background: rgba(255,255,255,0.18);
+-  backdrop-filter: blur(12px);
++  backdrop-filter: blur(calc(var(--hr-blur, 25) * .24px));
+ }
+ 
+ dialog#welcome {
+@@ -894,7 +894,7 @@
+   border-radius: 22px;
+   border: 1px solid rgba(255,255,255,0.28);
+   background: rgba(30, 28, 46, 0.92);
+-  backdrop-filter: blur(26px);
++  backdrop-filter: blur(calc(var(--hr-blur, 25) * .48px));
+   color: #f4f2ff;
+   width: min(460px, calc(100vw - 24px));
+   padding: 24px;
+@@ -1184,7 +1184,7 @@
+   border-radius: 16px;
+   background: color-mix(in srgb,
+       var(--custom-theme-tone, var(--theme-base)) 76%, transparent);
+-  backdrop-filter: blur(18px) saturate(1.25);
++  backdrop-filter: blur(calc(var(--hr-blur, 25) * .36px)) saturate(1.25);
+ }
+ 
+ .collections button,
+@@ -2380,7 +2380,7 @@
+  #manage-shortcuts,
+  .home-sites li > a {
+     background-image: var(--lens-light);
+-    backdrop-filter: blur(18px) saturate(155%);
++    backdrop-filter: blur(calc(var(--hr-blur, 25) * .36px)) saturate(155%);
+     box-shadow: var(--lens-edge), 0 3px 9px #07193426;
+   }
+   #search,
+@@ -2388,7 +2388,7 @@
+  #pin-dialog,
+  dialog#welcome {
+     background-color: light-dark(#f6faffcf, #101c30c9);
+-    backdrop-filter: blur(30px) saturate(165%);
++    backdrop-filter: blur(calc(var(--hr-blur, 25) * .5px)) saturate(165%);
+     box-shadow: var(--lens-edge), 0 2px 6px #08163221, 0 12px 32px #07163338;
+   }
+   nav.collections button[aria-pressed='true'] {
+@@ -2445,10 +2445,10 @@
+   #search,
+  nav.collections {
+     background-color: light-dark(#f8fcff9c, #0817317a);
+-    backdrop-filter: blur(12px) saturate(170%);
++    backdrop-filter: blur(calc(var(--hr-blur, 25) * .24px)) saturate(170%) var(--lens-bend, );
+   }
+   .home-sites li > a {
+-    backdrop-filter: blur(5px) saturate(165%);
++    backdrop-filter: blur(calc(var(--hr-blur, 25) * .1px)) saturate(165%);
+     text-shadow: 0 1px 3px light-dark(#fff9, #000e);
+   }
+   .home-sites .home-name {
+@@ -2485,6 +2485,57 @@
+ }
+ 
+ .glass-choice:has(:checked) .glass-sample::before {
+-  backdrop-filter: blur(4px);
++  backdrop-filter: blur(calc(var(--hr-blur, 25) * .1px));
+   background: #fff3;
+ }
++ 
++.glass-blur-row:not([hidden]) {
++  display: grid;
++  align-items: center;
++  grid-template-columns: auto minmax(48px, 1fr) 44px 54px;
++  gap: 8px;
++  padding: 8px 12px;
++  font-variant-numeric: tabular-nums;
++}
++
++.glass-blur-row input {
++  min-width: 0;
++  width: 100%;
++  accent-color: var(--hr-accent, Highlight);
++}
++
++.blur-swatch {
++  border-radius: 9px;
++  background: linear-gradient(125deg, #123274, #18c8ed 45%, #9f53ed 55%, #ff8e64);
++  padding: 4px;
++}
++
++.blur-swatch::before {
++  content: '';
++  display: block;
++  border-radius: 7px;
++  height: 22px;
++  background: #fff2;
++  box-shadow: inset 0 1px 1px #fffa;
++  backdrop-filter: blur(calc(var(--hr-blur, 25) * .1px));
++}
++
++@media (forced-colors: none) {
++  .home-sites li > a img.site-icon,
++  .home-sites li > a .site-missing {
++    filter: drop-shadow(0 0 .65px light-dark(#10204899, #fff9))
++        drop-shadow(0 1.5px 1.3px #00102c45) drop-shadow(0 4px 5px #03133026);
++  }
++  .home-sites .site-missing svg {
++    width: 86%;
++    height: 86%;
++  }
++}
++@media (prefers-reduced-motion: no-preference) {
++  .home-sites .site-icon {
++    transition: transform 180ms ease-out;
++  }
++  .home-sites a:hover .site-icon {
++    transform: translateY(-1px) scale(1.05);
++  }
++}
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+@@ -27,6 +27,16 @@
+ 
+ const elDwell = document.querySelector<HTMLSelectElement>('#pref-dwell')!;
+ const elTopPinned = document.querySelector<HTMLInputElement>('#pref-top-bar-pinned')!;
++const blurInput = document.querySelector<HTMLInputElement>('#pref-glass-blur')!;
++const blurRow = blurInput.parentElement!;
++function paintBlur(value: number, enabled: boolean) {
++  blurRow.hidden = !enabled;
++  blurInput.value = String(value);
++  document.documentElement.style.setProperty('--hr-blur', String(value));
++  blurInput.style.setProperty('--range-position', value + '%');
++  blurRow.querySelector('output')!.value = value + '%';
++}
++blurInput.addEventListener('input', () => paintBlur(blurInput.valueAsNumber, true));
+ const elGlass = document.querySelector<HTMLInputElement>('#pref-glass')!;
+ const elSideOverlay = document.querySelector<HTMLInputElement>('#pref-side-panel-overlay')!;
+ const elConfirmClose = document.querySelector<HTMLInputElement>('#pref-confirm-window-close')!;
+@@ -196,6 +206,7 @@
+   lastManualValues = values;
+   elTopPinned.checked = state.topBarPinned;
+   elDwell.value = String(state.topBarDwellMs);
++  paintBlur(state.glassBlur, state.liquidGlass);
+   elGlass.checked = state.liquidGlass;
+   elSideOverlay.checked = state.sidePanelOverlay;
+   elConfirmClose.checked = state.confirmWindowClose;
+@@ -430,6 +441,7 @@
+ const noChanges: PersonalSettingsChanges = {
+   topBarPinned: null,
+   topBarDwellMs: null,
++  glassBlur: null,
+   liquidGlass: null,
+   sidePanelOverlay: null,
+   confirmWindowClose: null,
+@@ -580,6 +592,9 @@
+   }
+ });
+ 
++blurInput.addEventListener('change', () => {
++  void saveSettings({glassBlur: blurInput.valueAsNumber, liquidGlass: elGlass.checked});
++});
+ const toggles = {
+   topBarPinned: elTopPinned,
+   liquidGlass: elGlass,
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+@@ -1067,7 +1067,7 @@
+     const mark = document.createElement('span');
+     mark.className = 'site-icon site-missing';
+     mark.setAttribute('aria-hidden', 'true');
+-    mark.append(drawMark('M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0M2.5 10h15M10 2c-4.5 4-4.5 12 0 16M10 2c4.5 4 4.5 12 0 16', 20));
++    mark.append(drawMark('M10 1.8a8.2 8.2 0 1 0 0 16.4 8.2 8.2 0 0 0 0-16.4ZM6.7 13.3l1.8-4.8 4.8-1.8-1.8 4.8Z', 20));
+     icon.replaceWith(mark);
+   }, {once: true});
+   icon.src = 'chrome://favicon2/?' + new URLSearchParams({
+@@ -1311,7 +1311,7 @@
+   const rows = Math.ceil(visible / columns);
+   const stride = Math.max(1, Math.min(98, Math.floor(h / rows),
+       Math.round(Math.max(minRow, w / columns * 1.04))));
+-  const mark = Math.max(16, Math.min(32, Math.floor(w / columns * .34),
++  const mark = Math.max(16, Math.min(36, Math.floor(w / columns * .39),
+       stride - 36));
+   list.style.setProperty('--home-columns', String(columns));
+   list.style.setProperty('--home-row', stride + 'px');
+@@ -1749,13 +1749,29 @@
+   welcome.close();
+ }
+ 
++const blurInput = document.querySelector<HTMLInputElement>('#welcome-glass-blur')!;
++const blurRow = blurInput.parentElement!;
++function paintBlur(value: number, enabled: boolean) {
++  blurRow.hidden = !enabled;
++  blurInput.value = String(value);
++  document.documentElement.style.setProperty('--hr-blur', String(value));
++  blurInput.style.setProperty('--range-position', value + '%');
++  blurRow.querySelector('output')!.value = value + '%';
++}
++blurInput.addEventListener('input', () => paintBlur(blurInput.valueAsNumber, true));
+ function initWelcomeWizard() {
+   const glass = document.querySelector<HTMLInputElement>('#welcome-glass')!;
+   glass.checked = matchMedia('(prefers-reduced-transparency: no-preference)').matches;
++  const currentBlur = getComputedStyle(document.documentElement).getPropertyValue('--hr-blur');
++  paintBlur(parseInt(currentBlur, 10) || (currentBlur.trim() === '0' ? 0 : 25), glass.checked);
++  blurInput.addEventListener('change', () => {
++    void handler.setLiquidGlass(glass.checked, blurInput.valueAsNumber);
++  });
+   glass.addEventListener('change', async () => {
++    paintBlur(blurInput.valueAsNumber, glass.checked);
+     glass.disabled = true;
+     try {
+-      await handler.setLiquidGlass(glass.checked);
++      await handler.setLiquidGlass(glass.checked, blurInput.valueAsNumber);
+     } finally {
+       glass.disabled = false;
+     }
+@@ -1920,3 +1936,72 @@
+     welcome.showModal();
+   }
+ }
++
++// The central field is neutral. Only a narrow annulus samples inward.
++// Share one filter per control, rebuilding on size changes, never per frame.
++function installLens(selector: string, id: string) {
++  const panel = document.querySelector<HTMLElement>(selector)!;
++  const ns = 'http://www.w3.org/2000/svg';
++  const svg = document.createElementNS(ns, 'svg');
++  svg.setAttribute('width', '0');
++  svg.setAttribute('height', '0');
++  svg.setAttribute('aria-hidden', 'true');
++  svg.style.position = 'absolute';
++  const filter = document.createElementNS(ns, 'filter');
++  filter.id = id;
++  filter.setAttribute('color-interpolation-filters', 'sRGB');
++  for (const attr of ['x', 'y']) {
++    filter.setAttribute(attr, '0%');
++  }
++  for (const attr of ['width', 'height']) {
++    filter.setAttribute(attr, '100%');
++  }
++  const map = document.createElementNS(ns, 'feImage');
++  map.setAttribute('preserveAspectRatio', 'none');
++  map.setAttribute('result', 'rim');
++  const bend = document.createElementNS(ns, 'feDisplacementMap');
++  bend.setAttribute('in', 'SourceGraphic');
++  bend.setAttribute('in2', 'rim');
++  bend.setAttribute('xChannelSelector', 'R');
++  bend.setAttribute('yChannelSelector', 'G');
++  bend.setAttribute('scale', '14');
++  filter.append(map, bend);
++  svg.append(filter);
++  document.body.append(svg);
++  const glass = matchMedia('(forced-colors: none) and (prefers-reduced-transparency: no-preference)');
++  const refresh = () => {
++    panel.style.removeProperty('--lens-bend');
++    if (!glass.matches || !panel.offsetWidth || !panel.offsetHeight) {
++      return;
++    }
++    const canvas = document.createElement('canvas');
++    const w = canvas.width = Math.min(1400, panel.offsetWidth);
++    const h = canvas.height = Math.min(180, panel.offsetHeight);
++    const ctx = canvas.getContext('2d');
++    if (!ctx) {
++      return;
++    }
++    const r = Math.min(w / 2, h / 2, parseFloat(getComputedStyle(panel).borderTopLeftRadius));
++    const pixels = ctx.createImageData(w, h);
++    for (let y = 0; y < h; ++y) {
++      for (let x = 0; x < w; ++x) {
++        const dx = Math.max(r - x, 0) - Math.max(x + 1 - w + r, 0);
++        const dy = Math.max(r - y, 0) - Math.max(y + 1 - h + r, 0);
++        const distance = Math.sqrt(dx * dx + dy * dy);
++        const k = 116 * Math.pow(Math.max(0, 1 - (r - distance) / 8), 2) /
++            Math.max(1, distance);
++        const offset = (y * w + x) * 4;
++        pixels.data[offset] = 128 + dx * k;
++        pixels.data[offset + 1] = 128 + dy * k;
++        pixels.data[offset + 3] = 255;
++      }
++    }
++    ctx.putImageData(pixels, 0, 0);
++    map.setAttribute('href', canvas.toDataURL());
++    panel.style.setProperty('--lens-bend', 'url(#' + id + ')');
++  };
++  new ResizeObserver(refresh).observe(panel);
++  glass.addEventListener('change', refresh);
++}
++installLens('#search', 'search-lens');
++installLens('nav.collections', 'dock-lens');
+diff --git a/ui/webui/resources/css/hrenovium_surfaces.css b/ui/webui/resources/css/hrenovium_surfaces.css
+--- a/ui/webui/resources/css/hrenovium_surfaces.css
++++ b/ui/webui/resources/css/hrenovium_surfaces.css
+@@ -62,7 +62,7 @@
+         0 2px 10px var(--hrenovium-shadow);
+     --hrenovium-card-shadow: var(--hrenovium-flat-card),
+         0 1px 3px var(--hrenovium-shadow);
+-    --hrenovium-backdrop: blur(26px) saturate(1.48);
++    --hrenovium-backdrop: blur(calc(var(--hr-blur, 25) * .48px)) saturate(1.48);
+     --hrenovium-on-accent: var(--hr-on-accent, var(--color-sys-on-primary, light-dark(#fff, #101b32)));
+     --hrenovium-control-gradient: linear-gradient(#ffffff0d, #00000004);
+     --cr-checkbox-checked-box-background-color: var(--hrenovium-control-gradient),
+diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.css b/chrome/browser/resources/settings/settings_ui/settings_ui.css
+--- a/chrome/browser/resources/settings/settings_ui/settings_ui.css
++++ b/chrome/browser/resources/settings/settings_ui/settings_ui.css
+@@ -522,7 +522,7 @@
+ @media (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
+   :host-context([unified-hrenovium-settings]) #left:has(#personalLinks) {
+     background-image: linear-gradient(145deg, light-dark(#fff9, #ffffff12), transparent 38%, transparent 79%, #ffffff08);
+-    backdrop-filter: blur(26px) saturate(145%);
++    backdrop-filter: blur(calc(var(--hr-blur, 25) * .48px)) saturate(145%);
+     box-shadow: inset 0 1px 0 light-dark(#fffe, #ffffff40), inset 0 0 0 1px light-dark(#1938611c, #ffffff1a), 0 6px 22px light-dark(#13284912, #0003);
+   }
+ }
+diff --git a/ui/views/controls/menu/menu_scroll_view_container.cc b/ui/views/controls/menu/menu_scroll_view_container.cc
+--- a/ui/views/controls/menu/menu_scroll_view_container.cc
++++ b/ui/views/controls/menu/menu_scroll_view_container.cc
+@@ -408,7 +408,7 @@
+       background_layer->SetFillsBoundsOpaquely(false);
+ #if BUILDFLAG(IS_WIN)
+       background_layer->SetBackgroundBlur(
+-          use_ash_system_ui_layout_ ? kBackgroundBlurSigma : 32.0f);
++          use_ash_system_ui_layout_ ? kBackgroundBlurSigma : ui::PersonalBlur(48.f));
+ #else
+       background_layer->SetBackgroundBlur(kBackgroundBlurSigma);
+ #endif
+@@ -873,7 +873,7 @@
+       background_view_->SetBackground(
+           CreateRoundedRectBackground(bg, background_rounded_corners_));
+       if (background_view_->layer()) {
+-        background_view_->layer()->SetBackgroundBlur(32.0f);
++        background_view_->layer()->SetBackgroundBlur(ui::PersonalBlur(48.f));
+         background_view_->layer()->SetBackdropFilterQuality(
+             kBackgroundBlurQuality);
+         background_view_->layer()->SetRoundedCornerRadius(
+diff --git a/chrome/browser/ui/views/side_panel/side_panel.cc b/chrome/browser/ui/views/side_panel/side_panel.cc
+--- a/chrome/browser/ui/views/side_panel/side_panel.cc
++++ b/chrome/browser/ui/views/side_panel/side_panel.cc
+@@ -796,7 +796,7 @@
+     layer()->SetRoundedCornerRadius(
+         gfx::RoundedCornersF(static_cast<float>(kOverlayCardRadius)));
+     layer()->SetIsFastRoundedCorner(true);
+-    layer()->SetBackgroundBlur(ShouldBlurPanel(*this) ? 32.0f : 0.0f);
++    layer()->SetBackgroundBlur(ShouldBlurPanel(*this) ? ui::PersonalBlur(48.f) : 0.0f);
+     if (!background()) {
+       SetBackground(std::make_unique<FloatingPanelBackground>());
+     }
+diff --git a/chrome/browser/ui/views/omnibox/rounded_omnibox_results_frame.cc b/chrome/browser/ui/views/omnibox/rounded_omnibox_results_frame.cc
+--- a/chrome/browser/ui/views/omnibox/rounded_omnibox_results_frame.cc
++++ b/chrome/browser/ui/views/omnibox/rounded_omnibox_results_frame.cc
+@@ -316,7 +316,7 @@
+                 view->layer()->SetIsFastRoundedCorner(true);
+ #if BUILDFLAG(IS_WIN)
+                 if (ShouldUseGlassResultsFrame(view->GetNativeTheme())) {
+-                  view->layer()->SetBackgroundBlur(30.0f);
++                  view->layer()->SetBackgroundBlur(ui::PersonalBlur(48.f));
+                   view->layer()->SetBackdropFilterQuality(0.33f);
+                 }
+ #endif
+diff --git a/chrome/browser/ui/views/frame/personal_tab_carousel.cc b/chrome/browser/ui/views/frame/personal_tab_carousel.cc
+--- a/chrome/browser/ui/views/frame/personal_tab_carousel.cc
++++ b/chrome/browser/ui/views/frame/personal_tab_carousel.cc
+@@ -19,7 +19,10 @@
+ #include "base/time/time.h"
+ #include "base/task/single_thread_task_runner.h"
+ #include "base/task/thread_pool.h"
+-#include "base/timer/timer.h"
++#include "ui/compositor/compositor.h"
++#include "ui/compositor/compositor_animation_observer.h"
++#include "ui/compositor/layer.h"
++#include "ui/native_theme/translucent_surfaces.h"
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/themes/theme_service.h"
+ #include "chrome/browser/ui/browser.h"
+@@ -140,7 +143,7 @@
+   if (!codec || result != SkCodec::kSuccess) {
+     return SkBitmap();
+   }
+-  SkImageInfo info = codec->getInfo()
++  SkImageInfo info = codec->getInfo().makeDimensions(codec->getScaledDimensions(0.25f))
+                          .makeColorType(kN32_SkColorType)
+                          .makeAlphaType(kPremul_SkAlphaType);
+   SkBitmap bitmap;
+@@ -185,18 +188,32 @@
+   return *cache;
+ }
+ 
+-const gfx::ImageSkia& GetDuskWallpaperImage() {
+-  static base::NoDestructor<gfx::ImageSkia> wallpaper([]() {
+-    auto data = ui::ResourceBundle::GetSharedInstance().LoadDataResourceBytes(
+-        IDR_NEW_TAB_PAGE_THIRD_PARTY_DUSK_WEBP);
+-    if (!data || data->size() == 0) {
+-      return gfx::ImageSkia();
+-    }
+-    SkBitmap bitmap = DecodeWebpBitmap(*data);
+-    return bitmap.drawsNothing() ? gfx::ImageSkia()
+-                                 : gfx::ImageSkia::CreateFrom1xBitmap(bitmap);
+-  }());
+-  return *wallpaper;
++int CarouselWallpaper(std::string_view theme) {
++  if (theme == "amber") return IDR_NEW_TAB_PAGE_THIRD_PARTY_WALLPAPER_AMBER_WEBP;
++  if (theme == "apricot") return IDR_NEW_TAB_PAGE_THIRD_PARTY_WALLPAPER_APRICOT_WEBP;
++  if (theme == "aurora") return IDR_NEW_TAB_PAGE_THIRD_PARTY_WALLPAPER_AURORA_WEBP;
++  if (theme == "crimson") return IDR_NEW_TAB_PAGE_THIRD_PARTY_WALLPAPER_CRIMSON_WEBP;
++  if (theme == "cyber") return IDR_NEW_TAB_PAGE_THIRD_PARTY_WALLPAPER_CYBER_WEBP;
++  if (theme == "dusk") return IDR_NEW_TAB_PAGE_THIRD_PARTY_WALLPAPER_DUSK_WEBP;
++  if (theme == "emerald") return IDR_NEW_TAB_PAGE_THIRD_PARTY_WALLPAPER_EMERALD_WEBP;
++  if (theme == "forest") return IDR_NEW_TAB_PAGE_THIRD_PARTY_WALLPAPER_FOREST_WEBP;
++  if (theme == "graphite") return IDR_NEW_TAB_PAGE_THIRD_PARTY_WALLPAPER_GRAPHITE_WEBP;
++  if (theme == "ice") return IDR_NEW_TAB_PAGE_THIRD_PARTY_WALLPAPER_ICE_WEBP;
++  if (theme == "lavender") return IDR_NEW_TAB_PAGE_THIRD_PARTY_WALLPAPER_LAVENDER_WEBP;
++  if (theme == "midnight") return IDR_NEW_TAB_PAGE_THIRD_PARTY_WALLPAPER_MIDNIGHT_WEBP;
++  if (theme == "mint") return IDR_NEW_TAB_PAGE_THIRD_PARTY_WALLPAPER_MINT_WEBP;
++  if (theme == "nordic") return IDR_NEW_TAB_PAGE_THIRD_PARTY_WALLPAPER_NORDIC_WEBP;
++  if (theme == "ocean") return IDR_NEW_TAB_PAGE_THIRD_PARTY_WALLPAPER_OCEAN_WEBP;
++  if (theme == "plum") return IDR_NEW_TAB_PAGE_THIRD_PARTY_WALLPAPER_PLUM_WEBP;
++  if (theme == "sakura") return IDR_NEW_TAB_PAGE_THIRD_PARTY_WALLPAPER_SAKURA_WEBP;
++  if (theme == "sand") return IDR_NEW_TAB_PAGE_THIRD_PARTY_WALLPAPER_SAND_WEBP;
++  if (theme == "sunset") return IDR_NEW_TAB_PAGE_THIRD_PARTY_WALLPAPER_SUNSET_WEBP;
++  if (theme == "tide") return IDR_NEW_TAB_PAGE_THIRD_PARTY_WALLPAPER_TIDE_WEBP;
++  if (theme == "chemistry") return IDR_NEW_TAB_PAGE_THIRD_PARTY_WALLPAPER_CHEMISTRY_WEBP;
++  if (theme == "mathematics") return IDR_NEW_TAB_PAGE_THIRD_PARTY_WALLPAPER_MATHEMATICS_WEBP;
++  if (theme == "neuro") return IDR_NEW_TAB_PAGE_THIRD_PARTY_WALLPAPER_NEURO_WEBP;
++  if (theme == "physics") return IDR_NEW_TAB_PAGE_THIRD_PARTY_WALLPAPER_PHYSICS_WEBP;
++  return IDR_NEW_TAB_PAGE_THIRD_PARTY_DUSK_WEBP;
+ }
+ 
+ double WrappedDelta(int index, int selected, int count) {
+@@ -261,7 +278,8 @@
+ 
+ class PersonalTabCarousel : public views::View,
+                             public views::TextfieldController,
+-                            public views::FocusChangeListener {
++                            public views::FocusChangeListener,
++                            public ui::CompositorAnimationObserver {
+   METADATA_HEADER(PersonalTabCarousel, views::View)
+ 
+  public:
+@@ -269,8 +287,8 @@
+     SetPaintToLayer();
+     header_ = AddChildView(std::make_unique<views::View>());
+     header_->SetBackground(views::CreateRoundedRectBackground(
+-        ui::kColorBubbleBackground, 12));
+-    header_->SetBorder(views::CreateRoundedRectBorder(1, 12, ui::kColorBubbleBorder));
++        ui::kColorBubbleBackground, 23));
++    header_->SetBorder(views::CreateRoundedRectBorder(1, 23, ui::kColorBubbleBorder));
+     heading_ = header_->AddChildView(std::make_unique<views::Label>(
+         l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_CAROUSEL)));
+     heading_->SetHorizontalAlignment(gfx::ALIGN_LEFT);
+@@ -281,7 +299,7 @@
+     query_input_ = header_->AddChildView(std::make_unique<views::Textfield>());
+     query_input_->SetExtraInsets(gfx::Insets::VH(0, 6));
+     query_input_->SetPlaceholderText(l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_CAROUSEL_PLACEHOLDER));
+-    query_input_->SetCornerRadius(12);
++    query_input_->SetCornerRadius(17);
+     query_input_->SetBackgroundColor(ui::kColorTextfieldFilledBackground);
+     query_input_->SetSelectionBackgroundColorId(ui::kColorSysPrimary);
+     query_input_->SetSelectionTextColorId(ui::kColorSysOnPrimary);
+@@ -302,6 +320,7 @@
+   }
+ 
+   ~PersonalTabCarousel() override {
++    StopMotion();
+     if (focus_manager_) {
+       focus_manager_->RemoveFocusChangeListener(this);
+     }
+@@ -348,8 +367,9 @@
+     selected_ = std::clamp(model->active_index(), 0, int(cards_.size()) - 1);
+     query_input_->SetText(std::u16string());
+     slide_offset_ = 0.0;
++    velocity_ = 0;
+     last_tick_ = base::TimeTicks::Now();
+-    opened_ = last_tick_;
++    opened_ = gfx::Animation::ShouldRenderRichAnimation() ? last_tick_ : base::TimeTicks();
+     SetVisible(true);
+     InvalidateLayout();
+     RebuildAccessibleResults();
+@@ -366,7 +386,7 @@
+     CaptureActiveTabSnapshot(model->GetActiveWebContents());
+ 
+     if (gfx::Animation::ShouldRenderRichAnimation()) {
+-      StartAnimationTimer();
++      StartMotion();
+     }
+     SchedulePaint();
+   }
+@@ -380,7 +400,9 @@
+       focus_manager_->RemoveFocusChangeListener(this);
+       focus_manager_ = nullptr;
+     }
+-    timer_.Stop();
++    StopMotion();
++    wallpaper_id_ = 0;
++    backdrop_ = gfx::ImageSkia();
+     weak_factory_.InvalidateWeakPtrs();
+     query_input_->GetViewAccessibility().ClearActiveDescendant();
+     results_->GetViewAccessibility().RemoveAllVirtualChildViews();
+@@ -388,6 +410,7 @@
+     all_cards_.clear();
+     previews_.clear();
+     slide_offset_ = 0.0;
++    velocity_ = 0;
+     SetVisible(false);
+     auto* model = owner_->browser()->GetTabStripModel();
+     int index = (contents && model)
+@@ -437,6 +460,7 @@
+     selected_ = selected == cards_.end() ? 0 : selected - cards_.begin();
+     opened_ = base::TimeTicks();
+     slide_offset_ = 0.0;
++    velocity_ = 0;
+     RebuildAccessibleResults();
+     if (cards_.empty() && GetVisible()) {
+       query_input_->GetViewAccessibility().AnnounceText(l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_CAROUSEL_EMPTY));
+@@ -478,7 +502,7 @@
+     // Windows can deliver the same wheel input through two dispatch paths.
+     const base::TimeTicks timestamp = event.time_stamp();
+     if (delta == last_wheel_delta_ &&
+-        (timestamp - last_wheel_event_).magnitude() <= base::Milliseconds(12)) {
++        (timestamp - last_wheel_event_).magnitude() <= base::Milliseconds(1)) {
+       return true;
+     }
+     last_wheel_delta_ = delta;
+@@ -487,10 +511,11 @@
+       wheel_ticks_ = 0;
+     }
+     constexpr int kTicksPerNotch = 120;
+-    wheel_ticks_ += std::clamp(delta, -kTicksPerNotch, kTicksPerNotch);
+-    if (std::abs(wheel_ticks_) >= kTicksPerNotch) {
+-      Step(wheel_ticks_ < 0 ? 1 : -1);
+-      wheel_ticks_ %= kTicksPerNotch;
++    wheel_ticks_ += std::clamp(delta, -12 * kTicksPerNotch, 12 * kTicksPerNotch);
++    const int steps = wheel_ticks_ / kTicksPerNotch;
++    wheel_ticks_ %= kTicksPerNotch;
++    if (steps && !cards_.empty()) {
++      Step(-steps % static_cast<int>(cards_.size()));
+     }
+     return true;
+   }
+@@ -659,12 +684,32 @@
+     }
+   }
+ 
+-  void StartAnimationTimer() {
+-    if (!timer_.IsRunning()) {
+-      last_tick_ = base::TimeTicks::Now();
+-      timer_.Start(FROM_HERE, base::Milliseconds(16), this,
+-                   &PersonalTabCarousel::Animate);
+-    }
++  void StopMotion() {
++    if (compositor_) {
++      compositor_->RemoveAnimationObserver(this);
++      compositor_ = nullptr;
++    }
++    velocity_ = 0;
++  }
++
++  void OnCompositingShuttingDown(ui::Compositor*) override {
++    StopMotion();
++    slide_offset_ = 0;
++    opened_ = base::TimeTicks();
++  }
++
++  void StartMotion() {
++    if (compositor_) {
++      return;
++    }
++    compositor_ = layer() ? layer()->GetCompositor() : nullptr;
++    if (!compositor_) {
++      opened_ = base::TimeTicks();
++      slide_offset_ = 0;
++      return;
++    }
++    last_tick_ = base::TimeTicks::Now();
++    compositor_->AddAnimationObserver(this);
+   }
+ 
+   void Step(int direction) {
+@@ -675,10 +720,12 @@
+     const int previous = selected_;
+     selected_ = (selected_ + direction + n) % n;
+     if (gfx::Animation::ShouldRenderRichAnimation() && n > 1) {
+-      slide_offset_ += static_cast<double>(direction);
+-      StartAnimationTimer();
++      // With two tabs both directions must use the same physical pair.
++      slide_offset_ += n == 2 ? selected_ - previous : direction;
++      StartMotion();
+     } else {
+       slide_offset_ = 0.0;
++      velocity_ = 0;
+     }
+     auto& options = results_->GetViewAccessibility().virtual_children();
+     if (selected_ != previous) {
+@@ -700,28 +747,35 @@
+         1.0);
+   }
+ 
+-  void Animate() {
+-    const base::TimeTicks now = base::TimeTicks::Now();
+-    const double dt =
+-        std::clamp((now - last_tick_).InSecondsF(), 0.001, 0.05);
++  void OnAnimationStep(base::TimeTicks now) override {
++    if (now <= last_tick_) {
++      return;
++    }
++    // Analytic critically damped spring. Retarget without resetting velocity.
++    const double dt = (now - last_tick_).InSecondsF();
+     last_tick_ = now;
+-    if (std::abs(slide_offset_) > 0.004) {
+-      slide_offset_ *= std::exp(-dt * 16.0);
+-      if (std::abs(slide_offset_) <= 0.004) {
+-        slide_offset_ = 0.0;
+-      }
+-    } else {
++    constexpr double omega = 27.0;
++    const double decay = std::exp(-omega * dt);
++    const double term = velocity_ + omega * slide_offset_;
++    slide_offset_ = (slide_offset_ + term * dt) * decay;
++    velocity_ = (velocity_ - omega * term * dt) * decay;
++    if (std::abs(slide_offset_) < 0.0004 && std::abs(velocity_) < 0.01) {
+       slide_offset_ = 0.0;
+-    }
+-    if (Expansion() == 0.0 && slide_offset_ == 0.0) {
+-      timer_.Stop();
+-      UpdateAccessibleGeometry();
++      if (Expansion() == 0.0) {
++        StopMotion();
++        UpdateAccessibleGeometry();
++      }
+     }
+     SchedulePaint();
+   }
+ 
+   double VisualDelta(int index) const {
+-    return WrappedDelta(index, selected_, int(cards_.size())) + slide_offset_;
++    const int count = static_cast<int>(cards_.size());
++    const double delta = WrappedDelta(index, selected_, count) + slide_offset_;
++    if (count <= 2 || std::abs(delta) <= count * .5) {
++      return delta;
++    }
++    return std::remainder(delta, static_cast<double>(count));
+   }
+ 
+   std::vector<int> PaintOrderIndices() const {
+@@ -741,14 +795,14 @@
+   gfx::Rect CardBoundsForIndex(int index) const {
+     const double delta = VisualDelta(index);
+     const double focus = std::max(0.45, 1.0 - std::abs(delta) * 0.12);
+-    const int base_w = std::max(1, int(std::lround(width() * 0.52 * focus)));
+-    const int base_h = std::max(1, int(std::lround(height() * 0.72 * focus)));
+-    const double zoom = (index == selected_) ? Expansion() : 0.0;
++    const int base_w = std::max(1, int(std::lround(width() * 0.49 * focus)));
++    const int base_h = std::max(1, int(std::lround(height() * 0.67 * focus)));
++    const double zoom = 0.07 * Expansion() * std::max(0.0, 1.0 - std::abs(delta));
+     const int expanded_w =
+         base_w + int(std::lround((width() - base_w) * zoom));
+     const int expanded_h =
+         base_h + int(std::lround((height() - base_h) * zoom));
+-    const int step_px = std::max(1, int(std::lround(width() * 0.24)));
++    const int step_px = std::max(1, int(std::lround(width() * 0.31)));
+     return {(width() - expanded_w) / 2 + int(std::lround(delta * step_px)),
+             (height() - expanded_h) / 2 - 12, expanded_w, expanded_h};
+   }
+@@ -757,15 +811,15 @@
+     const double visual_delta = VisualDelta(index);
+     const float factor =
+         static_cast<float>(std::min(1.0, std::abs(visual_delta)));
+-    if (factor <= 0.02f || bounds.width() <= 20 || bounds.height() <= 20) {
++    if (factor <= 0.0001f || bounds.width() <= 20 || bounds.height() <= 20) {
+       return SkMatrix::I();
+     }
+     const float left = bounds.x();
+     const float top = bounds.y();
+     const float right = bounds.right();
+     const float bottom = bounds.bottom();
+-    const float inset_x = bounds.width() * 0.055f * factor;
+-    const float inset_y = bounds.height() * 0.095f * factor;
++    const float inset_x = bounds.width() * 0.028f * factor;
++    const float inset_y = bounds.height() * 0.048f * factor;
+     const SkPoint src[] = {
+         {left, top}, {right, top}, {right, bottom}, {left, bottom}};
+     const bool on_left = visual_delta < 0;
+@@ -817,6 +871,29 @@
+     return (cache.ready && !cache.image.isNull()) ? &cache.image : nullptr;
+   }
+ 
++  // Decode a downscaled backdrop once, outside the paint loop.
++  int wallpaper_id_ = 0;
++  gfx::ImageSkia backdrop_;
++  void PrepareBackdrop(int id) {
++    if (wallpaper_id_ == id) return;
++    wallpaper_id_ = id;
++    backdrop_ = gfx::ImageSkia();
++    auto data = ui::ResourceBundle::GetSharedInstance().LoadDataResourceBytes(id);
++    if (!data) return;
++    base::ThreadPool::PostTaskAndReplyWithResult(
++        FROM_HERE, {base::TaskPriority::USER_VISIBLE},
++        base::BindOnce([](scoped_refptr<base::RefCountedMemory> bytes) {
++          return DecodeWebpBitmap(*bytes);
++        }, std::move(data)),
++        base::BindOnce([](base::WeakPtr<PersonalTabCarousel> view, int requested,
++                           SkBitmap bitmap) {
++          if (view && view->wallpaper_id_ == requested && !bitmap.drawsNothing()) {
++            view->backdrop_ = gfx::ImageSkia::CreateFrom1xBitmap(bitmap);
++            view->SchedulePaint();
++          }
++        }, weak_factory_.GetWeakPtr(), id));
++  }
++
+   void PaintBackdrop(gfx::Canvas* canvas) {
+     const auto* colors = GetColorProvider();
+     const SkColor surface = colors->GetColor(ui::kColorBubbleBackground);
+@@ -824,7 +901,7 @@
+     if (native_theme->forced_colors() != ui::ColorProviderKey::ForcedColors::kNone ||
+         native_theme->preferred_contrast() !=
+             ui::NativeTheme::PreferredContrast::kNoPreference ||
+-        native_theme->prefers_reduced_transparency()) {
++        !ui::AllowsTranslucentSurfaces(native_theme)) {
+       canvas->FillRect(GetLocalBounds(), surface);
+       return;
+     }
+@@ -839,7 +916,7 @@
+           "gradient";
+       const std::string_view theme = ThemeService::CanonicalPersonalTheme(
+           prefs->GetString(prefs::kPersonalTheme));
+-      use_wallpaper = use_wallpaper && (theme == "dusk" || theme == "wallpaper");
++      if (use_wallpaper && theme != "wallpaper") PrepareBackdrop(CarouselWallpaper(theme));
+       if (use_wallpaper && theme == "wallpaper" &&
+           prefs->GetBoolean(prefs::kPersonalWallpaperEnabled)) {
+         custom_wallpaper = ResolveCustomWallpaper(
+@@ -851,7 +928,7 @@
+     }
+     if (use_wallpaper) {
+       const gfx::ImageSkia& wallpaper =
+-          custom_wallpaper ? *custom_wallpaper : GetDuskWallpaperImage();
++          custom_wallpaper ? *custom_wallpaper : backdrop_;
+       if (!wallpaper.isNull() && wallpaper.width() > 0 &&
+           wallpaper.height() > 0) {
+         const double scale =
+@@ -875,8 +952,8 @@
+     cc::PaintFlags fill;
+     fill.setShader(gfx::CreateGradientShader(
+         gfx::Point(), gfx::Point(width(), height()),
+-        color_utils::AlphaBlend(frame, surface, 0.24f),
+-        color_utils::AlphaBlend(toolbar, surface, 0.36f)));
++        color_utils::AlphaBlend(frame, surface, 0.64f),
++        color_utils::AlphaBlend(toolbar, surface, 0.18f)));
+     canvas->DrawRect(GetLocalBounds(), fill);
+   }
+ 
+@@ -920,7 +997,7 @@
+     const CarouselCardEntry& entry = cards_[index];
+     content::WebContents* contents = entry.contents.get();
+     const gfx::Rect bounds = CardBoundsForIndex(index);
+-    const bool is_selected = (index == selected_);
++    const bool is_selected = std::abs(VisualDelta(index)) <= .5;
+     canvas->Save();
+     canvas->sk_canvas()->concat(SkM44(CardTransform(index, bounds)));
+ 
+@@ -934,12 +1011,23 @@
+     cc::PaintFlags fill;
+     fill.setAntiAlias(true);
+     fill.setColor(card_bg);
++    if (ui::AllowsTranslucentSurfaces(GetNativeTheme())) {
++      gfx::Rect shadow(bounds);
++      shadow.Offset(0, 5);
++      fill.setColor(SkColorSetA(SK_ColorBLACK, 34));
++      canvas->DrawRoundRect(shadow, kCardRadius, fill);
++      fill.setShader(gfx::CreateGradientShader(
++          bounds.origin(), gfx::Point(bounds.x(), bounds.bottom()),
++          SkColorSetA(color_utils::AlphaBlend(SK_ColorWHITE, card_bg, .24f), 210),
++          SkColorSetA(card_bg, 228)));
++    }
+     canvas->DrawRoundRect(bounds, kCardRadius, fill);
++    fill.setShader(nullptr);
+ 
+     cc::PaintFlags border;
+     border.setAntiAlias(true);
+     border.setStyle(cc::PaintFlags::kStroke_Style);
+-    border.setStrokeWidth(is_selected ? 2.5f : 1.0f);
++    border.setStrokeWidth(is_selected ? 1.75f : 1.0f);
+     border.setColor(is_selected ? accent_color : outline_color);
+     canvas->DrawRoundRect(gfx::RectF(bounds), kCardRadius, border);
+ 
+@@ -1063,9 +1151,11 @@
+   int last_wheel_delta_ = 0;
+   base::TimeTicks last_wheel_event_;
+   double slide_offset_ = 0.0;
++    velocity_ = 0;
+   base::TimeTicks opened_;
+   base::TimeTicks last_tick_;
+-  base::RepeatingTimer timer_;
++  raw_ptr<ui::Compositor> compositor_ = nullptr;
++  double velocity_ = 0;
+   base::WeakPtrFactory<PersonalTabCarousel> weak_factory_{this};
+ };
+ 

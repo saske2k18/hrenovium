@@ -1,0 +1,52 @@
+diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/chrome_content_browser_client.cc
+--- a/chrome/browser/chrome_content_browser_client.cc
++++ b/chrome/browser/chrome_content_browser_client.cc
+@@ -4712,13 +4712,12 @@
+ #endif
+ }
+ 
+-void ChromeContentBrowserClient::OverrideWebPreferences(
+-    WebContents* web_contents,
+-    content::SiteInstance& main_frame_site,
+-    WebPreferences* web_prefs) {
+-  Profile* profile = GetProfileForWebPreferences(web_contents);
+-  PrefService* prefs = profile->GetPrefs();
+-
++namespace {
++bool ApplyPersonalTransparency(content::SiteInstance& main_frame_site,
++                               WebPreferences* web_prefs) {
++  const bool previous = web_prefs->prefers_reduced_transparency;
++  web_prefs->prefers_reduced_transparency =
++      ui::NativeTheme::GetInstanceForWeb()->prefers_reduced_transparency();
+   // Only trusted internal UI and our bundled extension. Never override
+   // accessibility media queries for the user's sites.
+   const auto& principal = main_frame_site.GetSecurityPrincipal();
+@@ -4730,6 +4729,19 @@
+             "ndhjhjmpgogamhnpmmbofookpjppfdln"))) {
+     web_prefs->prefers_reduced_transparency = glass_mode == 0;
+   }
++
++  return previous != web_prefs->prefers_reduced_transparency;
++}
++}  // namespace
++
++void ChromeContentBrowserClient::OverrideWebPreferences(
++    WebContents* web_contents,
++    content::SiteInstance& main_frame_site,
++    WebPreferences* web_prefs) {
++  Profile* profile = GetProfileForWebPreferences(web_contents);
++  PrefService* prefs = profile->GetPrefs();
++
++  ApplyPersonalTransparency(main_frame_site, web_prefs);
+ 
+ // Fill font preferences. These are not registered on Android unless we're built
+ // with extensions (the chrome.fontSettings API can change these).
+@@ -5116,7 +5128,7 @@
+     content::SiteInstance& main_frame_site,
+     WebPreferences* web_prefs) {
+   Profile* profile = GetProfileForWebPreferences(web_contents);
+-  bool prefs_changed = false;
++  bool prefs_changed = ApplyPersonalTransparency(main_frame_site, web_prefs);
+ 
+   const auto autoplay_policy = GetAutoplayPolicyForWebContents(web_contents);
+   prefs_changed |= (web_prefs->autoplay_policy != autoplay_policy);

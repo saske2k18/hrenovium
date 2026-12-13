@@ -92,6 +92,15 @@ public static class Stage2Win32 {
   [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
 
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+  [DllImport("user32.dll")] static extern bool PostMessage(IntPtr hwnd, uint msg, IntPtr wp, IntPtr lp);
+  public static bool TestWheel(IntPtr hwnd, uint pid, int delta) {
+    RECT rect;
+    if (!MatchesProcess(hwnd,pid) || hwnd!=GetForegroundWindow() ||
+        !GetWindowRect(hwnd,out rect) || delta < -1440 || delta > 1440) return false;
+    int x=(rect.Left+rect.Right)/2,y=(rect.Top+rect.Bottom)/2;
+    return OwnsPoint(x,y,pid) && PostMessage(hwnd,0x20A,(IntPtr)(delta<<16),
+        (IntPtr)((x&65535)|(y<<16)));
+  }
   [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(
       IntPtr hwnd, int attribute, out RECT rect, int size);
   [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr hWnd, out RECT lpRect);
@@ -608,6 +617,15 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
 
     }
 
+    if ($cmd -eq 'testWheel') {
+      $win = Get-MainWindow ([int]$req.pid)
+      if (!$win -or $inputPid -ne $req.pid -or ![Stage2Win32]::TestWheel(
+          [IntPtr][int64]$win.Current.NativeWindowHandle,[uint32]$inputPid,[int]$req.delta)) {
+        throw 'Wheel target is not the active test browser'
+      }
+      Write-Output (ConvertTo-Json @{ok = $true} -Compress)
+      continue
+    }
     if ($cmd -eq 'keys') {
 
       $codes = @()

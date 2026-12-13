@@ -1,0 +1,11 @@
+diff --git a/chrome/browser/ui/views/frame/personal_tab_carousel.cc b/chrome/browser/ui/views/frame/personal_tab_carousel.cc
+--- a/chrome/browser/ui/views/frame/personal_tab_carousel.cc
++++ b/chrome/browser/ui/views/frame/personal_tab_carousel.cc
+@@ -1151,7 +1151,6 @@
+   int last_wheel_delta_ = 0;
+   base::TimeTicks last_wheel_event_;
+   double slide_offset_ = 0.0;
+-    velocity_ = 0;
+   base::TimeTicks opened_;
+   base::TimeTicks last_tick_;
+   raw_ptr<ui::Compositor> compositor_ = nullptr;

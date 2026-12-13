@@ -10,7 +10,9 @@ import {connect, evaluate, waitFor} from './chromium-test-cdp.mjs';
 import {closeNativeTestBrowser, removeNativeTestProfile, startUiaHelper} from './native-browser-uia.mjs';
 
 const bundledScene = fileURLToPath(new URL('./fixtures/native-satin/', import.meta.url));
-const [exe, output, scene = bundledScene] = process.argv.slice(2);
+const traceMotion = process.argv.includes('--trace-motion');
+const [exe, output, scene = bundledScene] = process.argv.slice(2).filter(x=>!['--liquid-glass','--trace-motion'].includes(x));
+const liquid = process.argv.includes('--liquid-glass');
 assert(exe && output, 'Usage: node scripts/capture-native-satin.mjs CHROME_EXE OUTPUT_DIR [ATLAS_SCENE_DIR]');
 await access(exe);
 const routes = new Map([
@@ -31,6 +33,7 @@ const origin = 'http://atlas.test:' + server.address().port;
 const sourceUrl = origin + '/atlas/pereval';
 const detailUrl = origin + '/spravochnik/sedlovina';
 const profile = await mkdtemp(join(tmpdir(), 'hrenovium-satin-'));
+if (liquid) await writeFile(join(profile, 'Local State'), JSON.stringify({hrenovium:{glass_mode:1,glass_blur:25}}));
 const profileDir = join(profile, 'Default');
 await mkdir(profileDir);
 await writeFile(join(profileDir, 'Preferences'), JSON.stringify({
@@ -123,10 +126,47 @@ try {
     ['K', 'Поиск в палитре команд', 'native-palette'], ['Y', 'Поиск по вкладкам', 'native-carousel'],
   ]) {
     console.log('Opening ' + name);
+    if (liquid && key==='Y') {
+      for (const url of ['chrome://downloads/','chrome://bookmarks/',sourceUrl,
+          'chrome://history/','chrome://new-tab-page-third-party/?skipWelcome=1']) {
+        await browser.send('Target.createTarget',{url});
+        await delay(800);
+      }
+      await rpc('focusWindow');
+    }
     await rpc('keys', {keys: ['CTRL','L']});
     await rpc('keys', {keys: ['CTRL','SHIFT',key]});
     await waitFor(() => item(name), name);
     await capture(filename);
+    if (liquid && key==='Y') {
+      const frames = [];
+      const complete = Promise.withResolvers();
+      if (traceMotion) {
+        browser.on('Tracing.dataCollected', ({value}) => {
+          for (const e of value) {
+            if (e.name === 'Display::DrawAndSwap' && e.ph !== 'E') frames.push(e.ts);
+          }
+        });
+        browser.on('Tracing.tracingComplete', complete.resolve);
+        await browser.send('Tracing.start', {categories:'viz',transferMode:'ReportEvents'});
+      }
+      for (const delta of (traceMotion ? Array(6).fill([120,120,120,-120,-120,-120]).flat() :
+                                         [120,120,-120,240,-120])) {
+        await rpc('testWheel',{delta});
+        await delay(65);
+      }
+      if (traceMotion) {
+        await browser.send('Tracing.end');
+        await Promise.race([complete.promise,delay(8000,false,{ref:false})]);
+        frames.sort((a,b)=>a-b);
+        const intervals = frames.slice(1).map((v,i)=>(v-frames[i])/1000);
+        await writeFile(join(output,'draw-intervals.json'), JSON.stringify(intervals));
+        intervals.sort((a,b)=>a-b);
+        console.log('Viz draw intervals (ms)', intervals.length, 'median',
+          intervals[Math.floor(intervals.length*.5)], 'p95',intervals[Math.floor(intervals.length*.95)]);
+      }
+      await capture('native-carousel-after-wheel');
+    }
     console.log('Closing ' + name);
     await rpc('keys', {keys: ['ESC']});
     await delay(200);

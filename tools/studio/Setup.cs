@@ -118,7 +118,12 @@ class VideoSetup:Form {
             path.AddArc(x,y,d,d,180,90);path.AddArc(right-d,y,d,d,270,90);
             path.AddArc(right-d,bottom-d,d,d,0,90);path.AddArc(x,bottom-d,d,d,90,90);
             path.CloseFigure();
-            using(var brush=new SolidBrush(fill))g.FillPath(brush,path);
+            if(!contrast && fill.A==255 && bounds.Width>2 && bounds.Height>2 && fill!=paper){
+                var top=Color.FromArgb(fill.R+(255-fill.R)/7,fill.G+(255-fill.G)/7,fill.B+(255-fill.B)/7);
+                using(var brush=new System.Drawing.Drawing2D.LinearGradientBrush(bounds,top,fill,84f))
+                    g.FillPath(brush,path);
+                using(var edge=new Pen(Color.FromArgb(78,Color.White)))g.DrawPath(edge,path);
+            } else using(var brush=new SolidBrush(fill))g.FillPath(brush,path);
             if(!border.IsEmpty)using(var pen=new Pen(border))g.DrawPath(pen,path);
         }
     }
@@ -231,7 +236,7 @@ class VideoSetup:Form {
                 Round(g,box,form.U(10),paper,Color.Empty);
             }
             box=Rectangle.Inflate(ClientRectangle,-form.U(4),-form.U(4));
-            Round(g,box,form.U(8),fill,Color.Empty);
+            Round(g,box,Math.Min(form.U(16),box.Height/2),fill,Color.Empty);
             var fg=Enabled?(primary?Color.White:link?linkText:ink):muted;
             TextRenderer.DrawText(g,Text,Font,ClientRectangle,fg,middle|TextFormatFlags.HorizontalCenter);
         }

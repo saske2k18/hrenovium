@@ -13,10 +13,13 @@ import {pathToFileURL} from 'node:url';
 const {connect, evaluate, waitFor} = await import(
     pathToFileURL(resolve('scripts/chromium-test-cdp.mjs')));
 const [exe,out,option] = process.argv.slice(2);
-assert(exe && out && (!option || option === '--fixtures-only'));
+assert(exe && out && (!option || ['--fixtures-only','--liquid-glass'].includes(option)));
 const fixturesOnly = option === '--fixtures-only';
 await mkdir(out,{recursive:true});
 const profile = await mkdtemp(join(tmpdir(),'hr-home15-'));
+if (option === '--liquid-glass') {
+  await writeFile(join(profile, 'Local State'), JSON.stringify({hrenovium:{glass_mode:1,glass_blur:25}}));
+}
 const report = {fixturesOnly, fixtures:{}, captures:[], passed:[]};
 let phase = 'start';
 const pass = label => { report.passed.push(label); console.log('PASS', label); };
@@ -148,7 +151,10 @@ async function fixtureCollections() {
     const data=await waitFor(()=>run(()=>{
       const links=[...document.querySelectorAll('#collection-list a.site-card-link')];
       const images=links.map(a=>a.querySelector('img.site-icon')).filter(Boolean);
-      return links.length && images.every(i=>i.complete) && {
+      // A broken image becomes complete before the error event replaces it
+      // with the local fallback. Wait for one resolved mark per link.
+      return links.length && images.every(i=>i.complete && i.naturalWidth>0) &&
+          links.every(a=>a.querySelector('img.site-icon,.site-missing')) && {
         links:links.length,decoded:images.filter(i=>i.naturalWidth>0).length,
         missing:links.filter(a=>a.querySelector('.site-missing')).length,
         local:images.every(i=>i.src.startsWith('chrome://favicon2/')),
@@ -385,8 +391,9 @@ function measureHome() {
         const focused=link.matches(':focus-visible');
         check((focused ? tile.outlineStyle==='solid'&&parseFloat(tile.outlineWidth)>=2&&
               tile.backgroundColor!==dock.backgroundColor : tile.backgroundColor===dock.backgroundColor)
-              &&tile.borderRadius===dock.borderRadius,
-              'shortcut should match the active dock surface');
+              &&tile.borderRadius==='10px' && parseFloat(dock.borderRadius)>10 &&
+              tile.boxShadow!=='none',
+              'compact shortcut with visible edge and a separate dock selection');
       }
       check(!icon.textContent.trim(),'no initials');
       check(icon.matches('img')||!!icon.querySelector('svg path'),'missing site glyph');
@@ -549,6 +556,10 @@ async function home() {
       const label='home-'+w+'x'+h+'-'+mode;
       phase=label;
       await size(w,h,mode);
+      if (option === '--liquid-glass') {
+        assert(await run(()=>getComputedStyle(document.querySelector('.home-sites li > a'))
+            .backdropFilter.includes('blur(2.5px)')), 'glass preference on a populated page');
+      }
       await screenshot(label);
       const data=await checkLayout(label);
       assert(data.every(c=>c.icons>0&&c.columns>=2),'dense rows');

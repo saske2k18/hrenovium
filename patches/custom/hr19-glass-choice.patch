@@ -1,0 +1,492 @@
+diff --git a/ui/native_theme/translucent_surfaces.h b/ui/native_theme/translucent_surfaces.h
+--- a/ui/native_theme/translucent_surfaces.h
++++ b/ui/native_theme/translucent_surfaces.h
+@@ -9,8 +9,14 @@
+ 
+ namespace ui {
+ 
++// -1 follows Windows until an explicit browser-wide choice is made.
++inline constexpr char kPersonalGlassMode[] = "hrenovium.glass_mode";
++COMPONENT_EXPORT(NATIVE_THEME) void SetPersonalGlassMode(int mode);
++COMPONENT_EXPORT(NATIVE_THEME) int GetPersonalGlassMode();
++
+ inline bool AllowsTranslucentSurfaces(const NativeTheme* theme) {
+-  return theme && !theme->prefers_reduced_transparency() &&
++  const int mode = GetPersonalGlassMode();
++  return theme && (mode == 1 || (mode == -1 && !theme->prefers_reduced_transparency())) &&
+          theme->preferred_contrast() ==
+              NativeTheme::PreferredContrast::kNoPreference &&
+          theme->forced_colors() == ColorProviderKey::ForcedColors::kNone;
+diff --git a/ui/native_theme/native_theme.cc b/ui/native_theme/native_theme.cc
+--- a/ui/native_theme/native_theme.cc
++++ b/ui/native_theme/native_theme.cc
+@@ -7,6 +7,7 @@
+ #include <stddef.h>
+ 
+ #include <algorithm>
++#include <atomic>
+ #include <cmath>
+ #include <optional>
+ #include <utility>
+@@ -46,6 +47,7 @@
+ #include "ui/native_theme/features/native_theme_features.h"
+ #include "ui/native_theme/native_theme_observer.h"
+ #include "ui/native_theme/os_settings_provider.h"
++#include "ui/native_theme/translucent_surfaces.h"
+ 
+ #if BUILDFLAG(IS_MAC)
+ #include "ui/native_theme/native_theme_aura.h"
+@@ -61,6 +63,18 @@
+ #endif
+ 
+ namespace ui {
++
++namespace {
++std::atomic<int> personal_glass_mode{-1};
++}
++
++void SetPersonalGlassMode(int mode) {
++  personal_glass_mode.store(mode == 0 || mode == 1 ? mode : -1);
++}
++
++int GetPersonalGlassMode() {
++  return personal_glass_mode.load();
++}
+ 
+ namespace {
+ 
+diff --git a/chrome/browser/prefs/browser_prefs.cc b/chrome/browser/prefs/browser_prefs.cc
+--- a/chrome/browser/prefs/browser_prefs.cc
++++ b/chrome/browser/prefs/browser_prefs.cc
+@@ -1713,6 +1713,7 @@
+ }
+ 
+ void RegisterLocalState(PrefRegistrySimple* registry) {
++  registry->RegisterIntegerPref("hrenovium.glass_mode", -1);
+   // Call outs to individual subsystems that register Local State (browser-wide)
+   // prefs en masse. See RegisterProfilePrefs for per-profile prefs. Please
+   // keep this list alphabetized.
+diff --git a/chrome/browser/chrome_browser_main.cc b/chrome/browser/chrome_browser_main.cc
+--- a/chrome/browser/chrome_browser_main.cc
++++ b/chrome/browser/chrome_browser_main.cc
+@@ -29,6 +29,7 @@
+ #include "base/values.h"
+ #include "build/branding_buildflags.h"
+ #include "build/build_config.h"
++#include "ui/native_theme/translucent_surfaces.h"
+ #include "chrome/browser/active_use_util.h"
+ #include "chrome/browser/after_startup_task_utils.h"
+ #include "chrome/browser/browser_features.h"
+@@ -1293,6 +1294,7 @@
+ #endif
+ 
+   PrefService* local_state = browser_process_->local_state();
++  ui::SetPersonalGlassMode(local_state->GetInteger(ui::kPersonalGlassMode));
+ 
+ #if BUILDFLAG(IS_CHROMEOS)
+   browser_process_->platform_part()->InitializeCrosSettings();
+diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/chrome_content_browser_client.cc
+--- a/chrome/browser/chrome_content_browser_client.cc
++++ b/chrome/browser/chrome_content_browser_client.cc
+@@ -56,6 +56,7 @@
+ #include "build/android_buildflags.h"
+ #include "build/branding_buildflags.h"
+ #include "build/build_config.h"
++#include "ui/native_theme/translucent_surfaces.h"
+ #include "build/config/chromebox_for_meetings/buildflags.h"  // PLATFORM_CFM
+ #include "chrome/browser/accessibility/caption_settings_dialog.h"
+ #include "chrome/browser/accessibility/page_colors_controller.h"
+@@ -4718,6 +4719,18 @@
+   Profile* profile = GetProfileForWebPreferences(web_contents);
+   PrefService* prefs = profile->GetPrefs();
+ 
++  // Only trusted internal UI and our bundled extension. Never override
++  // accessibility media queries for the user's sites.
++  const auto& principal = main_frame_site.GetSecurityPrincipal();
++  const int glass_mode = ui::GetPersonalGlassMode();
++  if (glass_mode >= 0 &&
++      (principal.SchemeIs(content::kChromeUIScheme) ||
++       (principal.SchemeIs("chrome-extension") &&
++        principal.GetDeprecatedSiteURL().host() ==
++            "ndhjhjmpgogamhnpmmbofookpjppfdln"))) {
++    web_prefs->prefers_reduced_transparency = glass_mode == 0;
++  }
++
+ // Fill font preferences. These are not registered on Android unless we're built
+ // with extensions (the chrome.fontSettings API can change these).
+ // - http://crbug.com/40337093, http://crbug.com/41304476.
+diff --git a/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc b/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
+--- a/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
++++ b/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
+@@ -43,6 +43,7 @@
+ #include "ui/gfx/scoped_canvas.h"
+ #include "ui/gfx/skia_paint_util.h"
+ #include "ui/native_theme/native_theme.h"
++#include "ui/native_theme/translucent_surfaces.h"
+ #include "ui/views/controls/separator.h"
+ #include "ui/views/widget/widget.h"
+ 
+@@ -440,7 +441,7 @@
+   if (active) {
+     const SkColor active_fill = GetCurrentTabBackgroundColor(state, false);
+     fill = color_utils::GetResultingPaintColor(active_fill, frame);
+-    if (!native_theme->prefers_reduced_transparency()) {
++    if (ui::AllowsTranslucentSurfaces(native_theme)) {
+       gfx::RectF shadow(bounds);
+       shadow.Offset(0, 1);
+       brush.setColor(SkColorSetA(SK_ColorBLACK, 29));
+@@ -451,7 +452,7 @@
+         ink, frame, selected ? .18f : (pinned ? .06f : 0.f) + .09f * hover);
+   }
+   brush.setColor(fill);
+-  const bool glass = !native_theme->prefers_reduced_transparency() &&
++  const bool glass = ui::AllowsTranslucentSurfaces(native_theme) &&
+                      (active || selected || hover > 0.f);
+   if (glass) {
+     const float strength = active ? .16f : (selected ? .10f : .07f * hover);
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
+@@ -73,6 +73,7 @@
+ struct PersonalSettingsState {
+   bool top_bar_pinned;
+   int32 top_bar_dwell_ms = 320;
++  bool liquid_glass;
+   bool side_panel_overlay;
+   int32 tab_normal_width;
+   int32 discard_minutes = 15;
+@@ -98,6 +99,7 @@
+ struct PersonalSettingsChanges {
+   bool? top_bar_pinned;
+   int32? top_bar_dwell_ms;
++  bool? liquid_glass;
+   bool? side_panel_overlay;
+   bool? confirm_window_close;
+   bool? memory_saver_enabled;
+@@ -241,6 +243,7 @@
+   OpenSavedGroup(string id) => (bool accepted);
+   CloseSavedGroup(string id) => (bool accepted);
+ 
++  SetLiquidGlass(bool enabled) => ();
+   GetPersonalSettings() => (PersonalSettingsState state);
+   SetPersonalSettings(PersonalSettingsChanges changes)
+       => (PersonalSettingsState updated);
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
+@@ -81,6 +81,7 @@
+                       OpenSavedGroupCallback callback) override;
+   void CloseSavedGroup(const std::string& id,
+                        CloseSavedGroupCallback callback) override;
++  void SetLiquidGlass(bool enabled, SetLiquidGlassCallback callback) override;
+   void GetPersonalSettings(GetPersonalSettingsCallback callback) override;
+   void SetPersonalSettings(
+       new_tab_page_third_party::mojom::PersonalSettingsChangesPtr changes,
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+@@ -63,6 +63,7 @@
+ #include "base/strings/string_util.h"
+ #include "base/strings/utf_string_conversions.h"
+ #include "build/build_config.h"
++#include "ui/native_theme/translucent_surfaces.h"
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/search_engines/template_url_service_factory.h"
+ #include "chrome/browser/themes/theme_properties.h"
+@@ -781,6 +782,9 @@
+   state->top_bar_pinned = prefs->GetBoolean(prefs::kPersonalTopBarPinned);
+   state->top_bar_dwell_ms = hrenovium::TopBarDwellMs(
+       prefs->GetInteger(hrenovium::kTopBarDwellMs));
++  state->liquid_glass = ui::GetPersonalGlassMode() == 1 ||
++      (ui::GetPersonalGlassMode() < 0 &&
++       !ui::NativeTheme::GetInstanceForNativeUi()->prefers_reduced_transparency());
+   state->side_panel_overlay =
+       prefs->GetBoolean(prefs::kPersonalSidePanelOverlay);
+   state->discard_minutes =
+@@ -912,6 +916,9 @@
+     prefs->SetInteger(hrenovium::kTopBarDwellMs,
+                       hrenovium::TopBarDwellMs(*changes->top_bar_dwell_ms));
+   }
++  if (changes->liquid_glass.has_value()) {
++    SetLiquidGlass(*changes->liquid_glass, base::BindOnce([] {}));
++  }
+   set_bool(prefs::kPersonalSidePanelOverlay, changes->side_panel_overlay);
+   set_bool(prefs::kPersonalConfirmWindowClose, changes->confirm_window_close);
+   if (changes->memory_saver_enabled.has_value()) {
+@@ -1807,3 +1814,12 @@
+   theme->most_visited = std::move(most_visited);
+   page_->SetTheme(std::move(theme));
+ }
++
++void NewTabPageThirdPartyHandler::SetLiquidGlass(
++    bool enabled, SetLiquidGlassCallback callback) {
++  const int mode = enabled ? 1 : 0;
++  g_browser_process->local_state()->SetInteger(ui::kPersonalGlassMode, mode);
++  ui::SetPersonalGlassMode(mode);
++  web_contents_->OnWebPreferencesChanged();
++  std::move(callback).Run();
++}
+diff --git a/chrome/browser/ui/webui/personal_ui_strings.cc b/chrome/browser/ui/webui/personal_ui_strings.cc
+--- a/chrome/browser/ui/webui/personal_ui_strings.cc
++++ b/chrome/browser/ui/webui/personal_ui_strings.cc
+@@ -295,6 +295,12 @@
+       {"personalPinTopBar",
+        "Закрепить верхнюю панель (вкладки и адресная строка)",
+        "Pin the top bar (tabs and address bar)"},
++      {"personalGlassChoice",
++       "Liquid Glass во всех окнах HrenOvium",
++       "Liquid Glass in all HrenOvium windows"},
++      {"personalGlassHint",
++       "Прозрачные панели и мягкое размытие. Windows и сайты сохранят свои настройки.",
++       "Translucent panels and soft blur. Windows and websites keep their own settings."},
+       {"personalOverlaySidePanel",
+        "Боковая панель поверх страницы (без сдвига макета)",
+        "Overlay the side panel on the page"},
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+@@ -27,6 +27,7 @@
+ 
+ const elDwell = document.querySelector<HTMLSelectElement>('#pref-dwell')!;
+ const elTopPinned = document.querySelector<HTMLInputElement>('#pref-top-bar-pinned')!;
++const elGlass = document.querySelector<HTMLInputElement>('#pref-glass')!;
+ const elSideOverlay = document.querySelector<HTMLInputElement>('#pref-side-panel-overlay')!;
+ const elConfirmClose = document.querySelector<HTMLInputElement>('#pref-confirm-window-close')!;
+ const elMemorySaver = document.querySelector<HTMLInputElement>('#pref-memory-saver')!;
+@@ -195,6 +196,7 @@
+   lastManualValues = values;
+   elTopPinned.checked = state.topBarPinned;
+   elDwell.value = String(state.topBarDwellMs);
++  elGlass.checked = state.liquidGlass;
+   elSideOverlay.checked = state.sidePanelOverlay;
+   elConfirmClose.checked = state.confirmWindowClose;
+   elMemorySaver.checked = state.memorySaverEnabled;
+@@ -428,6 +430,7 @@
+ const noChanges: PersonalSettingsChanges = {
+   topBarPinned: null,
+   topBarDwellMs: null,
++  liquidGlass: null,
+   sidePanelOverlay: null,
+   confirmWindowClose: null,
+   memorySaverEnabled: null,
+@@ -579,6 +582,7 @@
+ 
+ const toggles = {
+   topBarPinned: elTopPinned,
++  liquidGlass: elGlass,
+   sidePanelOverlay: elSideOverlay,
+   confirmWindowClose: elConfirmClose,
+   memorySaverEnabled: elMemorySaver,
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.html b/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
+@@ -157,6 +157,10 @@
+     <section class="card" aria-labelledby="appearance-title">
+       <h2 id="appearance-title">$i18n{personalThemeAndTabCarousel}</h2>
+       <div class="settings-group">
++      <label class="toggle-row">
++        <span>$i18n{personalGlassChoice}</span>
++        <input id="pref-glass" type="checkbox" title="$i18n{personalGlassHint}">
++      </label>
+       <label class="number-field">
+         <span>$i18n{personalBuiltInTheme}</span>
+         <select id="pref-theme">
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
+@@ -105,6 +105,12 @@
+     <h2 id="welcome-title" tabindex="-1" autofocus>$i18n{personalWelcomeTitle}</h2>
+     <form id="welcome-form">
+       <div class="welcome-content">
++        <label class="welcome-section glass-choice">
++          <span class="glass-sample" aria-hidden="true"></span>
++          <span><strong>$i18n{personalGlassChoice}</strong><br>
++            $i18n{personalGlassHint}</span>
++          <input id="welcome-glass" type="checkbox">
++        </label>
+         <fieldset id="welcome-import-section" class="welcome-section">
+           <div class="welcome-source">
+             <label><input id="welcome-enable-import" type="checkbox" disabled> $i18n{personalWelcomeImportFrom}</label>
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+@@ -1750,6 +1750,16 @@
+ }
+ 
+ function initWelcomeWizard() {
++  const glass = document.querySelector<HTMLInputElement>('#welcome-glass')!;
++  glass.checked = matchMedia('(prefers-reduced-transparency: no-preference)').matches;
++  glass.addEventListener('change', async () => {
++    glass.disabled = true;
++    try {
++      await handler.setLiquidGlass(glass.checked);
++    } finally {
++      glass.disabled = false;
++    }
++  });
+   const form = document.querySelector<HTMLFormElement>('#welcome-form')!;
+   const enableImport = document.querySelector<HTMLInputElement>(
+       '#welcome-enable-import')!;
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+@@ -2368,16 +2368,25 @@
+   :root {
+     --selected-surface: light-dark(#fffffff0, #172336cf);
+     --lens-edge: inset 0 1px 0 #ffffff80, inset 0 -1px 0 #ffffff21,
+-        inset 1px 0 0 #ffffff26, inset -1px 0 0 #ffffff33;
++        inset 1px 0 0 #ffffff26, inset -1px 0 0 #fff3;
+     --lens-light: linear-gradient(155deg, #ffffff2b, transparent 37%, transparent 76%, #ffffff12);
+   }
+-  #search, nav.collections, #pin-dialog, dialog#welcome, main .overview-col,
+-  main .slot, #manage-shortcuts, .home-sites li > a {
++  #search,
++ nav.collections,
++ #pin-dialog,
++ dialog#welcome,
++ main .overview-col,
++  main .slot,
++ #manage-shortcuts,
++ .home-sites li > a {
+     background-image: var(--lens-light);
+     backdrop-filter: blur(18px) saturate(155%);
+     box-shadow: var(--lens-edge), 0 3px 9px #07193426;
+   }
+-  #search, nav.collections, #pin-dialog, dialog#welcome {
++  #search,
++ nav.collections,
++ #pin-dialog,
++ dialog#welcome {
+     background-color: light-dark(#f6faffcf, #101c30c9);
+     backdrop-filter: blur(30px) saturate(165%);
+     box-shadow: var(--lens-edge), 0 2px 6px #08163221, 0 12px 32px #07163338;
+@@ -2392,9 +2401,90 @@
+   }
+ }
+ @media (forced-colors: none) and (prefers-reduced-motion: no-preference) {
+-  .home-sites li > a, nav.collections :is(button, a) {
++  .home-sites li > a,
++ nav.collections :is(button, a) {
+     transition: transform 150ms ease-out, background-color 140ms, box-shadow 140ms;
+   }
+   .home-sites li > a:hover { transform: translateY(-2px); }
+-  .home-sites li > a:active, nav.collections :is(button, a):active { transform: scale(.97); }
+-}
++  .home-sites li > a:active,
++ nav.collections :is(button, a):active { transform: scale(.97); }
++}
++
++@media (forced-colors: none) {
++  :root {
++    --prism-rim: inset 0 1px 1px #ffffffba, inset 1px 0 1px #ffffff45,
++        inset -1px 0 1px #ffffff42, inset 0 -1px 1px #ffffff57,
++        inset 0 -3px 7px #bde0ff1c, 0 1px 2px #0615303b, 0 6px 15px #04112821;
++    --prism-sheen: radial-gradient(ellipse at 15% 0%, #fff3, transparent 46%),
++        linear-gradient(148deg, #fff1, transparent 44%, #b4e2ff0d 78%, #fff2);
++  }
++  nav.collections button[aria-pressed='true'],
++ .home-sites li > a,
++ #search,
++ nav.collections {
++    background-image: var(--prism-sheen);
++    box-shadow: var(--prism-rim);
++  }
++  nav.collections button[aria-pressed='true'] {
++    border-radius: 50px;
++  }
++}
++@media (forced-colors: none) and (prefers-reduced-transparency: reduce) {
++  :root {
++    --selected-surface: color-mix(in srgb, var(--hr-tint, #588ec3) 18%, light-dark(#f6fbff, #243046));
++  }
++  #search,
++ nav.collections {
++    background-color: color-mix(in srgb, var(--hr-tint, #588ec3) 13%, light-dark(#eff6ff, #142036));
++  }
++}
++@media (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
++  :root {
++    --selected-surface: light-dark(#faffff8c, #08183063);
++  }
++  #search,
++ nav.collections {
++    background-color: light-dark(#f8fcff9c, #0817317a);
++    backdrop-filter: blur(12px) saturate(170%);
++  }
++  .home-sites li > a {
++    backdrop-filter: blur(5px) saturate(165%);
++    text-shadow: 0 1px 3px light-dark(#fff9, #000e);
++  }
++  .home-sites .home-name {
++    font-weight: 600;
++  }
++  .home-sites li > a:is(:hover, :focus-visible) {
++    background-color: light-dark(#f6fbfff2, #0d1e36ed);
++  }
++}
++
++#welcome .glass-choice {
++  display: grid;
++  grid-template-columns: 64px 1fr auto;
++  align-items: center;
++  gap: 12px;
++  cursor: pointer;
++}
++
++.glass-sample {
++  display: grid;
++  place-items: center;
++  height: 44px;
++  border-radius: 12px;
++  background: linear-gradient(125deg, #123274, #18c8ed 45%, #9f53ed 55%, #ff8e64);
++}
++
++.glass-sample::before {
++  content: '';
++  width: 42px;
++  height: 26px;
++  border-radius: 18px;
++  background: light-dark(#ecf2fb, #34425a);
++  box-shadow: var(--prism-rim, none);
++}
++
++.glass-choice:has(:checked) .glass-sample::before {
++  backdrop-filter: blur(4px);
++  background: #fff3;
++}
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+@@ -957,7 +957,7 @@
+ 
+ @media (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
+   nav {
+-    background-image: linear-gradient(145deg, light-dark(#ffffff99, #ffffff12), transparent 38%, transparent 79%, #ffffff08);
++    background-image: linear-gradient(145deg, light-dark(#fff9, #ffffff12), transparent 38%, transparent 79%, #ffffff08);
+     backdrop-filter: blur(26px) saturate(145%);
+     box-shadow: inset 0 1px 0 light-dark(#fffe, #ffffff40), inset 0 0 0 1px light-dark(#1938611c, #ffffff1a), 0 6px 22px light-dark(#13284912, #0003);
+   }
+diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.css b/chrome/browser/resources/settings/settings_ui/settings_ui.css
+--- a/chrome/browser/resources/settings/settings_ui/settings_ui.css
++++ b/chrome/browser/resources/settings/settings_ui/settings_ui.css
+@@ -521,7 +521,7 @@
+ 
+ @media (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
+   :host-context([unified-hrenovium-settings]) #left:has(#personalLinks) {
+-    background-image: linear-gradient(145deg, light-dark(#ffffff99, #ffffff12), transparent 38%, transparent 79%, #ffffff08);
++    background-image: linear-gradient(145deg, light-dark(#fff9, #ffffff12), transparent 38%, transparent 79%, #ffffff08);
+     backdrop-filter: blur(26px) saturate(145%);
+     box-shadow: inset 0 1px 0 light-dark(#fffe, #ffffff40), inset 0 0 0 1px light-dark(#1938611c, #ffffff1a), 0 6px 22px light-dark(#13284912, #0003);
+   }
+diff --git a/ui/webui/resources/css/hrenovium_surfaces.css b/ui/webui/resources/css/hrenovium_surfaces.css
+--- a/ui/webui/resources/css/hrenovium_surfaces.css
++++ b/ui/webui/resources/css/hrenovium_surfaces.css
+@@ -193,7 +193,7 @@
+     --hrenovium-rail-edge: inset 0 1px 0 light-dark(#fffe, #ffffff40), inset 0 0 0 1px light-dark(#1938611c, #ffffff1a), 0 6px 22px light-dark(#13284912, #0003);
+     --hrenovium-glass-shadow: var(--hrenovium-rail-edge);
+     --hrenovium-sidebar: color-mix(in srgb, var(--hrenovium-card) 61%, transparent);
+-    --hrenovium-light: linear-gradient(145deg, light-dark(#ffffff99, #ffffff12), transparent 38%, transparent 79%, #ffffff08);
++    --hrenovium-light: linear-gradient(145deg, light-dark(#fff9, #ffffff12), transparent 38%, transparent 79%, #ffffff08);
+     --hrenovium-wash: radial-gradient(ellipse at 4% 0%, color-mix(in srgb, var(--hr-tint, var(--hr-accent, #629de0)) 17%, transparent), transparent 62%), radial-gradient(ellipse at 100% 100%, #839bdb14, transparent 53%);
+     --hrenovium-flat-card: inset 0 1px var(--hrenovium-rim),
+         inset 0 0 0 1px var(--hrenovium-line), 0 3px 12px light-dark(#20366309, #0001);

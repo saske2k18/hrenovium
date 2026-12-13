@@ -88,6 +88,9 @@ if (toolbarChecks) {
       '--personal-update-feed=' + origin + '/update-manifest',
       '--personal-update-test-pubkey=' + key.toString('hex'));
 }
+if (process.argv.includes('--liquid-glass')) {
+  await writeFile(join(profile, 'Local State'), JSON.stringify({hrenovium:{glass_mode:1,glass_blur:25}}));
+}
 const proc = spawn(resolve(executable), [
   '--user-data-dir=' + profile,
   '--remote-debugging-port=0',
@@ -848,7 +851,22 @@ try {
       await poll(async () => (await search()).length &&
           (await options('source')).length && (await options('target')).length,
         'Both tabs must be exposed as carousel list items');
+      await delay(350);
+      await capture('carousel-open');
+      if (process.argv.includes('--wheel-checks')) {
+        const selected = async path => (await rpc('selectionItem', {
+          name: 'Navigation fixture /carousel-' + path,
+        })).selected;
+        for (const [delta,path] of [[-60,'source'],[-60,'target'],[120,'source'],[-240,'source'],[-360,'target'],[360,'source']]) {
+          await rpc('testWheel',{delta});
+          await delay(45);
+          await poll(()=>selected(path),'wheel selection '+delta+' to '+path);
+        }
+        await delay(430);
+        await capture('carousel-settled');
+      }
       await rpc('typeText', {text: 'not-present-in-the-carousel'});
+      await delay(120);
       await poll(async () => (await nativeElements({name: 'Вкладки не найдены'})).length &&
           !(await options('target')).length,
         'Empty search must expose its status and remove stale options');
