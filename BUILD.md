@@ -1,4 +1,4 @@
-# Сборка HrenOvium 1.19 для Windows x64
+# Сборка HrenOvium 1.20 для Windows x64
 
 Для сборки нужны Windows 10 или 11 x64 с поддержкой длинных путей (`LongPathsEnabled = 1`), PowerShell 7, Visual Studio 2022 с компонентом «Разработка классических приложений на C++», Windows SDK `10.0.28000.0` с метаданными WinRT для распознавания текста, Git, Python 3.11 или новее с `httplib2` в окружении `.venv`, Node.js и 7-Zip (`7z.exe`). Для проверок используйте Node.js 22 или новее со встроенным WebSocket. Дополнительные требования к установщику перечислены в [руководстве по компонентам](tools/studio/README.md).
 
@@ -6,19 +6,19 @@
 
 ## Исходники и сборка
 
-В [versions.lock.json](versions.lock.json) закреплён тег ungoogled-chromium-windows `158.0.8127.88-1.1`. Скрипт подготовки применяет [патчи HrenOvium](patches/custom/series) по порядку. После применения всей серии проверьте, что в `hrenovium_build_version.h` номер ревизии равен 19. Его используют браузер, установщики и средство подготовки выпуска. В интерфейсе видны **HrenOvium Stable 1.19** и **HrenOvium Preview 1.19**. Тег выпуска Stable на GitHub — `158.0.8127.88-1.1-r19`. В манифесте `tag` равен `158.0.8127.88-1.1`, а `build_revision` равен `19`. При одинаковой версии движка обновление с 1.18 определяется по ревизии.
+В [versions.lock.json](versions.lock.json) закреплён тег ungoogled-chromium-windows `158.0.8127.88-1.1`. Скрипт подготовки применяет [патчи HrenOvium](patches/custom/series) по порядку. После применения всей серии проверьте, что в `hrenovium_build_version.h` номер ревизии равен 20. Его используют браузер, установщики и средство подготовки выпуска. В интерфейсе видны **HrenOvium Stable 1.20** и **HrenOvium Preview 1.20**. Тег выпуска Stable на GitHub — `158.0.8127.88-1.1-r20`. В манифесте `tag` равен `158.0.8127.88-1.1`, а `build_revision` равен `20`. При одинаковой версии движка обновление с 1.19 определяется по ревизии.
 
 ```powershell
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-env.ps1
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\scripts\prepare-sources.ps1
-pwsh -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-and-verify.ps1 -PersonalNewTab -OutputDirectory dist/hr19-review -Jobs 8 -SkipRunTest
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-and-verify.ps1 -PersonalNewTab -OutputDirectory dist/hr20-review -Jobs 8 -SkipRunTest
 ```
 
 Для каждой сборки используйте новый каталог. Флаг `-SkipRunTest` откладывает проверку запуска. До установки проверьте содержимое архива и запустите проверки с распакованным браузером. Для обычной установки Stable используйте отдельную виртуальную машину Windows.
 
-В 1.19 проверьте выбор Liquid Glass при первом запуске, ползунок в разделе оформления, сохранение выбора после перезапуска и независимость обычных страниц от настройки браузера. Для сравнения карусели запустите capture-native-satin.mjs с одинаковыми параметрами на предыдущей версии и кандидате. Файл draw-intervals.json содержит интервалы между вызовами Display::DrawAndSwap в миллисекундах. Эти данные характеризуют отрисовку, но по ним нельзя определить время вывода каждого кадра монитором.
+В 1.20 проверьте переходы между всеми подборками новой вкладки в узком и широком окнах. Повторите проверку при отключённых анимациях. Проверьте выбор Liquid Glass при первом запуске, ползунок в разделе оформления, сохранение выбора после перезапуска и независимость обычных страниц от настройки браузера. Для сравнения карусели запустите capture-native-satin.mjs с одинаковыми параметрами на предыдущей версии и кандидате. Файл draw-intervals.json содержит интервалы между вызовами Display::DrawAndSwap в миллисекундах. Эти данные характеризуют отрисовку, но по ним нельзя определить время вывода каждого кадра монитором.
 
-Патч `hr18-home-cleanup.patch` переносит возврат скрытых сайтов с главной в **Настройки → Оформление** (`chrome://settings/#appearance-title`). В тестовом профиле 1.18 скройте с главной сайт из закладок и обновитесь до 1.19. Проверьте, что закладка сохранилась, сайт скрыт, а плашки возврата на главной нет. В разделе «Тема и карусель вкладок» рядом с настройками обоев проверьте число скрытых сайтов. Нажмите «Вернуть скрытые сайты». Проверьте сообщение «Сайты снова видны на главной». Убедитесь, что сайт снова доступен на главной, а кнопка в настройках исчезла.
+Патч `hr18-home-cleanup.patch` переносит возврат скрытых сайтов с главной в **Настройки → Оформление** (`chrome://settings/#appearance-title`). В тестовом профиле 1.19 скройте с главной сайт из закладок и обновитесь до 1.20. Проверьте, что закладка сохранилась, сайт скрыт, а плашки возврата на главной нет. В разделе «Тема и карусель вкладок» рядом с настройками обоев проверьте число скрытых сайтов. Нажмите «Вернуть скрытые сайты». Проверьте сообщение «Сайты снова видны на главной». Убедитесь, что сайт снова доступен на главной, а кнопка в настройках исчезла.
 
 В 1.17 изменилось размещение кнопки загрузки под видео YouTube. На тестовой странице `/watch` проверьте два варианта строки действий, со штатной кнопкой «Скачать» и без неё. В обоих случаях должна быть видна одна кнопка загрузки HrenOvium. Сузьте окно и откройте панель. Убедитесь, что границы строки не обрезают панель и все команды доступны. Для защищённого видео проверьте, что штатные элементы остались без изменений.
 
@@ -30,18 +30,19 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-and-verify.ps1 -Pe
 
 ## Проверка на Windows
 
-Для публичного пакета соберите файлы браузера из архива в папку `HrenOvium-windows-x64` и упакуйте её в `dist/hrenovium-r19/HrenOvium-windows-x64.zip`. В корне этой папки должны лежать `chrome.exe`, `chrome.dll`, `resources.pak` и каталог `locales`. Проверьте, что файлы соответствуют сборке из `out/Default`. Установщик Stable включает `mini_installer.exe`, локальный установщик Preview включает ZIP этой же сборки. Сверьте содержимое каждого установщика с исходным пакетом.
+Для публичного пакета соберите файлы браузера из архива в папку `HrenOvium-windows-x64` и упакуйте её в `dist/hrenovium-r20/HrenOvium-windows-x64.zip`. В корне этой папки должны лежать `chrome.exe`, `chrome.dll`, `resources.pak` и каталог `locales`. Проверьте, что файлы соответствуют сборке из `out/Default`. Установщик Stable включает `mini_installer.exe`, локальный установщик Preview включает ZIP этой же сборки. Сверьте содержимое каждого установщика с исходным пакетом.
 
 Задайте в `$browser` путь к распакованному `chrome.exe`, в `$previous` путь к исполняемому файлу предыдущего публичного выпуска, в `$sample` путь к тестовому WebM длительностью от 21 секунды, в `$evidence` путь к пустой папке. Проверьте главную и значки отдельно командами `node scripts/verify-home-r15.mjs CHROME_EXE OUT_DIR` и `node scripts/verify-site-marks.mjs CHROME_EXE OUT_DIR`. Название сценария главной сохранилось с 1.15.
 
 ```powershell
-$rev = 19
+$rev = 20
 $dist = "dist/hrenovium-r$rev"
 $work = Join-Path $env:TEMP "hr-build-$rev"
 .\tools\studio\Build.ps1 -Source $src -Work $work -Installer "$src\out\Default\mini_installer.exe" -Output "$dist\HrenOvium-setup-x64.exe"
 .\tools\studio\Build.ps1 -Source $src -Work $work -Preview -Installer "$dist\HrenOvium-windows-x64.zip" -Output "$dist\HrenOvium-Preview-setup-x64.exe"
 node scripts/verify-preview-identity.mjs $browser "$evidence/identity" $rev ru
 node scripts/verify-home-r15.mjs $browser "$evidence/quick-links" --liquid-glass
+node scripts/verify-home-r15.mjs $browser "$evidence/filters" --liquid-glass --filters
 node scripts/verify-glass-choice.mjs $browser "$evidence/choice"
 node scripts/verify-native-navigation.mjs $browser --liquid-glass --carousel-only --wheel-checks "--capture-dir=$evidence/wheel"
 node scripts/capture-native-satin.mjs $browser "$evidence/motion" --liquid-glass --trace-motion
@@ -81,6 +82,6 @@ python scripts/prepare-release.py --source $src --repo $releaseRepo --dist $dist
 python .\scripts\sign-release-manifest.py path\to\release-manifest.json
 ```
 
-Проверьте обновление предыдущей Stable вручную и через подписанный манифест. После перезапуска проверьте версию и сохранность тестовой закладки. После успешной установки Stable в отдельной виртуальной машине повторите подготовку с флагом `--installed` и снова подпишите манифест. Поле `install_test_passed` получает значение `true`. Для совместимости с прежними загрузчиками поле `installed` сохраняет значение `false`. Проверьте итоговый файл командой `node scripts/verify-release-manifest.mjs MANIFEST_PATH 158.0.8127.88-1.1-r19`.
+Проверьте обновление предыдущей Stable вручную и через подписанный манифест. После перезапуска проверьте версию и сохранность тестовой закладки. После успешной установки Stable в отдельной виртуальной машине повторите подготовку с флагом `--installed` и снова подпишите манифест. Поле `install_test_passed` получает значение `true`. Для совместимости с прежними загрузчиками поле `installed` сохраняет значение `false`. Проверьте итоговый файл командой `node scripts/verify-release-manifest.mjs MANIFEST_PATH 158.0.8127.88-1.1-r20`.
 
 Для черновика выпуска сопровождающий запускает `scripts/publish-desktop.ps1 -Dist $dist -Commit $sha -PreviousBrowser $previous -CandidateBrowser $browser -Channel Draft`. Скрипт проверяет отправленный коммит и файлы выпуска. Передайте токен GitHub только в окружении текущего процесса. После проверки черновика используйте `-Channel Publish -DraftId $draftId`. Загрузите опубликованные файлы без авторизации, сверьте контрольные суммы и подпись манифеста. В `scripts/verify-public-update.mjs` ожидайте состояние `available` для прежней версии и `current` для новой. Установщик Preview и тестовые профили остаются локально.

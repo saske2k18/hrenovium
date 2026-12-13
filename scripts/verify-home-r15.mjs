@@ -207,11 +207,11 @@ const screenshot=async name=>{
   await writeFile(join(out,name+'.png'),png);
   report.captures.push({name,width,height});
 };
-async function size(width,height,scheme,forced=false) {
+async function size(width,height,scheme,forced=false,motion='reduce') {
   await page.send('Emulation.setDeviceMetricsOverride',{width,height,mobile:false,deviceScaleFactor:1});
   await page.send('Emulation.setEmulatedMedia',{features:[
     {name:'prefers-color-scheme',value:scheme},
-    {name:'prefers-reduced-motion',value:'reduce'},
+    {name:'prefers-reduced-motion',value:motion},
     {name:'forced-colors',value:forced?'active':'none'},
   ]});
   await delay(240);
@@ -386,14 +386,18 @@ function measureHome() {
       }
       const style=getComputedStyle(icon);
       const tile=getComputedStyle(link);
-      const dock=getComputedStyle(document.querySelector('nav [aria-pressed=true]'));
+      const active=document.querySelector('nav [aria-pressed=true]');
+      const highlight=active.querySelector('.selection-light');
+      const dock=getComputedStyle(highlight || active);
       if (!matchMedia('(forced-colors: active)').matches) {
         const focused=link.matches(':focus-visible');
         check((focused ? tile.outlineStyle==='solid'&&parseFloat(tile.outlineWidth)>=2&&
               tile.backgroundColor!==dock.backgroundColor : tile.backgroundColor===dock.backgroundColor)
-              &&tile.borderRadius==='10px' && parseFloat(dock.borderRadius)>10 &&
-              tile.boxShadow!=='none',
-              'compact shortcut with visible edge and a separate dock selection');
+              &&tile.borderRadius==='10px' && dock.borderRadius==='10px' &&
+              highlight && highlight.offsetWidth===active.clientWidth &&
+              highlight.offsetHeight===active.clientHeight &&
+              dock.boxShadow!=='none' && tile.boxShadow!=='none',
+              'compact shortcut and visible 10px selection filling the active button');
       }
       check(!icon.textContent.trim(),'no initials');
       check(icon.matches('img')||!!icon.querySelector('svg path'),'missing site glyph');
@@ -676,12 +680,91 @@ try {
       (await readFile(join(profile,'DevToolsActivePort'),'utf8')).split(/\r?\n/)[0],'port');
   endpointForTests=endpoint;
   browser=await connect((await (await fetch(endpoint+'/json/version')).json()).webSocketDebuggerUrl);
-  const target=(await (await fetch(endpoint+'/json/list')).json()).find(x=>x.type==='page');
+  const target=await waitFor(async ()=>(await (await fetch(endpoint+'/json/list')).json())
+      .find(x=>x.type==='page' && x.webSocketDebuggerUrl),'initial page');
   page=await connect(target.webSocketDebuggerUrl);
-  if(!fixturesOnly)await empty();
+  const filters=process.argv.includes('--filters');
+  if(!fixturesOnly&&!filters)await empty();
   await seed();
   await fixtureCollections();
-  if(!fixturesOnly){await home();await largeLibrary();}
+  if(filters){
+    phase='collection layout';
+    const baseline=process.argv.includes('--baseline');
+    report.filters=[];
+    for (const [w,h,mode] of [[1280,720,'dark'],[520,540,'light'],[1920,960,'light']]) {
+      await size(w,h,mode,false,'no-preference');
+      let anchor;
+      for (const key of ['home','overview','bookmarks','recent','frequent','imported','groups','downloads','reading']) {
+        const moving=await run(k=>{
+          document.querySelector('nav [data-collection="'+k+'"]').click();
+          return document.getAnimations().some(a=>a.effect.target.closest('nav') &&
+              a.effect.getKeyframes().some(f=>f.transform?.includes('translate')));
+        },key);
+        await delay(380);
+        const data=await run(()=>{
+          const box=s=>{const r=document.querySelector(s).getBoundingClientRect();
+            return [r.x,r.y,r.width,r.height].map(Math.round);};
+          const picked=document.querySelector('nav [aria-pressed=true]');
+          const tile=[...document.querySelectorAll('.home-sites li>a,.site-card-link')].find(e=>e.offsetWidth);
+          const list=document.querySelector('#collection-list');
+          const clip=list.getBoundingClientRect();
+          const partial=[...list.querySelectorAll('.home-tile')].some(item=>{
+            const r=item.getBoundingClientRect();
+            return r.top<clip.bottom-1 && r.bottom>clip.bottom+1;
+          });
+          return {search:box('#search'),nav:box('nav'),radius:getComputedStyle(picked).borderRadius,
+            partial,bottom:clip.bottom,
+            tile:tile&&[tile.offsetWidth,tile.offsetHeight,getComputedStyle(tile).borderRadius],
+            extra:document.documentElement.scrollWidth-innerWidth,
+            active:picked.dataset.collection};
+        });
+        report.filters.push({w,h,key,moving,...data});
+        if(w===1280||key==='overview'||key==='bookmarks')await screenshot('filter-'+w+'-'+key);
+        anchor??=data;
+        if(!baseline){
+          assert.deepEqual(data.search,anchor.search,key);
+          assert.deepEqual(data.nav,anchor.nav,key);
+          assert.equal(data.active,key);
+          assert(data.extra<=1);
+          assert(!data.partial,key+' partial last row');
+          assert(data.bottom<=data.nav[1]+1,key+' content overlaps dock');
+          assert(parseFloat(data.radius)<=12);
+          assert(moving,'missing motion '+key);
+          if(['bookmarks','recent','frequent','overview'].includes(key))assert.equal(data.tile?.[2],'10px');
+        }
+      }
+    }
+    await size(1280,720,'dark',false,'no-preference');
+    if(!baseline){
+      const positions=await run(async ()=>{
+        const indicator=document.querySelector('nav .selection-light');
+        const x=()=>Math.round(indicator.getBoundingClientRect().x);
+        const samples=[x()];
+        document.querySelector('nav [data-collection=home]').click();
+        const start=performance.now();
+        while(performance.now()-start<340){
+          await new Promise(resolve=>requestAnimationFrame(resolve));
+          samples.push(x());
+        }
+        return samples;
+      });
+      assert(new Set(positions).size>=4,'selection should glide through intermediate positions');
+      report.motion=positions;
+    }
+    await size(520,540,'light');
+    const reduced=await run(()=>{
+      for(const key of ['bookmarks','recent','home','reading','overview','frequent']){
+        document.querySelector('nav [data-collection="'+key+'"]').click();
+      }
+      return document.getAnimations().filter(a=>a.effect.target.closest('nav')).length;
+    });
+    await delay(450);
+    if(!baseline){
+      assert.equal(reduced,0);
+      assert(await read('!document.querySelector("#collection-list").hidden && document.querySelector("#collection-list").childElementCount>0 && document.querySelector("nav [aria-pressed=true]").dataset.collection==="frequent"'));
+    }
+    pass(baseline?'baseline captured':'nine filters, stable search and dock, shared tile shape, motion and reduced motion');
+  }else if(!fixturesOnly){await home();await largeLibrary();}
 } catch(error) {
   const line=error.stack?.match(/verify-home-r15\.mjs:(\d+):/)?.[1];
   report.failure={phase,reason:error.name,line:line&&Number(line)};

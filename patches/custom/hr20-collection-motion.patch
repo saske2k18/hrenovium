@@ -1,0 +1,1094 @@
+diff --git a/chrome/browser/ui/webui/hrenovium_build_version.h b/chrome/browser/ui/webui/hrenovium_build_version.h
+--- a/chrome/browser/ui/webui/hrenovium_build_version.h
++++ b/chrome/browser/ui/webui/hrenovium_build_version.h
+@@ -10,7 +10,7 @@
+ #include "base/strings/string_number_conversions.h"
+ 
+ // One revision for About, Settings, chrome://version and the updater.
+-inline constexpr int kCurrentHrenoviumBuildRevision = 19;
++inline constexpr int kCurrentHrenoviumBuildRevision = 20;
+ 
+ inline std::string HrenoviumReleaseLabel(int revision) {
+   return "HrenOvium Stable 1." + base::NumberToString(revision);
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+@@ -727,7 +727,6 @@
+   font-weight: 700;
+ }
+ 
+-#overview-columns,
+ .three-col-grid {
+   display: grid;
+   flex: 1;
+@@ -738,26 +737,6 @@
+   align-items: stretch;
+ }
+ 
+-.slot.site-card {
+-  border-radius: 14px;
+-}
+-
+-.slot > .site-card-link:first-child {
+-  display: grid;
+-  grid-template-columns: auto minmax(0, 1fr);
+-  align-content: center;
+-  justify-content: stretch;
+-  min-block-size: var(--bm-min-h, 64px);
+-  gap: var(--bm-link-gap, 10px);
+-  padding: var(--bm-pad-y, 8px) var(--bm-pad-x, 10px);
+-}
+-
+-.slot .site-card-link .site-mark {
+-  width: var(--bm-mark, 40px);
+-  height: var(--bm-mark, 40px);
+-  border-radius: 10px;
+-}
+-
+ .site-mark:has(.site-icon) {
+   background: transparent;
+   border: 0;
+@@ -765,108 +744,11 @@
+   backdrop-filter: none;
+ }
+ 
+-.slot .site-card-link .site-icon {
+-  width: var(--bm-icon, 32px);
+-  height: var(--bm-icon, 32px);
+-}
+-
+-.site-labels {
+-  display: grid;
+-  gap: 2px;
+-  min-width: 0;
+-}
+-
+-.site-card-link .site-name {
+-  display: -webkit-box;
+-  -webkit-box-orient: vertical;
+-  -webkit-line-clamp: 2;
+-  overflow: hidden;
+-  overflow-wrap: anywhere;
+-  white-space: normal;
+-  text-align: start;
+-  font-size: var(--bm-font, 12.6px);
+-  font-weight: 650;
+-}
+-
+-.site-card-link .site-domain {
+-  overflow: hidden;
+-  text-overflow: ellipsis;
+-  white-space: nowrap;
+-  color: var(--muted);
+-  font-size: var(--bm-subfont, 10px);
+-  line-height: 1.25;
+-}
+-
+ .three-col-grid[hidden] {
+   display: none;
+ }
+ 
+-.overview-col {
+-  background: light-dark(rgba(255, 255, 255, 0.86), rgba(44, 44, 46, 0.84));
+-  backdrop-filter: saturate(180%) blur(20px);
+-  border: 1px solid light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.1));
+-  border-radius: 16px;
+-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+-  padding: 10px 12px;
+-  color: var(--ink);
+-  min-width: 0;
+-}
+-
+-.overview-col h3 {
+-  margin: 0 0 6px;
+-  font-size: 12px;
+-  font-weight: 650;
+-  letter-spacing: -0.01em;
+-  color: var(--muted);
+-  display: flex;
+-  justify-content: space-between;
+-  align-items: center;
+-}
+-
+-.overview-col ul {
+-  list-style: none;
+-  padding: 0;
+-  margin: 0;
+-  display: flex;
+-  flex-direction: column;
+-}
+-
+-.overview-col li + li {
+-  border-top: 1px solid light-dark(rgba(0, 0, 0, 0.06), rgba(255, 255, 255, 0.07));
+-}
+-
+-.overview-col a {
+-  display: flex;
+-  align-items: center;
+-  gap: 8px;
+-  padding: 5px 6px;
+-  border-radius: 8px;
+-  text-decoration: none;
+-  color: var(--ink);
+-  font-size: 12.5px;
+-  line-height: 1.3;
+-  min-width: 0;
+-}
+-
+-.overview-col a span {
+-  overflow: hidden;
+-  text-overflow: ellipsis;
+-  white-space: nowrap;
+-}
+-
+-.overview-col a:hover {
+-  background: light-dark(rgba(0, 0, 0, 0.045), rgba(255, 255, 255, 0.1));
+-}
+-
+-.overview-col a img {
+-  width: 15px;
+-  height: 15px;
+-  border-radius: 4px;
+-  flex-shrink: 0;
+-}
+-
+ @media (max-width: 680px) {
+-  #overview-columns,
+   .three-col-grid {
+     grid-template-columns: 1fr;
+   }
+@@ -875,7 +757,7 @@
+ #collection-more-wrap:not([hidden]) {
+   display: flex;
+   justify-content: center;
+-  margin-top: 14px;
++  margin-block: 0;
+ }
+ 
+ #collection-more-btn {
+@@ -1223,19 +1105,6 @@
+   list-style: none;
+ }
+ 
+-#collection-list {
+-  width: 100%;
+-  margin-inline: 0;
+-}
+-
+-#collection-list:has(.site-card) {
+-  width: 100%;
+-  max-width: none;
+-  grid-auto-rows: auto;
+-  align-items: stretch;
+-  grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr));
+-}
+-
+ #grid[hidden],
+ #collection-list[hidden] {
+   display: none;
+@@ -1424,23 +1293,6 @@
+   }
+ }
+ 
+-#collection-list .slot > button.site-card-link {
+-  font: inherit;
+-  text-align: start;
+-  cursor: pointer;
+-}
+-
+-#collection-list .slot:has(.download-source-link) {
+-  display: flex;
+-  flex-direction: column;
+-  min-height: 92px;
+-}
+-
+-#collection-list .slot:has(.download-source-link) .site-card-link {
+-  height: auto;
+-  flex: 1;
+-}
+-
+ .download-source-link {
+   align-self: flex-start;
+   margin: 0 9px 5px;
+@@ -1713,32 +1565,6 @@
+   text-decoration: none;
+ }
+ 
+-#overview-columns {
+-  flex: none;
+-  align-items: start;
+-  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+-  max-width: 940px;
+-  margin-inline: auto;
+-  grid-auto-rows: auto;
+-  gap: 12px;
+-}
+-
+-#overview-columns .overview-col {
+-  width: min(100%, 540px);
+-  justify-self: center;
+-  padding: 16px;
+-}
+-
+-#overview-columns h3 {
+-  font-size: 16px;
+-  margin: 0 6px 10px;
+-}
+-
+-#overview-columns a {
+-  font-size: 14px;
+-  padding: 9px 6px;
+-}
+-
+ #welcome .welcome-section {
+   padding: 12px 0;
+   margin: 0;
+@@ -1855,8 +1681,6 @@
+     background: var(--edge);
+   }
+   nav.collections button[aria-pressed='true'] {
+-    background: var(--selected-surface);
+-    box-shadow: 0 1px 4px #07193426;
+     color: var(--home-ink);
+   }
+   #pin-dialog,
+@@ -2008,30 +1832,30 @@
+ }
+ 
+ /* The home tab uses a fixed viewport. Other collections can scroll. */
+-html:has(#home-three-cols:not([hidden])) {
++html:has(#grid[hidden]) {
+   overflow: clip;
+ }
+ 
+-main:has(#home-three-cols:not([hidden])) {
++main:has(#grid[hidden]) {
+   height: 100dvh;
+   min-height: 0;
+   padding: clamp(18px, 6dvh, 68px) clamp(20px, 3.2vw, 84px) clamp(99px, 12dvh, 136px);
+   gap: clamp(14px, 4dvh, 44px);
+ }
+ 
+-main:has(#home-three-cols:not([hidden])) > section {
++main:has(#grid[hidden]) > section {
+   max-width: none;
+   min-height: 0;
+   gap: 8px;
+ }
+ 
+-main:has(#home-three-cols:not([hidden])) #search {
++main:has(#grid[hidden]) #search {
+   width: min(660px, 100%);
+   min-height: clamp(41px, 6dvh, 54px);
+   margin: 0;
+ }
+ 
+-main:has(#home-three-cols:not([hidden])) #ntp-clock {
++main:has(#grid[hidden]) #ntp-clock {
+   margin-block: 0 -2dvh;
+   line-height: 1;
+ }
+@@ -2153,7 +1977,7 @@
+   box-shadow: inset 0 0 0 3px #0007;
+ }
+ 
+-.home-sites {
++:is(.home-sites, .collection-sites) {
+   flex: 1 1 0;
+   padding: 0;
+   margin: 0;
+@@ -2167,14 +1991,14 @@
+ }
+ 
+ /* Match the selected item in the bottom bar. The entire tile is one link. */
+-.home-sites li {
++:is(.home-sites, .collection-sites) li {
+   position: relative;
+   min-width: 0;
+   min-height: 0;
+   --tile-width: min(112px, 100% - 8px);
+ }
+ 
+-.home-sites li > a {
++:is(.home-sites, .collection-sites) li > .home-tile {
+   display: flex;
+   box-sizing: border-box;
+   flex-direction: column;
+@@ -2189,9 +2013,14 @@
+   font: 500 12px/15px 'Segoe UI Variable', 'Segoe UI', sans-serif;
+   text-shadow: none;
+   text-align: center;
+-}
+-
+-.home-sites .home-name {
++  text-decoration: none;
++  cursor: pointer;
++  border: none;
++}
++
++:is(.home-sites, .collection-sites) .home-name {
++  font: inherit;
++  color: inherit;
+   display: block;
+   width: 100%;
+   white-space: nowrap;
+@@ -2199,31 +2028,31 @@
+   overflow: hidden;
+ }
+ 
+-.home-sites .site-icon {
++:is(.home-sites, .collection-sites) .site-icon {
+   flex: none;
+-  width: var(--home-icon);
+-  height: var(--home-icon);
++  width: min(var(--home-icon), var(--site-icon-limit, 36px));
++  height: min(var(--home-icon), var(--site-icon-limit, 36px));
+ }
+ 
+ @media (forced-colors: none) {
+-  .home-sites li > a {
++  :is(.home-sites, .collection-sites) li > .home-tile {
+     color: var(--type);
+     background: var(--selected-surface);
+     box-shadow: 0 1px 4px #07193426;
+   }
+-  .home-sites li > a:is(:hover, :focus-visible) {
++  :is(.home-sites, .collection-sites) li > .home-tile:is(:hover, :focus-visible) {
+     background: color-mix(in srgb, var(--selected-surface) 86%, var(--paper));
+     color: var(--home-ink);
+   }
+-  .home-sites li > a:focus-visible {
++  :is(.home-sites, .collection-sites) li > .home-tile:focus-visible {
+     outline: 2px solid var(--home-ink);
+     outline-offset: -3px;
+   }
+-  .home-sites li > a:active {
++  :is(.home-sites, .collection-sites) li > .home-tile:active {
+     background: var(--paper);
+   }
+   /* A single edge separates white and black transparent glyphs from the tile. */
+-  :is(.home-sites, #collection-list, #grid, .overview-col) img.site-icon {
++  :is(:is(.home-sites, .collection-sites), #collection-list, #grid, .overview-col) img.site-icon {
+     filter: drop-shadow(0 0 1px light-dark(#162033bf, #ffffff80));
+   }
+   #collection-list .site-mark:has(.site-icon),
+@@ -2236,12 +2065,12 @@
+   }
+ }
+ @media (prefers-reduced-motion: no-preference) {
+-  .home-sites li > a {
++  :is(.home-sites, .collection-sites) li > .home-tile {
+     transition: background-color 120ms ease, color 120ms ease;
+   }
+ }
+ 
+-.home-sites .home-remove {
++:is(.home-sites, .collection-sites) .home-remove {
+   display: grid;
+   place-items: center;
+   position: absolute;
+@@ -2257,13 +2086,13 @@
+   pointer-events: none;
+ }
+ 
+-.home-sites li:hover .home-remove,
+-.home-sites li:focus-within .home-remove {
++:is(.home-sites, .collection-sites) li:hover .home-remove,
++:is(.home-sites, .collection-sites) li:focus-within .home-remove {
+   opacity: 1;
+   pointer-events: auto;
+ }
+ 
+-.home-sites .home-remove:hover {
++:is(.home-sites, .collection-sites) .home-remove:hover {
+   background: #101015;
+ }
+ 
+@@ -2312,7 +2141,7 @@
+  overflow-wrap: anywhere; }
+ }
+ @media (width <= 760px) {
+-  main:has(#home-three-cols:not([hidden])) {
++  main:has(#grid[hidden]) {
+     padding-inline: 10px;
+   }
+   #home-three-cols:not([hidden]) {
+@@ -2325,11 +2154,11 @@
+   .home-column h2 button { overflow-wrap: anywhere; }
+ }
+ @media (height < 550px) {
+-  main:has(#home-three-cols:not([hidden])) {
++  main:has(#grid[hidden]) {
+     gap: 10px;
+     padding-block: 10px 87px;
+   }
+-  main:has(#home-three-cols:not([hidden])) #ntp-clock {
++  main:has(#grid[hidden]) #ntp-clock {
+     display: none;
+   }
+   .home-column header { margin-bottom: 4px; }
+@@ -2352,12 +2181,12 @@
+     border-color: GrayText;
+   }
+   /* A transparent white favicon needs an edge on a white system canvas. */
+-  .home-sites .site-icon,
++  :is(.home-sites, .collection-sites) .site-icon,
+   #collection-list .site-icon,
+   #grid .site-icon {
+     filter: drop-shadow(0 0 1px CanvasText) drop-shadow(0 0 1px CanvasText);
+   }
+-  .home-sites li > a {
++  :is(.home-sites, .collection-sites) li > .home-tile {
+     border: 1px solid ButtonText;
+     background: Canvas;
+     color: LinkText;
+@@ -2378,7 +2207,7 @@
+  main .overview-col,
+   main .slot,
+  #manage-shortcuts,
+- .home-sites li > a {
++ :is(.home-sites, .collection-sites) li > .home-tile {
+     background-image: var(--lens-light);
+     backdrop-filter: blur(calc(var(--hr-blur, 25) * .36px)) saturate(155%);
+     box-shadow: var(--lens-edge), 0 3px 9px #07193426;
+@@ -2391,22 +2220,19 @@
+     backdrop-filter: blur(calc(var(--hr-blur, 25) * .5px)) saturate(165%);
+     box-shadow: var(--lens-edge), 0 2px 6px #08163221, 0 12px 32px #07163338;
+   }
+-  nav.collections button[aria-pressed='true'] {
+-    background-image: var(--lens-light);
+-    box-shadow: var(--lens-edge), 0 2px 5px #07193429;
+-  }
+-  .home-sites li > a:is(:hover, :focus-visible) {
++
++  :is(.home-sites, .collection-sites) li > .home-tile:is(:hover, :focus-visible) {
+     background-image: var(--lens-light);
+     box-shadow: var(--lens-edge), 0 5px 14px #00123344;
+   }
+ }
+ @media (forced-colors: none) and (prefers-reduced-motion: no-preference) {
+-  .home-sites li > a,
++  :is(.home-sites, .collection-sites) li > .home-tile,
+  nav.collections :is(button, a) {
+     transition: transform 150ms ease-out, background-color 140ms, box-shadow 140ms;
+   }
+-  .home-sites li > a:hover { transform: translateY(-2px); }
+-  .home-sites li > a:active,
++  :is(.home-sites, .collection-sites) li > .home-tile:hover { transform: translateY(-2px); }
++  :is(.home-sites, .collection-sites) li > .home-tile:active,
+  nav.collections :is(button, a):active { transform: scale(.97); }
+ }
+ 
+@@ -2418,15 +2244,25 @@
+     --prism-sheen: radial-gradient(ellipse at 15% 0%, #fff3, transparent 46%),
+         linear-gradient(148deg, #fff1, transparent 44%, #b4e2ff0d 78%, #fff2);
+   }
+-  nav.collections button[aria-pressed='true'],
+- .home-sites li > a,
++  :is(.home-sites, .collection-sites) li > .home-tile,
+  #search,
+  nav.collections {
+     background-image: var(--prism-sheen);
+     box-shadow: var(--prism-rim);
+   }
+   nav.collections button[aria-pressed='true'] {
+-    border-radius: 50px;
++    background: transparent;
++    box-shadow: none;
++  }
++
++  nav.collections .selection-light {
++    position: absolute;
++    inset: 0;
++    border-radius: inherit;
++    pointer-events: none;
++    transform-origin: left center;
++    background: var(--prism-sheen), var(--selected-surface);
++    box-shadow: var(--prism-rim);
+   }
+ }
+ @media (forced-colors: none) and (prefers-reduced-transparency: reduce) {
+@@ -2447,14 +2283,14 @@
+     background-color: light-dark(#f8fcff9c, #0817317a);
+     backdrop-filter: blur(calc(var(--hr-blur, 25) * .24px)) saturate(170%) var(--lens-bend, );
+   }
+-  .home-sites li > a {
++  :is(.home-sites, .collection-sites) li > .home-tile {
+     backdrop-filter: blur(calc(var(--hr-blur, 25) * .1px)) saturate(165%);
+     text-shadow: 0 1px 3px light-dark(#fff9, #000e);
+   }
+-  .home-sites .home-name {
++  :is(.home-sites, .collection-sites) .home-name {
+     font-weight: 600;
+   }
+-  .home-sites li > a:is(:hover, :focus-visible) {
++  :is(.home-sites, .collection-sites) li > .home-tile:is(:hover, :focus-visible) {
+     background-color: light-dark(#f6fbfff2, #0d1e36ed);
+   }
+ }
+@@ -2521,21 +2357,227 @@
+ }
+ 
+ @media (forced-colors: none) {
+-  .home-sites li > a img.site-icon,
+-  .home-sites li > a .site-missing {
++  :is(.home-sites, .collection-sites) li > .home-tile img.site-icon,
++  :is(.home-sites, .collection-sites) li > .home-tile .site-missing {
+     filter: drop-shadow(0 0 .65px light-dark(#10204899, #fff9))
+         drop-shadow(0 1.5px 1.3px #00102c45) drop-shadow(0 4px 5px #03133026);
+   }
+-  .home-sites .site-missing svg {
++  :is(.home-sites, .collection-sites) .site-missing svg {
+     width: 86%;
+     height: 86%;
+   }
+ }
+ @media (prefers-reduced-motion: no-preference) {
+-  .home-sites .site-icon {
++  :is(.home-sites, .collection-sites) .site-icon {
+     transition: transform 180ms ease-out;
+   }
+-  .home-sites a:hover .site-icon {
++  :is(.home-sites, .collection-sites) a:hover .site-icon {
+     transform: translateY(-1px) scale(1.05);
+   }
+ }
++
++nav.collections button {
++  position: relative;
++}
++
++nav.collections :is(svg, span) {
++  z-index: 1;
++}
++
++#collection-heading:not([hidden]) {
++  display: flex;
++  align-items: center;
++  justify-content: space-between;
++  min-height: 34px;
++  padding-inline: 8px;
++  gap: 8px;
++}
++
++#collection-heading:has(h2[hidden]) {
++  justify-content: flex-end;
++}
++
++#collection-heading h2,
++#overview-columns h3 {
++  color: white;
++  text-shadow: 0 1px 3px #000b, 0 0 8px #0815297d;
++  font: 600 clamp(17px, 1.22vw, 22px)/1.2 'Segoe UI Variable', 'Segoe UI', sans-serif;
++  letter-spacing: -.025em;
++  margin: 0;
++}
++
++#collection-list:not([hidden]),
++#overview-columns:not([hidden]) {
++  flex: 1 1 0;
++  min-height: 0;
++  max-width: none;
++  overflow-y: auto;
++  overscroll-behavior: contain;
++  align-content: start;
++  scrollbar-width: thin;
++  scroll-padding: 10px;
++  padding-block: max(4px, 2dvh - 8px) 12px;
++}
++
++#collection-list.collection-sites,
++#overview-columns .collection-sites {
++  --home-row: 88px;
++  --home-icon: 36px;
++  display: grid;
++  grid-template-columns: repeat(auto-fill, minmax(min(105px, 100%), 1fr));
++  grid-auto-rows: var(--home-row);
++  gap: 0;
++  padding-inline: 0;
++  margin: 0;
++}
++
++#collection-list.collection-sites[hidden] {
++  display: none;
++}
++
++#overview-columns:not([hidden]) {
++  grid-template-columns: repeat(3, minmax(0, 1fr));
++  gap: 26px clamp(22px, 2.8vw, 60px);
++  padding-block-start: 0;
++}
++
++#overview-columns .overview-col {
++  min-width: 0;
++  padding: 0;
++  border: none;
++  box-shadow: none;
++  background: none;
++  backdrop-filter: none;
++}
++
++#overview-columns h3 {
++  padding: 6px 8px;
++  min-height: 34px;
++  margin-bottom: clamp(8px, 2dvh, 24px);
++}
++
++#overview-columns .overview-empty {
++  color: white;
++  text-shadow: 0 1px 3px #000b;
++  margin-inline: 8px;
++}
++
++#collection-list .group-mark {
++  width: var(--home-icon);
++  height: var(--home-icon);
++  background: var(--group-color);
++}
++
++#collection-list:has(.download-source-link) {
++  --home-row: 108px;
++}
++
++#collection-list .download-source-link {
++  display: block;
++  width: fit-content;
++  max-width: calc(100% - 8px);
++  margin: 3px auto;
++  color: var(--type);
++  background: var(--pane);
++  text-align: center;
++  overflow-wrap: anywhere;
++}
++
++@media (width <= 760px) {
++  #overview-columns:not([hidden]) {
++    grid-template-columns: 1fr;
++  }
++
++  #collection-list.collection-sites,
++  #overview-columns .collection-sites {
++    grid-template-columns: repeat(auto-fill, minmax(min(86px, 100%), 1fr));
++    --home-icon: 30px;
++  }
++}
++
++@media (forced-colors: active) {
++  #collection-heading h2,
++  #overview-columns :is(h3, .overview-empty) {
++    color: CanvasText;
++    text-shadow: none;
++  }
++
++  .home-tile {
++    border: 1px solid ButtonText;
++  }
++}
++
++@media (prefers-reduced-motion: no-preference) {
++  nav.collections :is(button, a) svg,
++  .home-column header button,
++  #collection-more-btn,
++  #manage-shortcuts,
++  #grid .slot,
++  #pin-type button {
++    transition: color 160ms, background-color 160ms, transform 180ms ease-out;
++  }
++
++  nav.collections button[aria-pressed='true'] svg {
++    transform: translateY(-1px);
++  }
++
++  #pin-dialog[open],
++  #welcome[open],
++  #grid-heading:not([hidden]),
++  #collection-heading:not([hidden]) {
++    animation: collection-enter 180ms ease-out;
++  }
++
++  @keyframes collection-enter {
++    from {
++      opacity: .3;
++      translate: 0 4px;
++    }
++  }
++}
++
++/* Size tracks to a whole number of rows between the heading and the dock. */
++#collection-list.collection-sites:not([hidden]) {
++  padding-block-end: 0;
++  grid-auto-rows: var(--collection-stride, var(--home-row));
++  scroll-snap-type: y proximity;
++  scroll-padding-block-start: max(4px, 2dvh - 8px);
++}
++
++#collection-list li {
++  scroll-snap-align: start;
++}
++
++@media (forced-colors: none) {
++  #collection-list,
++  #overview-columns {
++    scrollbar-color: #ffffff80 transparent;
++  }
++
++  main #collection-status:not(:empty) {
++    background: transparent;
++    box-shadow: none;
++    color: white;
++    font: 400 14px/1.4 'Segoe UI Variable', 'Segoe UI', sans-serif;
++    text-align: start;
++    text-shadow: 0 1px 3px #000b, 0 0 8px #0815297d;
++    padding: 4px 8px;
++    margin: 0;
++    width: auto;
++  }
++}
++
++@media (width > 760px) {
++  #overview-columns:not([hidden]) .overview-col {
++    position: relative;
++  }
++
++  #overview-columns .overview-col::before {
++    content: '';
++    position: absolute;
++    inset-block: 0;
++    inset-inline-start: calc(clamp(22px, 2.8vw, 60px) / -2);
++    border-inline-start: 1px solid #fff4;
++    pointer-events: none;
++  }
++}
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.ts
+@@ -1110,14 +1110,10 @@
+     const h = document.createElement('h3');
+     h.textContent = col.label;
+     const ul = document.createElement('ul');
+-    for (const s of col.sites.slice(0, 8)) {
++    ul.className = 'collection-sites';
++    for (const site of col.sites.slice(0, 8)) {
+       const li = document.createElement('li');
+-      const a = document.createElement('a');
+-      a.href = s.url;
+-      a.title = s.url;
+-      const sp = document.createElement('span');
+-      sp.textContent = s.title || new URL(s.url).hostname;
+-      a.append(siteIcon(s.url), sp);
++      const a = createSiteCardLink(site);
+       li.append(a);
+       ul.append(li);
+     }
+@@ -1125,7 +1121,6 @@
+       const empty = document.createElement('p');
+       empty.className = 'overview-empty';
+       empty.textContent = loadTimeData.getString('personalNothingHereYet');
+-      empty.style.cssText = 'margin:4px 0;font-size:12px;color:var(--muted);';
+       box.append(h, empty);
+     } else {
+       box.append(h, ul);
+@@ -1182,34 +1177,17 @@
+ function populateSiteCard(
+     card: HTMLAnchorElement|HTMLButtonElement,
+     site: {title: string, url: string}) {
+-  card.className = 'site-card-link';
++  card.className = 'site-card-link home-tile';
+   const host = site.url ? new URL(site.url).hostname.replace(/^www\./, '') : '';
+   const title = site.title.trim() || host || site.url;
+-  card.title = title;
+-
+-  const mark = document.createElement('span');
+-  mark.className = 'site-mark';
+-  mark.setAttribute('aria-hidden', 'true');
+-  if (site.url) {
+-    mark.append(siteIcon(site.url));
+-  } else {
+-    mark.append(drawMark('M10 2.6v10M6.4 9l3.6 3.6L13.6 9M3 12.7V15q0 2 2 2h10q2 0 2-2v-2.3', 21));
+-  }
+-
+-  const labels = document.createElement('span');
+-  labels.className = 'site-labels';
++  card.title = !host || title === host ? title : title + '\n' + host;
+   const name = document.createElement('span');
+-  name.className = 'site-name';
++  name.className = 'home-name site-name';
+   name.textContent = title;
+-  labels.append(name);
+-  if (host && title.toLocaleLowerCase() !== host.toLocaleLowerCase()) {
+-    const domain = document.createElement('span');
+-    domain.className = 'site-domain';
+-    domain.textContent = host;
+-    labels.append(domain);
+-  }
+-
+-  card.append(mark, labels);
++  const icon = site.url ? siteIcon(site.url) :
++      drawMark('M10 2.6v10M6.4 9l3.6 3.6L13.6 9M3 12.7V15q0 2 2 2h10q2 0 2-2v-2.3', 21);
++  icon.classList.add('site-icon');
++  card.append(icon, name);
+ }
+ 
+ type HomeSite = {title: string, url: string};
+@@ -1256,15 +1234,8 @@
+ 
+ function homeItem(site: HomeSite): HTMLLIElement {
+   const item = document.createElement('li');
+-  const link = document.createElement('a');
+-  const host = new URL(site.url).hostname.replace(/^www\./, '');
+-  const title = site.title.trim() || host;
+-  link.href = site.url;
+-  link.title = title === host ? host : title + '\n' + host;
+-  const name = document.createElement('span');
+-  name.className = 'home-name';
+-  name.textContent = title;
+-  link.append(siteIcon(site.url), name);
++  const link = createSiteCardLink(site);
++  const title = link.textContent || site.url;
+   const hide = button('', loadTimeData.getStringF('personalHide', title));
+   hide.title = loadTimeData.getString('personalHideFromHome');
+   hide.className = 'home-remove';
+@@ -1278,10 +1249,14 @@
+   const {sites, list, source, previous, next, page, count} = section;
+   const last = Math.max(0, Math.ceil(sites.length / count) - 1);
+   const index = Math.max(0, Math.min(last, Math.floor(start / count)));
++  const oldStart = section.start;
+   section.start = index * count;
+   homeStarts.set(source, section.start);
+   const slice = sites.slice(section.start, section.start + count);
+   list.replaceChildren(...slice.map(homeItem));
++  if (oldStart !== section.start) {
++    revealCollection(list, Math.sign(section.start - oldStart));
++  }
+   // Scrollbars and gradients conceal links on light wallpapers. Make each
+   // column a paged, keyboard-operable list with all rows in the viewport.
+   previous.hidden = next.hidden = page.hidden = !last;
+@@ -1504,7 +1479,7 @@
+     sites: Array<{title: string, url: string, downloadGuid: string|null}>) {
+   for (const site of sites) {
+     const tile = document.createElement('li');
+-    tile.className = 'slot site-card';
++    tile.className = 'site-card';
+     if (activeCollection === 'downloads') {
+       appendDownloadCard(tile, site);
+     } else {
+@@ -1555,6 +1530,64 @@
+   }
+ }
+ 
++// Stay within the 64 physical pixels returned by the local favicon service.
++function fitSiteIcons(): void {
++  document.documentElement.style.setProperty(
++      '--site-icon-limit', Math.floor(64 / window.devicePixelRatio) + 'px');
++  matchMedia('(resolution: ' + window.devicePixelRatio + 'dppx)')
++      .addEventListener('change', fitSiteIcons, {once: true});
++}
++fitSiteIcons();
++
++const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
++const collectionHeading = document.querySelector<HTMLElement>('#collection-heading')!;
++const collectionTitle = document.querySelector<HTMLElement>('#collection-title')!;
++const selectionLight = document.createElement('i');
++selectionLight.setAttribute('aria-hidden', 'true');
++selectionLight.className = 'selection-light';
++const reveals = new WeakMap<HTMLElement, Animation>();
++
++// Keep partial rows out of the gap above the dock, including after a resize.
++// Changing the track size does not resize the scroll viewport itself.
++const fitCollection = new ResizeObserver(entries => {
++  const height = entries[0]!.contentRect.height;
++  if (!height) return;
++  const min = collectionList.querySelector('.download-source-link') ? 108 : 82;
++  const rows = Math.max(1, Math.floor(height / min));
++  collectionList.style.setProperty(
++      '--collection-stride', Math.max(min, height / rows) + 'px');
++});
++fitCollection.observe(collectionList);
++
++function revealCollection(element: HTMLElement, direction: number): void {
++  reveals.get(element)?.cancel();
++  if (reduceMotion.matches || !direction) return;
++  reveals.set(element, element.animate([
++    {opacity: .3, transform: 'translateX(' + direction * 14 + 'px)'},
++    {opacity: 1, transform: 'translateX(0)'},
++  ], {duration: 210, easing: 'cubic-bezier(.2,.8,.25,1)'}));
++}
++
++// Measure the in-flight highlight before moving it. Its new parent sets its
++// final size, even if labels disappear or the dock wraps during the slide.
++function moveSelection(current: HTMLElement): number {
++  const prior = selectionLight.parentElement;
++  if (prior === current) return 0;
++  const from = selectionLight.getBoundingClientRect();
++  selectionLight.getAnimations().forEach(animation => animation.cancel());
++  current.prepend(selectionLight);
++  const to = selectionLight.getBoundingClientRect();
++  if (!prior || !from.width || !to.width || reduceMotion.matches) return 0;
++  const dx = from.left - to.left;
++  const dy = from.top - to.top;
++  selectionLight.animate([
++    {transform: 'translate(' + dx + 'px,' + dy + 'px) scaleX(' +
++        from.width / to.width + ')'},
++    {transform: 'none'},
++  ], {duration: 265, easing: 'cubic-bezier(.22,.85,.25,1)'});
++  return Math.sign(-(dy || dx));
++}
++
+ async function selectCollection(key: string) {
+   if (movingFrom !== null) {
+     movingFrom = null;
+@@ -1580,11 +1613,17 @@
+   if (current && collectionNav.scrollWidth > collectionNav.clientWidth) {
+     current.scrollIntoView({block: 'nearest', inline: 'nearest'});
+   }
++  const direction = current ? moveSelection(current) : 0;
+   const isHome = key === 'home';
+   const isEditingSites = key === 'shortcuts';
+   editor.textContent = loadTimeData.getString(isEditingSites ? 'personalBookmarks' : 'personalMySites');
+   const gridHeading = document.querySelector<HTMLElement>('#grid-heading')!;
+   gridHeading.hidden = !isEditingSites;
++  collectionHeading.hidden = isHome || key === 'overview';
++  collectionTitle.hidden = isEditingSites;
++  collectionTitle.textContent = current?.getAttribute('aria-label') || '';
++  collectionList.scrollTop = 0;
++  overviewColumnsEl.scrollTop = 0;
+   grid.hidden = !isEditingSites;
+   homeThreeColsEl.hidden = !isHome;
+   gridDensityBtn.hidden = !isEditingSites;
+@@ -1598,10 +1637,17 @@
+   overviewColumnsEl.replaceChildren();
+   collectionStatus.textContent = '';
+   if (isHome) {
+-    void refreshHomeThreeCols();
++    await refreshHomeThreeCols();
++    if (serial === pendingCollection) revealCollection(homeThreeColsEl, direction);
+     return;
+   }
+   if (isEditingSites) {
++    // The editor can extend to the viewport edge. Move vertically so resizing
++    // mid-transition never creates a horizontal scrollbar.
++    if (!reduceMotion.matches) {
++      grid.animate([{opacity: .45, translate: '0 5px'}, {opacity: 1, translate: 'none'}],
++          {duration: 170, easing: 'ease-out'});
++    }
+     return;
+   }
+   collectionStatus.textContent = loadTimeData.getString('personalLoading');
+@@ -1610,7 +1656,14 @@
+       const {columns} = await handler.getNtpOverviewColumns();
+       if (serial !== pendingCollection) return;
+       collectionStatus.textContent = columns.length ? '' : loadTimeData.getString('personalNoData');
++      // Keep the first row in the same order as the home columns.
++      const order = [PersonalSiteSource.kBookmarks, PersonalSiteSource.kFrequent,
++                     PersonalSiteSource.kRecent];
++      const rank = (source: PersonalSiteSource) =>
++          order.includes(source) ? order.indexOf(source) : order.length;
++      columns.sort((a, b) => rank(a.source) - rank(b.source));
+       renderOverviewInto(overviewColumnsEl, columns);
++      revealCollection(overviewColumnsEl, direction);
+       return;
+     }
+     if (key === 'groups') {
+@@ -1631,6 +1684,13 @@
+     if (serial === pendingCollection) {
+       collectionStatus.textContent = loadTimeData.getString('personalCouldNotOpenTheCollection');
+     }
++  } finally {
++    if (serial === pendingCollection && key !== 'overview') {
++      fitCollection.unobserve(collectionList);
++      fitCollection.observe(collectionList);
++      revealCollection(collectionList.childElementCount ?
++          collectionList : collectionStatus, direction);
++    }
+   }
+ }
+ 
+@@ -1642,11 +1702,11 @@
+   collectionStatus.textContent = groups.size ? '' : loadTimeData.getString('personalNoSavedGroupsYetLabel');
+   for (const group of groups.values()) {
+     const tile = document.createElement('li');
+-    tile.className = 'slot group-slot';
++    tile.className = 'group-slot';
+     tile.style.setProperty('--group-color', groupColor(group.color));
+     const label = group.title || loadTimeData.getString('personalGroup');
+     const groupButton = button('', label);
+-    groupButton.className = 'group-link';
++    groupButton.className = 'group-link home-tile';
+     groupButton.dataset['groupId'] = group.id;
+     const mark = document.createElement('span');
+     mark.className = 'site-mark group-mark';
+@@ -1654,6 +1714,7 @@
+     mark.append(groupMark());
+     const name = document.createElement('span');
+     name.className = 'site-name';
++    name.classList.add('home-name');
+     name.textContent = `${label} (${group.tabCount})`;
+     groupButton.append(mark, name);
+     groupButton.addEventListener('click', async () => {
+@@ -1701,6 +1762,7 @@
+   }
+ });
+ const collectionNav = document.querySelector<HTMLElement>('.collections')!;
++moveSelection(collectionNav.querySelector<HTMLElement>('[aria-pressed="true"]')!);
+ collectionNav.addEventListener('keydown', event => {
+   if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+     return;
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
+@@ -90,12 +90,15 @@
+       </div>
+       <p id="grid-status" role="status"></p>
+       <ol id="grid" hidden></ol>
+-      <button id="manage-shortcuts" type="button" data-collection="shortcuts"
++      <div id="home-three-cols" class="three-col-grid"></div>
++      <div id="collection-heading" hidden>
++        <h2 id="collection-title"></h2>
++        <button id="manage-shortcuts" type="button" data-collection="shortcuts"
+           aria-pressed="false" hidden>$i18n{personalMySites}</button>
+-      <div id="home-three-cols" class="three-col-grid"></div>
++      </div>
+       <div id="overview-columns" class="three-col-grid" hidden></div>
+       <p id="collection-status" role="status"></p>
+-      <ol id="collection-list" hidden></ol>
++      <ol id="collection-list" class="collection-sites" aria-labelledby="collection-title" hidden></ol>
+       <div id="collection-more-wrap" hidden>
+         <button id="collection-more-btn" type="button">$i18n{personalShowMore}</button>
+       </div>
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+@@ -1010,3 +1010,15 @@
+     box-shadow: inset 0 1px 2px #001a3940, inset 0 -1px 1px #fff5;
+   }
+ }
++
++@media (prefers-reduced-motion: no-preference) {
++  .settings-nav a,
++  .theme-swatch,
++  .settings-actions button {
++    transition: background-color 170ms, color 170ms, box-shadow 170ms, transform 150ms ease-out;
++  }
++
++  :is(.settings-nav a, .theme-swatch, .settings-actions button):active {
++    transform: scale(.98);
++  }
++}
+diff --git a/chrome/browser/resources/settings/settings_ui/settings_ui.css b/chrome/browser/resources/settings/settings_ui/settings_ui.css
+--- a/chrome/browser/resources/settings/settings_ui/settings_ui.css
++++ b/chrome/browser/resources/settings/settings_ui/settings_ui.css
+@@ -528,3 +528,14 @@
+     box-shadow: inset 0 1px 0 light-dark(#fffe, #ffffff40), inset 0 0 0 1px light-dark(#1938611c, #ffffff1a), 0 6px 22px light-dark(#13284912, #0003);
+   }
+ }
++
++@media (prefers-reduced-motion: no-preference) {
++  #personalLinks a,
++  #left a {
++    transition: background-color 170ms, color 170ms, box-shadow 170ms, transform 150ms ease-out;
++  }
++
++  :is(#personalLinks a, #left a):active {
++    transform: scale(.98);
++  }
++}
