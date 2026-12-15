@@ -1,0 +1,231 @@
+diff --git a/chrome/browser/ui/webui/hrenovium_build_version.h b/chrome/browser/ui/webui/hrenovium_build_version.h
+--- a/chrome/browser/ui/webui/hrenovium_build_version.h
++++ b/chrome/browser/ui/webui/hrenovium_build_version.h
+@@ -10,7 +10,7 @@
+ #include "base/strings/string_number_conversions.h"
+ 
+ // One revision for About, Settings, chrome://version and the updater.
+-inline constexpr int kCurrentHrenoviumBuildRevision = 20;
++inline constexpr int kCurrentHrenoviumBuildRevision = 21;
+ 
+ inline std::string HrenoviumReleaseLabel(int revision) {
+   return "HrenOvium Stable 1." + base::NumberToString(revision);
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.html
+@@ -1,5 +1,5 @@
+ <!doctype html>
+-<html lang="$i18n{personalLocale}">
++<html lang="$i18n{personalLocale}" data-personal-theme="$i18n{initialPersonalTheme}">
+ <head>
+   <meta charset="utf-8">
+   <meta name="viewport" content="width=device-width, initial-scale=1">
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_new_tab.css
+@@ -213,6 +213,12 @@
+ 
+ body { margin: 0; }
+ 
++/* Keep the default artwork out of the first frame of custom wallpapers. */
++:root[data-personal-theme='wallpaper'] #wallpaper-backdrop {
++  --theme-base: #34343b;
++  --theme-art: none;
++}
++
+ #wallpaper-backdrop {
+   position: fixed;
+   inset: -24px;
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_ui.cc b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_ui.cc
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_ui.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_ui.cc
+@@ -19,6 +19,7 @@
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/themes/theme_properties.h"
+ #include "chrome/browser/themes/theme_service.h"
++#include "chrome/browser/themes/theme_service_factory.h"
+ #include "chrome/browser/ui/color/chrome_color_id.h"
+ #include "chrome/browser/ui/search/ntp_user_data_logger.h"
+ #include "chrome/browser/ui/webui/cr_components/most_visited/most_visited_handler.h"
+@@ -79,6 +80,8 @@
+       profile, chrome::kChromeUINewTabPageThirdPartyHost);
+ #if BUILDFLAG(IS_WIN)
+   hrenovium::AddPersonalPageStrings(source);
++  source->AddString("initialPersonalTheme", std::string(
++      ThemeServiceFactory::GetForProfile(profile)->GetPersonalTheme()));
+ #endif
+   ui::Accelerator undo_accelerator(ui::VKEY_Z, ui::EF_PLATFORM_ACCELERATOR);
+   source->AddString("undoDescription", l10n_util::GetStringFUTF16(
+diff --git a/chrome/browser/ui/views/frame/browser_view.cc b/chrome/browser/ui/views/frame/browser_view.cc
+--- a/chrome/browser/ui/views/frame/browser_view.cc
++++ b/chrome/browser/ui/views/frame/browser_view.cc
+@@ -7050,12 +7050,29 @@
+     return;
+   }
+   UpdatePersonalTopBarLayerOrder();
+-  if (std::optional<SkColor> theme_color = contents->GetThemeColor()) {
+-    ApplyAdaptiveTopBarColor(SkColorSetA(*theme_color, SK_AlphaOPAQUE));
+-    return;
+-  }
+-  ApplyAdaptiveTopBarColor(std::nullopt);
+-  MaybeSampleActiveTabTopColor(contents);
++  // Navigation, first paint and load completion can describe the same frame.
++  // Keep the current tint until the latest request has a replacement.
++  base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
++      FROM_HERE,
++      base::BindOnce(
++          [](base::WeakPtr<BrowserView> self, uint64_t request) {
++            if (!self || request != self->adaptive_top_bar_request_) {
++              return;
++            }
++            auto* active = self->GetActiveWebContents();
++            if (!active || self->IsShowingPersonalNewTabPage() ||
++                !active->GetLastCommittedURL().SchemeIsHTTPOrHTTPS()) {
++              self->ApplyAdaptiveTopBarColor(std::nullopt);
++              return;
++            }
++            if (auto color = active->GetThemeColor()) {
++              self->ApplyAdaptiveTopBarColor(SkColorSetA(*color, SK_AlphaOPAQUE));
++              return;
++            }
++            self->MaybeSampleActiveTabTopColor(active);
++          },
++          weak_ptr_factory_.GetWeakPtr(), adaptive_top_bar_request_),
++      base::Milliseconds(100));
+ }
+ 
+ void BrowserView::MaybeSampleActiveTabTopColor(content::WebContents* contents) {
+@@ -7064,10 +7081,12 @@
+   }
+   content::RenderWidgetHostView* rwhv = contents->GetRenderWidgetHostView();
+   if (!rwhv || !rwhv->IsSurfaceAvailableForCopy()) {
++    ApplyAdaptiveTopBarColor(std::nullopt);
+     return;
+   }
+   const gfx::Rect bounds = rwhv->GetViewBounds();
+   if (bounds.width() <= 0 || bounds.height() <= 0) {
++    ApplyAdaptiveTopBarColor(std::nullopt);
+     return;
+   }
+   const gfx::Rect src_rect(0, 0, bounds.width(), std::min(24, bounds.height()));
+@@ -7076,14 +7095,14 @@
+       base::BindOnce(
+           [](base::WeakPtr<BrowserView> self, uint64_t request,
+              const content::CopyFromSurfaceResult& result) {
+-            if (!self || request != self->adaptive_top_bar_request_ ||
+-                !result.has_value()) {
++            if (!self || request != self->adaptive_top_bar_request_) {
++              return;
++            }
++            if (!result.has_value() || result->bitmap.empty()) {
++              self->ApplyAdaptiveTopBarColor(std::nullopt);
+               return;
+             }
+             const SkBitmap& bmp = result->bitmap;
+-            if (bmp.empty() || bmp.width() == 0 || bmp.height() == 0) {
+-              return;
+-            }
+             uint64_t r = 0, g = 0, b = 0, count = 0;
+             for (int y = 0; y < bmp.height(); ++y) {
+               for (int x = 0; x < bmp.width(); ++x) {
+@@ -7097,6 +7116,7 @@
+               }
+             }
+             if (count == 0) {
++              self->ApplyAdaptiveTopBarColor(std::nullopt);
+               return;
+             }
+             const SkColor sampled = SkColorSetRGB(
+diff --git a/ui/views/controls/menu/menu_scroll_view_container.cc b/ui/views/controls/menu/menu_scroll_view_container.cc
+--- a/ui/views/controls/menu/menu_scroll_view_container.cc
++++ b/ui/views/controls/menu/menu_scroll_view_container.cc
+@@ -868,7 +868,7 @@
+       const auto* const color_provider = GetColorProvider();
+       const ui::ColorVariant bg =
+           color_provider
+-              ? ui::ColorVariant(SkColorSetA(color_provider->GetColor(id), 202))
++              ? ui::ColorVariant(SkColorSetA(color_provider->GetColor(id), 248))
+               : ui::ColorVariant(id);
+       background_view_->SetBackground(
+           CreateRoundedRectBackground(bg, background_rounded_corners_));
+diff --git a/chrome/browser/ui/views/toolbar/app_menu.cc b/chrome/browser/ui/views/toolbar/app_menu.cc
+--- a/chrome/browser/ui/views/toolbar/app_menu.cc
++++ b/chrome/browser/ui/views/toolbar/app_menu.cc
+@@ -1540,6 +1540,9 @@
+       PopulateMenu(item, model->GetSubmenuModelAt(i));
+     }
+ #if BUILDFLAG(IS_WIN)
++    if (parent == root_ && views::MenuConfig::instance().item_vertical_margin == 5) {
++      item->set_vertical_margin(3);
++    }
+     item->SetSelectedColorId(ui::kColorAppMenuRowBackgroundHovered);
+     if (item->HasSubmenu()) {
+       item->GetSubmenu()->SetBorderColorId(ui::kColorMenuBorder);
+@@ -1558,9 +1561,7 @@
+ 
+     switch (model->GetCommandIdAt(i)) {
+       case AppMenuModel::kProfileMenuPlaceholder: {
+-        add_menu_row_background(ChromeLayoutProvider::Get()->GetDistanceMetric(
+-                                    DISTANCE_CONTENT_LIST_VERTICAL_MULTI),
+-                                ui::kColorAppMenuProfileRowBackground);
++        add_menu_row_background(5, ui::kColorAppMenuProfileRowBackground);
+         ProfileAttributesEntry* profile_attributes =
+             GetProfileAttributesFromProfile(browser_->GetProfile());
+         if (profile_attributes &&
+@@ -1602,10 +1603,7 @@
+         // Only highlight the default browser item when it is first in the
+         // AppMenu.
+         if (i == 0) {
+-          add_menu_row_background(
+-              views::LayoutProvider::Get()->GetDistanceMetric(
+-                  views::DISTANCE_CONTROL_VERTICAL_TEXT_PADDING),
+-              ui::kColorAppMenuUpgradeRowBackground);
++          add_menu_row_background(5, ui::kColorAppMenuUpgradeRowBackground);
+         }
+         break;
+       }
+diff --git a/chrome/browser/ui/toolbar/app_menu_model.cc b/chrome/browser/ui/toolbar/app_menu_model.cc
+--- a/chrome/browser/ui/toolbar/app_menu_model.cc
++++ b/chrome/browser/ui/toolbar/app_menu_model.cc
+@@ -2177,9 +2177,10 @@
+     }
+   }
+ 
++#if !BUILDFLAG(IS_WIN)
+   AddSeparator(ui::NORMAL_SEPARATOR);
+-
+-#if BUILDFLAG(IS_WIN)
++#else
++  // Keep tab and window commands in one keyboard-accessible group.
+   AddItemWithStringIdAndVectorIcon(
+       this, IDC_PERSONAL_TOGGLE_TAB_CAROUSEL, IDS_HRENOVIUM_NATIVE_CAROUSEL,
+       kManageSearchIcon);
+@@ -2341,7 +2342,7 @@
+ 
+   AddSeparator(ui::NORMAL_SEPARATOR);
+   CreateZoomMenu();
+-  AddSeparator(ui::NORMAL_SEPARATOR);
++  AddSeparator(ui::SPACING_SEPARATOR);
+ 
+   AddItemWithStringIdAndVectorIcon(
+       this, IDC_PRINT, IDS_PRINT,
+diff --git a/ui/views/controls/menu/menu_config_win.cc b/ui/views/controls/menu/menu_config_win.cc
+--- a/ui/views/controls/menu/menu_config_win.cc
++++ b/ui/views/controls/menu/menu_config_win.cc
+@@ -33,12 +33,12 @@
+   if (!high_contrast_active) {
+     corner_radius = 14;
+     auxiliary_corner_radius = 12;
+-    separator_height = 9;
++    separator_height = 5;
+     separator_spacing_height = 3;
+     item_vertical_margin = 5;
+-    item_horizontal_border_padding = 11;
+-    between_item_vertical_padding = 1;
+-    separator_horizontal_border_padding = 12;
++    item_horizontal_border_padding = 6;
++    between_item_vertical_padding = 0;
++    separator_horizontal_border_padding = 8;
+     item_corner_radius = 8;
+     rounded_menu_vertical_border_size = 6;
+   } else {
