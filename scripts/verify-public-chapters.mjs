@@ -12,7 +12,9 @@ import {closeNativeTestBrowser,removeNativeTestProfile} from './native-browser-u
 const [exe,out]=process.argv.slice(2);
 assert(exe && out);
 const vk=process.argv.includes('--vk');
-const url=vk?'https://vkvideo.ru/video-230679581_456239576':'https://rutube.ru/video/49baf156de509066f0453ab9c21ea23c/';
+const yt=process.argv.includes('--youtube');
+const checkPlayer=yt && process.argv.includes('--compare');
+const url=yt?'https://www.youtube.com/watch?v=P5fL1otNsfw':vk?'https://vkvideo.ru/video-230679581_456239576':'https://rutube.ru/video/49baf156de509066f0453ab9c21ea23c/';
 const settings='chrome-extension://ndhjhjmpgogamhnpmmbofookpjppfdln/options.html';
 const rows=[];
 await mkdir(out,{recursive:true});
@@ -23,6 +25,19 @@ const child=spawn(resolve(exe),['--user-data-dir='+profile,'--headless=new','--m
   settings],{stdio:'ignore',windowsHide:true});
 let browser,options,page;
 function observe(start=false){
+  if(location.hostname==='www.youtube.com'){
+    const v=document.querySelector('#movie_player video.html5-main-video');
+    const reason=[...document.querySelectorAll('ytd-player-error-message-renderer,yt-playability-error-supported-renderers,.ytp-error-content-wrap')]
+       .map(n=>n.innerText).join(' ');
+    return {duration:v?.duration||0,time:v?.currentTime||0,paused:v?.paused,ready:v?.readyState,
+      seekable:v?.seekable.length?v.seekable.end(v.seekable.length-1):0,seeking:v?.seeking,
+      player:!!v,ad:!!v?.closest('.ad-showing,.ad-interrupting'),
+      error:!!document.querySelector('ytd-player-error-message-renderer,yt-playability-error-supported-renderers'),
+      loginRequired:/sign in|войдите|подтвердите|not a bot|не робот/i.test(reason),
+      unavailable:/unavailable|недоступ/i.test(reason),
+      blockingMessage:/ad blockers?|блокировщи/i.test(reason),
+      undo:!!document.querySelector('html>div[style*="--hr-skip-position"]')};
+  }
   const vk=location.hostname==='vkvideo.ru';
   const root=vk?document.querySelector('vk-video-player .shadow-root-container')?.shadowRoot:document;
   const v=[...root?.querySelectorAll('video')||[]].sort((a,b)=>b.clientWidth-a.clientWidth)[0];
@@ -59,15 +74,61 @@ try{
   options=await get(t=>t.url===settings);
   await waitFor(()=>evaluate(options,'chrome.declarativeNetRequest.getDynamicRules().then(rs=>rs.some(r=>r.id===1))'),'network rules');
   for(const enabled of [false,true]){
-    const row={service:vk?'VK Видео':'RUTUBE',enabled};
+    const row={service:yt?'YouTube':vk?'VK Видео':'RUTUBE',enabled};
     rows.push(row);
-    await evaluate(options,'chrome.storage.local.set({skipSponsors:'+enabled+'})');
+    if(checkPlayer){
+      row.blockAds=enabled;
+      await evaluate(options,'chrome.storage.local.set({skipSponsors:true,blockAds:'+enabled+'})');
+      await waitFor(()=>evaluate(options,'chrome.declarativeNetRequest.getDynamicRules().then(rs=>rs.some(r=>r.id===1)==='+enabled+')'),'desired blocking mode');
+      await waitFor(()=>evaluate(options,'chrome.scripting.getRegisteredContentScripts().then(rs=>rs.some(r=>r.id==="hrenovium-youtube-ads")==='+enabled+')'),'YouTube filter');
+    }else await evaluate(options,'chrome.storage.local.set({skipSponsors:'+enabled+'})');
     const {targetId}=await browser.send('Target.createTarget',{url:'about:blank'});
     page=await get(t=>t.id===targetId);
     const state=()=>evaluate(page,'('+observe+')()');
     try{
       const answer=await page.send('Page.navigate',{url});
       assert(!answer.errorText,'navigation');
+      if(checkPlayer){
+        await delay(8000);
+        row.first=await state();
+        const worker=await get(t=>t.type==='service_worker' && t.url===settings.replace('options.html','worker.js'));
+        try{
+          row.segments=await evaluate(worker,'(segmentCache.get("P5fL1otNsfw")?.segments||[]).map(s=>s.range)');
+        }finally{worker.close();}
+        row.pass=!!row.first.player && !row.first.error && row.first.duration>0;
+        continue;
+      }
+      if(yt){
+        // Public talk. SponsorBlock marked 198.2–261.8 when checked.
+        // A changed segment or unavailable page requires a fresh review.
+        await waitFor(async()=>{
+          row.first=await state();
+          return row.first.player && Math.abs(row.first.duration-600.021)<1.5 &&
+            row.first.seekable>262 && !row.first.ad;
+        },'public YouTube player',22000);
+        await delay(1100);
+        const play=await page.send('Runtime.evaluate',{userGesture:true,awaitPromise:true,
+          expression:'(async()=>{const v=document.querySelector("#movie_player video.html5-main-video");v.muted=true;v.currentTime=200;await v.play()})()'});
+        assert(!play.exceptionDetails);
+        await waitFor(async()=>{
+          row.playing=await state();
+          return enabled?row.playing.undo && row.playing.time>=261.4:
+            row.playing.time>200.65 && !row.playing.seeking && !row.playing.paused;
+        },'known sponsored chapter',15000);
+        if(enabled){
+          assert(row.playing.time<266);
+          await pressUndo();
+          await waitFor(async()=>{
+            row.restored=await state();
+            return !row.restored.undo && !row.restored.seeking && row.restored.time>=199 && row.restored.time<220;
+          },'return to YouTube segment',12000);
+          await delay(1600);
+          row.continued=await state();
+          assert(row.continued.time>row.restored.time && row.continued.time<225 && !row.continued.undo);
+        }else assert(!row.playing.undo && row.playing.time<210);
+        row.pass=true;
+        continue;
+      }
       if(vk){
         const point=await waitFor(()=>evaluate(page,`(()=>{
           if(location.origin+location.pathname!==${JSON.stringify(url)})return;

@@ -5,6 +5,7 @@ sys.stdout.reconfigure(encoding='utf8')
 core=Path(sys.executable).resolve().parent.parent
 sys.path.insert(0,str(core))
 import studio as s
+if hasattr(s,'configure_inference'):s.configure_inference()
 import numpy, ctranslate2
 source,output=map(Path,sys.argv[1:3])
 pcm=s.run([s.BIN/'ffmpeg.exe','-loglevel','error','-i',source,'-ar','16000','-ac','1','-f','s16le','-'])

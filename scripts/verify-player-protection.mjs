@@ -120,6 +120,10 @@ try {
     } finally {probe.close();}
   }
   await waitFor(async()=>(await rules()).includes(1),'DNR');
+  // A single oversized RE2 expression is intentionally skipped by the
+  // worker rather than dropping the whole ruleset. Fail QA if that happens.
+  const mediaPatterns=await ext('chrome.declarativeNetRequest.getDynamicRules().then(rs=>rs.filter(r=>r.id>=201 && r.id<1000 && r.condition.regexFilter).map(r=>r.id).sort((a,b)=>a-b))');
+  check('all media expressions installed',mediaPatterns,Array.from({length:12},(_,i)=>201+i));
   for(const mode of ['light','dark']){
     await options.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:mode}]});
     await ext("document.querySelector('#privacy').scrollIntoView();");
@@ -359,6 +363,34 @@ try {
   check('same provider ad service',[await fetchOK('https://ads.vk.ru/slot/234'),await fetchOK('https://api.vk.ru/method/video.getAds?format=json'),await fetchOK('https://api.vk.ru/method/video.get?player=1')],[false,false,true]);
   await visit('ads.test');
   check('format boundaries',await Promise.all(['vast-tag.json','preroll.webm','mid-roll.mp3','audio_ad.aac','ad-break.ogg','ads/creative/1','adsbygoogle.js','show_ads.js','vmap/v1','advertising/serve','player.js','vastness.json','events/audio-ads-conference.mp4'].map(x=>fetchOK('https://ads.test/'+x))),[false,false,false,false,false,false,false,false,false,false,true,true,true]);
+  for(const [kind,blocked,allowed] of [
+    ['audio formats',['preroll.m4a','audio-ad.opus','post_roll.flac','ads/spot.m4a','midroll.wav','adbreak.oga'],['spoken/adaptation.opus','lesson/prerolls.m4a','episode.m4a?poster=midroll.wav','sound/spot.m4a']],
+    ['manifest patterns',['preroll.mpd','vmapTag.xml','vastRequest.json','player/vast_wrapper.xml','video-ads/midroll/index.m3u8'],['documentary-vast.xml','api/elevator.mp4?data=ads/vast','players/wrapper.xml','course/midrolls.mpd']],
+    ['ad placement paths',['adserver/placements/123','video_ads/serve/2','ad-breaks/midroll.mp4','audio-ads/preroll/ad.mp3','adserver/adtag?id=42'],['news/placements/123','advice/serve/2','posters/video-ads-documentary.webm','audio/midrolling.mp3']],
+  ]){
+    for(const [group,list,ok] of [['blocked',blocked,false],['permitted',allowed,true]]){
+      check(kind+' '+group,await Promise.all(list.map(p=>fetchOK('https://stream.test/'+p))),list.map(()=>ok));
+    }
+  }
+  await visit('news.test');
+  await read(`document.body.insertAdjacentHTML('beforeend','<section class="ad-placement">Ad</section><div data-ad-unit-id="42">Ad</div><div class="ad-slot"><iframe srcdoc="player" allowfullscreen></iframe></div><div class="ad-wrapper"><div contenteditable>Draft</div></div><div data-ad-slot="2"><div role="main">Story</div></div>')`);
+  check('ad placeholders, embedded player and editors',await read(`['.ad-placement','[data-ad-unit-id]','iframe','[contenteditable]','[role="main"]'].map(s=>!!document.querySelector(s).getClientRects().length)`),[false,false,true,true,true]);
+  for(const [name,markup,hit] of [
+    ['player in Portuguese','<button aria-label="Pular anúncio">Pular anúncio</button>',true],
+    ['player in Japanese','<button aria-label="広告をスキップ">広告をスキップ</button>',true],
+    ['player in Spanish','<button aria-label="Saltar anuncio">Saltar anuncio</button>',true],
+    ['Russian audio spot','<button aria-label="Пропустить аудиорекламу">Пропустить аудиорекламу</button>',true],
+    ['not a skip button','<button class="vjs-skip-button">Skip intro</button>',false],
+    ['generic skip button','<button class="vjs-skip-button">Skip</button>',false],
+    ['form with matching label','<form><button aria-label="Skip ad">Skip ad</button></form>',false],
+    ['hidden competing button','<button class="ima-skip-button" hidden>Skip ad</button><button aria-label="Skip ad">Skip ad</button>',true],
+  ]){
+    await visit('player.test');
+    await read('film.parentElement.setAttribute("data-player","");film.insertAdjacentHTML("afterend",'+JSON.stringify(markup)+');'+
+      'window.count=0;for(const b of film.parentElement.querySelectorAll("button"))b.onclick=e=>{e.preventDefault();count++};film.play()');
+    await delay(835);
+    check(name,await read('film.pause();count'),hit?1:0);
+  }
   await visit('player.test');
   await read(`film.parentElement.setAttribute('data-player','');
     film.insertAdjacentHTML('afterend','<div role="button" class="ima-skip-button" aria-disabled="true">Skip Ad</div>');
@@ -410,6 +442,24 @@ try {
     await delay(620);
     check('episode-specific notes '+which,await read(which+'.pause();'+which+'.currentTime>=5.96'),expected);
   }
+  for(const [name,markup,host,expected] of [
+    ['round time codes','<p class="episode-description">(00:01) Ad Break<br>(00:06) Report</p>','podcasts.test',true],
+    ['episode detail theme','<div class="episode-detail-bottom"><div class="episode-content">00:01 Ad Break<br>00:06 Report</div></div>','show.podbean.com',true],
+    ['active card','<div class="card"><div class="episode-is-in-player"></div><p class="episode-description">0:01 Sponsor<br>0:06 Lesson</p></div><div class="card"><p class="episode-description">0:01 Prologue<br>0:07 Story</p></div>','show.podbean.com',true],
+    ['other episode playing','<div class="card"><div class="episode-is-in-player"></div><p class="episode-description">0:01 Prologue<br>0:07 Story</p></div><div class="card"><p class="episode-description">0:01 Sponsor<br>0:06 Lesson</p></div>','show.podbean.com',false],
+    ['ambiguous playlist','<div class="episode-description">0:01 Prologue<br>0:07 Story</div><div class="episode-description">0:01 Sponsor<br>0:06 Lesson</div>','podcasts.test',false],
+    ['inert notes','<div aria-hidden="true"><div class="show-notes">00:01 Sponsor<br>00:06 Story</div></div>','podcasts.test',false],
+    ['inline listing','<ul class="show-notes"><li><time>00:01</time> – Ad Break #2</li><li><time>00:06</time> – Part 2</li></ul>','podcasts.test',true],
+    ['local player with an unrelated episode','<article class="podcast-episode"><div class="show-notes">00:01 Sponsor<br>00:06 Lesson</div></article>','podcasts.test',false],
+    ['episode transcript quote','<div class="comments"><div data-ad-start="1" data-ad-end="6"></div></div>','podcasts.test',false],
+  ]){
+    await visit(host);
+    await read('film.remove();document.body.insertAdjacentHTML("beforeend",'+JSON.stringify('<article class="holder"><audio controls muted src="/movie.webm"></audio></article>'+markup)+')');
+    await waitFor(()=>read('document.querySelector("audio").readyState>=2'),'audio for '+name);
+    await read('window.sound=document.querySelector("audio");sound.currentTime=1.15;sound.play()');
+    await delay(585);
+    check('audio '+name,await read('sound.pause();sound.currentTime>=5.96'),expected);
+  }
   await visit('plain.test');
   await read('film.insertAdjacentHTML("afterend",\x27<script type="application/ld+json">{"@type":"VideoObject","contentUrl":"/movie.webm","hasPart":[{"@type":"Clip","name":"Sponsor","startOffset":1,"endOffset":6}]}</script>\x27);film.currentTime=1.2;film.play()');
   await delay(550);
@@ -418,6 +468,28 @@ try {
     ['timestamped chapters','<ol class="chapters"><li>00:00 Начало</li><li>00:01 — Реклама</li><li>00:06 Продолжение</li></ol>',true],
     ['episode JSON','<script type="application/json" data-media-chapters>{"chapters":[{"startTime":1,"title":"Sponsor"},{"startTime":6,"title":"Part 2"}]}</script>',true],
     ['timecoded notes','<div class="show-notes">00:01 Sponsored by Example<br>00:06 First steps</div>',true],
+    ['closed range','<p class="video-description">00:01 – 00:06 Рекламная пауза</p>',true],
+    ['closed bracket range','<p class="video-description">[00:01 - 00:06] Paid promotion</p>',true],
+    ['timestamp after heading','<ol class="chapters"><li>Sponsor (00:01)</li><li>Second part (00:06)</li></ol>',true],
+    ['label after hour','<div class="show-notes">(00:00:01) Sponsor break (Example)<br>(00:00:06) Second part</div>',true],
+    ['structural times','<ol class="chapters"><li><time>00:01</time>Ad break</li><li><time>00:06</time>Space</li></ol>',true],
+    ['standalone timecodes','<p class="show-notes">00:01<br>Реклама<br>00:06<br>Новая тема</p>',true],
+    ['unbalanced timestamp','<p class="show-notes">(00:01 Реклама<br>00:06 Новая тема</p>',false],
+    ['range with overlap','<p class="show-notes">00:01 - 00:09 Реклама<br>00:05 Новая тема</p>',false],
+    ['broken timestamp','<p class="show-notes">00:01:99 Sponsor<br>00:06 Lesson</p>',false],
+    ['different form','<form><p class="show-notes">00:01 Sponsor<br>00:06 Lesson</p></form>',false],
+    ['quotes in comments','<div role="comment"><div class="chapters">0:01 Sponsor<br>0:06 First steps</div></div>',false],
+    ['inline episode text','<script type="application/ld+json">{"@type":"PodcastEpisode","url":"/fixture","description":"00:01 Ad break<br/>00:06 Part 2"}</script>',true],
+    ['scoped audio object','<script type="application/ld+json">{"@graph":[{"@type":"AudioObject","contentUrl":"/movie.webm","description":"00:01 Sponsor\\n00:06 Part 2"}]}</script>',true],
+    ['scoped offset boundary','<script type="application/ld+json">{"@type":"VideoObject","contentUrl":"/movie.webm","hasPart":[{"@type":"Clip","name":"Advert","startOffset":1},{"@type":"Clip","name":"Topic","startOffset":6}]}</script>',true],
+    ['scoped protected article','<script type="application/ld+json">{"@type":"Article","url":"/fixture","description":"00:01 Ad break<br/>00:06 Part 2"}</script>',false],
+    ['inactive media object','<script type="application/ld+json">{"@type":"PodcastEpisode","url":"/other","description":"00:01 Ad break<br/>00:06 Part 2"}</script>',false],
+    ['misordered clip sequence','<script type="application/ld+json">{"@type":"VideoObject","contentUrl":"/movie.webm","hasPart":[{"@type":"Clip","name":"Sponsor","startOffset":1},{"@type":"Clip","name":"Topic","startOffset":6},{"@type":"Clip","name":"Other","startOffset":3}]}</script>',false],
+    ['dataset in comment','<div class="comments"><div data-chapter-title="Sponsor" data-start="1" data-end="6"></div></div>',false],
+    ['dataset in editor','<div contenteditable="true"><div data-ad-start="1" data-ad-end="6"></div></div>',false],
+    ['dataset out of order','<div data-chapter-title="Sponsor" data-start="1"></div><div data-chapter-title="Part 2" data-start="6"></div><div data-chapter-title="Part 3" data-start="3"></div>',false],
+    ['manual promotion tutorial','<p class="show-notes">00:01 How to stop an ad break<br>00:06 Report</p>',false],
+    ['manual promotion attribution','<p class="show-notes">00:01 Реклама и её история<br>00:06 Начало</p>',false],
     ['no final boundary','<ol data-chapters><li>0:00 Начало</li><li>0:01 Реклама</li></ol>',false],
     ['out of order notes','<ol data-chapters><li>0:01 Ad</li><li>0:06 Lesson</li><li>0:03 Chapter</li></ol>',false],
     ['comment not a chapter','<div class="comments"><div class="show-notes">00:01 Sponsor<br>00:06 First steps</div></div>',false],

@@ -287,3 +287,5 @@ hr22-voices-and-player-rules.patch
 hr22-embedded-media-and-resume.patch
 hr22-chapter-boundaries-and-speech-pauses.patch
 hr22-streaming-undo-and-vk-watch.patch
+hr23-podcast-chapters-and-player-ads.patch
+hr23-fit-media-filters-to-chromium-limits.patch

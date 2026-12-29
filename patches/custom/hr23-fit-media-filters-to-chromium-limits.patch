@@ -1,0 +1,15 @@
+diff --git a/chrome/browser/resources/hrenovium_sites/worker.js b/chrome/browser/resources/hrenovium_sites/worker.js
+index 418ad35..5333bd7 100644
+--- a/chrome/browser/resources/hrenovium_sites/worker.js
++++ b/chrome/browser/resources/hrenovium_sites/worker.js
+@@ -57,7 +57,9 @@ const adPathPatterns = [
+   String.raw`^https?://[^/?#]+/([^?#]*/)?(ads?|adserver|advertising)/spot\.(mp3|m4a|opus|wav|aac|ogg|oga|flac|mp4|m3u8|mpd|webm)([?#]|$)`,
+   // VAST / VMAP / VPAID are standard ad delivery formats for *both* audio and video.
+   String.raw`^https?://[^/?#]+/([^?#]*/)?(vast|vmap|vpaid)([._-]?(ads?|tag|request|response|wrapper))?(\.(xml|json|php|js|aspx?))?([/?#]|$)`,
+-  String.raw`^https?://[^/?#]+/([^?#]*/)?(ads?|advertising|adserver|adverts|ad[-_]?breaks?)/(creative|banner|vast|vmap|serve|adtag|placements?)([./?_-]|$)`,
++  // Keep the two sets below the compiled-size limit of Chromium RE2.
++  String.raw`^https?://[^/?#]+/([^?#]*/)?(ads?|advertising|adserver|adverts|ad[-_]?breaks?)/(creative|banner|vast|vmap)([./?_-]|$)`,
++  String.raw`^https?://[^/?#]+/([^?#]*/)?(ads?|advertising|adserver|adverts|ad[-_]?breaks?)/(serve|adtag|placements?)([./?_-]|$)`,
+   String.raw`^https?://[^/?#]+/([^?#]*/)?(video|audio)[-_]?ads?/(creative|banner|vast|vmap|serve|adtag|placements?)([./?_-]|$)`,
+   String.raw`^https?://[^/?#]+/([^?#]*/)?(ads?|advertising|adserver|adverts|ad[-_]?breaks?)/(pre|mid|post)[-_]?roll([./?_-]|$)`,
+   String.raw`^https?://[^/?#]+/([^?#]*/)?(ads?|advertising|adserver)/(video|audio)[-_]?ad([./?_-]|$)`,

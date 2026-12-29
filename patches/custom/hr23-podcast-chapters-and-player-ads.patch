@@ -1,0 +1,363 @@
+diff --git a/chrome/browser/resources/hrenovium_sites/manifest.json b/chrome/browser/resources/hrenovium_sites/manifest.json
+index b530df8..140c6f1 100644
+--- a/chrome/browser/resources/hrenovium_sites/manifest.json
++++ b/chrome/browser/resources/hrenovium_sites/manifest.json
+@@ -1,6 +1,6 @@
+ {
+   "manifest_version": 3,
+-  "version": "1.5.1",
++  "version": "1.5.2",
+   "icons": {
+     "16": "brand16.png",
+     "32": "brand32.png",
+diff --git a/chrome/browser/resources/hrenovium_sites/media_guard.js b/chrome/browser/resources/hrenovium_sites/media_guard.js
+index eb86679..36a11bd 100644
+--- a/chrome/browser/resources/hrenovium_sites/media_guard.js
++++ b/chrome/browser/resources/hrenovium_sites/media_guard.js
+@@ -31,6 +31,8 @@
+     '[aria-label="Advertisement" i]','[aria-label="Реклама" i]','[data-testid="ad-slot"]',
+     '[data-testid="ad-banner"]','[data-testid="ad-container"]','.ad-slot','.ad-unit',
+     '.ad-banner','.ad-container','.advertisement','.advertisement-banner','.advertising-banner',
++    '.ad-placement','.ad-banner-container','[data-ad-unit-id]','[data-ad-placement-id]',
++    '[data-google-query-id][id^="div-gpt-"]','[data-testid="ad-placement"]',
+     '.ad-placeholder','.ad-placeholder-wrapper','.sponsored-ad','.sponsor-ad','.banner-ads',
+     '.adblock-placeholder','.ad-leaderboard','.ad-rectangle','.ad-wrapper','.ad-inarticle',
+     '.video-ad-banner','.audio-ad-banner','.ima-ad-container .ad-overlay-banner',
+@@ -43,8 +45,10 @@
+     for(const [domains,extra] of specific)if(domains.some(d=>matches(d)))selectors.push(...extra);
+     style=document.createElement('style');
+     // Keep an actual player, article, payment form, or the site's own skip UI accessible.
+-    style.textContent=':where('+selectors.join(',')+'):not(html,body,main,article,form,video,audio)'+
+-        ':not(:has(video,audio,article,main,form,[role="dialog"],.vjs-skip-button,.ima-skip-button))'+
++    const keep='video,audio,article,main,form,iframe[allowfullscreen],iframe[allow*="autoplay" i],'+
++        '[contenteditable],[role="main"],[role="dialog"],[itemprop="articleBody"],'+
++        '.vjs-skip-button,.ima-skip-button,button[data-action="skip-ad"],[data-testid="skip-ad"]';
++    style.textContent=':where('+selectors.join(',')+'):not(html,body,'+keep+'):not(:has('+keep+'))'+
+         '{display:none!important}';
+     (document.head||document.documentElement).append(style);
+     shadowStyle?.replaceSync(style.textContent);
+@@ -79,7 +83,9 @@
+   const text=s=>String(s||'').slice(0,400).replace(/<[^>]*>/g,'').replace(/\s+/g,' ').trim();
+   const isAd=s=>{
+     const name=text(s).replace(/[.!]$/,'').replace(/^\[(.*)\]$/,'$1');
+-    return label.test(name) || /^(?:sponsored by|paid promotion by|реклама от|спонсор выпуска|партн[её]р выпуска)\s+[^?!.]{1,85}$/iu.test(name);
++    return label.test(name) ||
++      /^(?:ad break|sponsor break|adverts?|рекламная пауза|реклама)(?:\s+#?\d{1,2})?(?:\s+\([^()]{1,80}\))?$/iu.test(name) ||
++      /^(?:sponsored by|paid promotion by|реклама от|спонсор выпуска|партн[её]р выпуска)\s+[^?!.]{1,85}$/iu.test(name);
+   };
+   function metadata(cue){
+     let value=cue.value ?? cue.text;
+@@ -168,10 +174,60 @@
+     }
+     return null;
+   }
+-  function indexedChapters(root,add,mainVK=false){
+-    // Visible chapter lists in players, podcast show notes and video
+-    // descriptions. Only consume two consecutive, ordered time stamps.
+-    // Never scan comments or infer the end from a duration heuristic.
++  const excludedNotes='[contenteditable],textarea,form,[role="comment"],.comments,#comments,'+
++    '[data-testid*="comment" i],[aria-hidden="true"],[inert],[hidden]';
++  const episodeScope='[data-episode],.episode-item,.podcast-episode,[itemtype$="/PodcastEpisode"]';
++  function ordered(chapters,add){
++    if(!chapters.length)return;
++    for(let i=0;i<chapters.length;i++){
++      const {a,b}=chapters[i],next=chapters[i+1]?.a;
++      if(!Number.isFinite(a) || a<0 || next!=null && next<=a ||
++         b!=null && (!Number.isFinite(b) || b<=a || next!=null && b>next+.05))return;
++    }
++    for(let i=0;i<chapters.length;i++){
++      const ch=chapters[i];add(ch.name,ch.a,ch.b??chapters[i+1]?.a);
++    }
++  }
++  const stamp='(?:\\d{1,2}:)?\\d{1,3}:[0-5]\\d';
++  const headTime=new RegExp('^('+stamp+')(?!\\d|:\\d)(?:\\s*[-–—→]\\s*('+stamp+')(?!\\d|:\\d))?\\s*[-–—:·|]?\\s*(.{0,160})$','u');
++  const tailTime=new RegExp('^(.{1,160}?)\\s+\\(('+stamp+')\\)$','u');
++  function seconds(value){
++    const parts=value.split(':').map(Number);
++    if(parts.length===3 && parts[1]>=60)return NaN;
++    return parts.reduce((total,t)=>60*total+t,0);
++  }
++  function chapterLines(lines,add){
++    const chapters=[];
++    for(let i=0;i<Math.min(lines.length,500);i++){
++      const s=text(lines[i]).replace(/^\[([:\d\s–—→-]+)\]/u,'$1 ').replace(/^\(([:\d\s–—→-]+)\)/u,'$1 ');
++      const match=headTime.exec(s);
++      if(!match){
++        const tail=tailTime.exec(s);
++        if(tail)chapters.push({name:tail[1],a:seconds(tail[2])});
++        continue;
++      }
++      let name=match[3];
++      if(!name && i+1<lines.length){
++        const extra=text(lines[i+1]);
++        if(!/^\s*[\[(]?\d+:/.test(extra))name=extra;
++      }
++      chapters.push({name,a:seconds(match[1]),b:match[2]?seconds(match[2]):null});
++    }
++    ordered(chapters,add);
++  }
++  function indexedChapters(root,media,add,mainVK=false){
++    // On a podcast playlist the playback bar can sit outside the current
++    // episode. Only associate site metadata when its selection is explicit.
++    const podbean=matches('podbean.com');
++    let activeCard=null;
++    if(podbean && root===document){
++      const marked=root.querySelectorAll('.episode-is-in-player');
++      if(marked.length>1)return;
++      if(marked.length===1){
++        activeCard=marked[0].closest('.card,.episode-content,.episode-item');
++        if(activeCard)root=activeCard;
++      }
++    }
+     const lists=root.querySelectorAll(mainVK?
+       '[data-testid="video_page_description"],[data-testid="video_page_additional_info"],[data-testid="video-description"],'+
+       '[data-testid="showmoretext"]:has([data-testid="video_page_show_description_button"]) [data-testid="showmoretext-in"]':
+@@ -179,42 +235,37 @@
+       '.chapter-list,[data-testid="chapters"],[aria-label="Chapters" i],[aria-label="Главы" i],'+
+       '.show-notes,.episode-description,.video-description,[data-testid="video-description"],'+
+       'script[type="application/json"][data-media-chapters]'+
++      (podbean?',.episode-detail-bottom .episode-content':'')+
+       (matches('rutube.ru')?',.wdp-videopage-description-module__description-text,[class*="videopage-description-module__description-text"]':''));
++    if(!mainVK && !activeCard && lists.length>1){
++      if(lists.length>12)return;
++      const independent=[...lists].filter(n=>!n.closest(excludedNotes) &&
++        ![...lists].some(p=>p!==n && p.contains(n)) &&
++        (n.localName==='script'||n.getClientRects().length));
++      if(independent.length>1)return;
++    }
+     for(let i=0;i<Math.min(lists.length,8);i++){
+       const list=lists[i];
+-      if(list.closest('[contenteditable],textarea,form,[role="comment"],.comments,#comments,[data-testid*="comment"]') ||
++      const owner=list.closest(episodeScope);
++      if(owner && !activeCard && !owner.contains(media) && !owner.contains(media.getRootNode().host||null))continue;
++      if(list.closest(excludedNotes) ||
+          list.querySelector('[contenteditable],.comments,[role="comment"]'))continue;
+       if(list.localName==='script'){
+         if(list.type!=='application/json' || list.textContent.length>100000)continue;
+         try{
+           const parsed=JSON.parse(list.textContent);
+           if(!Array.isArray(parsed.chapters))continue;
+-          const chapters=parsed.chapters.slice(0,500);
+-          for(let j=0;j<chapters.length;j++){
+-            const ch=chapters[j];
+-            if(typeof ch?.startTime!=='number')continue;
+-            add(ch.title,ch.startTime,ch.endTime??chapters[j+1]?.startTime);
+-          }
++          ordered(parsed.chapters.slice(0,500).map(ch=>({
++            name:ch?.title,a:ch?.startTime,b:ch?.endTime,
++          })),add);
+         }catch{}
+         continue;
+       }
+       if(!list.getClientRects().length || list.textContent.length>30000)continue;
+       const rows=list.querySelectorAll('li,[data-chapter],[role="listitem"],.chapter,.chapter-item');
+-      const lines=rows.length?[...rows].slice(0,500).map(row=>row.textContent):
++      const lines=rows.length?Array.from({length:Math.min(rows.length,500)},(_,k)=>rows[k].textContent):
+         list.innerText.slice(0,30000).split(/\r?\n/).slice(0,500);
+-      const chapters=[];
+-      let ordered=true;
+-      for(const line of lines){
+-        const match=/^\[?(?:(\d{1,2}):)?(\d{1,3}):([0-5]\d)\]?\s*[-–—:·|]?\s*(.{1,160})$/u.exec(text(line));
+-        if(!match)continue;
+-        if(match[1] && +match[2]>59){ordered=false;break;}
+-        const at=(+match[1]||0)*3600+(+match[2])*60+(+match[3]);
+-        if(at<=(chapters.at(-1)?.at??-1)){ordered=false;break;}
+-        chapters.push({at,name:match[4]});
+-      }
+-      if(ordered)for(let j=0;j+1<chapters.length;j++){
+-        add(chapters[j].name,chapters[j].at,chapters[j+1].at);
+-      }
++      chapterLines(lines,add);
+     }
+   }
+   function readChapters(media){
+@@ -250,17 +301,26 @@
+     const primary=onlyOnPage || mainVK || oneComponent;
+     const nodes=document.querySelectorAll('script[type="application/ld+json"]');
+     for(let i=0;i<Math.min(12,nodes.length);i++){
++      if(nodes[i].closest(excludedNotes))continue;
+       const raw=nodes[i].textContent;
+-      if(raw.length>160000 || !raw.includes('hasPart'))continue;
++      if(raw.length>160000 || !raw.includes('hasPart') && !raw.includes('description'))continue;
+       let obj;try{obj=JSON.parse(raw);}catch{continue;}
+       const items=Array.isArray(obj)?obj:Array.isArray(obj?.['@graph'])?obj['@graph']:[obj];
+       for(const info of items.slice(0,60)){
+         if(!['VideoObject','AudioObject','PodcastEpisode'].includes(info?.['@type']))continue;
+         if(!same(info.contentUrl,media.currentSrc) &&
+            !(primary && !info.contentUrl && same(info.url,location.href)))continue;
+-        if(!Array.isArray(info.hasPart))continue;
+-        for(const clip of info.hasPart.slice(0,500)){
+-          if(clip?.['@type']==='Clip')add(clip.name,clip.startOffset,clip.endOffset);
++        if(Array.isArray(info.hasPart)){
++          const parts=info.hasPart.slice(0,500);
++          if(parts.every(part=>part?.['@type']==='Clip')){
++            ordered(parts.map(part=>({name:part.name,a:part.startOffset,b:part.endOffset})),add);
++          }
++        }
++        // Plain text only. Never create a document or load external data
++        // from markup in a description.
++        if(typeof info.description==='string' && info.description.length<=30000 && /\d:\d\d/.test(info.description)){
++          chapterLines(info.description.replace(/<br\s*\/?>|<\/(?:p|li|div)>/gi,'\n')
++            .replace(/&nbsp;/gi,' ').split(/\r?\n/),add);
+         }
+       }
+     }
+@@ -270,28 +330,30 @@
+         add(chapters[i].title,chapters[i].startTime,chapters[i+1].startTime);
+       }
+     }
+-    const container=media.closest('[data-player],.video-js,.plyr,.jwplayer,.mejs__container,[data-media-player],'+
+-      '[data-episode],.podcast-episode,[itemtype$="/PodcastEpisode"]');
+-    const root=container||(only?tree:null);
+-    if(only)indexedChapters(tree,add);
+-    else if(container && container.querySelectorAll('video,audio').length===1)indexedChapters(container,add);
+-    if(oneComponent || mainVK)indexedChapters(document,add,mainVK);
+-    if(root && (!container || container.querySelectorAll('video,audio').length===1)){
++    const episode=media.closest(episodeScope);
++    const container=media.closest('[data-player],.video-js,.plyr,.jwplayer,.mejs__container,[data-media-player]');
++    const root=episode || container || (only?tree:null);
++    const single=root && (root===tree?only:root.querySelectorAll('video,audio').length===1);
++    if(only)indexedChapters(episode||tree,media,add);
++    else if(single)indexedChapters(root,media,add);
++    if(oneComponent || mainVK)indexedChapters(document,media,add,mainVK);
++    if(single){
+       const elements=root.querySelectorAll('[data-chapter-start], [data-chapter-title][data-start],'+
+         '[data-testid="chapter"][data-time],.chapter[data-start],.chapter-item[data-time],'+
+         '[data-ad-start][data-ad-end]');
+       const chapters=[];
+       for(let i=0;i<Math.min(elements.length,500);i++){
+-        const d=elements[i].dataset;
++        const el=elements[i];
++        const owner=el.closest(episodeScope);
++        if(el.closest(excludedNotes) || owner && owner!==episode)continue;
++        const d=el.dataset;
+         if(d.adStart!=null){add('Ad',d.adStart,d.adEnd);continue;}
+         const a=d.chapterStart??d.start??d.time;
+         if(a==='' || !Number.isFinite(+a))continue;
+-        chapters.push({name:d.chapterTitle||elements[i].getAttribute('title')||elements[i].textContent,
+-          a:+a,b:d.chapterEnd??d.end});
+-      }
+-      for(let i=0;i<chapters.length;i++){
+-        const ch=chapters[i];add(ch.name,ch.a,ch.b??chapters[i+1]?.a);
++        const b=d.chapterEnd??d.end;
++        chapters.push({name:d.chapterTitle||el.getAttribute('title')||el.textContent,a:+a,b:b==null?null:+b});
+       }
++      ordered(chapters,add);
+     }
+     return ranges.sort((a,b)=>a[0]-b[0]);
+   }
+@@ -387,6 +449,13 @@
+     action.onkeydown=e=>{if(e.key==='Escape')dismiss();};
+   }
+   const skipped=new WeakMap();
++  const skipNames=[
++    'skip ad','skip ads','пропустить рекламу','пропустить аудиорекламу','saltar anuncio',
++    'saltar anuncios','omitir anuncio','pular anúncio','pular anúncios','werbung überspringen',
++    "ignorer l'annonce",'ignorer l’annonce','passer la publicité','salta annuncio',
++    'рекламаны өткізіп жіберу','пропустити рекламу','reklamı geç','pomiń reklamę',
++    '広告をスキップ','跳过广告','略過廣告','광고 건너뛰기','تخطي الإعلان','lewati iklan',
++  ];
+   const skipButtons=[
+     'button.ima-skip-button','button.vjs-skip-button','button.vjs-skip-ad','button.videoAdUiSkipButton',
+     '[role="button"].ima-skip-button','[role="button"].jw-skip','[role="button"].videoAdUiSkipButton',
+@@ -395,8 +464,25 @@
+     'button[data-testid="skip-ad-button"]','button[data-action="skip-ad"]',
+     'button.videoPlayerAdSkip','button.VideoPlayerAdSkip','button.vp_skip_ad',
+     'button[class*="skip-ad-button"]','button[class*="skipAdButton"]',
+-    'button[aria-label="Пропустить рекламу" i]','button[aria-label="Skip ad" i]',
++    'button[aria-label]','[role="button"][aria-label]',
+   ].join(',');
++  function canSkipAd(button){
++    if(!(button instanceof HTMLElement) || button.disabled || button.form)return false;
++    const name=text(button.getAttribute('aria-label')||button.innerText).toLowerCase();
++    if(!skipNames.includes(name) && name!=='пропустить' && name!=='skip')return false;
++    if(button.querySelector('a,form,input,button') || button.hasAttribute('popovertarget') ||
++       button.closest('a,form,[inert],[hidden],[contenteditable],[aria-disabled="true"],[aria-hidden="true"]') ||
++       !button.checkVisibility({opacityProperty:true,visibilityProperty:true}))return false;
++    if(name==='пропустить' || name==='skip'){
++      // Generic next/intro buttons share classes with ad controls.
++      if(!button.closest('.vjs-ad-playing,.ima-ad-playing,.jw-flag-ads,[data-ad-playing="true"]') &&
++         !button.matches('.ima-skip-button,.videoAdUiSkipButton,.vjs-skip-ad,.videoPlayerAdSkip,'+
++           '.VideoPlayerAdSkip,[data-testid="skip-ad"],[data-action="skip-ad"]'))return false;
++    }
++    const r=button.getBoundingClientRect();
++    return r.width>=12 && r.height>=12 &&
++      button.contains(button.getRootNode().elementFromPoint(r.x+r.width/2,r.y+r.height/2));
++  }
+   function skipPlayerAd(media){
+     const now=performance.now();
+     if(now-(skipped.get(media)??-Infinity)<600)return;
+@@ -407,16 +493,12 @@
+       '.video-js,.jwplayer,.plyr,[data-player],[data-media-player],.VideoPlayer,.video_player,'+
+       '.video-player,.mgp_container,[data-testid="video-player"]')||media.parentElement;
+     if(!scope || scope===document.body || scope===document.documentElement)return;
+-    const button=scope.querySelector(skipButtons);
+-    if(!(button instanceof HTMLElement) || button.disabled || button.form || button.querySelector('a,form,input,button') ||
+-        button.closest('a,form,[inert],[hidden],'+
+-        '[aria-disabled="true"],[aria-hidden="true"]') || button.hasAttribute('popovertarget') ||
+-        !button.checkVisibility({opacityProperty:true,visibilityProperty:true}))return;
+-    const r=button.getBoundingClientRect();
+-    if(r.width<12 || r.height<12 || !button.contains(button.getRootNode().elementFromPoint(r.x+r.width/2,r.y+r.height/2)))return;
+-    if(!/^(?:skip ads?|пропустить рекламу|пропустить|skip|saltar anuncio|werbung überspringen|ignorer l.annonce)$/iu.test(
+-      text(button.getAttribute('aria-label')||button.innerText)))return;
+-    button.click();skipped.set(media,now+1800);
++    if(scope.querySelectorAll('audio,video').length>1 && !scope.matches('.vjs-ad-playing,.ima-ad-playing,.jw-flag-ads,[data-ad-playing="true"]'))return;
++    const candidates=scope.querySelectorAll(skipButtons);
++    for(let i=0;i<Math.min(candidates.length,64);i++){
++      if(!canSkipAd(candidates[i]))continue;
++      candidates[i].click();skipped.set(media,now+1800);break;
++    }
+   }
+   function getState(media){
+     let state=states.get(media);
+diff --git a/chrome/browser/resources/hrenovium_sites/worker.js b/chrome/browser/resources/hrenovium_sites/worker.js
+index ad937d6..418ad35 100644
+--- a/chrome/browser/resources/hrenovium_sites/worker.js
++++ b/chrome/browser/resources/hrenovium_sites/worker.js
+@@ -37,7 +37,7 @@ const youtubeAdEndpoints = [
+   '/api/stats/ads', '/api/stats/atr', '/pagead/', '/ptracking',
+ ];
+ const youtubeAdScriptId = 'hrenovium-youtube-ads';
+-const filterGeneration = '1.5.1';
++const filterGeneration = '1.5.2';
+ 
+ // Only subresources. In particular a navigated URL or a parameter that happens
+ // to contain the name of an ad file is not grounds to discard a document.
+@@ -53,15 +53,17 @@ const playerAdServers = [
+   'pubads.g.doubleclick.net','adservice.google.ru',
+ ];
+ const adPathPatterns = [
++  String.raw`^https?://[^/?#]+/([^?#]*/)?(video|audio)[-_]?ads?/(pre|mid|post)[-_]?roll([./?_-]|$)`,
++  String.raw`^https?://[^/?#]+/([^?#]*/)?(ads?|adserver|advertising)/spot\.(mp3|m4a|opus|wav|aac|ogg|oga|flac|mp4|m3u8|mpd|webm)([?#]|$)`,
+   // VAST / VMAP / VPAID are standard ad delivery formats for *both* audio and video.
+-  String.raw`^https?://[^/?#]+/([^?#]*/)?(vast|vmap|vpaid)([._-](ads?|tag|request|response|wrapper))?(\.(xml|json|php|js|aspx?))?([/?#]|$)`,
+-  String.raw`^https?://[^/?#]+/([^?#]*/)?(ads?|advertising|adserver|adverts|adbreaks?)/(creative|banner|vast|vmap|serve|adtag)([./?_-]|$)`,
+-  String.raw`^https?://[^/?#]+/([^?#]*/)?(video|audio)[-_]?ads?/(creative|banner|vast|vmap|serve|adtag)([./?_-]|$)`,
+-  String.raw`^https?://[^/?#]+/([^?#]*/)?(ads?|advertising|adserver|adverts|adbreaks?)/(pre|mid|post)[-_]?roll([./?_-]|$)`,
++  String.raw`^https?://[^/?#]+/([^?#]*/)?(vast|vmap|vpaid)([._-]?(ads?|tag|request|response|wrapper))?(\.(xml|json|php|js|aspx?))?([/?#]|$)`,
++  String.raw`^https?://[^/?#]+/([^?#]*/)?(ads?|advertising|adserver|adverts|ad[-_]?breaks?)/(creative|banner|vast|vmap|serve|adtag|placements?)([./?_-]|$)`,
++  String.raw`^https?://[^/?#]+/([^?#]*/)?(video|audio)[-_]?ads?/(creative|banner|vast|vmap|serve|adtag|placements?)([./?_-]|$)`,
++  String.raw`^https?://[^/?#]+/([^?#]*/)?(ads?|advertising|adserver|adverts|ad[-_]?breaks?)/(pre|mid|post)[-_]?roll([./?_-]|$)`,
+   String.raw`^https?://[^/?#]+/([^?#]*/)?(ads?|advertising|adserver)/(video|audio)[-_]?ad([./?_-]|$)`,
+-  String.raw`^https?://[^/?#]+/([^?#]*/)?(pre|mid|post)[-_]?roll\.(js|json|xml|mp3|aac|ogg|mp4|webm|m3u8)([?#]|$)`,
+-  String.raw`^https?://[^/?#]+/([^?#]*/)?(ad[-_]?break|vast[-_]?tag)\.(js|json|xml|mp3|aac|ogg|mp4|webm|m3u8)([?#]|$)`,
+-  String.raw`^https?://[^/?#]+/([^?#]*/)?(video|audio)[-_]?ad\.(js|json|xml|mp3|aac|ogg|mp4|webm|m3u8)([?#]|$)`,
++  String.raw`^https?://[^/?#]+/([^?#]*/)?(pre|mid|post)[-_]?roll\.(js|json|xml|mp3|aac|ogg|oga|opus|flac|wav|m4a|mp4|m4v|webm|m3u8|mpd)([?#]|$)`,
++  String.raw`^https?://[^/?#]+/([^?#]*/)?(ad[-_]?break|vast[-_]?tag)\.(js|json|xml|mp3|aac|ogg|oga|opus|flac|wav|m4a|mp4|m4v|webm|m3u8|mpd)([?#]|$)`,
++  String.raw`^https?://[^/?#]+/([^?#]*/)?(video|audio)[-_]?ad\.(js|json|xml|mp3|aac|ogg|oga|opus|flac|wav|m4a|mp4|m4v|webm|m3u8|mpd)([?#]|$)`,
+   String.raw`^https?://[^/?#]+/([^?#]*/)?(adsbygoogle|show_ads|adserver|admanager|ad[-_]loader|banner[-_]ads|advertisement)\.js([?#]|$)`,
+ ];
+ const playerAdPaths = [
+diff --git a/chrome/browser/ui/webui/hrenovium_build_version.h b/chrome/browser/ui/webui/hrenovium_build_version.h
+index 7e08346..fc9d934 100644
+--- a/chrome/browser/ui/webui/hrenovium_build_version.h
++++ b/chrome/browser/ui/webui/hrenovium_build_version.h
+@@ -10,7 +10,7 @@
+ #include "base/strings/string_number_conversions.h"
+ 
+ // One revision for About, Settings, chrome://version and the updater.
+-inline constexpr int kCurrentHrenoviumBuildRevision = 22;
++inline constexpr int kCurrentHrenoviumBuildRevision = 23;
+ 
+ inline std::string HrenoviumReleaseLabel(int revision) {
+   return "HrenOvium Stable 1." + base::NumberToString(revision);

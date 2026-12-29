@@ -857,6 +857,18 @@ def clip_port(request):
         send(id=request['id'],error='Не удалось создать видео. Проверьте файл и компоненты.')
 
 
+def configure_inference():
+    # This is a private, per-port Python worker. Configure its libraries
+    # before the first import, never the browser or the user's environment.
+    # NumPy handles short mono buffers. ONNX and CTranslate2 have their own
+    # thread budgets. Avoid a second BLAS pool and its per-thread workspace.
+    os.environ['OPENBLAS_NUM_THREADS']='1'
+    # Keep the existing int8 backend. Don't prepack another copy of model
+    # weights on Intel MKL, and let OpenMP workers sleep between phrases.
+    os.environ['CT2_PACKED_GEMM']='0'
+    os.environ['KMP_BLOCKTIME']='1'
+
+
 def main():
     first = read_packet(4_000_000)
     if first is None:
@@ -867,6 +879,7 @@ def main():
             return
     else:
         # Keep initialization before COM and the blocking stdin reader.
+        configure_inference()
         import numpy, ctranslate2
     threading.Thread(target=reader, args=(first, 300_000 if editing else 4_000_000),
                      daemon=True).start()

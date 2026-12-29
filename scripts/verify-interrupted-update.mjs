@@ -204,7 +204,15 @@ async function session(name,run) {
     const version=(await browser.send('Browser.getVersion')).product.match(/(\d+(?:\.\d+){3})$/)?.[1];
     assert(version,'No platform version from local browser');
     tag??=version+'-1.1';
-    const target=(await (await fetch(base+'/json/list')).json()).find(t=>t.type==='page');
+    // The browser endpoint can be up before its initial tab is attachable.
+    // Wait for this isolated profile's explicit blank page, not another target.
+    let tabPolls=0;
+    const target=await waitFor(async()=>{
+      tabPolls++;
+      const tabs=await (await fetch(base+'/json/list')).json();
+      return tabs.find(t=>t.type==='page' && t.url==='about:blank' && t.webSocketDebuggerUrl);
+    },'initial update test tab');
+    if(tabPolls>1)console.log('Initial tab polls',name,tabPolls);
     page=await connect(target.webSocketDebuggerUrl);
     const read=cmd=>evaluate(page,cmd);
     const navigate=async(ntp=false)=>{
@@ -462,8 +470,9 @@ try {
     try {
       await session(name,fn);
     } catch (error) {
-      record({name},false,{terminal:'incomplete',at:active?.name});
-
+      const source=String(error?.stack||'').split('\n').slice(1)
+        .map(line=>/verify-interrupted-update[.]mjs:(\d+):/.exec(line)?.[1]).find(Boolean);
+      record({name},false,{terminal:'incomplete',at:active?.name,line:Number(source)||0});
     }
     await save();
     if(!Number.isInteger(revision))break;

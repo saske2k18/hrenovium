@@ -13,6 +13,7 @@ args=parser.parse_args()
 spec=spec_from_file_location('studio',args.core/'studio.py')
 studio=module_from_spec(spec)
 spec.loader.exec_module(studio)
+if hasattr(studio,'configure_inference'):studio.configure_inference()
 if args.media:
     studio.MODELS=args.media/'models'
     studio.VOICES=args.media/'voices'

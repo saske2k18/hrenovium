@@ -1,4 +1,4 @@
-// Upgrade one synthetic 1.21 profile and reopen it. Never touch a normal profile.
+// Upgrade a disposable profile from 1.22 or 1.21 and reopen it.
 import {spawn} from 'node:child_process';
 import {mkdtemp,readFile} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
@@ -30,13 +30,15 @@ async function run(profile,exe,phase,enabled){
     page=await connect(target.webSocketDebuggerUrl);
     const read=js=>evaluate(page,js);
     await waitFor(()=>read('!!document.querySelector("#blockAds") && !!chrome.storage?.local'),'UI');
+    const version=await read('chrome.runtime.getManifest().version');
+    if(phase>0)assert.equal(version,'1.5.2');
     const prefs={blockAds:enabled,skipSponsors:!enabled,adExceptSites:['sample.test'],
       customFilterRules:'||ads.example.test^\n@@||allowed.example.test^$third-party',
       dubPrefs:{voice:'ru_RU-dmitri-medium',to:'ru',method:'live',display:'one',original:'42',gain:'90'}};
     if(phase===0){
       await read('chrome.storage.local.set('+JSON.stringify(prefs)+')');
     }else{
-      await waitFor(()=>read('chrome.storage.local.get("filterRevision").then(v=>v.filterRevision==="1.5.1")'),'migrated filters');
+      await waitFor(()=>read('chrome.storage.local.get("filterRevision").then(v=>v.filterRevision===chrome.runtime.getManifest().version)'),'migrated filters');
     }
     const ids='chrome.declarativeNetRequest.getDynamicRules().then(rs=>rs.map(r=>r.id))';
     await waitFor(async()=>{
@@ -50,7 +52,9 @@ async function run(profile,exe,phase,enabled){
         'n:rs.filter(r=>r.id>=1000).reduce((a,r)=>a+r.condition.requestDomains.length,0),'+
         'except:rs.filter(r=>r.action.type==="block").every(r=>r.condition.excludedTopDomains?.includes("sample.test"))}))');
     assert.equal(result.ids.includes(1),enabled);
-    assert.equal(result.n>60000,phase>0&&enabled);
+    assert.equal(result.n>60000,(phase>0||version==='1.5.1')&&enabled);
+    const newFormats=await read('chrome.declarativeNetRequest.getDynamicRules().then(rs=>rs.some(r=>r.condition.regexFilter?.includes("m4a")))');
+    assert.equal(newFormats,phase>0&&enabled);
     if(phase>0)assert.equal(result.except,true);
     console.log('PASS',phase===0?'previous':phase===1?'upgrade':'restart',
         {enabled,domains:result.n,rules:result.ids.length});

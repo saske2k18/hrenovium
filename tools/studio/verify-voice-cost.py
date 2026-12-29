@@ -23,6 +23,7 @@ def trial():
     spec=importlib.util.spec_from_file_location("studio",core/"studio.py")
     studio=importlib.util.module_from_spec(spec)
     spec.loader.exec_module(studio)
+    if hasattr(studio,"configure_inference"):studio.configure_inference()
     def forbid(*args,**kwargs):
         raise AssertionError("Expected local-only processing")
     studio.online=forbid
