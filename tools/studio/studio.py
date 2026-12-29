@@ -173,6 +173,97 @@ def system_voices():
 def neural():
     return {f.stem:f for f in VOICES.glob('*.onnx') if f.with_suffix('.onnx.json').exists()}
 
+VOCA=('ru-voca-f','ru-voca-m')
+
+def compact_voices():
+    return list(VOCA) if all((VOICES/'voca'/name).is_file()
+        for name in ('model.json','model.onnx','omograph.onnx')) else []
+
+@functools.lru_cache(maxsize=1)
+def compact_tts():
+    # Both speakers share one network. tiny-voca-ru 0.2.3 constructs an ORT
+    # session without a thread budget. Set one here without changing global
+    # ORT defaults, other models or the installed Python package.
+    import onnxruntime as ort
+    from tiny_voca_ru.infer import OnnxSynthesizer
+    from tiny_voca_ru.frontend.symbols import SYMBOLS
+    from tiny_voca_ru.frontend.stress import FullStress
+    root=VOICES/'voca'
+    class LocalSynthesizer(OnnxSynthesizer):
+        def __init__(self):
+            meta=json.loads((root/'model.json').read_text('utf8'))
+            if list(meta.get('symbols',()))!=list(SYMBOLS):
+                raise ValueError('Обновите компонент «Голоса для озвучки».')
+            self.sample_rate=int(meta['sample_rate'])
+            self.hop=int(meta['hop'])
+            self.voices=tuple(meta['voices'])
+            self.max_tokens=int(meta['max_tokens'])
+            self.max_frames=int(meta['max_frames'])
+            options=ort.SessionOptions()
+            options.intra_op_num_threads=2
+            options.inter_op_num_threads=1
+            for pool in ('intra_op','inter_op'):
+                options.add_session_config_entry('session.'+pool+'.allow_spinning','0')
+            self.session=ort.InferenceSession(str(root/'model.onnx'),options,providers=['CPUExecutionProvider'])
+            self._input_names={i.name for i in self.session.get_inputs()}
+    return LocalSynthesizer(),FullStress(root/'omograph.onnx',local_files_only=True)
+
+def compact_speech(text,voice):
+    import numpy as np
+    from tiny_voca_ru.frontend import NothingToPronounce
+    synth,stress=compact_tts()
+    try:
+        result=synth.synthesize(text,voice='M' if voice==VOCA[1] else 'F',stress=stress,
+            pitch_range=1.14 if '?' in text or '!' in text else 1.06,
+            pause_seconds=.085,peak=.94)
+    except NothingToPronounce:
+        return b''
+    samples=result.audio
+    # Keep consonants and breaths, discard only the model's blank margins.
+    sound=np.flatnonzero(np.abs(samples)>.002)
+    if not len(sound):return b''
+    rate=result.sample_rate
+    samples=samples[max(0,sound[0]-rate//30):sound[-1]+rate//12]
+    return wav((np.clip(samples,-1,1)*32767).astype('<i2').tobytes(),rate)
+
+def fit_tempo(data,rate,span):
+    """Time-stretch 16-bit mono PCM, retaining pitch and natural short pauses."""
+    if not data or data[:4]!=b'RIFF':return data
+    try:
+        with wave.open(io.BytesIO(data),'rb') as f:
+            if f.getnchannels()!=1 or f.getsampwidth()!=2:return data
+            hz=f.getframerate()
+            duration=f.getnframes()/hz
+            # A small headroom makes the tail independent of the UI update interval.
+            target=max(.35,span/rate-.055) if span else duration/rate
+            tempo=min(1.7,max(.8,min(1.5,rate),duration/target))
+            if duration<.24 or abs(tempo-1)<.025:return data
+            raw=f.readframes(f.getnframes())
+    except (wave.Error,EOFError):
+        return data
+    import av,numpy as np
+    from fractions import Fraction
+    frame=av.AudioFrame.from_ndarray(np.frombuffer(raw,dtype='<i2').reshape((1,-1)),format='s16',layout='mono')
+    frame.sample_rate=hz
+    frame.time_base=Fraction(1,hz)
+    frame.pts=0
+    graph=av.filter.Graph()
+    src=graph.add_abuffer(sample_rate=hz,format='s16',layout='mono',time_base=frame.time_base)
+    change=graph.add('atempo',f'{tempo:.5f}')
+    sink=graph.add('abuffersink')
+    src.link_to(change)
+    change.link_to(sink)
+    graph.configure()
+    src.push(frame)
+    src.push(None)
+    chunks=[]
+    try:
+        while True:
+            chunks.append(sink.pull().to_ndarray().tobytes())
+    except (av.error.EOFError,av.error.BlockingIOError):
+        pass
+    return wav(b''.join(chunks),hz) if chunks else data
+
 @functools.lru_cache(maxsize=2)
 def piper(path):
     from piper_tts import PiperVoice
@@ -180,7 +271,11 @@ def piper(path):
 
 def voice_for(voice,dst,speaker=''):
     if voice not in ('auto','multi'):return voice
-    choices=[n for n in neural() if n.startswith(dst+'_')]
+    choices=compact_voices() if dst=='ru' else []
+    if choices:
+        index=speakers.setdefault(speaker,len(speakers)) if voice=='multi' and speaker else 0
+        return choices[index%len(choices)]
+    choices=sorted(n for n in neural() if n.startswith(dst+'_'))
     import locale
     for name,v in system_voices().items():
         code=int(v.GetAttribute('Language').split(';')[0],16)
@@ -191,9 +286,13 @@ def voice_for(voice,dst,speaker=''):
 
 def speak(text,dst,voice,c,speaker=''):
     if voice=='none':return b'',voice
-    if c.get('mode')=='cloud':
+    if c.get('mode')=='cloud' and voice not in VOCA:
         return online(c,'/audio/speech',{'model':'tts-1','input':text,'voice':'alloy','response_format':'wav'}),'alloy'
     voice=voice_for(voice,dst,speaker)
+    if voice in VOCA:
+        if dst!='ru':raise ValueError('Этот голос доступен для русского перевода.')
+        if not compact_voices():raise ValueError('Обновите компонент «Голоса для озвучки».')
+        return compact_speech(text,voice),voice
     if voice in neural():
         buf=io.BytesIO()
         with wave.open(buf,'wb') as f:piper(neural()[voice]).synthesize_wav(text,f)
@@ -217,7 +316,12 @@ def phrase(req):
     c=req.get('options',{})
     src=req.get('source','auto')
     dst=req['target']
-    key=hashlib.sha256(json.dumps([req.get(k) for k in ('pcm','text','target','source','speaker','voice')]+
+    rate=max(.25,min(4.,float(req.get('rate') or 1.)))
+    span=max(0.,min(120.,float(req.get('span') or 0.)))
+    choice=req.get('voice','auto')
+    if c.get('mode')!='cloud' and choice in ('auto','multi'):
+        choice=voice_for(choice,dst,req.get('speaker',''))
+    key=hashlib.sha256(json.dumps(['v22',choice,rate,span]+[req.get(k) for k in ('pcm','text','target','source','speaker','voice')]+
         [c.get(k) for k in ('mode','engine','server','glossary')],ensure_ascii=False).encode()).hexdigest()
     if c.get('cache'):
         with db() as con:
@@ -229,9 +333,11 @@ def phrase(req):
     text=text[:2000].strip()
     if not text:return {'text':''}
     translation=convert(text,src,dst,c)
-    audio,voice=speak(translation,dst,req.get('voice','auto'),c,req.get('speaker',''))
+    audio,voice=speak(translation,dst,choice,c,req.get('speaker',''))
+    if audio and (span or rate!=1):
+        audio=fit_tempo(audio,rate,span)
     if len(audio)>680000:raise ValueError('Слишком длинная реплика. Выберите режим субтитров.')
-    result=dict(text=text,translation=translation,voice=voice,audio=base64.b64encode(audio).decode())
+    result=dict(text=text,translation=translation,voice=voice,audio=base64.b64encode(audio).decode(),timed=True)
     if c.get('cache'):
         with db() as con:
             con.execute('insert or replace into clips values (?,?)',(key,json.dumps(result)))
@@ -390,6 +496,29 @@ def render(req,source,work):
          '-metadata:s:a:1','title=Original','-disposition:a:0','default','-disposition:a:1','0','-shortest',result],timeout=7200)
     return result
 
+@functools.lru_cache(maxsize=4)
+def prepare_speech(device,source,target,voice,local_translation):
+    use_gpu=device=='cuda' or (device=='auto' and GPU.is_dir())
+    if (MODELS/'whisper/model.bin').is_file():
+        try:
+            model=asr('cuda' if use_gpu else 'cpu')
+            # On the GPU the first inference pays the driver/kernel setup.
+            # Do not keep a CPU busy transcribing silence just to warm it up.
+            if use_gpu:
+                import numpy as np
+                list(model.transcribe(np.zeros(16000,dtype=np.float32),language='en',beam_size=1,
+                      without_timestamps=True,temperature=0,max_new_tokens=2)[0])
+        except (RuntimeError,OSError):
+            if device=='auto':asr('cpu')
+    if local_translation and target in LANG and source!=target:
+        pairs=[]
+        if source in LANG and source!='en':pairs.append(source+'-en')
+        if target!='en':pairs.append('en-'+target)
+        for pair in pairs:
+            if (MODELS/pair).is_dir():translator(pair)
+    if target=='ru' and voice in (*VOCA,'auto','multi') and compact_voices():
+        compact_speech('Привет.',voice if voice in VOCA else VOCA[0])
+
 def process(req):
     action=req['action']
     if action=='status':
@@ -397,7 +526,15 @@ def process(req):
         parts=[s for s,p in [('Загрузка',BIN/'yt-dlp.exe'),('Распознавание',MODELS/'whisper/model.bin'),
                               ('Перевод',MODELS/'en-ru'),('CUDA',GPU/'cublas64_12.dll')] if p.exists()]
         return dict(summary=' · '.join(parts) or 'Дополнительные компоненты не выбраны.',local=local,
-                    voices=list(neural())+list(system_voices()))
+                    voices=compact_voices()+list(neural())+list(system_voices()),timed=True)
+    if action=='prepare':
+        # Called only within an explicitly started translation. The short
+        # synthetic inputs initialise lazy kernels locally and are discarded.
+        cfg=req.get('options',{})
+        if cfg.get('mode')!='cloud':
+            prepare_speech(cfg.get('device','auto'),req.get('source','auto'),req.get('target'),
+                           req.get('voice','auto'),cfg.get('mode')!='hybrid')
+        return dict(ready=True)
     if action in ('manage','update'):
         sp.Popen([str(CORE/'Components.exe'),'--manage' if action=='manage' else '--update'],cwd=BASE,
                  stdin=sp.DEVNULL,stdout=sp.DEVNULL,stderr=sp.DEVNULL)

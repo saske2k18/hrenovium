@@ -13,8 +13,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.Web.Script.Serialization;
-class Package { public string group {get;set;} public long size {get;set;} }
-class State { public string[] groups {get;set;} }
+class Package { public string group {get;set;} public long size {get;set;} public string hash {get;set;} public string name {get;set;} }
+class State { public string[] groups {get;set;} public string[] hashes {get;set;} }
 class VideoSetup:Form {
     [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
     static extern int DwmSetWindowAttribute(IntPtr window,int attribute,ref int value,int size);
@@ -81,9 +81,17 @@ class VideoSetup:Form {
     static JavaScriptSerializer json=new JavaScriptSerializer();
     static Package[] packages;
     static string[] enabled=new string[0];
+    static HashSet<string> installed=new HashSet<string>();
+    static bool Available(Package p){
+        if(!enabled.Contains(p.group) || !installed.Contains(p.hash))return false;
+        var name=p.name=="media.zip"?"media-downloader":p.name=="gpu.zip"?"cuda":
+            p.name.EndsWith(".zip")?p.name.Substring(0,p.name.Length-4):p.name;
+        var path=Path.Combine(Root,name);
+        return File.Exists(path) || Directory.Exists(path);
+    }
     static string[] groups={"media","local","asr","languages","voices","gpu"};
     static string[] names={"Видео и музыка","Перевод на компьютере","Распознавание речи","Немецкий, испанский и французский","Голоса для озвучки","Ускорение NVIDIA"};
-    static string[] desc={"Скачивание, обрезка и сжатие видео, MP3","Английский и русский в обе стороны","Whisper для видео без субтитров","Включает перевод на компьютере","Дмитрий, Ирина и английский голос Piper","Включает распознавание речи · CUDA 12"};
+    static string[] desc={"Скачивание, обрезка и сжатие видео, MP3","Английский и русский в обе стороны","Whisper для видео без субтитров","Включает перевод на компьютере","Женский и мужской · RU, женский · EN","Включает распознавание речи · CUDA 12"};
     static bool IsDark(){
         if(SystemInformation.HighContrast)return false;
         try{return Convert.ToInt32(Microsoft.Win32.Registry.GetValue(
@@ -500,7 +508,7 @@ class VideoSetup:Form {
         if(group=="local" && !boxes[group].Checked)boxes["languages"].Checked=false;
         if(group=="gpu" && boxes[group].Checked)boxes["asr"].Checked=true;
         if(group=="asr" && !boxes[group].Checked)boxes["gpu"].Checked=false;
-        long total=packages.Where(p=>boxes[p.group].Checked && !enabled.Contains(p.group)).Sum(p=>p.size);
+        long total=packages.Where(p=>boxes[p.group].Checked && !Available(p)).Sum(p=>p.size);
         clear.Enabled=boxes.Values.Any(cb=>cb.Checked);
         ResetHeading();
         confirmRemoval=false;
@@ -658,7 +666,11 @@ class VideoSetup:Form {
                     packages=json.Deserialize<Package[]>(file.ReadToEnd());
                 string state=Path.Combine(Root,"selected.json");
                 existing=File.Exists(state);
-                enabled=existing?json.Deserialize<State>(File.ReadAllText(state)).groups:new string[0];
+                if(existing){
+                    var selection=json.Deserialize<State>(File.ReadAllText(state));
+                    enabled=selection.groups;
+                    installed=new HashSet<string>(selection.hashes??new string[0]);
+                }
 #if BUNDLE && !PREVIEW
                 upgrade=InstalledHere();
                 if(enabled==null || enabled.Except(groups).Any())

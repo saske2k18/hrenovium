@@ -1,5 +1,12 @@
 HrenOvium · Local video tools for Windows x64
 
+tiny-voca-ru 0.2.3, Evgeniy Chetvertkov, based on tiny-voca by Muhammed Nazeem.
+https://pypi.org/project/tiny-voca-ru/0.2.3/ and https://huggingface.co/vlapky/tiny-voca-ru
+Code and weights under Apache License 2.0. See the accompanying NOTICE and
+LICENSE in voices/voca and the Python package's dist-info/licenses directory.
+The accent models and dictionary use ruaccent (MIT). See the included
+tiny_voca_ru/frontend/data/LICENSE-ruaccent for the full text.
+
 The distribution includes a separate CPython runtime and Python modules.
 See runtime/LICENSE.txt and the licenses distributed inside Lib/site-packages.
 The list of wheel versions and hashes is in windows.lock. The following

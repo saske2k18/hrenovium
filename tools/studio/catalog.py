@@ -18,6 +18,9 @@ for voice in ['ru/ru_RU/irina/medium/ru_RU-irina-medium','ru/ru_RU/dmitri/medium
     for ext in ('.onnx.json','.onnx','.txt'):
         tail=voice+ext if ext!='.txt' else voice.rsplit('/',1)[0]+'/MODEL_CARD'
         add('voices','voices/'+name+ext,q/'voices'/(name+ext),'https://huggingface.co/rhasspy/piper-voices/resolve/main/'+tail)
+voca='https://huggingface.co/vlapky/tiny-voca-ru/resolve/932c7067d651b3fbe828d888c6c2f329fde34c83/'
+for name in ['model.json','model.onnx','omograph.onnx','NOTICE','LICENSE']:
+    add('voices','voices/voca/'+name,q/'voices/voca'/name,voca+('onnx/' if name.endswith(('.json','.onnx')) else '')+name)
 item=json.loads((q/'gpu.json').read_text('utf-8-sig'))
 catalog.append(dict(group='gpu',name='gpu.zip',hash=item['digests']['sha256'],size=item['size'],url=item['url']))
 (root/'catalog.json').write_text(json.dumps(catalog,indent=2)+'\n','utf8')
@@ -26,4 +29,5 @@ for key in ['pip','extra','path','bpe','pickle']:
     for row in json.loads((q/(key+'.json')).read_text())['install']:
         meta=row['metadata']; dl=row['download_info']
         requirements[meta['name']]=meta['name']+'=='+meta['version']+' --hash=sha256:'+dl['archive_info']['hashes']['sha256']
+requirements['tiny-voca-ru']='tiny-voca-ru==0.2.3 --hash=sha256:d4ccb9bee32ef77a90bcc87ccbb8ea1feb827349b48623545d496216163349c2'
 (root/'windows.lock').write_text('\n'.join(sorted(requirements.values()))+'\n','utf8')

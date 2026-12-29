@@ -12,7 +12,7 @@ HrenOvium is built on top of Chromium and ungoogled-chromium. Below are the noti
 
 ## 3. Built-in Extension (`hrenovium_sites`)
 - Located in the patched Chromium tree (`chrome/browser/resources/hrenovium_sites`).
-- Licensed under the same BSD-3-Clause terms as this repository (`LICENSE`).
+- The original extension code uses this repository’s BSD-3-Clause terms (`LICENSE`). The derived domain dataset has its own license below.
 - Note: `manifest.json` contains a public RSA key (`"key"`) solely to pin the extension ID across builds; no private key is included.
 
 ## 4. Bundled Root and Intermediate Certificates (`certs/`)
@@ -35,7 +35,7 @@ The optional media module and the portable Media Preview include yt-dlp 2026.12.
 
 The Windows installer includes a separate CPython 3.13.3 runtime. The [dependency list](tools/studio/windows.lock) records the package versions and hashes. The installed runtime contains the license files supplied with the packages. See [additional notices and source links](tools/studio/NOTICES.txt) and the [host and installer source](tools/studio).
 
-The downloader, translation models, recognition data, voices and optional GPU libraries are separate downloads. [Component catalog](tools/studio/catalog.json) lists their sources and checksums. Voice model cards are downloaded with the corresponding voices.
+The downloader, translation models, recognition data, voices and optional GPU libraries are separate downloads. [Component catalog](tools/studio/catalog.json) lists their sources and checksums. Piper voice model cards and Tiny Voca RU notices are downloaded with their respective voices.
 
 
 ## 8. Offline website marks
@@ -46,3 +46,29 @@ using @resvg/resvg-js 2.6.2 at build time. The collection is distributed under
 [CC0 1.0](https://github.com/simple-icons/simple-icons/blob/13.21.0/LICENSE.md).
 Brand marks remain the property of their respective owners. Their presence identifies
 the destination and does not imply affiliation or endorsement.
+
+
+## 9. Advertising and tracking domain data
+
+The separate file `chrome/browser/resources/hrenovium_sites/ad_domains.txt` in
+[the media protection patch](patches/custom/hr22-media-guard.patch) contains
+an adapted subset of EasyList and EasyPrivacy by their contributors.
+[Upstream source at 4c68e52](https://github.com/easylist/easylist/tree/4c68e527bd86a59c16234a42c19a05516aabf9e9)
+is available under the [EasyList licensing terms](https://easylist.to/pages/licence.html).
+This dataset is distributed under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
+[The generator](scripts/build-ad-domains.py) retains plain host rules, removes
+hosts with known exceptions and redundant subdomains, and restricts the result
+to third-party requests. It does not import executable scripts.
+The optional YouTube integration uses the [SponsorBlock API](https://wiki.sponsor.ajay.app/w/API_Docs).
+No SponsorBlock database is bundled.
+
+## 10. Local Russian voice synthesis
+
+[Tiny Voca RU 0.2.3](https://pypi.org/project/tiny-voca-ru/0.2.3/) by Evgeniy
+Chetvertkov is based on Tiny Voca by Muhammed Nazeem. The interpreter package
+and [optional model files](https://huggingface.co/vlapky/tiny-voca-ru/tree/932c7067d651b3fbe828d888c6c2f329fde34c83)
+are used under Apache 2.0. HrenOvium adapts the ONNX session setup to cap worker
+threads and disable spinning. The installed model includes LICENSE and NOTICE.
+The accent dictionary and accent models use ruaccent under the MIT license.
+See [component notices](tools/studio/NOTICES.txt) and the pinned
+[Python dependencies](tools/studio/windows.lock).

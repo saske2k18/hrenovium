@@ -1,0 +1,652 @@
+diff --git a/chrome/browser/resources/hrenovium_sites/content.js b/chrome/browser/resources/hrenovium_sites/content.js
+index 68ee9b0..8a2cea4 100644
+--- a/chrome/browser/resources/hrenovium_sites/content.js
++++ b/chrome/browser/resources/hrenovium_sites/content.js
+@@ -499,7 +499,7 @@
+     }
+     button:focus-visible { outline: 2px solid #b9c9ff; outline-offset: 2px; }
+     button[aria-disabled=true] { opacity: .65; cursor: progress; }
+-    #toggle { width: 34px; padding: 0; }
++    #toggle, #translate-toggle { width: 34px; padding: 0; }
+     :host([data-docked]) #toggle {
+       width: var(--media-toggle-size, 34px); min-height: var(--media-toggle-size, 34px);
+       border-color: transparent;
+@@ -507,7 +507,7 @@
+     :host([data-docked]) #toggle:focus-visible {outline-offset:-2px}
+     :host([data-instagram]) #toggle:not(:hover, :focus-visible) { background: transparent; }
+     @media (hover: hover) and (pointer: fine) {
+-      :host(:not([data-docked], [data-pointer-near], :focus-within)) #toggle {
++      :host(:not([data-docked], [data-pointer-near], :focus-within)) :is(#toggle,#translate-toggle) {
+         opacity: 0; pointer-events: none;
+       }
+     }
+@@ -622,7 +622,7 @@
+     @media(forced-colors:active){
+       #details,#captions {--ink:CanvasText;--muted:CanvasText;--accent:Highlight;--paper:Canvas;
+         background:Canvas; color:CanvasText; border:1px solid CanvasText;box-shadow:none}
+-      #details button, #toggle {border:1px solid ButtonText}
++      #details button, #toggle, #translate-toggle {border:1px solid ButtonText}
+       #details select, #details input[type=range] {appearance:auto;background:none;border:1px solid ButtonText;padding-inline:3px}
+       #details input[type=range]::-webkit-slider-thumb {appearance:auto}
+       #details :focus-visible {outline:2px solid Highlight}
+@@ -804,7 +804,17 @@
+         state.manifest.url) {
+       source = {url: state.manifest.url, adaptive: true};
+     }
+-    if (!source && !targetPageUrl) return null;
++    // A playable MSE/Blob source may provide captions or a capturable
++    // soundtrack even when there is no unambiguous file to download.
++    // Keep an active translation alive if a playlist is discovered later.
++    const pinned=state.control?.voiceOnly && state.control.src===media.currentSrc &&
++        state.control.page===location.href && (state.control.isDubbing?.() || !state.control.details.hidden);
++    if ((!source && !targetPageUrl) || pinned) {
++      if(!(media instanceof HTMLVideoElement) || !blobUrl(media) ||
++         media.readyState<HTMLMediaElement.HAVE_METADATA || media.clientWidth<280 ||
++         (!media.captureStream && !media.textTracks.length))return null;
++      return {mediaType:'video',pageUrl:location.href,voiceOnly:true};
++    }
+     return {
+       mediaType: media instanceof HTMLAudioElement ? 'audio' : 'video',
+       pageUrl: location.href,
+@@ -1008,7 +1018,7 @@
+     const state = mediaStates.get(control.media);
+     if (!state || !control.media.isConnected) return;
+     const target = downloadTarget(control.media, state);
+-    if (!target || control.targetKey !== JSON.stringify(target)) {
++    if (!target || target.voiceOnly || control.targetKey !== JSON.stringify(target)) {
+       scheduleUpdate();
+       return;
+     }
+@@ -1199,17 +1209,18 @@
+     const config=page('config','Параметры','dub','dub-options');
+     const exportsPage=page('exports','Сохранить','dub','export');
+     const heading=add(main,'header');
+-    add(heading,'strong','Скачать');
++    add(heading,'strong',control.voiceOnly?'Видео':'Скачать');
+     tool(heading,'Настройки видео','video-options','tune',prefs);
+     const quick=add(main,'div','','quick');
+     quick.className='pair';
++    quick.hidden=control.voiceOnly;
+     for(const b of control.buttons){
+       const video=b.dataset.kind==='video';
+       b.title=b.textContent;b.setAttribute('aria-label',b.title);
+       b.replaceChildren(icon(b.dataset.kind),video?'Видео':'Аудио');
+       quick.append(b);
+     }
+-    entry(main,'Качество и дорожки','formats','quality',()=>show('files'),true);
++    if(!control.voiceOnly)entry(main,'Качество и дорожки','formats','quality',()=>show('files'),true);
+     const openDub=entry(main,'Перевести видео','translate','language',()=>show('dub'),true);
+     async function takeMoment(button) {
+       const seconds=m.currentTime;
+@@ -1262,7 +1273,7 @@
+           pad(Math.floor(t/60)%60)+':'+pad(t%60);
+       moment.title=capture.title='Отметить момент '+stamp.textContent+' в Блокноте';
+     };
+-    moment.hidden=capture.hidden=!!chrome.extension?.inIncognitoContext;
++    moment.hidden=capture.hidden=!!chrome.extension?.inIncognitoContext || m.getRootNode()!==document;
+     m.addEventListener('timeupdate',refreshStamp,{signal:control.life.signal});
+     control.updateStamp=refreshStamp;
+ 
+@@ -1385,7 +1396,7 @@
+       const link=document.createElement('a'); link.href=url;link.download='HrenOvium.srt';link.click();
+       setTimeout(()=>URL.revokeObjectURL(url),30000);
+     });
+-    entry(exportsPage,'Видео с озвучкой · MKV','render','films',()=>save(true));
++    if(!control.voiceOnly)entry(exportsPage,'Видео с озвучкой · MKV','render','films',()=>save(true));
+     add(exportsPage,'small','В файл войдут уже переведённые фразы.');
+     for(const button of exportsPage.querySelectorAll('button:not(.icon)'))button.style.marginBlock='4px';
+     btn(config,'Словарь и компоненты','studio-settings',prefs).className='secondary';
+@@ -1496,7 +1507,8 @@
+       captionPosition();
+     }
+     const spokenQueue=[];
+-    let stalled=false, pending=null, ahead=null, controller=null;
++    let stalled=false, pending=null, ahead=null, controller=null, resumeLine=null;
++    let nextBoundary=Infinity, speechStart=0, redraw;
+     function updateOriginalLevel(){
+       if(!playing || previousVolume==null)return;
+       // Let the site's own volume control supersede our temporary mix.
+@@ -1511,7 +1523,7 @@
+       if(previousVolume!=null && Math.abs(m.volume-previousVolume)<.01) m.volume=original;
+       previousVolume=null;
+     }
+-    function play(item) {
++    function play(item,offset=0) {
+       if(m.paused || m.seeking || stalled)return;
+       if(item.live && item.timed && (m.currentTime-item.end)/m.playbackRate>4)return;
+       // A late ASR result can arrive just after the previous one starts.
+@@ -1528,7 +1540,6 @@
+       if(!item.audio || !audio || m.paused) return;
+       // Native tempo fitting uses overlap-add. Changing the WebAudio rate
+       // instead would also change pitch. Keep the correct offset on resume.
+-      let offset=0;
+       if(!item.live){
+         const late=Math.max(0,m.currentTime-item.start);
+         if(item.origin==null){
+@@ -1551,15 +1562,33 @@
+         previousVolume=null;playing=null;
+         while(session && !m.paused && spokenQueue.length && !playing)play(spokenQueue.shift());
+       };
++      speechStart=audio.currentTime-offset;
+       playing.start(0,offset);
+     }
+     function reset(){
++      clearTimeout(tick);
++      resumeLine=null;
+       generation++;silence();lastTime=m.currentTime;
+       recording?.reset();
+     }
++    function suspend(){
++      // Output and capture run on different clocks. Keep only the part
++      // actually playing, never a backlog of already obsolete phrases.
++      const line=current?.live && playing && audio?
++        {item:current,time:m.currentTime,offset:Math.max(0,audio.currentTime-speechStart)}:resumeLine;
++      reset();
++      resumeLine=line;
++    }
++    function resume(){
++      stalled=false;
++      const held=resumeLine;
++      resumeLine=null;
++      if(held && !m.seeking && !m.paused && Math.abs(held.time-m.currentTime)<.35 &&
++         held.offset<held.item.audio.duration-.015)play(held.item,held.offset);
++    }
+     function stop(quiet=false){
+       generation++;session=false;
+-      clearInterval(tick);stalled=false;pending=null;
++      clearTimeout(tick);stalled=false;pending=null;resumeLine=null;redraw=null;
+       controller?.abort();controller=null;ahead=null;stopSample();
+       observer?.abort();recording?.stop();recording=null;
+       silence();audio?.close().catch(()=>{});audio=null;
+@@ -1575,6 +1604,7 @@
+       if(!quiet && !working) note('');
+     }
+     control.endSession=()=>{saved=[];stop(true);output.textContent='';};
++    control.isDubbing=()=>!!session;
+     async function translate(data,live=false) {
+       const epoch=generation;
+       const rate=m.playbackRate;
+@@ -1611,13 +1641,14 @@
+       for(let i=lo-1;i>=Math.max(0,lo-8);--i){
+         if(cues[i].endTime>t){active=cues[i];break;}
+       }
++      nextBoundary=Math.min(active?.endTime??Infinity,cues[lo]?.startTime??Infinity);
+       if(active){
+         const item=cache.get(active);
+         if(item && item!==current)play(item);
+       }
+       if(pending)return;
+       let next=active && !cache.has(active)?active:null;
+-      for(let i=lo;!next && i<cues.length && cues[i].startTime<=t+15;i++){
++      for(let i=lo;!next && i<Math.min(cues.length,lo+12) && cues[i].startTime<=t+15;i++){
+         if(!cache.has(cues[i]))next=cues[i];
+       }
+       if(!next)return;
+@@ -1632,7 +1663,7 @@
+         cache.set(next,item);
+         while(cache.size>32)cache.delete(cache.keys().next().value);
+       }).catch(e=>{if(session && epoch===generation){stop(true);note(e.message);}}).finally(()=>{
+-        if(pending===job)pending=null;
++        if(pending===job){pending=null;redraw?.();}
+       });
+     }
+ 
+@@ -1755,10 +1786,10 @@
+       mix=audio.createGain();mix.gain.value=+gain.value/100;mix.connect(audio.destination);
+       observer=new AbortController();
+       const on=(name,cb)=>m.addEventListener(name,cb,{signal:observer.signal});
+-      on('pause',reset);on('seeking',reset);
+-      on('ratechange',()=>{reset();cache.clear();});
+-      on('waiting',()=>{stalled=true;reset();});
+-      on('playing',()=>{stalled=false;});
++      on('pause',suspend);on('seeking',reset);
++      on('ratechange',()=>{reset();cache.clear();redraw?.();});
++      on('waiting',()=>{stalled=true;suspend();});
++      on('playing',resume);
+       on('canplay',()=>{stalled=false;});
+       on('emptied',()=>stop(true));on('ended',()=>stop());
+       for(const el of [from,to,voice,method])el.disabled=true;
+@@ -1783,7 +1814,7 @@
+           }
+         }
+         if(!track && info.timed && settings.mode!=='cloud'){
+-          void request({action:'prepare',target:to.value,voice:voice.value}).catch(()=>{});
++          void request({action:'prepare',source:from.value,target:to.value,voice:voice.value}).catch(()=>{});
+           if(method.value!=='live'){
+             const prepared=await prepareAudio(method.value==='ahead',life.signal).catch(()=>null);
+             if(!session || life.signal.aborted)return;
+@@ -1791,12 +1822,19 @@
+           }
+         }
+         if(track || ahead){
+-          const render=()=>{
++          const render=redraw=()=>{
+             if(!session || life.signal.aborted)return;
+-            try{subtitles();}catch(e){stop(true);note(e.message);}
++            clearTimeout(tick);
++            if(m.paused || m.seeking || stalled)return;
++            try{
++              subtitles();
++              // No continuous 35 ms polling. Prepare the next phrase as soon
++              // as the native request returns, and wake near the next cue.
++              const remaining=1000*(nextBoundary-m.currentTime)/Math.max(.25,m.playbackRate);
++              if(remaining<600)tick=setTimeout(render,Math.max(12,remaining-12));
++            }catch(e){stop(true);note(e.message);}
+           };
+-          tick=setInterval(render,35);
+-          for(const event of ['playing','seeked','timeupdate'])on(event,render);
++          for(const event of ['playing','seeked','timeupdate','canplay'])on(event,render);
+           render();
+           listening((track?'Перевод по субтитрам · ':'Перевод с опережением · ')+lang[to.value]);
+         } else {
+@@ -1823,9 +1861,12 @@
+     }
+     shadow.adoptedStyleSheets = [controlStyle];
+     const toggle = document.createElement('button');
+-    toggle.id = 'toggle';
++    toggle.id = target.voiceOnly?'translate-toggle':'toggle';
+     toggle.type = 'button';
+-    toggle.append(downloadIcon());
++    const glyph=downloadIcon();
++    if(target.voiceOnly)glyph.firstElementChild.setAttribute('d',
++        'M3 9h4l5-4v14l-5-4H3z M16 9a4 4 0 0 1 0 6 M19 6a8 8 0 0 1 0 12');
++    toggle.append(glyph);
+     const details = document.createElement('div');
+     details.id = 'details';
+     details.hidden = true;
+@@ -1842,7 +1883,7 @@
+     help.addEventListener('click',e=>{e.preventDefault();if(e.isTrusted)chrome.runtime.sendMessage({type:'openStudio'});});
+     const control = {
+       host, media, toggle, details, status, help, buttons: [], pending: false,
+-      mediaType: target.mediaType, targetKey: JSON.stringify(target), rect: null,
++      mediaType: target.mediaType, targetKey: JSON.stringify(target), rect: null, voiceOnly:!!target.voiceOnly,
+     };
+     if (target.mediaType === 'audio') {
+       toggle.title = 'Скачать аудио';
+@@ -1850,12 +1891,12 @@
+       control.buttons.push(toggle);
+       toggle.addEventListener('click', event => void download(event, control, 'audio'));
+     } else {
+-      toggle.title = 'Скачать или перевести видео';
++      toggle.title = target.voiceOnly?'Перевести видео':'Скачать или перевести видео';
+       toggle.setAttribute('aria-controls', details.id);
+       toggle.setAttribute('aria-expanded', 'false');
+       details.setAttribute('role', 'group');
+       details.setAttribute('aria-label', toggle.title);
+-      for (const [kind, label] of [['video', 'Скачать видео'], ['audio', 'Скачать аудио']]) {
++      for (const [kind, label] of target.voiceOnly?[]:[['video', 'Скачать видео'], ['audio', 'Скачать аудио']]) {
+         const button = document.createElement('button');
+         button.type = 'button';
+         button.dataset.kind = kind;
+@@ -1984,6 +2025,12 @@
+         continue;
+       }
+ 
++      if(state.control && state.control.voiceOnly!==!!target.voiceOnly){
++        const old=state.control;
++        setExpanded(old,false);
++        old.endSession?.();old.life?.abort();
++        old.host.remove();state.control=null;
++      }
+       const control = state.control || (state.control = createControl(media, target));
+       const targetKey = JSON.stringify(target);
+       if (control.targetKey !== targetKey) {
+diff --git a/chrome/browser/resources/hrenovium_sites/manifest.json b/chrome/browser/resources/hrenovium_sites/manifest.json
+index 5b2094e..b530df8 100644
+--- a/chrome/browser/resources/hrenovium_sites/manifest.json
++++ b/chrome/browser/resources/hrenovium_sites/manifest.json
+@@ -1,6 +1,6 @@
+ {
+   "manifest_version": 3,
+-  "version": "1.5",
++  "version": "1.5.1",
+   "icons": {
+     "16": "brand16.png",
+     "32": "brand32.png",
+@@ -42,13 +42,19 @@
+     "service_worker": "worker.js"
+   },
+   "content_scripts": [
++    {
++      "matches": ["http://*/*", "https://*/*"],
++      "js": ["media_guard.js"],
++      "match_about_blank": true,
++      "all_frames": true,
++      "run_at": "document_start"
++    },
+     {
+       "matches": [
+         "http://*/*",
+         "https://*/*"
+       ],
+       "js": [
+-        "media_guard.js",
+         "content.js"
+       ],
+       "all_frames": true,
+diff --git a/chrome/browser/resources/hrenovium_sites/media_guard.js b/chrome/browser/resources/hrenovium_sites/media_guard.js
+index 6844f1a..09ae1d3 100644
+--- a/chrome/browser/resources/hrenovium_sites/media_guard.js
++++ b/chrome/browser/resources/hrenovium_sites/media_guard.js
+@@ -8,6 +8,7 @@
+   }
+   const matches=(name,host=location.hostname)=>host===name || host.endsWith('.'+name);
+   let ads=false,sponsors=false,style=null,epoch=0;
++  let youtubeRequested=false;
+   const shadowPlayers=new WeakSet();
+   let shadowStyle;
+   let states=new WeakMap();
+@@ -37,7 +38,7 @@
+   ];
+   function filters(){
+     if(!ads){style?.remove();style=null;shadowStyle?.replaceSync('');return;}
+-    if(style?.isConnected)return;
++    if(style?.isConnected || !document.documentElement)return;
+     const selectors=[...generic];
+     for(const [domains,extra] of specific)if(domains.some(d=>matches(d)))selectors.push(...extra);
+     style=document.createElement('style');
+@@ -57,6 +58,11 @@
+     ads=!!data.blockAds && !exception;
+     sponsors=!!data.skipSponsors && !exception;
+     filters();
++    if(ads && window!==top && !youtubeRequested && data.adExceptSites?.length &&
++       location.protocol==='https:' && (matches('youtube.com') || matches('youtube-nocookie.com'))){
++      youtubeRequested=true;
++      void chrome.runtime.sendMessage({type:'allowEmbeddedYouTubeFilter'}).catch(()=>{});
++    }
+     if(!sponsors){
+       for(const ref of enabledTracks){
+         const tr=ref.deref();
+@@ -71,7 +77,10 @@
+   const startText=/^(?:this (?:episode|video|show|podcast) is (?:sponsored by|brought to you by)\b|a (?:quick )?word from (?:our|today.s) sponsor|спонсор (?:этого |сегодняшнего )?(?:выпуска|ролика|видео|подкаста)(?:\s|[,:—-])|начало реклам(?:ы|ной интеграции)|\[реклама\]|\[ad break\]|\[sponsor\])/iu;
+   const endText=/^(?:(?:and )?now(?:,)? back to (?:the |our )?(?:video|show|episode|podcast)|(?:а )?(?:теперь )?возвращаемся к (?:нашему |нашей )?(?:видео|выпуску|ролику|подкасту|теме)|конец реклам(?:ы|ной интеграции)|\[конец рекламы\]|\[end (?:of )?(?:ad break|sponsor)\])/iu;
+   const text=s=>String(s||'').slice(0,400).replace(/<[^>]*>/g,'').replace(/\s+/g,' ').trim();
+-  const isAd=s=>label.test(text(s).replace(/^\[(.*)\]$/,'$1'));
++  const isAd=s=>{
++    const name=text(s).replace(/^\[(.*)\]$/,'$1');
++    return label.test(name) || /^(?:sponsored by|paid promotion by|реклама от|спонсор выпуска|партн[её]р выпуска)\s+[^?!.]{1,85}$/iu.test(name);
++  };
+   function metadata(cue){
+     let value=cue.value ?? cue.text;
+     if(typeof value==='string' && value.length<=2048){
+@@ -88,7 +97,12 @@
+       to-from<=300 && to<=media.duration+.05 && to-from<media.duration*.67;
+   }
+   function activeTrack(media,tr,now){
+-    if(tr.kind==='chapters' && tr.mode==='disabled'){
++    if((tr.kind==='chapters'||tr.kind==='metadata') && tr.mode==='disabled'){
++      // Do not turn on a new cross-origin metadata request for a hidden track.
++      const el=[...media.querySelectorAll('track')].find(t=>t.track===tr);
++      if(el?.src && el.readyState!==2){
++        try{if(new URL(el.src).origin!==location.origin)return null;}catch{return null;}
++      }
+       tr.mode='hidden';
+       for(const ref of enabledTracks)if(!ref.deref())enabledTracks.delete(ref);
+       enabledTracks.add(new WeakRef(tr));
+@@ -114,6 +128,50 @@
+     }
+     return null;
+   }
++  function indexedChapters(root,add){
++    // Visible chapter lists in players, podcast show notes and video
++    // descriptions. Only consume two consecutive, ordered time stamps.
++    // Never scan comments or infer the end from a duration heuristic.
++    const lists=root.querySelectorAll('[data-chapters],.chapters,.video-chapters,.podcast-chapters,'+
++      '.chapter-list,[data-testid="chapters"],[aria-label="Chapters" i],[aria-label="Главы" i],'+
++      '.show-notes,.episode-description,.video-description,[data-testid="video-description"],'+
++      'script[type="application/json"][data-media-chapters]');
++    for(let i=0;i<Math.min(lists.length,8);i++){
++      const list=lists[i];
++      if(list.closest('[contenteditable],textarea,form,[role="comment"],.comments,#comments'))continue;
++      if(list.localName==='script'){
++        if(list.type!=='application/json' || list.textContent.length>100000)continue;
++        try{
++          const parsed=JSON.parse(list.textContent);
++          if(!Array.isArray(parsed.chapters))continue;
++          const chapters=parsed.chapters.slice(0,500);
++          for(let j=0;j<chapters.length;j++){
++            const ch=chapters[j];
++            if(typeof ch?.startTime!=='number')continue;
++            add(ch.title,ch.startTime,ch.endTime??chapters[j+1]?.startTime);
++          }
++        }catch{}
++        continue;
++      }
++      if(!list.getClientRects().length || list.textContent.length>30000)continue;
++      const rows=list.querySelectorAll('li,[data-chapter],[role="listitem"],.chapter,.chapter-item');
++      const lines=rows.length?[...rows].slice(0,500).map(row=>row.textContent):
++        list.innerText.slice(0,30000).split(/\r?\n/).slice(0,500);
++      const chapters=[];
++      let ordered=true;
++      for(const line of lines){
++        const match=/^\[?(?:(\d{1,2}):)?(\d{1,3}):([0-5]\d)\]?\s*[-–—:·|]?\s*(.{1,160})$/u.exec(text(line));
++        if(!match)continue;
++        if(match[1] && +match[2]>59){ordered=false;break;}
++        const at=(+match[1]||0)*3600+(+match[2])*60+(+match[3]);
++        if(at<=(chapters.at(-1)?.at??-1)){ordered=false;break;}
++        chapters.push({at,name:match[4]});
++      }
++      if(ordered)for(let j=0;j+1<chapters.length;j++){
++        add(chapters[j].name,chapters[j].at,chapters[j+1].at);
++      }
++    }
++  }
+   function readChapters(media){
+     const ranges=[];
+     function add(name,a,b){
+@@ -151,6 +209,8 @@
+     }
+     const container=media.closest('[data-player],.video-js,.plyr,.jwplayer,.mejs__container,[data-media-player]');
+     const root=container||(only?tree:null);
++    if(only)indexedChapters(tree,add);
++    else if(container && container.querySelectorAll('video,audio').length===1)indexedChapters(container,add);
+     if(root && (!container || container.querySelectorAll('video,audio').length===1)){
+       const elements=root.querySelectorAll('[data-chapter-start], [data-chapter-title][data-start],'+
+         '[data-testid="chapter"][data-time],.chapter[data-start],.chapter-item[data-time],'+
+@@ -170,19 +230,25 @@
+     }
+     return ranges.sort((a,b)=>a[0]-b[0]);
+   }
+-  let toast,timer;
+-  function dismiss(){clearTimeout(timer);toast?.remove();toast=null;}
++  let toast,timer,toastEvents;
++  function dismiss(){
++    clearTimeout(timer);
++    toastEvents?.abort();toastEvents=null;
++    toast?.remove();toast=null;
++  }
+   function undo(media,state,range,time){
+     dismiss();
+     const host=toast=document.createElement('div');
+     const root=host.attachShadow({mode:'closed'});
+     const css=document.createElement('style');
+     css.textContent=':host{all:initial!important;position:fixed!important;z-index:2147483647!important;'+
+-      'inset:auto 12px 64px auto!important}div{display:flex;align-items:center;gap:12px;max-width:calc(100vw - 48px);'+
++      'inset:auto 12px 64px auto}div{display:flex;align-items:center;gap:12px;max-width:calc(100vw - 48px);'+
+       'font:13px/18px "Segoe UI",sans-serif;background:#191c24f5;color:#fff;box-shadow:0 3px 14px #0003;'+
+       'padding:6px 8px 6px 14px;border:1px solid #ffffff42;border-radius:14px}button{font:600 13px "Segoe UI",sans-serif;'+
+       'min-height:32px;border:0;border-radius:9px;color:#c1ddff;background:#324153;padding:0 10px;cursor:pointer}'+
+       'button:focus-visible{outline:2px solid #bae0ff}button:hover{background:#405874}'+
++      '@media(prefers-color-scheme:light){div{background:#fffffff5;color:#142333;border-color:#1b365423}'+
++      'button{background:#dfedff;color:#154e8d}button:hover{background:#d0e4ff}button:focus-visible{outline-color:#154e8d}}'+
+       '@media(forced-colors:active){button,div{border:1px solid ButtonText}}';
+     const row=document.createElement('div'),action=document.createElement('button');
+     row.setAttribute('role','status');
+@@ -199,13 +265,28 @@
+     row.append(action);root.append(css,row);
+     const target=document.fullscreenElement;
+     (target && !(target instanceof HTMLMediaElement) ? target : document.documentElement).append(host);
++    const signal=(toastEvents=new AbortController()).signal;
++    function place(){
++      if(!media.isConnected || location.href!==state.url){dismiss();return;}
++      const r=media.getBoundingClientRect();
++      const fit=Math.min(r.right,innerWidth)-Math.max(0,r.left)>host.offsetWidth+24 &&
++          Math.min(r.bottom,innerHeight)-Math.max(0,r.top)>host.offsetHeight+92;
++      const right=fit?Math.max(innerWidth-r.right,0)+12:12;
++      const bottom=fit?Math.max(innerHeight-r.bottom,0)+58:Math.min(64,innerHeight/5);
++      host.style.setProperty('inset','auto '+right+'px '+bottom+'px auto','important');
++    }
++    place();
++    for(const ev of ['resize','scroll','fullscreenchange'])addEventListener(ev,place,{signal,passive:true,capture:true});
++    media.addEventListener('emptied',dismiss,{signal,once:true});
+     timer=setTimeout(dismiss,5000);
+     action.onfocus=()=>clearTimeout(timer);action.onblur=dismiss;
+     action.onkeydown=e=>{if(e.key==='Escape')dismiss();};
+   }
+   const skipped=new WeakMap();
+   const skipButtons=[
+-    'button.ima-skip-button','button.vjs-skip-button','button.vjs-skip-ad',
++    'button.ima-skip-button','button.vjs-skip-button','button.vjs-skip-ad','button.videoAdUiSkipButton',
++    '[role="button"].ima-skip-button','[role="button"].jw-skip','[role="button"].videoAdUiSkipButton',
++    '[role="button"][data-testid="skip-ad"]','[role="button"][data-action="skip-ad"]',
+     'button.jw-skip','button[data-testid="skip-ad"]','button[data-testid="ad-skip-button"]',
+     'button[data-testid="skip-ad-button"]','button[data-action="skip-ad"]',
+     'button.videoPlayerAdSkip','button.VideoPlayerAdSkip','button.vp_skip_ad',
+@@ -223,7 +304,8 @@
+       '.video-player,.mgp_container,[data-testid="video-player"]')||media.parentElement;
+     if(!scope || scope===document.body || scope===document.documentElement)return;
+     const button=scope.querySelector(skipButtons);
+-    if(!button || button.disabled || button.form || button.closest('a,form,[inert],[hidden],'+
++    if(!(button instanceof HTMLElement) || button.disabled || button.form || button.querySelector('a,form,input,button') ||
++        button.closest('a,form,[inert],[hidden],'+
+         '[aria-disabled="true"],[aria-hidden="true"]') || button.hasAttribute('popovertarget') ||
+         !button.checkVisibility({opacityProperty:true,visibilityProperty:true}))return;
+     const r=button.getBoundingClientRect();
+@@ -297,6 +379,7 @@
+     tree.adoptedStyleSheets.push(shadowStyle);
+   };
+   listen(document);
++  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',filters,{once:true});
+   chrome.storage.onChanged.addListener((changes,area)=>{
+     if(area==='local' && Object.keys(defaults).some(k=>k in changes))void configure();
+   });
+diff --git a/chrome/browser/resources/hrenovium_sites/worker.js b/chrome/browser/resources/hrenovium_sites/worker.js
+index 63b47fc..ad937d6 100644
+--- a/chrome/browser/resources/hrenovium_sites/worker.js
++++ b/chrome/browser/resources/hrenovium_sites/worker.js
+@@ -37,6 +37,7 @@ const youtubeAdEndpoints = [
+   '/api/stats/ads', '/api/stats/atr', '/pagead/', '/ptracking',
+ ];
+ const youtubeAdScriptId = 'hrenovium-youtube-ads';
++const filterGeneration = '1.5.1';
+ 
+ // Only subresources. In particular a navigated URL or a parameter that happens
+ // to contain the name of an ad file is not grounds to discard a document.
+@@ -73,15 +74,16 @@ const playerAdPaths = [
+     '/video/adroll/','/ads/','/front/menu_ads^','/ajax/video/ads^','/vastAd^','/pre_roll/']],
+   [['spotify.com','soundcloud.com','deezer.com','music.yandex.ru','music.yandex.com','podcasts.apple.com'],
+     ['/audio-ads/','/audio_ads/','/api/ads/','/ad-placements/','/ad-logic/','/sponsored-tracks/']],
+-  [['dailymotion.com','twitch.tv','vimeo.com','tiktok.com','bilibili.com','tubitv.com'],
++  [['dailymotion.com','twitch.tv','vimeo.com','tiktok.com','bilibili.com','tubitv.com',
++    'smotrim.ru','dzen.ru','kinopoisk.ru','ivi.ru','okko.tv','premier.one','netflix.com','disneyplus.com'],
+     ['/video-ads/','/api/ads/','/ads/vast/','/adserver/']],
+ ];
+ async function addPlayerProtection(rules, allowHosts) {
+   const exclusions=allowHosts.length ?
+       {excludedInitiatorDomains:allowHosts,excludedTopDomains:allowHosts} : {};
+   const block=(id,condition)=>rules.push({id,priority:1,action:{type:'block'},
+-    condition:{resourceTypes,...condition,...exclusions}});
+-  block(200,{requestDomains:playerAdServers});
++    condition:{resourceTypes,...exclusions,...condition}});
++  block(200,{requestDomains:playerAdServers,excludedTopDomains:[...new Set([...allowHosts,...playerAdServers])]});
+   let id=201;
+   for(const regexFilter of adPathPatterns) {
+     const ruleId=id++;
+@@ -91,7 +93,11 @@ async function addPlayerProtection(rules, allowHosts) {
+     block(ruleId,{regexFilter,resourceTypes:['script','media','xmlhttprequest','sub_frame','object','other']});
+   }
+   for(const [requestDomains,paths] of playerAdPaths){
+-    for(const urlFilter of paths)block(id++,{requestDomains,urlFilter});
++    // Anchor to the actual host and path. An ordinary redirect or search
++    // query containing "/api/ads/" must not break the rest of the player.
++    for(const domain of requestDomains)for(const path of paths){
++      block(id++,{urlFilter:'||'+domain+path});
++    }
+   }
+   // A local, licensed list is parsed at installation / filter changes, never
+   // once per tab, once per request, or each time the worker wakes up.
+@@ -166,12 +172,15 @@ async function syncYouTubeAdScript(blockAds, allowHosts) {
+     css: ['youtube_ads.css'],
+     matches: youtubeDomains.map(domain => 'https://*.' + domain + '/*'),
+     excludeMatches,
+-    allFrames: true,
++    // When site exceptions exist, the isolated script checks ancestors
++    // before enabling the YouTube-specific code inside an embedded player.
++    allFrames: !allowHosts.length,
+     runAt: 'document_start',
+     world: 'MAIN',
+   };
+   if (registered) {
+-    if (JSON.stringify(registered.excludeMatches || []) !== JSON.stringify(excludeMatches)) {
++    if (registered.allFrames!==script.allFrames ||
++        JSON.stringify(registered.excludeMatches || []) !== JSON.stringify(excludeMatches)) {
+       await chrome.scripting.updateContentScripts([script]);
+     }
+   } else {
+@@ -297,7 +306,7 @@ function updateFilter() {
+     }
+     await chrome.declarativeNetRequest.updateDynamicRules({removeRuleIds, addRules});
+     await syncYouTubeAdScript(blockAds, allowHosts);
+-    await chrome.storage.local.set({filterRevision:22});
++    await chrome.storage.local.set({filterRevision:filterGeneration});
+   });
+   return updates;
+ }
+@@ -393,7 +402,26 @@ async function lookupSponsorSegments(videoId, senderUrl, topUrl) {
+   return safeSegments;
+ }
+ 
++async function applyEmbeddedYouTubeFilter(sender){
++  if(!sender.tab?.id || !sender.frameId || !sender.documentId || !sender.tab.url)return;
++  const frame=new URL(sender.url), parent=new URL(sender.tab.url);
++  if(frame.protocol!=='https:' || !youtubeDomains.some(host=>
++       frame.hostname===host || frame.hostname.endsWith('.'+host)))return;
++  const {blockAds,adExceptSites}=await chrome.storage.local.get({blockAds:true,adExceptSites:[]});
++  const except=normalizeHosts(adExceptSites);
++  if(!blockAds || !except.length || except.some(name=>[frame,parent].some(url=>
++       url.hostname===name || url.hostname.endsWith('.'+name))))return;
++  const target={tabId:sender.tab.id,documentIds:[sender.documentId]};
++  await Promise.all([
++    chrome.scripting.insertCSS({target,files:['youtube_ads.css']}),
++    chrome.scripting.executeScript({target,files:['youtube_ads.js'],injectImmediately:true,world:'MAIN'}),
++  ]);
++}
+ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
++  if(msg?.type==='allowEmbeddedYouTubeFilter'){
++    applyEmbeddedYouTubeFilter(sender).then(()=>sendResponse(true),()=>sendResponse(false));
++    return true;
++  }
+   if (msg?.type === 'youtubeSponsorSegments') {
+     lookupSponsorSegments(msg.videoId, sender.url, sender.tab?.url).then(sendResponse, () => sendResponse([]));
+     return true;
+@@ -411,7 +439,7 @@ function scheduleFilterUpdate() {
+ chrome.runtime.onInstalled.addListener(scheduleFilterUpdate);
+ chrome.runtime.onStartup.addListener(async()=>{
+   const {filterRevision}=await chrome.storage.local.get({filterRevision:0});
+-  if(filterRevision!==22)scheduleFilterUpdate();
++  if(filterRevision!==filterGeneration)scheduleFilterUpdate();
+ });
+ chrome.storage.onChanged.addListener((changes, area) => {
+   if (area === 'local' &&
+diff --git a/chrome/browser/resources/hrenovium_sites/youtube_ads.js b/chrome/browser/resources/hrenovium_sites/youtube_ads.js
+index 02cc72d..17ae39a 100644
+--- a/chrome/browser/resources/hrenovium_sites/youtube_ads.js
++++ b/chrome/browser/resources/hrenovium_sites/youtube_ads.js
+@@ -102,7 +102,7 @@
+         '.ad-showing .ytp-skip-ad-button, .ad-showing .ytp-ad-skip-button-modern, ' +
+         '.ad-showing .ytp-ad-skip-button')?.click();
+   }
+-  document.addEventListener('DOMContentLoaded', () => {
++  function watchPlayer() {
+     const playerSelector = '#movie_player, #player-container';
+     const observer = new MutationObserver(records => {
+       if (scheduled || !records.some(({target}) =>
+@@ -117,5 +117,7 @@
+       attributeFilter: ['class', 'disabled'],
+     });
+     skipPlayerAd();
+-  }, {once: true});
++  }
++  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',watchPlayer,{once:true});
++  else watchPlayer();
+ })();

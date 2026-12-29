@@ -1,0 +1,292 @@
+diff --git a/chrome/browser/resources/hrenovium_sites/content.js b/chrome/browser/resources/hrenovium_sites/content.js
+index 8a2cea4..3ee4216 100644
+--- a/chrome/browser/resources/hrenovium_sites/content.js
++++ b/chrome/browser/resources/hrenovium_sites/content.js
+@@ -1721,7 +1721,10 @@
+           if(start<0)start=Math.max(0,i-960,ranges.length?Math.round(ranges.at(-1).endTime*16000):0);
+           last=i+640;
+         }
+-        if(start>=0 && (i-last>=4160 || last-start>=72000))finish();
++        // A short greeting or interjection is often followed by a comma.
++        // Leave more room for that gap than for a complete sentence.
++        const gap=last-start<12800?7040:4480;
++        if(start>=0 && (i-last>=gap || last-start>=72000))finish();
+       }
+       finish();
+       return ranges.length?ranges:null;
+@@ -1771,7 +1774,8 @@
+           return;
+         }
+         if(samples.length>128000){samples.splice(0,32000); beginTime+=2*m.playbackRate;}
+-        if(!busy && voiced>=3072 && (samples.length>=53248 || (quiet>=4 && samples.length>=8192)))flush();
++        const pause=voiced<12800?7:5;
++        if(!busy && voiced>=3072 && (samples.length>=53248 || (quiet>=pause && samples.length>=8192)))flush();
+       };
+       return {reset(){samples=[];quiet=voiced=0;beginTime=m.currentTime;},stop(){
+         processor.onaudioprocess=null;processor.disconnect();sourceNode.disconnect();void capture.close().catch(()=>{});
+diff --git a/chrome/browser/resources/hrenovium_sites/media_guard.js b/chrome/browser/resources/hrenovium_sites/media_guard.js
+index 09ae1d3..4ef1663 100644
+--- a/chrome/browser/resources/hrenovium_sites/media_guard.js
++++ b/chrome/browser/resources/hrenovium_sites/media_guard.js
+@@ -14,7 +14,7 @@
+   let states=new WeakMap();
+   const enabledTracks=new Set();
+   const specific=[
+-    [['rutube.ru'],['.video-advertising','.video-player__advertising','.player-advertisement',
++    [['rutube.ru'],['.video-advertising','.video-player__advertising','.player-advertisement','.advert-banner',
+       '[data-testid="ad-banner"]','[data-testid="advertising-banner"]','[class^="advertisement-banner__"]']],
+     [['vk.ru','vk.com','vkvideo.ru','vkvideo.com','ok.ru'],['.ads_ads_box','.ads_box','.VideoAdLabel',
+       '.VideoPlayerAdBanner','.VideoPlayerAdOverlay__banner','[data-testid="video_ad_banner"]',
+@@ -78,7 +78,7 @@
+   const endText=/^(?:(?:and )?now(?:,)? back to (?:the |our )?(?:video|show|episode|podcast)|(?:а )?(?:теперь )?возвращаемся к (?:нашему |нашей )?(?:видео|выпуску|ролику|подкасту|теме)|конец реклам(?:ы|ной интеграции)|\[конец рекламы\]|\[end (?:of )?(?:ad break|sponsor)\])/iu;
+   const text=s=>String(s||'').slice(0,400).replace(/<[^>]*>/g,'').replace(/\s+/g,' ').trim();
+   const isAd=s=>{
+-    const name=text(s).replace(/^\[(.*)\]$/,'$1');
++    const name=text(s).replace(/[.!]$/,'').replace(/^\[(.*)\]$/,'$1');
+     return label.test(name) || /^(?:sponsored by|paid promotion by|реклама от|спонсор выпуска|партн[её]р выпуска)\s+[^?!.]{1,85}$/iu.test(name);
+   };
+   function metadata(cue){
+@@ -96,10 +96,59 @@
+     return Number.isFinite(from) && Number.isFinite(to) && from>=0 && to-from>=.65 &&
+       to-from<=300 && to<=media.duration+.05 && to-from<media.duration*.67;
+   }
+-  function activeTrack(media,tr,now){
+-    if((tr.kind==='chapters'||tr.kind==='metadata') && tr.mode==='disabled'){
++  function phraseAt(list,index){
++    // Auto-generated subtitles may wrap the boundary across two cues.
++    // Concatenate only contiguous short cues and never jump a speaker break.
++    const cue=list[index],first=text(cue.text);
++    if(!first || first.length>58 || /[.!?]$/.test(first))return first;
++    const next=list[index+1];
++    if(!next || next.startTime-cue.endTime>.45 || next.startTime-cue.startTime>5)return first;
++    return first+' '+text(next.text);
++  }
++  function captionSegment(media,tr,now,state){
++    const list=tr.cues;
++    if(!list?.length)return null;
++    let lo=0,hi=list.length;
++    while(lo<hi){const mid=(lo+hi)>>1;if(list[mid].startTime<=now)lo=mid+1;else hi=mid;}
++    if(!lo)return null;
++    const last=state.captions.get(tr);
++    const latest=list[lo-1];
++    if(last?.cue===latest && list.length===last.count && last.text===latest.text)return last.result;
++    // At playback start and on seek, a viewer may already be inside a break.
++    // For ordinary playback check only cues crossed since the previous tick.
++    const continuous=last && !last.result && last.count===list.length && lo>last.lo && lo-last.lo<=2 &&
++      list[last.lo-1]===last.cue;
++    const limit=continuous?last.lo:Math.max(0,lo-150);
++    let result=null;
++    for(let i=lo-1;i>=limit;i--){
++      const start=list[i].startTime;
++      if(now-start>240)break;
++      const line=phraseAt(list,i);
++      if(endText.test(line))break;
++      if(!startText.test(line))continue;
++      for(let j=i+1;j<Math.min(list.length,i+151);j++){
++        const end=list[j].startTime;
++        if(end-start>240)break;
++        if(!endText.test(phraseAt(list,j)))continue;
++        if(now<end && valid(media,start,end))result=[start,end];
++        break;
++      }
++      break;
++    }
++    state.captions.set(tr,{lo,cue:latest,text:latest.text,count:list.length,result});
++    return result;
++  }
++  function activeTrack(media,tr,now,state){
++    const subtitle=tr.kind==='captions'||tr.kind==='subtitles';
++    if((tr.kind==='chapters'||tr.kind==='metadata'||subtitle) && tr.mode==='disabled'){
+       // Do not turn on a new cross-origin metadata request for a hidden track.
+       const el=[...media.querySelectorAll('track')].find(t=>t.track===tr);
++      if(subtitle){
++        // Only use captions already present in the player. Do not fetch a
++        // subtitle file, change the visible language, or activate extra tracks.
++        if((el && el.readyState!==2) || (tr.language && !/^(?:ru|en)(?:-|$)/i.test(tr.language)) ||
++           [...media.textTracks].some(t=>(t.kind==='subtitles'||t.kind==='captions') && t.mode!=='disabled'))return null;
++      }
+       if(el?.src && el.readyState!==2){
+         try{if(new URL(el.src).origin!==location.origin)return null;}catch{return null;}
+       }
+@@ -107,6 +156,7 @@
+       for(const ref of enabledTracks)if(!ref.deref())enabledTracks.delete(ref);
+       enabledTracks.add(new WeakRef(tr));
+     }
++    if(subtitle)return captionSegment(media,tr,now,state);
+     if(!tr.activeCues?.length)return null;
+     const n=Math.min(12,tr.activeCues.length);
+     for(let i=0;i<n;i++){
+@@ -114,31 +164,25 @@
+       if(c.startTime>now || now>=c.endTime)continue;
+       if(tr.kind==='chapters' && isAd(c.text) || tr.kind==='metadata' && metadata(c)){
+         if(valid(media,c.startTime,c.endTime))return [c.startTime,c.endTime];
+-      } else if((tr.kind==='captions'||tr.kind==='subtitles') && startText.test(text(c.text))){
+-        // Paired boundaries only. A single sentence mentioning a brand is insufficient.
+-        const list=tr.cues;
+-        let lo=0,hi=list?.length||0;
+-        while(lo<hi){const mid=(lo+hi)>>1;if(list[mid].startTime<=c.startTime)lo=mid+1;else hi=mid;}
+-        for(let j=lo;j<Math.min(list.length,lo+150);j++){
+-          const next=list[j];
+-          if(next.startTime-c.startTime>240)break;
+-          if(endText.test(text(next.text)) && valid(media,c.startTime,next.startTime))return [c.startTime,next.startTime];
+-        }
+       }
+     }
+     return null;
+   }
+-  function indexedChapters(root,add){
++  function indexedChapters(root,add,mainVK=false){
+     // Visible chapter lists in players, podcast show notes and video
+     // descriptions. Only consume two consecutive, ordered time stamps.
+     // Never scan comments or infer the end from a duration heuristic.
+-    const lists=root.querySelectorAll('[data-chapters],.chapters,.video-chapters,.podcast-chapters,'+
++    const lists=root.querySelectorAll(mainVK?
++      '[data-testid="video_page_description"],[data-testid="video_page_additional_info"],[data-testid="video-description"]':
++      '[data-chapters],.chapters,.video-chapters,.podcast-chapters,'+
+       '.chapter-list,[data-testid="chapters"],[aria-label="Chapters" i],[aria-label="Главы" i],'+
+       '.show-notes,.episode-description,.video-description,[data-testid="video-description"],'+
+-      'script[type="application/json"][data-media-chapters]');
++      'script[type="application/json"][data-media-chapters]'+
++      (matches('rutube.ru')?',.wdp-videopage-description-module__description-text,[class*="videopage-description-module__description-text"]':''));
+     for(let i=0;i<Math.min(lists.length,8);i++){
+       const list=lists[i];
+-      if(list.closest('[contenteditable],textarea,form,[role="comment"],.comments,#comments'))continue;
++      if(list.closest('[contenteditable],textarea,form,[role="comment"],.comments,#comments,[data-testid*="comment"]') ||
++         list.querySelector('[contenteditable],.comments,[role="comment"]'))continue;
+       if(list.localName==='script'){
+         if(list.type!=='application/json' || list.textContent.length>100000)continue;
+         try{
+@@ -185,6 +229,18 @@
+     const players=tree.querySelectorAll('video,audio');
+     const only=players.length===1 && players[0]===media;
+     const onlyOnPage=only && tree===document;
++    const component=only && tree instanceof ShadowRoot?tree.host:null;
++    const vkPlayer=component?.closest('vk-video-player');
++    const mainVK=!!vkPlayer && (matches('vkvideo.ru') || matches('vkvideo.com') || matches('vk.ru') || matches('vk.com')) &&
++      /^\/video-?\d+_\d+\/?$/.test(location.pathname) && media.clientWidth>=310 &&
++      (document.querySelectorAll('vk-video-player').length===1 ||
++        vkPlayer.closest('[class*="VideoPlayer__player"],#video_player,.video_player')!=null);
++    // A feed's chapter list must not apply to a neighbouring preview. Link
++    // page-level metadata to a lone player component or the watch route.
++    const oneComponent=component && !document.querySelector('video,audio') &&
++        document.querySelectorAll('audio-player,video-player,media-player,podcast-player,mux-player').length===1 &&
++        component.matches('audio-player,video-player,media-player,podcast-player,mux-player');
++    const primary=onlyOnPage || mainVK || oneComponent;
+     const nodes=document.querySelectorAll('script[type="application/ld+json"]');
+     for(let i=0;i<Math.min(12,nodes.length);i++){
+       const raw=nodes[i].textContent;
+@@ -194,23 +250,25 @@
+       for(const info of items.slice(0,60)){
+         if(!['VideoObject','AudioObject','PodcastEpisode'].includes(info?.['@type']))continue;
+         if(!same(info.contentUrl,media.currentSrc) &&
+-           !(onlyOnPage && !info.contentUrl && same(info.url,location.href)))continue;
++           !(primary && !info.contentUrl && same(info.url,location.href)))continue;
+         if(!Array.isArray(info.hasPart))continue;
+         for(const clip of info.hasPart.slice(0,500)){
+           if(clip?.['@type']==='Clip')add(clip.name,clip.startOffset,clip.endOffset);
+         }
+       }
+     }
+-    if(onlyOnPage){
++    if(primary){
+       const chapters=navigator.mediaSession?.metadata?.chapterInfo;
+       for(let i=0;i<Math.min(chapters?.length||0,500)-1;i++){
+         add(chapters[i].title,chapters[i].startTime,chapters[i+1].startTime);
+       }
+     }
+-    const container=media.closest('[data-player],.video-js,.plyr,.jwplayer,.mejs__container,[data-media-player]');
++    const container=media.closest('[data-player],.video-js,.plyr,.jwplayer,.mejs__container,[data-media-player],'+
++      '[data-episode],.podcast-episode,[itemtype$="/PodcastEpisode"]');
+     const root=container||(only?tree:null);
+     if(only)indexedChapters(tree,add);
+     else if(container && container.querySelectorAll('video,audio').length===1)indexedChapters(container,add);
++    if(oneComponent || mainVK)indexedChapters(document,add,mainVK);
+     if(root && (!container || container.querySelectorAll('video,audio').length===1)){
+       const elements=root.querySelectorAll('[data-chapter-start], [data-chapter-title][data-start],'+
+         '[data-testid="chapter"][data-time],.chapter[data-start],.chapter-item[data-time],'+
+@@ -242,7 +300,7 @@
+     const root=host.attachShadow({mode:'closed'});
+     const css=document.createElement('style');
+     css.textContent=':host{all:initial!important;position:fixed!important;z-index:2147483647!important;'+
+-      'inset:auto 12px 64px auto}div{display:flex;align-items:center;gap:12px;max-width:calc(100vw - 48px);'+
++      'inset:var(--hr-skip-position,auto 12px 64px auto)!important}div{display:flex;align-items:center;gap:12px;max-width:calc(100vw - 48px);'+
+       'font:13px/18px "Segoe UI",sans-serif;background:#191c24f5;color:#fff;box-shadow:0 3px 14px #0003;'+
+       'padding:6px 8px 6px 14px;border:1px solid #ffffff42;border-radius:14px}button{font:600 13px "Segoe UI",sans-serif;'+
+       'min-height:32px;border:0;border-radius:9px;color:#c1ddff;background:#324153;padding:0 10px;cursor:pointer}'+
+@@ -254,18 +312,27 @@
+     row.setAttribute('role','status');
+     row.textContent='Пропущена реклама · '+Math.round(range[1]-time)+' с';
+     action.textContent='Вернуть';action.type='button';
+-    action.addEventListener('click',event=>{
+-      if(!event.isTrusted)return;
++    function restore(){
+       if(media.isConnected && states.get(media)===state && media.currentSrc===state.src && location.href===state.url){
+         state.ignore=range;
+         media.currentTime=time;
+       }
+       dismiss();
+-    });
++    }
++    action.addEventListener('click',event=>{if(event.isTrusted)restore();});
+     row.append(action);root.append(css,row);
+-    const target=document.fullscreenElement;
+-    (target && !(target instanceof HTMLMediaElement) ? target : document.documentElement).append(host);
+     const signal=(toastEvents=new AbortController()).signal;
++    // A native fullscreen video is a replaced element. Its children have
++    // no layout, and elements outside the video are inert even in a popover.
++    // Handle a trusted click on the visible action's exact box only.
++    addEventListener('click',event=>{
++      if(!event.isTrusted || event.button!==0 || event.detail===0 ||
++         document.fullscreenElement!==media || event.target!==media ||
++         !host.matches(':popover-open') || !action.checkVisibility({opacityProperty:true,visibilityProperty:true}))return;
++      const {left,right,top,bottom}=action.getBoundingClientRect();
++      if(event.clientX<left || event.clientX>=right || event.clientY<top || event.clientY>=bottom)return;
++      event.preventDefault();event.stopImmediatePropagation();restore();
++    },{capture:true,signal});
+     function place(){
+       if(!media.isConnected || location.href!==state.url){dismiss();return;}
+       const r=media.getBoundingClientRect();
+@@ -273,10 +340,22 @@
+           Math.min(r.bottom,innerHeight)-Math.max(0,r.top)>host.offsetHeight+92;
+       const right=fit?Math.max(innerWidth-r.right,0)+12:12;
+       const bottom=fit?Math.max(innerHeight-r.bottom,0)+58:Math.min(64,innerHeight/5);
+-      host.style.setProperty('inset','auto '+right+'px '+bottom+'px auto','important');
++      host.style.setProperty('--hr-skip-position','auto '+right+'px '+bottom+'px auto','important');
++    }
++    function mount(){
++      const target=document.fullscreenElement;
++      if(host.matches(':popover-open'))host.hidePopover();
++      host.removeAttribute('popover');
++      (target && target!==media ? target : document.documentElement).append(host);
++      if(target===media){
++        host.popover='manual';
++        try{host.showPopover();}catch{dismiss();return;}
++      }
++      place();
+     }
+-    place();
+-    for(const ev of ['resize','scroll','fullscreenchange'])addEventListener(ev,place,{signal,passive:true,capture:true});
++    mount();
++    addEventListener('fullscreenchange',mount,{signal,capture:true});
++    for(const ev of ['resize','scroll'])addEventListener(ev,place,{signal,passive:true,capture:true});
+     media.addEventListener('emptied',dismiss,{signal,once:true});
+     timer=setTimeout(dismiss,5000);
+     action.onfocus=()=>clearTimeout(timer);action.onblur=dismiss;
+@@ -317,7 +396,7 @@
+   function getState(media){
+     let state=states.get(media);
+     if(!state || state.src!==media.currentSrc || state.url!==location.href || state.duration!==media.duration){
+-      state={src:media.currentSrc,url:location.href,duration:media.duration,readAt:-Infinity,ranges:[],checked:-Infinity};
++      state={src:media.currentSrc,url:location.href,duration:media.duration,readAt:-Infinity,ranges:[],checked:-Infinity,captions:new WeakMap()};
+       states.set(media,state);
+     }
+     if(state.ignore && media.currentTime>=state.ignore[0]-.05 && media.currentTime<state.ignore[1])return null;
+@@ -338,7 +417,7 @@
+     state.checked=clock;
+     let range;
+     for(let i=0;i<Math.min(media.textTracks.length,24) && !range;i++){
+-      range=activeTrack(media,media.textTracks[i],now);
++      range=activeTrack(media,media.textTracks[i],now,state);
+     }
+     if(clock-state.readAt>(state.ranges.length?15000:4000)){
+       state.ranges=readChapters(media);state.readAt=clock;

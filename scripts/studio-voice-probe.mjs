@@ -25,13 +25,13 @@ export async function voiceProbe(page) {
         const original=AudioNode.prototype.connect;
         const start=AudioBufferSourceNode.prototype.start;
         const stop=AudioBufferSourceNode.prototype.stop;
-        const data=globalThis.studioProbe={pcm:[],started:0,ended:0,interrupted:0};
+        const data=globalThis.studioProbe={pcm:[],starts:[],started:0,ended:0,interrupted:0};
         AudioNode.prototype.connect=function(node,...args){
           const result=original.call(this,node,...args);
           if(this instanceof GainNode && node===this.context.destination && !data.meter){
             const meter=data.meter=this.context.createScriptProcessor(1024,1,1);
             meter.onaudioprocess=e=>{
-              if(data.started && data.pcm.length<16000*15)data.pcm.push(...e.inputBuffer.getChannelData(0));
+              if(data.started && data.pcm.length<this.context.sampleRate*15)data.pcm.push(...e.inputBuffer.getChannelData(0));
             };
             original.call(this,meter);
             original.call(meter,node);
@@ -40,6 +40,9 @@ export async function voiceProbe(page) {
         };
         AudioBufferSourceNode.prototype.start=function(...args){
           data.started++;
+          const video=document.getElementById('media');
+          data.starts.push({time:video.currentTime,rate:this.playbackRate.value,offset:args[1]||0,
+            duration:this.buffer.duration,sourceRate:this.buffer.sampleRate,videoRate:video.playbackRate});
           this.addEventListener('ended',()=>{data.ended++;});
           return start.apply(this,args);
         };
@@ -49,11 +52,17 @@ export async function voiceProbe(page) {
         };
       });
     },
+    async timing(){return run(()=>({starts:studioProbe.starts,ended:studioProbe.ended,interrupted:studioProbe.interrupted}));},
     async verify(file){
       await waitFor(()=>run(()=>studioProbe.ended>0),'first spoken phrase ends',20000);
       const result=await run(()=>{
         const {started,ended,interrupted,pcm,meter}=studioProbe;
-        const samples=Int16Array.from(pcm,n=>Math.round(32767*Math.min(1,Math.max(-1,n))));
+        const step=meter.context.sampleRate/16000;
+        const samples=new Int16Array(Math.floor(pcm.length/step));
+        for(let i=0;i<samples.length;i++){
+          const t=i*step,j=Math.floor(t),f=t-j;
+          samples[i]=Math.round(32767*Math.min(1,Math.max(-1,pcm[j]*(1-f)+(pcm[j+1]||0)*f)));
+        }
         const bytes=new Uint8Array(samples.buffer);
         let raw='';
         for(let i=0;i<bytes.length;i+=16000)raw+=String.fromCharCode(...bytes.slice(i,i+16000));
@@ -62,12 +71,13 @@ export async function voiceProbe(page) {
       const {started,ended,interrupted,rate,pcm}=result;
       const bytes=Buffer.from(pcm,'base64');
       if(file)await writeFile(file,bytes);
-      assert.equal(rate,16000);
+      assert([16000,24000,48000].includes(rate));
       assert.equal(interrupted,0,'a spoken sentence was cut off');
       let speech=0;
       for(let i=0;i<bytes.length;i+=2)if(Math.abs(bytes.readInt16LE(i))>300)speech++;
       assert(speech>2000,'insufficient signal at output');
-      console.log('PASS rendered audio',{started,ended,interrupted,seconds:bytes.length/32000});
+      console.log('PASS rendered audio',{started,ended,interrupted,seconds:bytes.length/32000,rate});
+      console.log('Voice timing',JSON.stringify(await this.timing()));
     }
   };
 }

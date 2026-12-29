@@ -17,7 +17,7 @@ await mkdir(output,{recursive:true});
 const profile=await mkdtemp(join(output,'profile-'));
 const downloads=join(profile,'mock-downloads');
 await mkdir(downloads);
-const args=['--headless=new','--remote-debugging-pipe','--no-first-run','--disable-sync',
+const args=['--headless=new','--mute-audio','--remote-debugging-pipe','--no-first-run','--disable-sync',
   '--disable-background-networking','--no-default-browser-check','--disable-renderer-backgrounding',
   '--disable-background-timer-throttling','--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND',
   '--personal-update-feed='+join(profile,'offline'),'--user-data-dir='+profile,'--lang=ru'];
@@ -57,7 +57,7 @@ async function launch() {
   const call=(method,params={},sessionId)=>new Promise((resolve,reject)=>{
     const id=++next;
     const timeout=setTimeout(()=>{commands.delete(id);reject(new Error(method));},15000);
-    commands.set(id,{resolve,reject,timeout});
+    commands.set(id,{resolve,reject,timeout,method});
     proc.stdio[3].write(JSON.stringify({id,method,params,sessionId})+'\0');
   });
   const clear=()=>{
@@ -77,7 +77,7 @@ async function launch() {
       if(!job)return;
       commands.delete(id);
       clearTimeout(job.timeout);
-      if(error)job.reject(new Error('CDP '+error.code));
+      if(error)job.reject(new Error('CDP '+job.method+' '+error.code+' '+error.message));
       else job.resolve(result);
     } else if(method==='Target.attachedToTarget') {
       const sid=params.sessionId;
@@ -141,7 +141,10 @@ async function page(url=base,newWindow=false) {
     if(result.exceptionDetails)throw new Error('evaluation '+result.exceptionDetails.lineNumber);
     return result.result.value;
   };
-  const ready=expr=>wait(()=>read(expr));
+  const ready=expr=>wait(()=>read(expr).catch(e=>{
+    if(/Execution context was destroyed|Cannot find context|Inspected target navigated/.test(e.message))return false;
+    throw e;
+  }));
   const top=async()=>{await send('Page.bringToFront');await ready('document.visibilityState==="visible"');};
   const click=async(selector,n=0)=>{
     await top();
@@ -432,6 +435,7 @@ try {
 } catch(error) {
   log.failure={stage,message:error.name,line:error.stack?.match(/verify-projects\.mjs:(\d+)/)?.[1]};
   console.error('FAIL',stage,error.name, log.failure.line);
+  if(error.message.startsWith('CDP '))console.error(error.message.slice(0,125));
   process.exitCode=1;
 } finally {
   if(browser) await browser.close();

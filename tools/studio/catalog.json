@@ -154,6 +154,41 @@
     "size": 351
   },
   {
+    "group": "voices",
+    "name": "voices/voca/model.json",
+    "url": "https://huggingface.co/vlapky/tiny-voca-ru/resolve/932c7067d651b3fbe828d888c6c2f329fde34c83/onnx/model.json",
+    "hash": "7d2e5e81352cc4bf84dad569dc52ce5d1e444e3010685564bdb68b38c68d5ee7",
+    "size": 928
+  },
+  {
+    "group": "voices",
+    "name": "voices/voca/model.onnx",
+    "url": "https://huggingface.co/vlapky/tiny-voca-ru/resolve/932c7067d651b3fbe828d888c6c2f329fde34c83/onnx/model.onnx",
+    "hash": "52427c7cba5cd0ae92634d93fd52ed7fb42935617bb3393f0d89a9d069210f42",
+    "size": 21398935
+  },
+  {
+    "group": "voices",
+    "name": "voices/voca/omograph.onnx",
+    "url": "https://huggingface.co/vlapky/tiny-voca-ru/resolve/932c7067d651b3fbe828d888c6c2f329fde34c83/onnx/omograph.onnx",
+    "hash": "420bb1c83a5c3b5de01692fc7f73be333c6ffb181c30fe32b42294ebaa205b7d",
+    "size": 10517401
+  },
+  {
+    "group": "voices",
+    "name": "voices/voca/NOTICE",
+    "url": "https://huggingface.co/vlapky/tiny-voca-ru/resolve/932c7067d651b3fbe828d888c6c2f329fde34c83/NOTICE",
+    "hash": "b4aa174906ece3851ad63e42f219e00ea289a30ffc37b8d11b812de15b60e3dd",
+    "size": 1167
+  },
+  {
+    "group": "voices",
+    "name": "voices/voca/LICENSE",
+    "url": "https://huggingface.co/vlapky/tiny-voca-ru/resolve/932c7067d651b3fbe828d888c6c2f329fde34c83/LICENSE",
+    "hash": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "size": 11358
+  },
+  {
     "group": "gpu",
     "name": "gpu.zip",
     "hash": "623f43027d40d44ceadf0043f002bd25cf353e8f13ce90b9a87057019f560661",

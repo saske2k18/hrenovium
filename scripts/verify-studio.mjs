@@ -13,15 +13,29 @@ const [exe,file,arg]=process.argv.slice(2);
 const capture=arg?.startsWith('--')?undefined:arg;
 const saveTest = process.argv.includes('--save');
 const checkNotes = process.argv.includes('--notes');
+const voiceId=process.argv.find(s=>s.startsWith('--voice='))?.slice(8);
+const timing=process.argv.includes('--timing');
+const baseline=process.argv.includes('--before');
+const preview=process.argv.includes('--preview');
+const resumeLive=process.argv.includes('--resume-live');
+const method=process.argv.includes('--ahead')?'ahead':resumeLive||process.argv.includes('--speech')?'live':null;
+const cache=process.argv.includes('--cache');
+const blob=process.argv.includes('--blob');
+let fullFetches=0;
+if(capture)await mkdir(capture,{recursive:true});
 const sample='hr12-test-'+Date.now()+'.webm';
 if (saveTest) console.log('fixture',sample);
 const video=await readFile(file);
 const server=createServer((req,res)=>{
  if(req.url.endsWith('.webm')){
-   res.writeHead(200,{'Content-Type':'video/webm','Content-Length':video.length});res.end(video);return;
+   if(req.headers['sec-fetch-dest']==='empty')fullFetches++;
+   res.writeHead(200,{'Content-Type':'video/webm','Content-Length':video.length,
+     'Cache-Control':cache?'public,max-age=600':'no-store'});res.end(video);return;
  }
  res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});
  res.end('<!doctype html><body style="margin:32px"><video id="media" controls width="800" height="530" loop src="/'+sample+'" ></video>'+
+ (blob?'<script>fetch("/'+sample+'").then(r=>r.blob()).then(b=>{media.src=URL.createObjectURL(b)})</script>':'')+
+ (req.url==='/timing'?'<script>const tr=media.addTextTrack("subtitles","Test","en");tr.mode="hidden";tr.addCue(new VTTCue(8,10.6,"Hello, welcome to the world of science."));tr.addCue(new VTTCue(12,16,"The green chair is empty."));</script>':'')+
  (req.url==='/text'?'<script>const tr=media.addTextTrack("subtitles","Test","en");tr.mode="hidden";tr.addCue(new VTTCue(0,37,"The green chair is empty."));</script>':''));
 });
 const profile=await mkdtemp(join(tmpdir(),'studio-test-'));
@@ -56,7 +70,8 @@ try{
     await page.send('Page.navigate', {url: baseUrl + path});
     await waitFor(() => evaluate(page,
         `location.pathname === ${JSON.stringify(path)} &&
-          document.querySelector('#media')?.readyState >= HTMLMediaElement.HAVE_METADATA`),
+          document.querySelector('#media')?.readyState >= HTMLMediaElement.HAVE_METADATA &&
+          (!${blob} || media.currentSrc.startsWith('blob:'))`),
         'media decodes at ' + path);
     await evaluate(page, 'document.querySelector("#media").play()');
     const point = await evaluate(page, `(() => {
@@ -122,11 +137,45 @@ try{
     }
     console.log('PASS',name,r);
   }
-  for(const path of ['/text','/live']){
+  for(const path of timing?['/timing']:preview?['/text']:(method||cache||process.argv.includes('--live-only')?['/live']:['/text','/live'])){
     probe.reset();
     await visit(path);
-    await click('#toggle');
+    await click(blob?'#translate-toggle':'#toggle');
+    if(blob){
+      assert(!await controlPoint('#formats'));
+      assert(!await controlPoint('[data-kind="video"]'));
+      await checkPanel('translate-stream');
+    }
     await click('#translate');
+    if(voiceId || timing || method || preview){
+      await click('#dub-options');
+      if(method){
+        const selected=await readControl('#method','function(){this.value='+JSON.stringify(method)+';this.dispatchEvent(new Event("change"));return this.value}');
+        assert.equal(selected,method);
+      }
+      if(voiceId){
+        const select=JSON.stringify(voiceId);
+        await waitFor(()=>readControl('#voice','function(){return [...this.options].some(o=>o.value==='+select+')}'),'voice '+voiceId);
+        await readControl('#voice','function(){this.value='+select+';this.dispatchEvent(new Event("change"))}');
+        await checkPanel('selected-'+voiceId.replace(/[^a-z0-9_-]/gi,'_'));
+      }
+      if(preview){
+        await probe.attach();
+        await click('#voice-preview');
+        await waitFor(async()=>(await probe.timing()).starts.length,'sample playback');
+        assert.equal(await readControl('#voice-preview','function(){return this.title}'),'Остановить пример');
+        await checkPanel('playing-'+voiceId);
+        await probe.verify(capture?join(capture,'preview-'+voiceId+'.pcm'):undefined);
+        await waitFor(async()=>await readControl('#voice-preview','function(){return this.title}')==='Прослушать голос','sample complete');
+        await click('#voice-preview');
+        await waitFor(async()=>(await probe.timing()).starts.length>=2,'second preview');
+        await click('#voice-preview');
+        await waitFor(async()=>await readControl('#voice-preview','function(){return this.title}')==='Прослушать голос','sample stopped');
+        console.log('PASS voice preview, replay and stop',voiceId);
+        continue;
+      }
+      await click('#back-config');
+    }
     if (path==='/text'){
       await checkPanel('translate-ready');
       assert.equal(await readControl('#export','function(){return this.hidden}'),true);
@@ -138,7 +187,47 @@ try{
     await delay(1500);
     await readControl('#start-dub','function(){this.scrollIntoView({block:"center"});}');
     await probe.attach();
+    if(timing)console.log('Enable at',await evaluate(page,'media.currentTime'));
     await click('#start-dub');
+    if(timing){
+      await delay(350);
+      await evaluate(page,'media.playbackRate=1.25');
+      async function waitForStarts(count,label){
+        try {
+          await waitFor(async()=>(await probe.timing()).starts.length>=count,label,15000);
+        } catch(error) {
+          console.error('Playback on timeout',JSON.stringify({probe:await probe.timing(),
+            media:await evaluate(page,'({time:media.currentTime,paused:media.paused,ready:media.readyState,tracks:media.textTracks.length})'),
+            status:await status(),transcript:await readControl('#transcript','function(){return this.textContent}')}));
+          throw error;
+        }
+      }
+      await waitForStarts(1,'first aligned phrase');
+      const first=await probe.timing();
+      await delay(410);
+      await evaluate(page,'media.pause()');
+      await waitFor(()=>evaluate(page,'media.volume===1'),'pause restores original volume');
+      const paused=await evaluate(page,'media.currentTime');
+      await delay(200);
+      await evaluate(page,'media.play()');
+      await waitForStarts(2,'resume voice');
+      await waitForStarts(3,'next cue');
+      const event=await probe.timing();
+      console.log('Timing',JSON.stringify({paused,...event}));
+      if(capture)await writeFile(join(capture,'timing.json'),JSON.stringify({paused,...event},null,2)+'\n');
+      if(!baseline){
+        assert(Math.abs(first.starts[0].time-8)<.16,'first cue');
+        assert(event.starts[1].offset>.18,'resume must not restart the entire line');
+        assert(Math.abs(event.starts[2].time-12)<.16,'next cue');
+        assert(event.starts.every(item=>Math.abs(item.rate-1)<.01),'preserve pitch');
+      }
+      await evaluate(page,'media.currentTime=26');
+      await waitFor(()=>evaluate(page,'media.volume===1'),'seek restores original volume');
+      await delay(450);
+      assert.equal((await probe.timing()).starts.length,3,'no stale playback after seek');
+      console.log('PASS pause, seek and stale voice cancellation');
+      continue;
+    }
     let result='';
     try{
       result=await waitFor(async()=>await readControl('#transcript','function(){return this.textContent}'),'translated phrase',90000);
@@ -146,6 +235,28 @@ try{
       assert.match(result,/[а-яё]/i);
       assert.equal(await readControl('#captions','function(){return this.hidden}'),false);
       await waitFor(()=>evaluate(page,'document.querySelector("#media").volume<0.5'), 'voice ducking');
+      if(resumeLive){
+        await delay(500);
+        await evaluate(page,'media.pause()');
+        await waitFor(()=>evaluate(page,'media.volume===1'),'volume after pause');
+        const paused=await evaluate(page,'media.currentTime');
+        await delay(400);
+        await evaluate(page,'media.play()');
+        await delay(400);
+        const played=await probe.timing();
+        const resumed=played.starts.length===2 && played.starts[1].offset>.25 &&
+          played.starts[1].offset<1.6 && Math.abs(played.starts[1].time-paused)<.3;
+        if(capture)await writeFile(join(capture,'pause-live.json'),JSON.stringify({paused,resumed,...played},null,2)+'\n');
+        console.log('Resume live',JSON.stringify({paused,resumed,...played}));
+        if(!baseline)assert(resumed,'speech lost or restarted on pause');
+        await evaluate(page,'media.pause();media.currentTime=32');
+        await waitFor(()=>evaluate(page,'!media.seeking'),'seek complete');
+        await evaluate(page,'media.play()');
+        await delay(650);
+        assert.equal((await probe.timing()).starts.length,played.starts.length,'old live phrase after seeking');
+        assert.equal(await evaluate(page,'media.volume'),1);
+        continue;
+      }
       if(capture && capture!=='--save'){
         await readControl('#back-dub','function(){this.scrollIntoView({block:"start"});}');
         await delay(120);
@@ -158,6 +269,16 @@ try{
         await writeFile(join(capture,'translate-'+path.slice(1)+'.png'),Buffer.from(data,'base64'));
       }
       await probe.verify(capture?join(capture,'rendered-'+path.slice(1)+'.pcm'):undefined);
+      const observed=await probe.timing();
+      if(capture)await writeFile(join(capture,'rendered-'+path.slice(1)+'.json'),JSON.stringify({result,fullFetches,...observed},null,2)+'\n');
+      if(path==='/live'){
+        const start=observed.starts[0]?.time;
+        if(method==='ahead'){
+          assert(Math.abs(start-16.33)<.28,'ahead did not align with known speech onset '+start);
+          assert.equal(fullFetches,1,'one bounded same-origin fetch');
+        }else assert.equal(fullFetches,blob?1:0,'no duplicate download in auto or live mode');
+        if(method==='live')assert(start>18.3 && start<26,'unexpected live translation delay '+start);
+      }
       await evaluate(page,'document.querySelector("#media").pause()');
       await waitFor(()=>evaluate(page,'document.querySelector("#media").volume===1'), 'pause restores volume');
       await waitFor(()=>readControl('#captions','function(){return this.hidden}'),'pause clears captions');

@@ -8,7 +8,8 @@ param(
  [string]$SampleVideo,
  [ValidateRange(1,4)][int]$Parallelism=2,
  [switch]$LongTransfers,
- [string[]]$Cases
+ [string[]]$Cases,
+ [int]$Revision=0
 )
 $ErrorActionPreference='Stop'
 $exe=(Resolve-Path -LiteralPath $Browser).Path
@@ -16,6 +17,12 @@ if ($exe -match '[\\/]out[\\/]Default[\\/]' -or (Split-Path $exe -Leaf) -ne 'chr
  throw 'Choose chrome.exe from the extracted ZIP or the installed Preview'
 }
 $base=$PSScriptRoot
+if(!$Revision){
+ $title=Get-Content -Raw -LiteralPath (Join-Path $base '../README.md')
+ if($title -notmatch 'HrenOvium Stable 1\.(\d+)\b'){throw 'Pass -Revision for the release under test.'}
+ $Revision=[int]$Matches[1]
+}
+if($Revision -lt 1){throw 'Invalid target revision'}
 $channel=if ($exe -match '[\\/]HrenOvium[\\/]Preview[\\/]builds[\\/]') {'Preview'} else {'Stable'}
 $logs=(New-Item -ItemType Directory -Path $OutputDirectory -Force).FullName
 $tests=@('home-r15','hidden-home','site-marks','youtube-panel','identity-ru','identity-en','diagnostics','private','extensions','pdf',
@@ -44,10 +51,10 @@ $results=$tests | ForEach-Object -ThrottleLimit $Parallelism -Parallel {
  $timer=[Diagnostics.Stopwatch]::StartNew()
  $arguments=@($using:exe,$out)
  switch ($test) {
-  'settings-review' {$arguments=@($using:exe,$using:channel,"--out=$out")}
-  'identity-ru' {$entry='preview-identity';$arguments+=@('18','ru')}
-  'identity-en' {$entry='preview-identity';$arguments+=@('18','en-US')}
-  'upgrade-notice' {$arguments=@($using:before,$using:exe,$out,'17','18')}
+  'settings-review' {$arguments=@($using:exe,$using:channel,"--out=$out","--revision=$using:Revision")}
+  'identity-ru' {$entry='preview-identity';$arguments+=@($using:Revision,'ru')}
+  'identity-en' {$entry='preview-identity';$arguments+=@($using:Revision,'en-US')}
+  'upgrade-notice' {$arguments=@($using:before,$using:exe,$out,'',$using:Revision)}
   'interrupted-update' {
     $arguments+=@('--require-range','--extended')
     if ($using:LongTransfers) {$arguments+='--long-running'}

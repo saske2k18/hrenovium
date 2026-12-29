@@ -11,10 +11,13 @@ import {performance} from 'node:perf_hooks';
 import {setTimeout as delay} from 'node:timers/promises';
 import {connect,evaluate,waitFor} from './chromium-test-cdp.mjs';
 const opts=process.argv.slice(2);
-const [exe,channel='Stable',flag]=opts.filter(o=>!o.startsWith('--out='));
+const [exe,channel='Stable',flag]=opts.filter(o=>!o.startsWith('--out=')&&!o.startsWith('--revision='));
 assert(exe && existsSync(exe) && ['Stable','Preview'].includes(channel));
 assert(!flag||flag==='--preview-switch'&&channel==='Preview');
-const expected='HrenOvium '+channel+' 1.18';
+const revision=opts.find(o=>o.startsWith('--revision='))?.slice(11)||
+    (await readFile(new URL('../README.md',import.meta.url),'utf8')).match(/HrenOvium Stable 1\.(\d+)\b/)?.[1];
+assert(/^[1-9]\d*$/.test(revision),'Pass --revision for the release under test');
+const expected='HrenOvium '+channel+' 1.'+revision;
 const profile=await mkdtemp(join(tmpdir(),'hr-review-'));
 const out=opts.find(o=>o.startsWith('--out='))?.slice(6);
 const output=out?resolve(out):await mkdtemp(join(tmpdir(),'hr-review-'+channel+'-'));

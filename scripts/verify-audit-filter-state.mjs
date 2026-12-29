@@ -36,15 +36,21 @@ const chrome = {
   scripting: {
     getRegisteredContentScripts: async () => runningScript ? [runningScript] : [],
     registerContentScripts: async ([script]) => { runningScript = script; },
+    updateContentScripts: async ([script]) => { runningScript = script; },
     unregisterContentScripts: async () => { runningScript = undefined; },
   },
   runtime: {
+    onConnect: {addListener() {}},
     getURL: path => new URL(path, 'chrome-extension://test/').href,
     onInstalled: {addListener() {}}, onStartup: {addListener() {}},
     onMessage: {addListener(callback) { messages.push(callback); }},
   },
 };
 const fetch = async (url, options) => {
+  if(String(url)==='chrome-extension://test/ad_domains.txt'){
+    const data=await readFile(join(root,'chrome/browser/resources/hrenovium_sites/ad_domains.txt'),'utf8');
+    return {ok:true,text:async()=>data};
+  }
   ++requestCount;
   assert.equal(options.credentials, 'omit');
   assert(replies.has(String(url)), 'unexpected network URL ' + url);
@@ -69,6 +75,15 @@ assert.equal(rule(101).condition.domainType, 'thirdParty');
 assert.deepEqual(rule(102).condition.requestDomains, ['allowed.example.test']);
 assert.equal(rule(102).action.type, 'allow');
 assert(rule(102).priority > rule(100).priority);
+assert(rule(200).condition.requestDomains.includes('ad.mail.ru'));
+const datasets=installedRules.filter(rule=>rule.id>=1000);
+assert(datasets.every(r=>r.condition.domainType==='thirdParty' && !r.condition.resourceTypes.includes('main_frame')));
+assert(datasets.flatMap(r=>r.condition.requestDomains).length>60000);
+assert(datasets.flatMap(r=>r.condition.requestDomains).includes('trafficjunky.net'));
+state.adExceptSites=['example.test'];
+await evaluate('updateFilter()');
+assert(installedRules.filter(r=>r.action.type==='block').every(r=>r.condition.excludedTopDomains?.includes('example.test')));
+state.adExceptSites=[];
 replies.set(lists[0], 'fresh.example.test');
 replies.set(lists[1], undefined);
 assert.equal((await refresh()).ok, false);

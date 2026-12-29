@@ -336,6 +336,11 @@ try {
   assert.match(await evaluate(page, 'document.querySelector("#media").currentSrc'), /^blob:/);
   await delay(350);
   assert.equal(await controlPoint('#toggle'), undefined, 'generic Blob exposes a download action');
+  await click('#translate-toggle');
+  assert.equal(await controlPoint('#formats'),undefined,'generic Blob offers download formats');
+  assert.equal(await controlPoint('[data-kind="video"]'),undefined,'generic Blob offers direct download');
+  await click('#translate');
+  assert(await controlPoint('#start-dub'),'safe independent translation on playable Blob');
   console.log('PASS no download action on a generic Blob video');
 
   await visit('/eme');

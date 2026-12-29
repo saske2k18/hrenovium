@@ -282,3 +282,7 @@ hr19-carousel-state.patch
 hr19-glass-polish.patch
 hr20-collection-motion.patch
 hr21-menu-first-paint.patch
+hr22-media-guard.patch
+hr22-voices-and-player-rules.patch
+hr22-embedded-media-and-resume.patch
+hr22-chapter-boundaries-and-speech-pauses.patch
