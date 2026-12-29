@@ -1,0 +1,703 @@
+[
+  {
+    "speed": 0.75,
+    "voice": "ru-voca-f",
+    "marks": [
+      8,
+      12,
+      16,
+      20,
+      24,
+      28,
+      32,
+      36,
+      40
+    ],
+    "starts": [
+      {
+        "time": 8.007875,
+        "rate": 1,
+        "offset": 0,
+        "duration": 3.33675,
+        "sourceRate": 24000,
+        "videoRate": 0.75
+      },
+      {
+        "time": 12.001038,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.5683333333333334,
+        "sourceRate": 24000,
+        "videoRate": 0.75
+      },
+      {
+        "time": 16.002426,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.4494583333333333,
+        "sourceRate": 24000,
+        "videoRate": 0.75
+      },
+      {
+        "time": 20.004872,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.04075,
+        "sourceRate": 24000,
+        "videoRate": 0.75
+      },
+      {
+        "time": 24.005209,
+        "rate": 1,
+        "offset": 0,
+        "duration": 3.3270833333333334,
+        "sourceRate": 24000,
+        "videoRate": 0.75
+      },
+      {
+        "time": 28.003899,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.5655833333333333,
+        "sourceRate": 24000,
+        "videoRate": 0.75
+      },
+      {
+        "time": 32.001974,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.4489583333333333,
+        "sourceRate": 24000,
+        "videoRate": 0.75
+      },
+      {
+        "time": 36.001375,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.040125,
+        "sourceRate": 24000,
+        "videoRate": 0.75
+      },
+      {
+        "time": 40.001567,
+        "rate": 1,
+        "offset": 0,
+        "duration": 3.3419166666666666,
+        "sourceRate": 24000,
+        "videoRate": 0.75
+      }
+    ],
+    "interruptions": 0,
+    "levelRestored": true,
+    "errorMs": [
+      11,
+      1,
+      3,
+      6,
+      7,
+      5,
+      3,
+      2,
+      2
+    ],
+    "pass": true
+  },
+  {
+    "speed": 1,
+    "voice": "ru-voca-m",
+    "marks": [
+      8,
+      12,
+      16,
+      20,
+      24,
+      28,
+      32,
+      36,
+      40
+    ],
+    "starts": [
+      {
+        "time": 8.000874,
+        "rate": 1,
+        "offset": 0,
+        "duration": 2.506875,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 12.000557,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.34875,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 16.010581,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.0769583333333332,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 20.000109,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.8087083333333334,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 24.003739,
+        "rate": 1,
+        "offset": 0,
+        "duration": 2.5050416666666666,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 28.000565,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.3485416666666667,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 32.001934,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.0734166666666667,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 36.004862,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.8080833333333334,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 40.004747,
+        "rate": 1,
+        "offset": 0,
+        "duration": 2.5068333333333332,
+        "sourceRate": 24000,
+        "videoRate": 1
+      }
+    ],
+    "interruptions": 0,
+    "levelRestored": true,
+    "errorMs": [
+      1,
+      1,
+      11,
+      0,
+      4,
+      1,
+      2,
+      5,
+      5
+    ],
+    "pass": true
+  },
+  {
+    "speed": 1.25,
+    "voice": "ru-voca-f",
+    "marks": [
+      8,
+      12,
+      16,
+      20,
+      24,
+      28,
+      32,
+      36,
+      40
+    ],
+    "starts": [
+      {
+        "time": 8.012319,
+        "rate": 1,
+        "offset": 0,
+        "duration": 2.1540833333333333,
+        "sourceRate": 24000,
+        "videoRate": 1.25
+      },
+      {
+        "time": 12.003585,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.001875,
+        "sourceRate": 24000,
+        "videoRate": 1.25
+      },
+      {
+        "time": 16.000815,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.9468333333333333,
+        "sourceRate": 24000,
+        "videoRate": 1.25
+      },
+      {
+        "time": 20.007539,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.6836666666666666,
+        "sourceRate": 24000,
+        "videoRate": 1.25
+      },
+      {
+        "time": 24.002608,
+        "rate": 1,
+        "offset": 0,
+        "duration": 2.153875,
+        "sourceRate": 24000,
+        "videoRate": 1.25
+      },
+      {
+        "time": 28.010462,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.0258333333333334,
+        "sourceRate": 24000,
+        "videoRate": 1.25
+      },
+      {
+        "time": 32.015989,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.9457916666666667,
+        "sourceRate": 24000,
+        "videoRate": 1.25
+      },
+      {
+        "time": 36.002989,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.6743333333333333,
+        "sourceRate": 24000,
+        "videoRate": 1.25
+      },
+      {
+        "time": 40.003336,
+        "rate": 1,
+        "offset": 0,
+        "duration": 2.1499166666666665,
+        "sourceRate": 24000,
+        "videoRate": 1.25
+      }
+    ],
+    "interruptions": 0,
+    "levelRestored": true,
+    "errorMs": [
+      10,
+      3,
+      1,
+      6,
+      2,
+      8,
+      13,
+      2,
+      3
+    ],
+    "pass": true
+  },
+  {
+    "speed": 1.5,
+    "voice": "ru-voca-m",
+    "marks": [
+      8,
+      12,
+      16,
+      20,
+      24,
+      28,
+      32,
+      36,
+      40
+    ],
+    "starts": [
+      {
+        "time": 8.009775,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.6806666666666668,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 12.004434,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.9025416666666667,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 16.009157,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.732,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 20.011983,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.5437916666666667,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 24.003616,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.6690833333333333,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 28.012412,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.894875,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 32.003435,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.7286666666666667,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 36.001359,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.5429166666666667,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 40.012133,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.68125,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      }
+    ],
+    "interruptions": 0,
+    "levelRestored": true,
+    "errorMs": [
+      7,
+      3,
+      6,
+      8,
+      2,
+      8,
+      2,
+      1,
+      8
+    ],
+    "pass": true
+  },
+  {
+    "speed": 2,
+    "voice": "ru-voca-f",
+    "marks": [
+      8,
+      12,
+      16,
+      20,
+      24,
+      28,
+      32,
+      36,
+      40
+    ],
+    "starts": [
+      {
+        "time": 8.023805,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.745625,
+        "sourceRate": 24000,
+        "videoRate": 2
+      },
+      {
+        "time": 12.015569,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.837,
+        "sourceRate": 24000,
+        "videoRate": 2
+      },
+      {
+        "time": 16.010755,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.7947083333333333,
+        "sourceRate": 24000,
+        "videoRate": 2
+      },
+      {
+        "time": 20.007349,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.5582916666666666,
+        "sourceRate": 24000,
+        "videoRate": 2
+      },
+      {
+        "time": 24.005841,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.753375,
+        "sourceRate": 24000,
+        "videoRate": 2
+      },
+      {
+        "time": 28.013056,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.832,
+        "sourceRate": 24000,
+        "videoRate": 2
+      },
+      {
+        "time": 32.024523,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.7733333333333333,
+        "sourceRate": 24000,
+        "videoRate": 2
+      },
+      {
+        "time": 36.006424,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.5546666666666666,
+        "sourceRate": 24000,
+        "videoRate": 2
+      },
+      {
+        "time": 40.002285,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.743875,
+        "sourceRate": 24000,
+        "videoRate": 2
+      }
+    ],
+    "interruptions": 0,
+    "levelRestored": true,
+    "errorMs": [
+      12,
+      8,
+      5,
+      4,
+      3,
+      7,
+      12,
+      3,
+      1
+    ],
+    "pass": true
+  },
+  {
+    "speed": "change",
+    "voice": "ru-voca-m",
+    "marks": [
+      8,
+      12,
+      16,
+      26.3,
+      28,
+      18.3,
+      20,
+      32.4,
+      36,
+      40
+    ],
+    "starts": [
+      {
+        "time": 8.010359,
+        "rate": 1,
+        "offset": 0,
+        "duration": 2.505,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 12.004911,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.9055833333333333,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 16.008719,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.7277083333333333,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 26.3,
+        "rate": 1,
+        "offset": 1.5333333333333339,
+        "duration": 1.6554583333333333,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 28.004576,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.9024166666666666,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 18.32641,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.0733333333333333,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 20.001637,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.8082916666666666,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 32.418349,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.863625,
+        "sourceRate": 24000,
+        "videoRate": 1.25
+      },
+      {
+        "time": 36.000907,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.6463333333333333,
+        "sourceRate": 24000,
+        "videoRate": 1.25
+      },
+      {
+        "time": 40.001123,
+        "rate": 1,
+        "offset": 0,
+        "duration": 2.0175833333333335,
+        "sourceRate": 24000,
+        "videoRate": 1.25
+      }
+    ],
+    "interruptions": 0,
+    "levelRestored": true,
+    "errorMs": [
+      10,
+      3,
+      6,
+      0,
+      3,
+      26,
+      2,
+      15,
+      1,
+      1
+    ],
+    "pass": true
+  },
+  {
+    "speed": "guard",
+    "voice": "ru-voca-f",
+    "marks": [
+      8,
+      12,
+      28,
+      32,
+      36,
+      40
+    ],
+    "starts": [
+      {
+        "time": 8.01203,
+        "rate": 1,
+        "offset": 0,
+        "duration": 2.682541666666667,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 12.000944,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.2687916666666668,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 28,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.2695416666666666,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 32.001603,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.169125,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 36.009326,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.8545833333333334,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 40.00824,
+        "rate": 1,
+        "offset": 0,
+        "duration": 2.68175,
+        "sourceRate": 24000,
+        "videoRate": 1
+      }
+    ],
+    "interruptions": 0,
+    "levelRestored": true,
+    "errorMs": [
+      12,
+      1,
+      0,
+      2,
+      9,
+      8
+    ],
+    "pass": true
+  }
+]

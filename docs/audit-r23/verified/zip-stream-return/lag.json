@@ -1,0 +1,26 @@
+[
+  {
+    "windowMs": 3300,
+    "requestsHeld": 8,
+    "skippedTo": 65,
+    "afterUndo": 1.306986,
+    "after4800ms": 6.027031,
+    "passed": true
+  },
+  {
+    "windowMs": 3900,
+    "requestsHeld": 11,
+    "skippedTo": 65,
+    "afterUndo": 0.15902,
+    "after4800ms": 4.896421,
+    "passed": true
+  },
+  {
+    "windowMs": 2800,
+    "requestsHeld": 9,
+    "skippedTo": 65,
+    "afterUndo": 1.165711,
+    "after4800ms": 5.948788,
+    "passed": true
+  }
+]

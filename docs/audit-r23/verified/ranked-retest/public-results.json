@@ -1,0 +1,494 @@
+[
+  {
+    "host": "rutube.ru",
+    "ranks": [
+      {
+        "group": "russian-federation/arts-and-entertainment/tv-movies-and-streaming/",
+        "rank": 2
+      },
+      {
+        "group": "arts-and-entertainment/tv-movies-and-streaming/",
+        "rank": 5
+      }
+    ],
+    "with": {
+      "blockAds": true,
+      "status": 200,
+      "documentOnly": false,
+      "sameDomain": true,
+      "guard": true,
+      "body": true,
+      "content": true,
+      "headings": 7,
+      "links": 31,
+      "controls": 149,
+      "media": 0,
+      "blockedDomains": 1,
+      "otherDomains": 1,
+      "mediaDeniedForTest": 0,
+      "adServers": []
+    },
+    "without": {
+      "blockAds": false,
+      "status": 200,
+      "documentOnly": false,
+      "sameDomain": true,
+      "guard": false,
+      "body": true,
+      "content": true,
+      "headings": 7,
+      "links": 31,
+      "controls": 158,
+      "media": 0,
+      "blockedDomains": 0,
+      "otherDomains": 0,
+      "mediaDeniedForTest": 0,
+      "adServers": []
+    }
+  },
+  {
+    "host": "music.yandex.ru",
+    "ranks": [
+      {
+        "group": "russian-federation/arts-and-entertainment/music/",
+        "rank": 1
+      },
+      {
+        "group": "arts-and-entertainment/music/",
+        "rank": 4
+      }
+    ],
+    "without": {
+      "blockAds": false,
+      "status": 200,
+      "documentOnly": false,
+      "sameDomain": true,
+      "guard": false,
+      "body": true,
+      "content": true,
+      "headings": 0,
+      "links": 4,
+      "controls": 13,
+      "media": 0,
+      "blockedDomains": 0,
+      "otherDomains": 0,
+      "mediaDeniedForTest": 0,
+      "adServers": []
+    },
+    "with": {
+      "blockAds": true,
+      "status": 200,
+      "documentOnly": false,
+      "sameDomain": true,
+      "guard": true,
+      "body": true,
+      "content": true,
+      "headings": 0,
+      "links": 4,
+      "controls": 13,
+      "media": 0,
+      "blockedDomains": 0,
+      "otherDomains": 0,
+      "mediaDeniedForTest": 0,
+      "adServers": []
+    }
+  },
+  {
+    "host": "zvuk.com",
+    "ranks": [
+      {
+        "group": "russian-federation/arts-and-entertainment/music/",
+        "rank": 4
+      }
+    ],
+    "with": {
+      "blockAds": true,
+      "status": 200,
+      "documentOnly": false,
+      "sameDomain": true,
+      "guard": true,
+      "body": true,
+      "content": true,
+      "headings": 0,
+      "links": 0,
+      "controls": 1,
+      "media": 0,
+      "blockedDomains": 0,
+      "otherDomains": 0,
+      "mediaDeniedForTest": 0,
+      "adServers": []
+    },
+    "without": {
+      "blockAds": false,
+      "status": 200,
+      "documentOnly": false,
+      "sameDomain": true,
+      "guard": false,
+      "body": true,
+      "content": true,
+      "headings": 0,
+      "links": 0,
+      "controls": 1,
+      "media": 0,
+      "blockedDomains": 0,
+      "otherDomains": 0,
+      "mediaDeniedForTest": 0,
+      "adServers": []
+    }
+  },
+  {
+    "host": "yandex.ru",
+    "ranks": [
+      {
+        "group": "russian-federation/",
+        "rank": 1
+      }
+    ],
+    "without": {
+      "blockAds": false,
+      "status": 200,
+      "documentOnly": false,
+      "sameDomain": false,
+      "guard": false,
+      "body": true,
+      "content": true,
+      "headings": 0,
+      "links": 94,
+      "controls": 30,
+      "media": 0,
+      "blockedDomains": 0,
+      "otherDomains": 0,
+      "mediaDeniedForTest": 0,
+      "adServers": []
+    },
+    "with": {
+      "blockAds": true,
+      "status": 200,
+      "documentOnly": false,
+      "sameDomain": false,
+      "guard": true,
+      "body": true,
+      "content": true,
+      "headings": 0,
+      "links": 94,
+      "controls": 29,
+      "media": 0,
+      "blockedDomains": 4,
+      "otherDomains": 2,
+      "mediaDeniedForTest": 0,
+      "adServers": [
+        "ad.mail.ru"
+      ]
+    }
+  },
+  {
+    "host": "vk.ru",
+    "ranks": [
+      {
+        "group": "russian-federation/",
+        "rank": 4
+      }
+    ],
+    "with": {
+      "blockAds": true,
+      "status": 200,
+      "documentOnly": false,
+      "sameDomain": true,
+      "guard": true,
+      "body": true,
+      "content": false,
+      "headings": 0,
+      "links": 0,
+      "controls": 0,
+      "media": 0,
+      "blockedDomains": 0,
+      "otherDomains": 0,
+      "mediaDeniedForTest": 0,
+      "adServers": []
+    },
+    "without": {
+      "blockAds": false,
+      "status": 200,
+      "documentOnly": false,
+      "sameDomain": true,
+      "guard": false,
+      "body": true,
+      "content": false,
+      "headings": 0,
+      "links": 0,
+      "controls": 0,
+      "media": 0,
+      "blockedDomains": 0,
+      "otherDomains": 0,
+      "mediaDeniedForTest": 0,
+      "adServers": []
+    }
+  },
+  {
+    "host": "rambler.ru",
+    "ranks": [
+      {
+        "group": "russian-federation/news-and-media/",
+        "rank": 2
+      }
+    ],
+    "without": {
+      "blockAds": false,
+      "status": 200,
+      "documentOnly": false,
+      "sameDomain": true,
+      "guard": false,
+      "body": true,
+      "content": true,
+      "headings": 26,
+      "links": 166,
+      "controls": 148,
+      "media": 0,
+      "blockedDomains": 0,
+      "otherDomains": 0,
+      "mediaDeniedForTest": 0,
+      "adServers": []
+    },
+    "with": {
+      "blockAds": true,
+      "status": 200,
+      "documentOnly": false,
+      "sameDomain": true,
+      "guard": true,
+      "body": true,
+      "content": true,
+      "headings": 9,
+      "links": 69,
+      "controls": 33,
+      "media": 0,
+      "blockedDomains": 2,
+      "otherDomains": 2,
+      "mediaDeniedForTest": 0,
+      "adServers": []
+    }
+  },
+  {
+    "host": "maps.google.com",
+    "ranks": [
+      {
+        "group": "reference-materials/",
+        "rank": 3
+      }
+    ],
+    "with": {
+      "blockAds": true,
+      "status": 200,
+      "documentOnly": false,
+      "sameDomain": false,
+      "guard": true,
+      "body": true,
+      "content": true,
+      "headings": 1,
+      "links": 5,
+      "controls": 3,
+      "media": 0,
+      "blockedDomains": 0,
+      "otherDomains": 0,
+      "mediaDeniedForTest": 0,
+      "adServers": []
+    },
+    "without": {
+      "blockAds": false,
+      "status": 200,
+      "documentOnly": false,
+      "sameDomain": false,
+      "guard": false,
+      "body": true,
+      "content": true,
+      "headings": 1,
+      "links": 5,
+      "controls": 3,
+      "media": 0,
+      "blockedDomains": 0,
+      "otherDomains": 0,
+      "mediaDeniedForTest": 0,
+      "adServers": []
+    }
+  },
+  {
+    "host": "itv.com",
+    "ranks": [
+      {
+        "group": "united-kingdom/arts-and-entertainment/tv-movies-and-streaming/",
+        "rank": 5
+      }
+    ],
+    "without": {
+      "blockAds": false,
+      "status": 0,
+      "documentOnly": false,
+      "error": "net::ERR_HTTP2_PROTOCOL_ERROR",
+      "blockedDomains": 0,
+      "otherDomains": 0,
+      "mediaDeniedForTest": 0,
+      "adServers": []
+    },
+    "with": {
+      "blockAds": true,
+      "status": 0,
+      "documentOnly": false,
+      "error": "net::ERR_HTTP2_PROTOCOL_ERROR",
+      "blockedDomains": 0,
+      "otherDomains": 0,
+      "mediaDeniedForTest": 0,
+      "adServers": []
+    }
+  },
+  {
+    "host": "radiko.jp",
+    "ranks": [
+      {
+        "group": "japan/arts-and-entertainment/music/",
+        "rank": 1
+      }
+    ],
+    "with": {
+      "blockAds": true,
+      "status": 200,
+      "documentOnly": false,
+      "sameDomain": true,
+      "guard": true,
+      "body": false,
+      "content": false,
+      "headings": 0,
+      "links": 0,
+      "controls": 0,
+      "media": 0,
+      "blockedDomains": 0,
+      "otherDomains": 0,
+      "mediaDeniedForTest": 0,
+      "adServers": []
+    },
+    "without": {
+      "blockAds": false,
+      "status": 200,
+      "documentOnly": false,
+      "sameDomain": true,
+      "guard": false,
+      "body": false,
+      "content": false,
+      "headings": 0,
+      "links": 0,
+      "controls": 0,
+      "media": 0,
+      "blockedDomains": 0,
+      "otherDomains": 0,
+      "mediaDeniedForTest": 0,
+      "adServers": []
+    }
+  },
+  {
+    "host": "y2mate.gs",
+    "ranks": [
+      {
+        "group": "india/arts-and-entertainment/music/",
+        "rank": 3
+      },
+      {
+        "group": "mexico/arts-and-entertainment/music/",
+        "rank": 3
+      }
+    ],
+    "without": {
+      "blockAds": false,
+      "status": 0,
+      "documentOnly": true,
+      "error": "net::ERR_ABORTED",
+      "blockedDomains": 0,
+      "otherDomains": 0,
+      "mediaDeniedForTest": 0,
+      "adServers": []
+    },
+    "with": {
+      "blockAds": true,
+      "status": 0,
+      "documentOnly": true,
+      "error": "net::ERR_ABORTED",
+      "blockedDomains": 0,
+      "otherDomains": 0,
+      "mediaDeniedForTest": 0,
+      "adServers": []
+    }
+  },
+  {
+    "host": "vkvideo.ru",
+    "ranks": [],
+    "with": {
+      "blockAds": true,
+      "status": 200,
+      "documentOnly": false,
+      "sameDomain": true,
+      "guard": true,
+      "body": true,
+      "content": true,
+      "headings": 3,
+      "links": 200,
+      "controls": 41,
+      "media": 0,
+      "blockedDomains": 4,
+      "otherDomains": 4,
+      "mediaDeniedForTest": 0,
+      "adServers": []
+    },
+    "without": {
+      "blockAds": false,
+      "status": 200,
+      "documentOnly": false,
+      "sameDomain": true,
+      "guard": false,
+      "body": true,
+      "content": true,
+      "headings": 0,
+      "links": 11,
+      "controls": 10,
+      "media": 0,
+      "blockedDomains": 0,
+      "otherDomains": 0,
+      "mediaDeniedForTest": 0,
+      "adServers": []
+    }
+  },
+  {
+    "host": "podbean.com",
+    "ranks": [],
+    "without": {
+      "blockAds": false,
+      "status": 200,
+      "documentOnly": false,
+      "sameDomain": true,
+      "guard": false,
+      "body": true,
+      "content": true,
+      "headings": 26,
+      "links": 137,
+      "controls": 39,
+      "media": 1,
+      "blockedDomains": 0,
+      "otherDomains": 0,
+      "mediaDeniedForTest": 0,
+      "adServers": []
+    },
+    "with": {
+      "blockAds": true,
+      "status": 200,
+      "documentOnly": false,
+      "sameDomain": true,
+      "guard": true,
+      "body": true,
+      "content": true,
+      "headings": 26,
+      "links": 137,
+      "controls": 39,
+      "media": 1,
+      "blockedDomains": 1,
+      "otherDomains": 1,
+      "mediaDeniedForTest": 0,
+      "adServers": []
+    }
+  }
+]

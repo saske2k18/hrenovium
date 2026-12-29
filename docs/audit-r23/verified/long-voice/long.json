@@ -1,0 +1,2430 @@
+[
+  {
+    "speed": 1,
+    "voice": "ru-voca-f",
+    "marks": [
+      8,
+      13.23,
+      17.86,
+      23.11,
+      27.94,
+      33,
+      38.23,
+      42.86,
+      48.11,
+      52.94,
+      58,
+      63.23,
+      67.86,
+      73.11,
+      77.94,
+      83,
+      88.23,
+      92.86,
+      98.11,
+      102.94,
+      108,
+      113.23,
+      117.86,
+      123.11,
+      127.94,
+      133,
+      138.23,
+      142.86,
+      148.11,
+      152.94,
+      158,
+      163.23,
+      167.86,
+      173.11,
+      177.94,
+      183,
+      188.23,
+      192.86,
+      198.11,
+      202.94,
+      208,
+      213.23,
+      217.86,
+      223.11,
+      227.94,
+      233,
+      238.23,
+      242.86,
+      248.11,
+      252.94,
+      258,
+      263.23,
+      267.86,
+      273.11,
+      277.94,
+      283,
+      288.23,
+      292.86,
+      298.11,
+      302.94,
+      308,
+      313.23,
+      317.86,
+      323.11,
+      327.94,
+      333,
+      338.23,
+      342.86,
+      348.11,
+      352.94,
+      358,
+      363.23,
+      367.86,
+      373.11,
+      377.94,
+      383,
+      388.23,
+      392.86,
+      398.11,
+      402.94,
+      408,
+      413.23,
+      417.86,
+      423.11,
+      427.94,
+      433,
+      438.23,
+      442.86,
+      448.11,
+      452.94,
+      458,
+      463.23,
+      467.86,
+      473.11,
+      477.94,
+      483,
+      488.23,
+      492.86,
+      498.11,
+      502.94,
+      508,
+      513.23,
+      517.86,
+      523.11,
+      527.94,
+      533,
+      538.23,
+      542.86,
+      548.11,
+      552.94,
+      558,
+      563.23,
+      567.86,
+      573.11,
+      577.94,
+      583,
+      588.23,
+      592.86,
+      598.11,
+      602.94
+    ],
+    "starts": [
+      {
+        "time": 8.000285,
+        "rate": 1,
+        "offset": 0,
+        "duration": 2.681625,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 13.233011,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.2727083333333333,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 17.871116,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.1732083333333334,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 23.120066,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.85375,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 27.943804,
+        "rate": 1,
+        "offset": 0,
+        "duration": 2.296375,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 33.003341,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.4897083333333334,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 38.231704,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.5425833333333334,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 42.862329,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.344625,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 48.122113,
+        "rate": 1,
+        "offset": 0,
+        "duration": 2.034708333333333,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 52.951335,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.1544166666666666,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 58.01059,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.2143333333333333,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 63.235668,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.8991666666666667,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 67.863182,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.3794583333333332,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 73.113307,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.2415833333333333,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 77.941042,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.352625,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 83.007436,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.2856666666666667,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 88.239067,
+        "rate": 1,
+        "offset": 0,
+        "duration": 2.6825833333333335,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 92.870045,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.2707916666666668,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 98.120511,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.1731666666666667,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 102.950867,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.854625,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 108.000647,
+        "rate": 1,
+        "offset": 0,
+        "duration": 2.296375,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 113.230929,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.4904583333333334,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 117.861385,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.537,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 123.113447,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.3447083333333334,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 127.947989,
+        "rate": 1,
+        "offset": 0,
+        "duration": 2.035625,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 133.000068,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.1544166666666666,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 138.231176,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.2144583333333334,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 142.861918,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.89925,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 148.11171,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.3782083333333333,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 152.950446,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.24175,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 158.001489,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.3511666666666666,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 163.231137,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.284375,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 167.86002,
+        "rate": 1,
+        "offset": 0,
+        "duration": 2.6832083333333334,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 173.122318,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.2687916666666668,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 177.949559,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.1731666666666667,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 183.006297,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.853625,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 188.230691,
+        "rate": 1,
+        "offset": 0,
+        "duration": 2.296291666666667,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 192.860878,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.4903333333333333,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 198.111142,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.539125,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 202.942543,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.3462916666666667,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 208.001865,
+        "rate": 1,
+        "offset": 0,
+        "duration": 2.0355,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 213.232571,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.1544583333333334,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 217.86035,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.214125,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 223.116471,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.8979583333333334,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 227.940892,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.37825,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 233.010415,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.2415416666666668,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 238.232546,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.3514583333333334,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 242.870361,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.28275,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 248.114657,
+        "rate": 1,
+        "offset": 0,
+        "duration": 2.6810833333333335,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 252.940822,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.271,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 258.001891,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.1731666666666667,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 263.232439,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.8540833333333333,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 267.868546,
+        "rate": 1,
+        "offset": 0,
+        "duration": 2.2975,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 273.110949,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.49225,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 277.950278,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.5450416666666666,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 283.000241,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.3397083333333333,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 288.230834,
+        "rate": 1,
+        "offset": 0,
+        "duration": 2.035791666666667,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 292.860785,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.1645833333333333,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 298.110005,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.2140416666666667,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 302.9447,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.8978333333333333,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 308.000182,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.3782083333333333,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 313.230022,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.239,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 317.869229,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.3521666666666667,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 323.111479,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.2889166666666667,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 327.949078,
+        "rate": 1,
+        "offset": 0,
+        "duration": 2.6811666666666665,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 333.00327,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.2725833333333334,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 338.241493,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.173125,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 342.866465,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.85375,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 348.110834,
+        "rate": 1,
+        "offset": 0,
+        "duration": 2.296333333333333,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 352.946612,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.4915416666666668,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 358.006232,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.543,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 363.235189,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.346375,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 367.860652,
+        "rate": 1,
+        "offset": 0,
+        "duration": 2.035083333333333,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 373.116376,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.1544166666666666,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 377.944916,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.2140833333333334,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 383.000757,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.899125,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 388.239036,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.3794166666666667,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 392.867049,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.2392916666666667,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 398.110556,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.353125,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 402.944357,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.2850416666666666,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 408.003466,
+        "rate": 1,
+        "offset": 0,
+        "duration": 2.681125,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 413.238065,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.279125,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 417.864076,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.1690416666666668,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 423.120646,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.8543333333333333,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 427.951059,
+        "rate": 1,
+        "offset": 0,
+        "duration": 2.2984583333333335,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 433.000189,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.4903333333333333,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 438.234244,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.539,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 442.860636,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.3446666666666667,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 448.116619,
+        "rate": 1,
+        "offset": 0,
+        "duration": 2.035625,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 452.952081,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.1645833333333333,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 458.011555,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.2139166666666668,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 463.231881,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.897875,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 467.861942,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.378125,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 473.121564,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.2390416666666666,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 477.950307,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.353,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 483.01051,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.288125,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 488.233056,
+        "rate": 1,
+        "offset": 0,
+        "duration": 2.682958333333333,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 492.872346,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.270625,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 498.11843,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.1670833333333333,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 502.946584,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.8566666666666667,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 508.010542,
+        "rate": 1,
+        "offset": 0,
+        "duration": 2.296375,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 513.231996,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.4938333333333333,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 517.860443,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.5392916666666667,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 523.120287,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.3462916666666667,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 527.949364,
+        "rate": 1,
+        "offset": 0,
+        "duration": 2.0359583333333333,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 533.000659,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.1544166666666666,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 538.231179,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.214,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 542.869611,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.899125,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 548.111699,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.3781666666666668,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 552.94069,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.24125,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 558.003426,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.3512083333333333,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 563.232355,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.282875,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 567.870606,
+        "rate": 1,
+        "offset": 0,
+        "duration": 2.681125,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 573.110463,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.271,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 577.940781,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.1684583333333334,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 583.00239,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.8543333333333333,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 588.233276,
+        "rate": 1,
+        "offset": 0,
+        "duration": 2.2975416666666666,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 592.869403,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.49125,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 598.111022,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.5405416666666667,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 602.945201,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.3465,
+        "sourceRate": 24000,
+        "videoRate": 1
+      }
+    ],
+    "interruptions": 0,
+    "ended": 120,
+    "levelRestored": true,
+    "errorMs": [
+      0,
+      3,
+      11,
+      10,
+      4,
+      3,
+      2,
+      2,
+      12,
+      11,
+      11,
+      6,
+      3,
+      3,
+      1,
+      7,
+      9,
+      10,
+      11,
+      11,
+      1,
+      1,
+      1,
+      3,
+      8,
+      0,
+      1,
+      2,
+      2,
+      10,
+      1,
+      1,
+      0,
+      12,
+      10,
+      6,
+      1,
+      1,
+      1,
+      3,
+      2,
+      3,
+      0,
+      6,
+      1,
+      10,
+      3,
+      10,
+      5,
+      1,
+      2,
+      2,
+      9,
+      1,
+      10,
+      0,
+      1,
+      1,
+      0,
+      5,
+      0,
+      0,
+      9,
+      1,
+      9,
+      3,
+      11,
+      6,
+      1,
+      7,
+      6,
+      5,
+      1,
+      6,
+      5,
+      1,
+      9,
+      7,
+      1,
+      4,
+      3,
+      8,
+      4,
+      11,
+      11,
+      0,
+      4,
+      1,
+      7,
+      12,
+      12,
+      2,
+      2,
+      12,
+      10,
+      11,
+      3,
+      12,
+      8,
+      7,
+      11,
+      2,
+      0,
+      10,
+      9,
+      1,
+      1,
+      10,
+      2,
+      1,
+      3,
+      2,
+      11,
+      0,
+      1,
+      2,
+      3,
+      9,
+      1,
+      5
+    ],
+    "pass": true
+  },
+  {
+    "speed": 1.5,
+    "voice": "ru-voca-m",
+    "marks": [
+      8,
+      13.23,
+      17.86,
+      23.11,
+      27.94,
+      33,
+      38.23,
+      42.86,
+      48.11,
+      52.94,
+      58,
+      63.23,
+      67.86,
+      73.11,
+      77.94,
+      83,
+      88.23,
+      92.86,
+      98.11,
+      102.94,
+      108,
+      113.23,
+      117.86,
+      123.11,
+      127.94,
+      133,
+      138.23,
+      142.86,
+      148.11,
+      152.94,
+      158,
+      163.23,
+      167.86,
+      173.11,
+      177.94,
+      183,
+      188.23,
+      192.86,
+      198.11,
+      202.94,
+      208,
+      213.23,
+      217.86,
+      223.11,
+      227.94,
+      233,
+      238.23,
+      242.86,
+      248.11,
+      252.94,
+      258,
+      263.23,
+      267.86,
+      273.11,
+      277.94,
+      283,
+      288.23,
+      292.86,
+      298.11,
+      302.94,
+      308,
+      313.23,
+      317.86,
+      323.11,
+      327.94,
+      333,
+      338.23,
+      342.86,
+      348.11,
+      352.94,
+      358,
+      363.23,
+      367.86,
+      373.11,
+      377.94,
+      383,
+      388.23,
+      392.86,
+      398.11,
+      402.94,
+      408,
+      413.23,
+      417.86,
+      423.11,
+      427.94,
+      433,
+      438.23,
+      442.86,
+      448.11,
+      452.94,
+      458,
+      463.23,
+      467.86,
+      473.11,
+      477.94,
+      483,
+      488.23,
+      492.86,
+      498.11,
+      502.94,
+      508,
+      513.23,
+      517.86,
+      523.11,
+      527.94,
+      533,
+      538.23,
+      542.86,
+      548.11,
+      552.94,
+      558,
+      563.23,
+      567.86,
+      573.11,
+      577.94,
+      583,
+      588.23,
+      592.86,
+      598.11,
+      602.94
+    ],
+    "starts": [
+      {
+        "time": 8.012055,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.659125,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 13.247411,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.8964583333333334,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 17.860024,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.7302916666666667,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 23.112703,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.5424166666666667,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 27.942024,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.41975,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 33.004006,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.9520416666666667,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 38.237718,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.956125,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 42.868733,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.7849166666666667,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 48.128115,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.289625,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 52.943226,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.7097916666666667,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 58.008163,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.7360416666666667,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 63.234536,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.2567916666666668,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 67.86253,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.985,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 73.128328,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.736125,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 77.954209,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.8914583333333334,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 83.006903,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.7816666666666666,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 88.232684,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.6625,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 92.869029,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.908625,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 98.114546,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.7135833333333333,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 102.94209,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.5330833333333334,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 108.014485,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.4159166666666667,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 113.236598,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.9520416666666667,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 117.869715,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.9528333333333333,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 123.117485,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.78025,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 127.945265,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.2969583333333334,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 133.000348,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.702625,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 138.233488,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.7257083333333333,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 142.869266,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.2464583333333332,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 148.128845,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.0129166666666667,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 152.94217,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.72875,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 158.002701,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.89025,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 163.231858,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.778625,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 167.875736,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.6590833333333332,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 173.110346,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.9010833333333333,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 177.948665,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.7295833333333334,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 183.016603,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.5490416666666667,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 188.233227,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.43075,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 192.87241,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.9507916666666667,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 198.115741,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.95325,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 202.942522,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.7765416666666667,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 208.001928,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.29575,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 213.239819,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.7023333333333334,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 217.87118,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.7425416666666667,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 223.121441,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.2622916666666666,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 227.945096,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.0124166666666667,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 233.002724,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.73325,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 238.232318,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.89075,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 242.870922,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.7885833333333333,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 248.115672,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.679625,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 252.959721,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.8748333333333334,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 258.003095,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.7307083333333333,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 263.234554,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.5467083333333334,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 267.866561,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.4192916666666666,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 273.117799,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.9495,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 277.942563,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.9529583333333334,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 283.00183,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.783,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 288.239711,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.2912083333333333,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 292.864934,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.7016666666666667,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 298.127298,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.7276666666666667,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 302.953719,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.241,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 308.014296,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.9865833333333334,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 313.233972,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.746125,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 317.870698,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.88325,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 323.116067,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.7837916666666667,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 327.959525,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.6646666666666667,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 333.002506,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.9105,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 338.242593,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.7279583333333334,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 342.874006,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.5454166666666667,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 348.125564,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.42575,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 352.949483,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.9502916666666666,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 358.01049,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.9535416666666666,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 363.234887,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.7829166666666667,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 367.86441,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.2709583333333334,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 373.114542,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.699,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 377.94882,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.7253333333333334,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 383.015624,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.2464166666666667,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 388.238952,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.0030416666666666,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 392.879684,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.7259583333333334,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 398.126413,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.8834583333333333,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 402.94725,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.7797083333333333,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 408.01737,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.6698333333333333,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 413.239041,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.9121666666666667,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 417.860694,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.711875,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 423.115401,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.5333333333333333,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 427.944171,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.4165416666666666,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 433.008756,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.9555,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 438.239538,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.95475,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 442.863977,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.784875,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 448.129811,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.286,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 452.952676,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.7017083333333334,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 458.010972,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.7436666666666667,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 463.247991,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.2627916666666668,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 467.877081,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.008625,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 473.110105,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.73475,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 477.950605,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.88275,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 483.011721,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.7825833333333333,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 488.237728,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.656875,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 492.862401,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.901625,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 498.111781,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.7330833333333333,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 502.952748,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.5475,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 508.020457,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.42125,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 513.230186,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.950625,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 517.87598,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.9574166666666667,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 523.129297,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.7865,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 527.953151,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.2898333333333334,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 533.010658,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.706625,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 538.234927,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.7489166666666667,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 542.879886,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.2472916666666667,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 548.120767,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.0070833333333333,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 552.948489,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.7320416666666667,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 558.003157,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.8827083333333333,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 563.233763,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.7808333333333334,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 567.869979,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.6824166666666667,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 573.116334,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.8992083333333334,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 577.946689,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.7294166666666667,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 583.013121,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.54475,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 588.231644,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.415,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 592.860039,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.9620833333333333,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 598.119765,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.9459166666666666,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      },
+      {
+        "time": 602.94411,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.7790833333333333,
+        "sourceRate": 24000,
+        "videoRate": 1.5
+      }
+    ],
+    "interruptions": 0,
+    "ended": 120,
+    "levelRestored": true,
+    "errorMs": [
+      8,
+      12,
+      0,
+      2,
+      1,
+      3,
+      5,
+      6,
+      12,
+      2,
+      5,
+      3,
+      2,
+      12,
+      9,
+      5,
+      2,
+      6,
+      3,
+      1,
+      10,
+      4,
+      6,
+      5,
+      4,
+      0,
+      2,
+      6,
+      13,
+      1,
+      2,
+      1,
+      10,
+      0,
+      6,
+      11,
+      2,
+      8,
+      4,
+      2,
+      1,
+      7,
+      7,
+      8,
+      3,
+      2,
+      2,
+      7,
+      4,
+      13,
+      2,
+      3,
+      4,
+      5,
+      2,
+      1,
+      6,
+      3,
+      12,
+      9,
+      10,
+      3,
+      7,
+      4,
+      13,
+      2,
+      8,
+      9,
+      10,
+      6,
+      7,
+      3,
+      3,
+      3,
+      6,
+      10,
+      6,
+      13,
+      11,
+      5,
+      12,
+      6,
+      0,
+      4,
+      3,
+      6,
+      6,
+      3,
+      13,
+      8,
+      7,
+      12,
+      11,
+      0,
+      7,
+      8,
+      5,
+      2,
+      1,
+      8,
+      14,
+      0,
+      11,
+      13,
+      9,
+      7,
+      3,
+      13,
+      7,
+      6,
+      2,
+      3,
+      7,
+      4,
+      4,
+      9,
+      1,
+      0,
+      7,
+      3
+    ],
+    "pass": true
+  }
+]

@@ -1,0 +1,54 @@
+[
+  {
+    "action": "prepare",
+    "revision": 22,
+    "installer": "cbe44f30cd67d1255b48a50ad43c988aadf24577969dc6601390b38f50cc1fc7",
+    "media": "e2be09417b35d86aaf6d2da009f0a6925ac99f9c4eb5c2f34a29f203eb872e85",
+    "events": [
+      "Control bookmark present",
+      "Verified setup process",
+      "Visible setup verified",
+      "Setup action invoked",
+      "Interactive setup completed",
+      "Installer exit 0",
+      "Payload OK (exe,dll,pak,ru,en)",
+      "SUCCESS prepare r22 bookmark+media+startup"
+    ]
+  },
+  {
+    "action": "manual",
+    "revision": 23,
+    "installer": "0190850be9322bcc82d37d3edd4cfb67bf41992fc6191db9564102cd8af8daf4",
+    "media": "e2be09417b35d86aaf6d2da009f0a6925ac99f9c4eb5c2f34a29f203eb872e85",
+    "events": [
+      "Previous stable verified r22",
+      "Control bookmark present",
+      "Verified setup process",
+      "Visible setup verified",
+      "Setup action invoked",
+      "Interactive setup completed",
+      "Installer exit 0",
+      "Payload OK (exe,dll,pak,ru,en)",
+      "SUCCESS manual r23 bookmark+media+startup"
+    ]
+  },
+  {
+    "action": "feed",
+    "revision": 23,
+    "installer": "0190850be9322bcc82d37d3edd4cfb67bf41992fc6191db9564102cd8af8daf4",
+    "media": "e2be09417b35d86aaf6d2da009f0a6925ac99f9c4eb5c2f34a29f203eb872e85",
+    "events": [
+      "Previous stable verified r22",
+      "Control bookmark present",
+      "Signed update offered by previous browser",
+      "Installation requested in browser",
+      "Verified setup process",
+      "Visible setup verified",
+      "Setup action invoked",
+      "Installer exit 0",
+      "Browser restarted automatically",
+      "Payload OK (exe,dll,pak,ru,en)",
+      "SUCCESS feed r23 bookmark+media+startup"
+    ]
+  }
+]

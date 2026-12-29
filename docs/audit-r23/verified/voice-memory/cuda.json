@@ -1,0 +1,274 @@
+[
+  {
+    "config": "reference",
+    "device": "cuda",
+    "options": {
+      "commitMiB": 770.6,
+      "setMiB": 48.56,
+      "peakSetMiB": 48.56,
+      "cpuMs": 312.5
+    },
+    "optionsMs": 319,
+    "first": {
+      "commitMiB": 3398.39,
+      "setMiB": 1114.84,
+      "peakSetMiB": 1114.84,
+      "cpuMs": 2984.38
+    },
+    "firstMs": 1837,
+    "steady": {
+      "commitMiB": 3552.95,
+      "setMiB": 1141.83,
+      "peakSetMiB": 1142.01,
+      "cpuMs": 10953.12
+    },
+    "wallMs": 170.7,
+    "maxMs": 185.24,
+    "meanCpuMs": 1057.3,
+    "audioMs": {
+      "ru-voca-f": 2108,
+      "ru-voca-m": 2013
+    },
+    "translation": [
+      "Здравствуйте, добро пожаловать в мир науки."
+    ]
+  },
+  {
+    "config": "installed",
+    "device": "cuda",
+    "options": {
+      "commitMiB": 34.85,
+      "setMiB": 50.38,
+      "peakSetMiB": 50.38,
+      "cpuMs": 328.12
+    },
+    "optionsMs": 324,
+    "first": {
+      "commitMiB": 1797.42,
+      "setMiB": 1110.63,
+      "peakSetMiB": 1110.63,
+      "cpuMs": 2109.38
+    },
+    "firstMs": 1712,
+    "steady": {
+      "commitMiB": 1984.04,
+      "setMiB": 1137.26,
+      "peakSetMiB": 1137.26,
+      "cpuMs": 5703.12
+    },
+    "wallMs": 180.5,
+    "maxMs": 204.09,
+    "meanCpuMs": 523.4,
+    "audioMs": {
+      "ru-voca-f": 2108,
+      "ru-voca-m": 2008
+    },
+    "translation": [
+      "Здравствуйте, добро пожаловать в мир науки."
+    ]
+  },
+  {
+    "config": "installed",
+    "device": "cuda",
+    "options": {
+      "commitMiB": 34.2,
+      "setMiB": 50.17,
+      "peakSetMiB": 50.17,
+      "cpuMs": 296.88
+    },
+    "optionsMs": 323,
+    "first": {
+      "commitMiB": 1893.55,
+      "setMiB": 1110.09,
+      "peakSetMiB": 1110.09,
+      "cpuMs": 2140.62
+    },
+    "firstMs": 1736,
+    "steady": {
+      "commitMiB": 1983.4,
+      "setMiB": 1136.46,
+      "peakSetMiB": 1136.51,
+      "cpuMs": 5984.38
+    },
+    "wallMs": 179.6,
+    "maxMs": 201.0,
+    "meanCpuMs": 546.9,
+    "audioMs": {
+      "ru-voca-f": 2110,
+      "ru-voca-m": 2013
+    },
+    "translation": [
+      "Здравствуйте, добро пожаловать в мир науки."
+    ]
+  },
+  {
+    "config": "reference",
+    "device": "cuda",
+    "options": {
+      "commitMiB": 771.48,
+      "setMiB": 49.13,
+      "peakSetMiB": 49.13,
+      "cpuMs": 281.25
+    },
+    "optionsMs": 318,
+    "first": {
+      "commitMiB": 3396.43,
+      "setMiB": 1114.41,
+      "peakSetMiB": 1114.41,
+      "cpuMs": 2921.88
+    },
+    "firstMs": 1775,
+    "steady": {
+      "commitMiB": 3551.15,
+      "setMiB": 1141.2,
+      "peakSetMiB": 1141.2,
+      "cpuMs": 11656.25
+    },
+    "wallMs": 191.1,
+    "maxMs": 200.6,
+    "meanCpuMs": 1187.5,
+    "audioMs": {
+      "ru-voca-f": 2110,
+      "ru-voca-m": 2019
+    },
+    "translation": [
+      "Здравствуйте, добро пожаловать в мир науки."
+    ]
+  },
+  {
+    "config": "reference",
+    "device": "cuda",
+    "options": {
+      "commitMiB": 771.34,
+      "setMiB": 49.4,
+      "peakSetMiB": 49.4,
+      "cpuMs": 312.5
+    },
+    "optionsMs": 324,
+    "first": {
+      "commitMiB": 3397.51,
+      "setMiB": 1114.83,
+      "peakSetMiB": 1114.83,
+      "cpuMs": 2875.0
+    },
+    "firstMs": 1783,
+    "steady": {
+      "commitMiB": 3551.95,
+      "setMiB": 1141.47,
+      "peakSetMiB": 1141.47,
+      "cpuMs": 10968.75
+    },
+    "wallMs": 174.4,
+    "maxMs": 180.85,
+    "meanCpuMs": 1096.4,
+    "audioMs": {
+      "ru-voca-f": 2110,
+      "ru-voca-m": 2010
+    },
+    "translation": [
+      "Здравствуйте, добро пожаловать в мир науки."
+    ]
+  },
+  {
+    "config": "installed",
+    "device": "cuda",
+    "options": {
+      "commitMiB": 34.64,
+      "setMiB": 50.39,
+      "peakSetMiB": 50.39,
+      "cpuMs": 296.88
+    },
+    "optionsMs": 321,
+    "first": {
+      "commitMiB": 1892.43,
+      "setMiB": 1110.73,
+      "peakSetMiB": 1110.73,
+      "cpuMs": 2109.38
+    },
+    "firstMs": 1742,
+    "steady": {
+      "commitMiB": 1982.73,
+      "setMiB": 1137.52,
+      "peakSetMiB": 1137.52,
+      "cpuMs": 5750.0
+    },
+    "wallMs": 184.8,
+    "maxMs": 192.59,
+    "meanCpuMs": 531.2,
+    "audioMs": {
+      "ru-voca-f": 2111,
+      "ru-voca-m": 2013
+    },
+    "translation": [
+      "Здравствуйте, добро пожаловать в мир науки."
+    ]
+  },
+  {
+    "config": "installed",
+    "device": "cuda",
+    "options": {
+      "commitMiB": 33.68,
+      "setMiB": 49.79,
+      "peakSetMiB": 49.79,
+      "cpuMs": 281.25
+    },
+    "optionsMs": 319,
+    "first": {
+      "commitMiB": 1862.0,
+      "setMiB": 1110.4,
+      "peakSetMiB": 1110.4,
+      "cpuMs": 2171.88
+    },
+    "firstMs": 1778,
+    "steady": {
+      "commitMiB": 1791.79,
+      "setMiB": 1136.99,
+      "peakSetMiB": 1137.04,
+      "cpuMs": 6078.12
+    },
+    "wallMs": 183.6,
+    "maxMs": 226.05,
+    "meanCpuMs": 565.1,
+    "audioMs": {
+      "ru-voca-f": 2110,
+      "ru-voca-m": 2018
+    },
+    "translation": [
+      "Здравствуйте, добро пожаловать в мир науки."
+    ]
+  },
+  {
+    "config": "reference",
+    "device": "cuda",
+    "options": {
+      "commitMiB": 771.64,
+      "setMiB": 48.97,
+      "peakSetMiB": 48.97,
+      "cpuMs": 312.5
+    },
+    "optionsMs": 324,
+    "first": {
+      "commitMiB": 3429.7,
+      "setMiB": 1115.03,
+      "peakSetMiB": 1115.03,
+      "cpuMs": 2984.38
+    },
+    "firstMs": 1761,
+    "steady": {
+      "commitMiB": 3552.12,
+      "setMiB": 1142.01,
+      "peakSetMiB": 1142.07,
+      "cpuMs": 11171.88
+    },
+    "wallMs": 166.6,
+    "maxMs": 199.31,
+    "meanCpuMs": 1117.2,
+    "audioMs": {
+      "ru-voca-f": 2109,
+      "ru-voca-m": 2012
+    },
+    "translation": [
+      "Здравствуйте, добро пожаловать в мир науки."
+    ]
+  }
+]

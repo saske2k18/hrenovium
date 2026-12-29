@@ -1,0 +1,27 @@
+[
+  {
+    "site": "reading",
+    "playback": {
+      "tag": "video",
+      "advanced": false,
+      "metadata": false,
+      "error": 0,
+      "source": true,
+      "audioOnly": true,
+      "decodedAudio": false,
+      "shadow": true,
+      "reason": "timeout"
+    },
+    "status": 200,
+    "ready": "complete",
+    "body": true,
+    "guard": false,
+    "overlay": 0,
+    "media": 1,
+    "metadata": 0,
+    "adContainers": 0,
+    "blockedDomains": 0,
+    "possibleAdHosts": [],
+    "blockedAdHosts": []
+  }
+]

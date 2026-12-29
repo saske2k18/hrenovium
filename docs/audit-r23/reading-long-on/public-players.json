@@ -1,0 +1,43 @@
+[
+  {
+    "site": "reading",
+    "requests": 4,
+    "responses": [
+      [
+        206,
+        5.3
+      ],
+      [
+        206,
+        6.6
+      ]
+    ],
+    "errors": [
+      "net::ERR_ABORTED"
+    ],
+    "clicked": true,
+    "playback": {
+      "tag": "video",
+      "advanced": true,
+      "metadata": true,
+      "error": 0,
+      "source": true,
+      "audioOnly": true,
+      "decodedAudio": true,
+      "shadow": true,
+      "reason": ""
+    },
+    "status": 200,
+    "ready": "complete",
+    "body": true,
+    "guard": true,
+    "overlay": 0,
+    "media": 1,
+    "metadata": 1,
+    "adContainers": 0,
+    "blockedDomains": 0,
+    "possibleAdHosts": [],
+    "blockedAdHosts": [],
+    "seconds": 11.4
+  }
+]

@@ -1,0 +1,42 @@
+[
+  {
+    "service": "YouTube privacy-enhanced embed",
+    "skip": false,
+    "ads": false,
+    "first": {
+      "status": null,
+      "error": 0,
+      "ready": true,
+      "duration": 600,
+      "time": 200
+    },
+    "last": {
+      "status": -1,
+      "error": 150,
+      "ready": true,
+      "duration": 600,
+      "time": 0
+    },
+    "pass": false
+  },
+  {
+    "service": "YouTube privacy-enhanced embed",
+    "skip": true,
+    "ads": true,
+    "first": {
+      "status": null,
+      "error": 0,
+      "ready": true,
+      "duration": 600,
+      "time": 200
+    },
+    "last": {
+      "status": -1,
+      "error": 150,
+      "ready": true,
+      "duration": 600,
+      "time": 0
+    },
+    "pass": false
+  }
+]

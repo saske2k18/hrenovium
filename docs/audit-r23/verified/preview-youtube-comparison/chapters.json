@@ -1,0 +1,56 @@
+[
+  {
+    "service": "YouTube",
+    "enabled": false,
+    "blockAds": false,
+    "first": {
+      "duration": 0,
+      "time": 0,
+      "paused": true,
+      "ready": 0,
+      "seekable": 0,
+      "seeking": false,
+      "player": true,
+      "ad": false,
+      "error": true,
+      "loginRequired": true,
+      "unavailable": false,
+      "blockingMessage": false,
+      "undo": false
+    },
+    "segments": [
+      [
+        198.2,
+        261.8
+      ]
+    ],
+    "pass": false
+  },
+  {
+    "service": "YouTube",
+    "enabled": true,
+    "blockAds": true,
+    "first": {
+      "duration": 0,
+      "time": 0,
+      "paused": true,
+      "ready": 0,
+      "seekable": 0,
+      "seeking": false,
+      "player": true,
+      "ad": false,
+      "error": true,
+      "loginRequired": true,
+      "unavailable": false,
+      "blockingMessage": false,
+      "undo": false
+    },
+    "segments": [
+      [
+        198.2,
+        261.8
+      ]
+    ],
+    "pass": false
+  }
+]

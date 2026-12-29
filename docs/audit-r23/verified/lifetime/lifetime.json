@@ -1,0 +1,132 @@
+[
+  {
+    "mode": "subtitles",
+    "voice": "ru-voca-f",
+    "measures": [
+      {
+        "stage": "before",
+        "browserMiB": 520.55,
+        "moduleMiB": 0,
+        "moduleWorkingSetMiB": 0,
+        "nativeProcesses": 0,
+        "python": false
+      },
+      {
+        "stage": "options",
+        "browserMiB": 554.32,
+        "moduleMiB": 47.09,
+        "moduleWorkingSetMiB": 67.16,
+        "nativeProcesses": 2,
+        "python": true
+      },
+      {
+        "stage": "running",
+        "browserMiB": 547.27,
+        "moduleMiB": 522.2,
+        "moduleWorkingSetMiB": 475.98,
+        "nativeProcesses": 2,
+        "python": true
+      },
+      {
+        "stage": "speaking",
+        "browserMiB": 414.41,
+        "moduleMiB": 522.2,
+        "moduleWorkingSetMiB": 475.98,
+        "nativeProcesses": 2,
+        "python": true
+      },
+      {
+        "stage": "stopped",
+        "browserMiB": 430.97,
+        "moduleMiB": 0,
+        "moduleWorkingSetMiB": 0,
+        "nativeProcesses": 0,
+        "python": false
+      },
+      {
+        "stage": "idle",
+        "browserMiB": 570.26,
+        "moduleMiB": 0,
+        "moduleWorkingSetMiB": 0,
+        "nativeProcesses": 0,
+        "python": false
+      }
+    ],
+    "first": {
+      "time": 8.006597,
+      "rate": 1,
+      "offset": 0,
+      "duration": 2.6832083333333334,
+      "sourceRate": 24000,
+      "videoRate": 1
+    },
+    "firstCheckMs": 2054,
+    "lastCheckMs": 17315,
+    "pass": true
+  },
+  {
+    "mode": "speech",
+    "voice": "ru-voca-m",
+    "measures": [
+      {
+        "stage": "before",
+        "browserMiB": 509.56,
+        "moduleMiB": 0,
+        "moduleWorkingSetMiB": 0,
+        "nativeProcesses": 0,
+        "python": false
+      },
+      {
+        "stage": "options",
+        "browserMiB": 547.31,
+        "moduleMiB": 46.58,
+        "moduleWorkingSetMiB": 66.91,
+        "nativeProcesses": 2,
+        "python": true
+      },
+      {
+        "stage": "running",
+        "browserMiB": 525.93,
+        "moduleMiB": 1660.93,
+        "moduleWorkingSetMiB": 1108.71,
+        "nativeProcesses": 2,
+        "python": true
+      },
+      {
+        "stage": "speaking",
+        "browserMiB": 434.11,
+        "moduleMiB": 1809.89,
+        "moduleWorkingSetMiB": 1127.43,
+        "nativeProcesses": 2,
+        "python": true
+      },
+      {
+        "stage": "stopped",
+        "browserMiB": 434.57,
+        "moduleMiB": 0,
+        "moduleWorkingSetMiB": 0,
+        "nativeProcesses": 0,
+        "python": false
+      },
+      {
+        "stage": "idle",
+        "browserMiB": 360.55,
+        "moduleMiB": 0,
+        "moduleWorkingSetMiB": 0,
+        "nativeProcesses": 0,
+        "python": false
+      }
+    ],
+    "first": {
+      "time": 19.451352,
+      "rate": 1,
+      "offset": 0,
+      "duration": 2.5037083333333334,
+      "sourceRate": 24000,
+      "videoRate": 1
+    },
+    "firstCheckMs": 2061,
+    "lastCheckMs": 17316,
+    "pass": true
+  }
+]

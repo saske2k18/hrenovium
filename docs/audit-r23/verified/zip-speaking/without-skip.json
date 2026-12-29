@@ -1,0 +1,50 @@
+[
+  {
+    "site": "digitoolsinaccrualworld.podbean.com",
+    "start": 244,
+    "end": 282,
+    "servedLocally": 0,
+    "publicMedia": 2,
+    "skipEnabled": false,
+    "status": 200,
+    "duration": 3005.416667,
+    "marked": true,
+    "noteCount": 1,
+    "at": 244.1,
+    "continued": 247.610339,
+    "skipped": false,
+    "pass": true
+  },
+  {
+    "site": "podcast.ru",
+    "start": 43,
+    "end": 98,
+    "servedLocally": 0,
+    "publicMedia": 2,
+    "skipEnabled": false,
+    "status": 200,
+    "duration": 3233.401905,
+    "marked": true,
+    "noteCount": 1,
+    "at": 43,
+    "continued": 46.289727,
+    "skipped": false,
+    "pass": true
+  },
+  {
+    "site": "mave.stream",
+    "start": 166,
+    "end": 219,
+    "servedLocally": 0,
+    "publicMedia": 2,
+    "skipEnabled": false,
+    "status": 200,
+    "duration": 3613.534331,
+    "marked": true,
+    "noteCount": 1,
+    "at": 166.1,
+    "continued": 169.548876,
+    "skipped": false,
+    "pass": true
+  }
+]
