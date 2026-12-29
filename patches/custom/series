@@ -291,3 +291,4 @@ hr23-podcast-chapters-and-player-ads.patch
 hr23-fit-media-filters-to-chromium-limits.patch
 hr23-verify-active-detached-podcast.patch
 hr23-sync-filter-revision-with-manifest.patch
+hr23-restore-buffered-stream-without-overriding-viewer.patch

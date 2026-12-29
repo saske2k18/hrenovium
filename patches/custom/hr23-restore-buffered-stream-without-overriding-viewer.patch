@@ -1,0 +1,79 @@
+diff --git a/chrome/browser/resources/hrenovium_sites/media_guard.js b/chrome/browser/resources/hrenovium_sites/media_guard.js
+index 1d121b1..06163fe 100644
+--- a/chrome/browser/resources/hrenovium_sites/media_guard.js
++++ b/chrome/browser/resources/hrenovium_sites/media_guard.js
+@@ -393,23 +393,59 @@
+       const current=()=>media.isConnected && states.get(media)===state &&
+           media.currentSrc===state.src && location.href===state.url;
+       if(!current())return;
+-      const rewind=()=>{
++      function rewind(position){
+         state.ignore=range;
+-        try{media.currentTime=time;}catch{state.ignore=null;}
+-      };
+-      if(!media.seeking && media.readyState>=2){rewind();return;}
+-      // Some streaming players commit their buffered seek after a second,
+-      // immediate seek. Finish the first transition before returning. Drop
+-      // the request if the viewer changes position, page or source.
+-      const until=performance.now()+2400;
+-      const settle=()=>{
+-        if(!current() || Math.abs(media.currentTime-range[1])>1.5)return;
+-        if((media.seeking || media.readyState<2) && performance.now()<until){
+-          setTimeout(settle,60);return;
++        try{media.currentTime=position;}catch{state.ignore=null;}
++      }
++      const pending=()=>media.seeking || media.readyState<2;
++      const stream=state.src.startsWith('blob:');
++      if(!stream && !pending()){rewind(time);return;}
++
++      // A buffered seek can finish after the viewer has pressed Undo. A
++      // newer interaction always supersedes the pending request, even if
++      // the viewer deliberately seeks to the very same chapter boundary.
++      const events=new AbortController();
++      const options={capture:true,passive:true,signal:events.signal};
++      let timeout;
++      function stop(){clearTimeout(timeout);events.abort();}
++      function active(){return !events.signal.aborted && current();}
++      for(const type of ['pointerdown','keydown','wheel','click']){
++        addEventListener(type,event=>{if(event.isTrusted)stop();},options);
++      }
++      for(const type of ['emptied','ended','ratechange'])media.addEventListener(type,stop,options);
++      const end=range[1],until=performance.now()+2400;
++      function restoreAtOrigin(){
++        rewind(time);
++        if(!state.ignore || !stream){stop();return;}
++
++        // Some MSE players commit the original target a second time. Allow
++        // just one correction of that exact jump. Never pull back ordinary
++        // playback, a different seek, a new source or another episode.
++        const started=performance.now();
++        let position=time,seen=started;
++        function observeReturn(){
++          const now=performance.now(),at=media.currentTime;
++          if(!active() || now-started>2100){stop();return;}
++          if(Math.abs(at-end)<.16){
++            const possible=(now-seen)*Math.abs(media.playbackRate)/1000+.5;
++            stop();
++            if(end-position>Math.max(1.25,possible))rewind(position);
++          }else if(at<time-.25 || at>=end || (media.seeking && Math.abs(at-position)>.4)){
++            stop();
++          }else if(!media.seeking && media.readyState>=2){
++            position=Math.max(position,at);seen=now;
++          }
+         }
+-        rewind();
+-      };
+-      setTimeout(settle,60);
++        for(const type of ['seeking','seeked','timeupdate'])media.addEventListener(type,observeReturn,options);
++        timeout=setTimeout(stop,2100);
++      }
++      function settle(){
++        if(!active() || Math.abs(media.currentTime-end)>1.5){stop();return;}
++        if(pending() && performance.now()<until){timeout=setTimeout(settle,60);return;}
++        restoreAtOrigin();
++      }
++      if(pending())timeout=setTimeout(settle,60);
++      else restoreAtOrigin();
+     }
+     action.addEventListener('click',event=>{if(event.isTrusted)restore();});
+     row.append(action);root.append(css,row);
