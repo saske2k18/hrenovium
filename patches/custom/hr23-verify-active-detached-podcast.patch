@@ -1,0 +1,173 @@
+diff --git a/chrome/browser/resources/hrenovium_sites/manifest.json b/chrome/browser/resources/hrenovium_sites/manifest.json
+index 140c6f1..401da9a 100644
+--- a/chrome/browser/resources/hrenovium_sites/manifest.json
++++ b/chrome/browser/resources/hrenovium_sites/manifest.json
+@@ -1,6 +1,6 @@
+ {
+   "manifest_version": 3,
+-  "version": "1.5.2",
++  "version": "1.5.3",
+   "icons": {
+     "16": "brand16.png",
+     "32": "brand32.png",
+diff --git a/chrome/browser/resources/hrenovium_sites/media_guard.js b/chrome/browser/resources/hrenovium_sites/media_guard.js
+index 36a11bd..1d121b1 100644
+--- a/chrome/browser/resources/hrenovium_sites/media_guard.js
++++ b/chrome/browser/resources/hrenovium_sites/media_guard.js
+@@ -8,7 +8,7 @@
+   }
+   const matches=(name,host=location.hostname)=>host===name || host.endsWith('.'+name);
+   let ads=false,sponsors=false,style=null,epoch=0;
+-  let youtubeRequested=false;
++  let youtubeRequested=false,stopPodcastPlayer;
+   const shadowPlayers=new WeakSet();
+   let shadowStyle;
+   let states=new WeakMap();
+@@ -67,7 +67,11 @@
+       youtubeRequested=true;
+       void chrome.runtime.sendMessage({type:'allowEmbeddedYouTubeFilter'}).catch(()=>{});
+     }
++    if(sponsors && !stopPodcastPlayer && location.origin==='https://podcast.ru' && window===top){
++      stopPodcastPlayer=observePodcastPlayer();
++    }
+     if(!sponsors){
++      stopPodcastPlayer?.();stopPodcastPlayer=null;
+       for(const ref of enabledTracks){
+         const tr=ref.deref();
+         if(tr?.mode==='hidden')tr.mode='disabled';
+@@ -365,7 +369,7 @@
+     const node=toast;toast=null;
+     node?.remove();
+   }
+-  function undo(media,state,range,time){
++  function undo(media,state,range,time,restorePosition){
+     dismiss();
+     const host=toast=document.createElement('div');
+     const root=host.attachShadow({mode:'closed'});
+@@ -385,6 +389,7 @@
+     action.textContent='Вернуть';action.type='button';
+     function restore(){
+       dismiss();
++      if(restorePosition){restorePosition();return;}
+       const current=()=>media.isConnected && states.get(media)===state &&
+           media.currentSrc===state.src && location.href===state.url;
+       if(!current())return;
+@@ -547,6 +552,118 @@
+     try{media.currentTime=to;}catch{return;}
+     if(Math.abs(media.currentTime-to)<.15)undo(media,state,range,now);
+   }
++  function observePodcastPlayer(){
++    // Podcast.ru plays a detached Audio object. Its mounted seek control
++    // reports seconds. Use that single, identified input, never a generic
++    // slider, playback shortcut or navigation link.
++    const selector='.player [class*="TrackProgress_progressContainer__"] '+
++        'input[type="range"][aria-label="PC.ST player"]';
++    const noteSelector='[class*="Episode_episode-description__"]';
++    const listeners=new AbortController();
++    const settings={capture:true,passive:true,signal:listeners.signal};
++    let slider,state,readingAt=-Infinity,manualUntil=0;
++    const named=()=>navigator.mediaSession?.metadata?.title?.trim();
++    function sameTitle(s){
++      const headings=document.querySelectorAll('h1');
++      return s.title?.length>=3 && s.title.length<=400 && named()===s.title &&
++          headings.length===1 && headings[0].getClientRects().length &&
++          !headings[0].closest(excludedNotes) && headings[0].textContent.trim()===s.title;
++    }
++    function current(s){
++      return sponsors && s===state && slider?.isConnected && !slider.disabled &&
++          slider.matches(selector) && slider.min==='0' && Number(slider.max)===s.duration &&
++          location.href===s.url && /^\/e\/[^/]+\/?$/.test(location.pathname) &&
++          document.querySelectorAll(selector).length===1 && !document.querySelector('audio,video') &&
++          sameTitle(s);
++    }
++    function collect(s){
++      if(!current(s))return [];
++      const notes=document.querySelectorAll(noteSelector);
++      if(notes.length!==1 || !notes[0].getClientRects().length ||
++         notes[0].closest(excludedNotes) || notes[0].querySelector(excludedNotes))return [];
++      const markers=notes[0].querySelectorAll('button[data-time]');
++      if(markers.length<2 || markers.length>500)return [];
++      const entries=[];
++      for(const button of markers){
++        const value=button.dataset.time;
++        const line=button.closest('p');
++        if(!line || !notes[0].contains(line) || !button.getClientRects().length ||
++           !/^(?:\d{1,2}:)?\d{1,3}:[0-5]\d$/.test(value) || button.textContent.trim()!==value ||
++           !line.textContent.trim().startsWith(value))return [];
++        entries.push({name:line.textContent.trim().slice(value.length).trim(),a:seconds(value)});
++      }
++      const ranges=[];
++      ordered(entries,(name,a,b)=>{if(isAd(name) && valid(s,a,b))ranges.push([a,b]);});
++      return ranges;
++    }
++    function seek(s,time){
++      if(!current(s))return;
++      slider.value=String(Math.floor(time));
++      slider.dispatchEvent(new Event('input',{bubbles:true}));
++    }
++    function sample(){
++      const clock=performance.now();
++      if((!state?.pending && clock-readingAt<150) || !slider?.isConnected || !sponsors ||
++         !location.pathname.startsWith('/e/'))return;
++      readingAt=clock;
++      const at=Number(slider.getAttribute('aria-valuenow')),duration=Number(slider.max);
++      if(!Number.isFinite(at) || !Number.isFinite(duration) || at<0 || at>=duration)return;
++      const title=named();
++      if(!state || state.url!==location.href || state.title!==title || state.duration!==duration){
++        state={url:location.href,title,duration,at,clock,readAt:-Infinity,ranges:[]};
++        return;
++      }
++      const s=state;
++      const step=at-s.at,elapsed=clock-s.clock;
++      s.at=at;s.clock=clock;
++      if(s.pending){
++        const {range,time,sent}=s.pending;
++        if(clock-sent>2300 || clock<manualUntil){s.pending=null;return;}
++        if(at>=range[1]-.1 && at<range[1]+3){
++          s.pending=null;
++          if(current(s))undo(slider,s,range,time,()=>{
++            if(!current(s))return;
++            s.ignore=range;
++            seek(s,time);
++          });
++        }
++        return;
++      }
++      // Paused, dragged, backgrounded or just moved by the listener.
++      if(!title || clock<manualUntil || elapsed>1700 || step<=0 || step>elapsed*.004+.1 ||
++          slider.closest('[class*="TrackProgress_progressContainer__"]:active'))return;
++      if(s.ignore){
++        if(at>=s.ignore[0]-.05 && at<s.ignore[1])return;
++        s.ignore=null;
++      }
++      if(clock-s.readAt>(s.ranges.length?15000:2000)){
++        s.ranges=collect(s);s.readAt=clock;
++      }
++      const range=s.ranges.find(([from,to])=>at>=from && at<to-.12);
++      if(!range){s.tried=null;return;}
++      if(s.tried===range[1])return;
++      const verified=collect(s).some(([a,b])=>a===range[0] && b===range[1]);
++      if(!verified)return;
++      s.tried=range[1];s.pending={range,time:at,sent:clock};
++      seek(s,range[1]);
++    }
++    const progress=new MutationObserver(sample);
++    const attach=()=>{
++      if(slider?.isConnected || !location.pathname.startsWith('/e/'))return;
++      progress.disconnect();state=null;
++      slider=document.querySelector(selector);
++      if(slider)progress.observe(slider,{attributes:true,attributeFilter:['aria-valuenow']});
++    };
++    const changes=new MutationObserver(attach);
++    changes.observe(document,{subtree:true,childList:true});
++    attach();
++    for(const event of ['pointerdown','keydown','input','change']){
++      document.addEventListener(event,e=>{
++        if(e.isTrusted && slider?.parentElement?.parentElement?.contains(e.target))manualUntil=performance.now()+800;
++      },settings);
++    }
++    return ()=>{progress.disconnect();changes.disconnect();listeners.abort();state=null;slider=null;};
++  }
+   function listen(tree){
+     for(const type of ['playing','timeupdate','seeked'])tree.addEventListener(type,check,true);
+     tree.addEventListener('emptied',event=>{states.delete(event.target);},true);

@@ -31,7 +31,7 @@ async function run(profile,exe,phase,enabled){
     const read=js=>evaluate(page,js);
     await waitFor(()=>read('!!document.querySelector("#blockAds") && !!chrome.storage?.local'),'UI');
     const version=await read('chrome.runtime.getManifest().version');
-    if(phase>0)assert.equal(version,'1.5.2');
+    if(phase>0)assert.equal(version,'1.5.3');
     const prefs={blockAds:enabled,skipSponsors:!enabled,adExceptSites:['sample.test'],
       customFilterRules:'||ads.example.test^\n@@||allowed.example.test^$third-party',
       dubPrefs:{voice:'ru_RU-dmitri-medium',to:'ru',method:'live',display:'one',original:'42',gain:'90'}};

@@ -289,3 +289,4 @@ hr22-chapter-boundaries-and-speech-pauses.patch
 hr22-streaming-undo-and-vk-watch.patch
 hr23-podcast-chapters-and-player-ads.patch
 hr23-fit-media-filters-to-chromium-limits.patch
+hr23-verify-active-detached-podcast.patch

@@ -75,7 +75,7 @@ async function serve(req,res) {
         },950))
       </script>`);
   }
-  if(url.pathname==='/fixture' || url.pathname==='/watch' || url.pathname.startsWith('/embed/')){
+  if(url.pathname==='/e/fixture' || url.pathname==='/fixture' || url.pathname==='/watch' || url.pathname.startsWith('/embed/')){
     return send('text/html; charset=utf-8',shell);
   }
   return send('text/plain','control');
@@ -164,7 +164,7 @@ try {
     });document.body.insertAdjacentHTML('beforeend','<iframe src="https://www.youtube-nocookie.com/embed/Fixture0002" width="510" height="380"></iframe>')`);
     return waitFor(()=>read('window.embedResult'),'embedded YouTube');
   }
-  async function undo(checkPosition=false,pending=false){
+  async function undo(checkPosition=false,pending=false,detached=false){
     const tree=(await page.send('DOM.getDocument',{depth:-1,pierce:true})).root;
     const find=n=>{
       if(n.nodeName==='BUTTON' && n.children?.some(c=>c.nodeValue==='Вернуть'))return n;
@@ -188,6 +188,7 @@ try {
       await page.send('Input.dispatchMouseEvent',{type,x:(quad[0]+quad[4])/2,y:(quad[1]+quad[5])/2,
           button:'left',clickCount:1});
     }
+    if(detached){await delay(155);return true;}
     let waited=true;
     if(pending){
       await delay(155);
@@ -501,6 +502,62 @@ try {
     await delay(580);
     check(name,await read('film.pause();film.currentTime>=5.96'),expected);
   }
+  // A podcast can play through a detached Audio object. Its accessible
+  // position is the only control whose input we expect to be touched.
+  async function detached(kind,host='podcast.ru',path='/e/fixture'){
+    await visit(host,path);
+    await read('('+function(kind){
+      document.body.replaceChildren();
+      document.title='Проверочный выпуск — подкаст';
+      document.body.innerHTML='<h1>Проверочный выпуск</h1>'+
+        '<div class="Episode_episode-description__fixture">'+
+        '<p><button data-time="00:00">00:00</button> Вступление</p>'+
+        '<p><button data-time="00:05">00:05</button> Рекламная пауза</p>'+
+        '<p><button data-time="00:15">00:15</button> Интервью</p></div>'+
+        '<div class="player"><div class="TrackProgress_progressContainer__fixture">'+
+        '<input type="range" aria-label="PC.ST player" min="0" max="120" step="1" aria-valuenow="5"></div></div>';
+      const root=document.querySelector('div.player'),notes=document.querySelector('h1 + div');
+      const bar=window.testBar=document.querySelector('input');
+      navigator.mediaSession.metadata=new MediaMetadata({title:kind==='unrelated'?'Другой выпуск':'Проверочный выпуск'});
+      if(kind==='duplicate')root.after(root.cloneNode(true));
+      if(kind==='other media')root.after(document.createElement('video'));
+      if(kind==='inert')notes.hidden=true;
+      if(kind==='unseekable')bar.disabled=true;
+      if(kind==='volume')bar.setAttribute('aria-label','Volume');
+      if(kind==='wrong order')notes.prepend(notes.lastElementChild);
+      if(kind==='different time')notes.querySelector('[data-time="00:05"]').dataset.time='00:06';
+      window.jumps=[];
+      bar.addEventListener('input',()=>{
+        jumps.push(Number(bar.value));
+        if(kind!=='refused')bar.setAttribute('aria-valuenow',bar.value);
+      });
+    }+')('+JSON.stringify(kind)+')');
+    const move=async v=>{await read('testBar.setAttribute("aria-valuenow",'+v+')');await delay(205);};
+    await move(5.1);
+    await move(kind==='paused'?5.1:kind==='manual'?11:5.3);
+    await move(kind==='manual'?11:kind==='paused'?5.1:kind==='accepted'||kind==='new episode'?15.5:5.5);
+    if(kind==='accepted'||kind==='new episode'||kind==='refused'){
+      if(kind==='new episode')await read('navigator.mediaSession.metadata=new MediaMetadata({title:"Другой выпуск"})');
+      if(kind==='refused')await delay(2450);
+      const shown=await undo(false,false,true);
+      if(kind==='accepted')await move(5.6);
+      return [shown,await read('jumps')];
+    }
+    return await read('jumps');
+  }
+  check('detached podcast skip and return',await detached('accepted'),[true,[15,5]]);
+  check('changed episode blocks stale undo',await detached('new episode'),[true,[15]]);
+  check('refused seek has no successful toast',await detached('refused'),[false,[15]]);
+  for(const kind of ['unrelated','duplicate','other media','inert','unseekable','volume','paused','manual','wrong order','different time']){
+    check('detached podcast '+kind,await detached(kind),[]);
+  }
+  check('unrelated range outside the player site',await detached('wrong site','audio.test'),[]);
+  check('same player, unrelated route',await detached('listing','podcast.ru','/fixture'),[]);
+  await state({adExceptSites:['podcast.ru']},2);
+  check('detached player respects site exception',await detached('exempt'),[]);
+  await state({adExceptSites:[],skipSponsors:false},2,false);
+  check('detached player respects global setting',await detached('disabled'),[]);
+  await state({skipSponsors:true},1);
   await visit('press.test');
   await read('film.currentTime=1.25;film.play()');
   await delay(80);

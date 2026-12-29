@@ -12,10 +12,18 @@ const [exe,out]=process.argv.slice(2);
 const urls=[
   "https://20sidedstories.podbean.com/e/pokemon-103/",
   "https://digitoolsinaccrualworld.podbean.com/e/starling-expense-cards-copilot-skills-in-excel-pilot-meridian-and-puzzle-ai-close-in-the-loop/",
-  "https://christianbookblurb.podbean.com/e/ep52-discovering-god-for-yourself-with-russ-ewell/"
+  "https://christianbookblurb.podbean.com/e/ep52-discovering-god-for-yourself-with-russ-ewell/",
+  "https://podcast.ru/e/.UIZTPnpdws",
+  "https://podcast.ru/e/3vDjW_aSB2l",
+  "https://podcast.ru/e/6N7F408YMk7",
+  "https://mave.stream/e/0y1uPY4mdM",
+  "https://mave.stream/e/VG0921H8A1",
+  "https://mave.stream/e/COVjM8e1VL"
 ];
 const before=process.argv.includes('--before');
-const timings=[[784,838],[244,282],[1482,1553]];
+const timings=[[784,838],[244,282],[1482,1553],[43,98],[116,189],[114,178],[166,219],[60,130],[62,110]];
+assert.equal(urls.length,timings.length);
+const additional=process.argv.includes('--additional');
 function silence(seconds){
  const data=Buffer.alloc(44+seconds*8000,128);
  data.write('RIFF',0);data.writeUInt32LE(data.length-8,4);
@@ -50,6 +58,7 @@ try{
  await waitFor(()=>evaluate(prefs,'chrome.declarativeNetRequest.getDynamicRules().then(rs=>rs.some(x=>x.id===1000))'),'local list');
  await evaluate(prefs,'chrome.storage.local.set({skipSponsors:true})');
  for(const [index,url] of urls.entries()){
+  if(additional && index<3)continue;
   const [start,end]=timings[index];
   const audio=silence(Math.max(end+45,Math.ceil((end-start)*2)));
   const {targetId}=await browser.send('Target.createTarget',{url:'about:blank'});
@@ -60,6 +69,15 @@ try{
    await p.send('Network.setBypassServiceWorker',{bypass:true});
    const answer=async e=>{
      const {requestId,request,resourceType}=e;
+     // Only fetch the public episode metadata requested by the site's own UI.
+     // Keep the site player but never download its audio or submit analytics.
+     const u=new URL(request.url);
+     if(u.origin===new URL(url).origin &&
+        (u.origin==='https://podcast.ru' && request.method==='POST' && u.pathname==='/graphql' &&
+         request.postData && !/\bmutation\b/i.test(request.postData) ||
+         u.origin==='https://mave.stream' && request.method==='GET' && u.pathname.startsWith('/api/stream/episodes/'))){
+       return p.send('Fetch.continueRequest',{requestId});
+     }
      if(resourceType!=='Media' || request.method!=='GET'){
         return p.send('Fetch.failRequest',{requestId,errorReason:'Aborted'});
      }
@@ -81,21 +99,44 @@ try{
    p.on('Network.responseReceived',e=>{if(e.requestId===main)row.status=e.response.status;});
    await p.send('Page.navigate',{url});
    const inspect=expression=>evaluate(p,expression);
-   await waitFor(()=>inspect('location.hostname==='+JSON.stringify(new URL(url).hostname)+
-    ' && document.readyState==="complete" && (()=>{const list=document.querySelectorAll("button.play-button.e-r-play-button,.episode-detail-top button.play-button");return list.length===1 && !list[0].disabled && list[0].getClientRects().length>0})()'),'episode',25000);
+   const endpoint=new URL(url);
+   const external=endpoint.hostname==='podcast.ru';
+   const mave=endpoint.hostname==='mave.stream';
+   const controls=external?'button[class*="Header_play-episode__"]':mave?'button.play-button[aria-label="Слушать"]':
+     'button.play-button.e-r-play-button,.episode-detail-top button.play-button';
+   const slider='.player [class*="TrackProgress_progressContainer__"] input[type="range"][aria-label="PC.ST player"]';
+   const activeButton='[...document.querySelectorAll('+JSON.stringify(controls)+')].filter(e=>e.getClientRects().length&&!e.disabled)';
+   const player=external?'document.querySelector('+JSON.stringify(slider)+')':'document.querySelector("audio")';
+   const time=external?'Number('+player+'?.getAttribute("aria-valuenow"))':player+'?.currentTime';
+   await waitFor(()=>inspect('location.origin+location.pathname==='+JSON.stringify(endpoint.origin+endpoint.pathname)+
+    ' && document.readyState==="complete" && '+activeButton+'.length===1'),'episode',25000);
    await delay(1550);
-   const action=await p.send('Runtime.evaluate',{expression:'document.querySelector("button.play-button.e-r-play-button,.episode-detail-top button.play-button").click()',userGesture:true});
-   assert(!action.exceptionDetails);
-   await waitFor(()=>inspect('document.querySelector("audio")?.readyState>=2'),'player',7000);
+   const click=async expression=>{
+    const action=await p.send('Runtime.evaluate',{expression,userGesture:true,awaitPromise:true});
+    assert(!action.exceptionDetails);
+   };
+   await click('(()=>{const b='+activeButton+';if(b.length!==1)throw Error();b[0].click()})()');
+   const duration=external?'Number('+player+'?.max)':player+'?.duration';
+   await waitFor(()=>inspect(external?time+'>0':player+'?.readyState>=2'),'player',8500);
    assert(row.servedLocally>0);
-   row.duration=await inspect('document.querySelector("audio").duration');
+   row.duration=await inspect(duration);
    assert(Math.abs(row.duration-(audio.length-44)/8000)<.1);
-   row.marked=await inspect('!!document.querySelector(".episode-is-in-player")');
-   row.noteCount=await inspect('document.querySelectorAll(".episode-description,.episode-detail-bottom .episode-content").length');
-   const result=await p.send('Runtime.evaluate',{expression:'(async()=>{const m=document.querySelector("audio");m.currentTime='+(start+.1)+';await m.play()})()',awaitPromise:true,userGesture:true});
-   assert(!result.exceptionDetails);
-   await delay(920);
-   row.at=await inspect('document.querySelector("audio").currentTime');
+   if(external||mave)await waitFor(()=>inspect('!!navigator.mediaSession?.metadata?.title && document.title.startsWith(navigator.mediaSession.metadata.title)'),'active episode',9000);
+   row.marked=await inspect(external||mave?
+    '!!navigator.mediaSession?.metadata?.title && document.title.startsWith(navigator.mediaSession.metadata.title)':
+    '!!document.querySelector(".episode-is-in-player")');
+   row.noteCount=await inspect('document.querySelectorAll('+JSON.stringify(external?'[class*="Episode_episode-description__"]':
+    mave?'meta[property="og:description"]':'.episode-description,.episode-detail-bottom .episode-content')+').length');
+   if(external||mave)assert(row.marked && row.noteCount===1);
+   if(external){
+     const key=[Math.floor(start/60),start%60].map(n=>String(n).padStart(2,'0')).join(':');
+     const button='[class*="Episode_episode-description__"] button[data-time="'+key+'"]';
+     await click('(()=>{const b=document.querySelectorAll('+JSON.stringify(button)+');if(b.length!==1 || !b[0].getClientRects().length)throw Error();b[0].click()})()');
+   }else{
+     await click('(async()=>{const m=document.querySelector("audio");m.currentTime='+(start+.1)+';await m.play()})()');
+   }
+   await delay(1400);
+   row.at=await inspect(time);
    row.skipped=row.at>=end-.06 && row.at<end+3;
    if(row.skipped){
      const root=(await p.send('DOM.getDocument',{depth:-1,pierce:true})).root;
@@ -114,10 +155,10 @@ try{
        await p.send('Input.dispatchMouseEvent',{type,...hit.result.value,button:'left',clickCount:1});
      }
      await delay(950);
-     row.backAt=await inspect('document.querySelector("audio").currentTime');
+     row.backAt=await inspect(time);
      row.returned=row.backAt>=start-.1 && row.backAt<start+3;
    }
-   await inspect('document.querySelector("audio").pause()');
+   if(!external)await inspect('document.querySelector("audio").pause()');
    row.pass=!!(row.skipped&&row.returned);
   }catch(e){row.error=e.message.split('http')[0].slice(0,65);row.pass=false;}
   finally{
