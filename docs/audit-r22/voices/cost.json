@@ -1,0 +1,72 @@
+{
+  "runs": [
+    {
+      "mode": "default",
+      "first_ms": 1161,
+      "wall_ms": 122,
+      "mean_cpu_ms": 3284,
+      "longest_ms": 126
+    },
+    {
+      "mode": "bounded",
+      "first_ms": 1062,
+      "wall_ms": 122,
+      "mean_cpu_ms": 512,
+      "longest_ms": 136
+    },
+    {
+      "mode": "bounded",
+      "first_ms": 1229,
+      "wall_ms": 118,
+      "mean_cpu_ms": 484,
+      "longest_ms": 120
+    },
+    {
+      "mode": "default",
+      "first_ms": 1182,
+      "wall_ms": 130,
+      "mean_cpu_ms": 3508,
+      "longest_ms": 147
+    },
+    {
+      "mode": "default",
+      "first_ms": 1111,
+      "wall_ms": 125,
+      "mean_cpu_ms": 3414,
+      "longest_ms": 142
+    },
+    {
+      "mode": "bounded",
+      "first_ms": 1100,
+      "wall_ms": 118,
+      "mean_cpu_ms": 489,
+      "longest_ms": 123
+    },
+    {
+      "mode": "bounded",
+      "first_ms": 1060,
+      "wall_ms": 119,
+      "mean_cpu_ms": 480,
+      "longest_ms": 129
+    },
+    {
+      "mode": "default",
+      "first_ms": 1130,
+      "wall_ms": 123,
+      "mean_cpu_ms": 3281,
+      "longest_ms": 131
+    }
+  ],
+  "medians": {
+    "default": {
+      "first_ms": 1145.5,
+      "wall_ms": 124.0,
+      "mean_cpu_ms": 3349.0
+    },
+    "bounded": {
+      "first_ms": 1081.0,
+      "wall_ms": 118.5,
+      "mean_cpu_ms": 486.5
+    }
+  }
+}

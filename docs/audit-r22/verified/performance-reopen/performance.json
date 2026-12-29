@@ -1,0 +1,382 @@
+[
+  {
+    "index": 0,
+    "pass": 0,
+    "reopened": true,
+    "feedNodes": 3281,
+    "feedListeners": 160,
+    "videoTree": {
+      "nodes": 112,
+      "roots": [
+        "user-agent"
+      ]
+    },
+    "buttonTree": {
+      "nodes": 13,
+      "roots": [
+        "closed"
+      ]
+    },
+    "feed": {
+      "privateMiB": 693.2,
+      "workingSetSumMiB": 1186.86
+    },
+    "startupMs": 361.66,
+    "one": {
+      "privateMiB": 335.7,
+      "workingSetSumMiB": 566.13
+    },
+    "eight": {
+      "privateMiB": 748.26,
+      "workingSetSumMiB": 1217.75
+    },
+    "idleCorePct": 3.57,
+    "taskMs": 763.04,
+    "scriptMs": 5.58,
+    "framesOver25ms": 0,
+    "inputRoundTripMs": 0.9,
+    "switchFrameMs": 15.95
+  },
+  {
+    "index": 1,
+    "pass": 0,
+    "reopened": true,
+    "feedNodes": 3281,
+    "feedListeners": 160,
+    "videoTree": {
+      "nodes": 112,
+      "roots": [
+        "user-agent"
+      ]
+    },
+    "buttonTree": {
+      "nodes": 13,
+      "roots": [
+        "closed"
+      ]
+    },
+    "feed": {
+      "privateMiB": 705.05,
+      "workingSetSumMiB": 1198.41
+    },
+    "startupMs": 300.75,
+    "one": {
+      "privateMiB": 315.24,
+      "workingSetSumMiB": 547.18
+    },
+    "eight": {
+      "privateMiB": 757.21,
+      "workingSetSumMiB": 1231.51
+    },
+    "idleCorePct": 1.84,
+    "taskMs": 723.5,
+    "scriptMs": 6.09,
+    "framesOver25ms": 0,
+    "inputRoundTripMs": 0.75,
+    "switchFrameMs": 22.85
+  },
+  {
+    "index": 1,
+    "pass": 1,
+    "reopened": true,
+    "feedNodes": 3281,
+    "feedListeners": 160,
+    "videoTree": {
+      "nodes": 112,
+      "roots": [
+        "user-agent"
+      ]
+    },
+    "buttonTree": {
+      "nodes": 13,
+      "roots": [
+        "closed"
+      ]
+    },
+    "feed": {
+      "privateMiB": 701.31,
+      "workingSetSumMiB": 1203.39
+    },
+    "startupMs": 343.69,
+    "one": {
+      "privateMiB": 340.23,
+      "workingSetSumMiB": 572.25
+    },
+    "eight": {
+      "privateMiB": 767.88,
+      "workingSetSumMiB": 1238.46
+    },
+    "idleCorePct": 3.08,
+    "taskMs": 728.59,
+    "scriptMs": 5.77,
+    "framesOver25ms": 0,
+    "inputRoundTripMs": 0.87,
+    "switchFrameMs": 23.07
+  },
+  {
+    "index": 0,
+    "pass": 1,
+    "reopened": true,
+    "feedNodes": 3281,
+    "feedListeners": 160,
+    "videoTree": {
+      "nodes": 112,
+      "roots": [
+        "user-agent"
+      ]
+    },
+    "buttonTree": {
+      "nodes": 13,
+      "roots": [
+        "closed"
+      ]
+    },
+    "feed": {
+      "privateMiB": 706.61,
+      "workingSetSumMiB": 1188.19
+    },
+    "startupMs": 315.89,
+    "one": {
+      "privateMiB": 318.78,
+      "workingSetSumMiB": 548.38
+    },
+    "eight": {
+      "privateMiB": 750.2,
+      "workingSetSumMiB": 1218.5
+    },
+    "idleCorePct": 1.56,
+    "taskMs": 399.78,
+    "scriptMs": 4.06,
+    "framesOver25ms": 0,
+    "inputRoundTripMs": 0.59,
+    "switchFrameMs": 20.98
+  },
+  {
+    "index": 0,
+    "pass": 2,
+    "reopened": true,
+    "feedNodes": 3281,
+    "feedListeners": 160,
+    "videoTree": {
+      "nodes": 112,
+      "roots": [
+        "user-agent"
+      ]
+    },
+    "buttonTree": {
+      "nodes": 13,
+      "roots": [
+        "closed"
+      ]
+    },
+    "feed": {
+      "privateMiB": 699.06,
+      "workingSetSumMiB": 1201.32
+    },
+    "startupMs": 361.8,
+    "one": {
+      "privateMiB": 340.41,
+      "workingSetSumMiB": 571.64
+    },
+    "eight": {
+      "privateMiB": 764.67,
+      "workingSetSumMiB": 1235.12
+    },
+    "idleCorePct": 1.99,
+    "taskMs": 591.46,
+    "scriptMs": 5.16,
+    "framesOver25ms": 1,
+    "inputRoundTripMs": 0.56,
+    "switchFrameMs": 7.71
+  },
+  {
+    "index": 1,
+    "pass": 2,
+    "reopened": true,
+    "feedNodes": 3281,
+    "feedListeners": 160,
+    "videoTree": {
+      "nodes": 112,
+      "roots": [
+        "user-agent"
+      ]
+    },
+    "buttonTree": {
+      "nodes": 13,
+      "roots": [
+        "closed"
+      ]
+    },
+    "feed": {
+      "privateMiB": 704.3,
+      "workingSetSumMiB": 1244.93
+    },
+    "startupMs": 348.09,
+    "one": {
+      "privateMiB": 337.57,
+      "workingSetSumMiB": 568.54
+    },
+    "eight": {
+      "privateMiB": 757.2,
+      "workingSetSumMiB": 1233.06
+    },
+    "idleCorePct": 2.3,
+    "taskMs": 616.98,
+    "scriptMs": 4.43,
+    "framesOver25ms": 0,
+    "inputRoundTripMs": 0.69,
+    "switchFrameMs": 14.28
+  },
+  {
+    "index": 1,
+    "pass": 3,
+    "reopened": true,
+    "feedNodes": 3281,
+    "feedListeners": 160,
+    "videoTree": {
+      "nodes": 112,
+      "roots": [
+        "user-agent"
+      ]
+    },
+    "buttonTree": {
+      "nodes": 13,
+      "roots": [
+        "closed"
+      ]
+    },
+    "feed": {
+      "privateMiB": 699.71,
+      "workingSetSumMiB": 1195.06
+    },
+    "startupMs": 346.53,
+    "one": {
+      "privateMiB": 325.16,
+      "workingSetSumMiB": 556.98
+    },
+    "eight": {
+      "privateMiB": 755.05,
+      "workingSetSumMiB": 1229.28
+    },
+    "idleCorePct": 1.75,
+    "taskMs": 643.8,
+    "scriptMs": 5.02,
+    "framesOver25ms": 0,
+    "inputRoundTripMs": 0.61,
+    "switchFrameMs": 10.95
+  },
+  {
+    "index": 0,
+    "pass": 3,
+    "reopened": true,
+    "feedNodes": 3281,
+    "feedListeners": 160,
+    "videoTree": {
+      "nodes": 112,
+      "roots": [
+        "user-agent"
+      ]
+    },
+    "buttonTree": {
+      "nodes": 13,
+      "roots": [
+        "closed"
+      ]
+    },
+    "feed": {
+      "privateMiB": 706.67,
+      "workingSetSumMiB": 1190.18
+    },
+    "startupMs": 377.28,
+    "one": {
+      "privateMiB": 319.45,
+      "workingSetSumMiB": 544.63
+    },
+    "eight": {
+      "privateMiB": 754.13,
+      "workingSetSumMiB": 1221.09
+    },
+    "idleCorePct": 3.37,
+    "taskMs": 586.81,
+    "scriptMs": 6.01,
+    "framesOver25ms": 0,
+    "inputRoundTripMs": 0.61,
+    "switchFrameMs": 22.39
+  },
+  {
+    "index": 0,
+    "pass": 4,
+    "reopened": true,
+    "feedNodes": 3281,
+    "feedListeners": 160,
+    "videoTree": {
+      "nodes": 112,
+      "roots": [
+        "user-agent"
+      ]
+    },
+    "buttonTree": {
+      "nodes": 13,
+      "roots": [
+        "closed"
+      ]
+    },
+    "feed": {
+      "privateMiB": 697.41,
+      "workingSetSumMiB": 1202.69
+    },
+    "startupMs": 439.32,
+    "one": {
+      "privateMiB": 341.17,
+      "workingSetSumMiB": 567.52
+    },
+    "eight": {
+      "privateMiB": 759.82,
+      "workingSetSumMiB": 1226.48
+    },
+    "idleCorePct": 4.03,
+    "taskMs": 422.26,
+    "scriptMs": 4.89,
+    "framesOver25ms": 1,
+    "inputRoundTripMs": 0.6,
+    "switchFrameMs": 11.67
+  },
+  {
+    "index": 1,
+    "pass": 4,
+    "reopened": true,
+    "feedNodes": 3281,
+    "feedListeners": 160,
+    "videoTree": {
+      "nodes": 112,
+      "roots": [
+        "user-agent"
+      ]
+    },
+    "buttonTree": {
+      "nodes": 13,
+      "roots": [
+        "closed"
+      ]
+    },
+    "feed": {
+      "privateMiB": 704.11,
+      "workingSetSumMiB": 1196.72
+    },
+    "startupMs": 359.96,
+    "one": {
+      "privateMiB": 333.98,
+      "workingSetSumMiB": 568.19
+    },
+    "eight": {
+      "privateMiB": 763.09,
+      "workingSetSumMiB": 1232.45
+    },
+    "idleCorePct": 2.89,
+    "taskMs": 555.54,
+    "scriptMs": 3.71,
+    "framesOver25ms": 0,
+    "inputRoundTripMs": 0.5,
+    "switchFrameMs": 8.88
+  }
+]

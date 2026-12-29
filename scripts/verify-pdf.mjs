@@ -30,6 +30,8 @@ async function isolated(run) {
       (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split(/\r?\n/)[0], 'CDP');
     browser = await connect((await (await fetch(endpoint+'/json/version')).json()).webSocketDebuggerUrl);
     const list = async () => await (await fetch(endpoint+'/json/list')).json();
+    await waitFor(async () => (await list()).some(t=>t.type==='page' && t.url==='about:blank'),
+        'isolated PDF window');
     const open = async () => {
       const {targetId} = await bounded(browser.send('Target.createTarget',{url:'about:blank'}));
       const info = await waitFor(async()=>(await list()).find(t=>t.id===targetId),'target');

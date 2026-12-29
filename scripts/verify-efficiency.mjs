@@ -2,7 +2,7 @@
 // Test-page input only. No desktop or user-profile automation.
 import {spawn,execFile} from 'node:child_process';
 import assert from 'node:assert/strict';
-import {mkdtemp,readFile,writeFile,mkdir} from 'node:fs/promises';
+import {mkdtemp,readFile,writeFile,mkdir,rm} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import {join,resolve} from 'node:path';
 import {tmpdir} from 'node:os';
@@ -11,8 +11,10 @@ import {promisify} from 'node:util';
 import {evaluate,connect,waitFor} from './chromium-test-cdp.mjs';
 import {closeNativeTestBrowser,removeNativeTestProfile} from './native-browser-uia.mjs';
 
-const [out,passes,...builds] = process.argv.slice(2);
-assert(builds.length && Number(passes)>0,'OUT_FOLDER PASSES PATH_TO_CHROME [OTHER_BUILD]');
+const args=process.argv.slice(2);
+const reopen=args.includes('--reopen');
+const [out,passes,...builds] = args.filter(v=>v!=='--reopen');
+assert(builds.length && Number(passes)>0,'OUT_FOLDER PASSES PATH_TO_CHROME [OTHER_BUILD] [--reopen]');
 await mkdir(out,{recursive:true});
 const fixture='<!doctype html><meta charset="utf-8"><title>Контрольная страница</title>'+
   '<style>body{font:15px system-ui}input{width:260px}section{display:flex;gap:15px}</style>'+
@@ -30,6 +32,16 @@ const round=x=>Number(x.toFixed(2));
 const rows=[];
 async function run(exe,index,pass){
   const profile=await mkdtemp(join(tmpdir(),'hr-perf-'));
+  try{
+    if(reopen){
+      await launch(profile,exe,index,pass,true);
+      // Only remove the endpoint written by this test, after a clean exit.
+      await rm(join(profile,'DevToolsActivePort'),{force:true});
+    }
+    await launch(profile,exe,index,pass,false);
+  }finally{await removeNativeTestProfile(profile);}
+}
+async function launch(profile,exe,index,pass,prepare){
   const start=performance.now();
   const child=spawn(resolve(exe),['--user-data-dir='+profile,'--headless=new','--remote-debugging-port=0',
     '--no-first-run','--no-default-browser-check','--disable-background-networking','--no-proxy-server',
@@ -49,6 +61,17 @@ async function run(exe,index,pass){
       return p;
     };
     const first=await pageFor(origin(0));
+    if(prepare){
+      const url='chrome-extension://ndhjhjmpgogamhnpmmbofookpjppfdln/options.html';
+      const {targetId}=await browser.send('Target.createTarget',{url});
+      const target=await waitFor(async()=>(await targets()).find(x=>x.id===targetId && x.url===url),'settings');
+      const settings=await connect(target.webSocketDebuggerUrl);
+      pages.push(settings);
+      await waitFor(()=>evaluate(settings,
+        'chrome.declarativeNetRequest.getDynamicRules().then(list=>list.some(r=>r.id===1))'),'installed filters');
+      await delay(800);
+      return;
+    }
     const startupMs=round(performance.now()-start);
     const proc=async()=> (await browser.send('SystemInfo.getProcessInfo')).processInfo;
     const memory=async()=>{
@@ -161,14 +184,14 @@ async function run(exe,index,pass){
     };
     const videoTree=await treeSizes('video');
     const buttonTree=await treeSizes('[data-hrenovium-media-download]');
-    const row={index,pass,feedNodes,feedListeners,videoTree,buttonTree,feed,startupMs,one,eight,idleCorePct,taskMs,scriptMs,framesOver25ms:motion,
+    const row={index,pass,reopened:reopen,feedNodes,feedListeners,videoTree,buttonTree,feed,startupMs,one,eight,idleCorePct,taskMs,scriptMs,framesOver25ms:motion,
       inputRoundTripMs:round(median(inputs)),switchFrameMs:round(median(switches))};
     rows.push(row);
     console.log(JSON.stringify(row));
     await writeFile(join(out,'performance.json'),JSON.stringify(rows,null,2)+'\n');
   } finally {
     await closeNativeTestBrowser(child,browser,pages);
-    await removeNativeTestProfile(profile);
+    if(prepare)assert.equal(child.exitCode,0,'Cannot reuse a profile without a clean exit');
   }
 }
 try {

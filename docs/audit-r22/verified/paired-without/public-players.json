@@ -1,0 +1,97 @@
+[
+  {
+    "site": "vk",
+    "openedPublicPlayer": true,
+    "status": 200,
+    "ready": "complete",
+    "body": true,
+    "guard": false,
+    "overlay": 1,
+    "media": 11,
+    "metadata": 1,
+    "adContainers": 0,
+    "blockedDomains": 0,
+    "possibleAdHosts": [
+      "ads.vk.ru",
+      "ad.mail.ru"
+    ],
+    "playback": {
+      "advanced": true,
+      "metadata": true,
+      "error": 0,
+      "ad": false,
+      "width": 709,
+      "source": true,
+      "shadow": true
+    },
+    "videoTools": true,
+    "blockedAdHosts": []
+  },
+  {
+    "site": "rutube",
+    "status": 200,
+    "ready": "complete",
+    "body": true,
+    "guard": false,
+    "overlay": 1,
+    "media": 1,
+    "metadata": 1,
+    "adContainers": 0,
+    "blockedDomains": 0,
+    "possibleAdHosts": [
+      "ads.gpm-ssp.ru"
+    ],
+    "playback": {
+      "advanced": true,
+      "metadata": true,
+      "error": 0,
+      "ad": false,
+      "width": 892,
+      "source": true,
+      "shadow": false
+    },
+    "videoTools": true,
+    "descriptionTimes": 37,
+    "blockedAdHosts": []
+  },
+  {
+    "site": "audio",
+    "playback": {
+      "tag": "audio",
+      "advanced": true,
+      "metadata": true,
+      "error": 0,
+      "decodedAudio": true,
+      "reason": "",
+      "ready": 4
+    },
+    "status": 200,
+    "ready": "complete",
+    "body": true,
+    "guard": false,
+    "overlay": 0,
+    "media": 1,
+    "metadata": 1,
+    "adContainers": 0,
+    "blockedDomains": 0,
+    "possibleAdHosts": [],
+    "blockedAdHosts": []
+  },
+  {
+    "site": "news",
+    "status": 200,
+    "ready": "complete",
+    "body": true,
+    "guard": false,
+    "overlay": 0,
+    "media": 0,
+    "metadata": 0,
+    "adContainers": 0,
+    "blockedDomains": 0,
+    "possibleAdHosts": [
+      "ad.mail.ru",
+      "ad.adriver.ru"
+    ],
+    "blockedAdHosts": []
+  }
+]

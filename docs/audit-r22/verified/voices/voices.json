@@ -1,0 +1,38 @@
+[
+  {
+    "device": "cpu",
+    "voice": "ru-voca-f",
+    "input": "Hello, welcome to the world of science.",
+    "translation": "Здравствуйте, добро пожаловать в мир науки.",
+    "output": "Здравствуйте! Добро пожаловать в мир науки!",
+    "seconds": 2.681,
+    "compute": 0.968
+  },
+  {
+    "device": "cpu",
+    "voice": "ru-voca-m",
+    "input": "Hello, welcome to the world of science.",
+    "translation": "Здравствуйте, добро пожаловать в мир науки.",
+    "output": "Здравствуйте! Добро пожаловать в мир науки!",
+    "seconds": 2.505,
+    "compute": 1.0
+  },
+  {
+    "device": "cuda",
+    "voice": "ru-voca-f",
+    "input": "Hello, welcome to the world of science.",
+    "translation": "Здравствуйте, добро пожаловать в мир науки.",
+    "output": "Здравствуйте! Добро пожаловать в мир науки!",
+    "seconds": 2.682,
+    "compute": 0.267
+  },
+  {
+    "device": "cuda",
+    "voice": "ru-voca-m",
+    "input": "Hello, welcome to the world of science.",
+    "translation": "Здравствуйте, добро пожаловать в мир науки.",
+    "output": "Здравствуйте! Добро пожаловать в мир науки!",
+    "seconds": 2.507,
+    "compute": 0.287
+  }
+]

@@ -10,6 +10,10 @@ parser.add_argument("samples", type=Path)
 parser.add_argument("labels", nargs=2)
 args = parser.parse_args()
 samples = json.loads(args.samples.read_text("utf-8-sig"))
+reopened = {r.get("reopened", False) for r in samples}
+if len(reopened) != 1:
+    raise SystemExit("Measure initial startup and relaunch in separate runs")
+scenario = "Повторный запуск" if reopened.pop() else "Первый запуск"
 groups = [[row for row in samples if row["index"] == n] for n in range(2)]
 passes = len(groups[0])
 if (not passes or len(samples) != 2 * passes or
@@ -21,7 +25,7 @@ print()
 print("| Сценарий | " + " | ".join(args.labels) + " |")
 print("| --- | ---: | ---: |")
 metrics = {
-    "startupMs": "Запуск с чистым профилем до готовности первой страницы, мс",
+    "startupMs": scenario + " до готовности первой страницы, мс",
     "one.privateMiB": "Одна вкладка, частная память процессов, МиБ",
     "eight.privateMiB": "Восемь вкладок, частная память процессов, МиБ",
     "idleCorePct": "Шесть секунд простоя, % одного логического ядра",
@@ -50,7 +54,7 @@ for metric, title in metrics.items():
     print(f"| {title} | " + " | ".join(cells) + " |")
 
 print("""
-Один ПК с Windows, чистые временные профили, без видимого окна, размер 1280 × 800.
+Один ПК с Windows, отдельные временные профили, без видимого окна, размер 1280 × 800.
 Порядок запуска версий чередуется. В каждой вкладке открыта локальная страница
 с 3000 строками на отдельном поддомене. Видео добавлены без воспроизведения
 и предварительной загрузки. Учитываются и элементы тестовой страницы.

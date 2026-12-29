@@ -1,0 +1,978 @@
+[
+  {
+    "label": "video.test network",
+    "actual": [
+      false,
+      true
+    ],
+    "expected": [
+      false,
+      true
+    ],
+    "ok": true
+  },
+  {
+    "label": "video.test layout",
+    "actual": [
+      true,
+      false,
+      true,
+      true,
+      true
+    ],
+    "expected": [
+      true,
+      false,
+      true,
+      true,
+      true
+    ],
+    "ok": true
+  },
+  {
+    "label": "video.test chapter",
+    "actual": true,
+    "expected": true,
+    "ok": true
+  },
+  {
+    "label": "rutube.ru network",
+    "actual": [
+      false,
+      true
+    ],
+    "expected": [
+      false,
+      true
+    ],
+    "ok": true
+  },
+  {
+    "label": "rutube.ru layout",
+    "actual": [
+      true,
+      false,
+      true,
+      true,
+      true
+    ],
+    "expected": [
+      true,
+      false,
+      true,
+      true,
+      true
+    ],
+    "ok": true
+  },
+  {
+    "label": "rutube.ru chapter",
+    "actual": true,
+    "expected": true,
+    "ok": true
+  },
+  {
+    "label": "vkvideo.ru network",
+    "actual": [
+      false,
+      true
+    ],
+    "expected": [
+      false,
+      true
+    ],
+    "ok": true
+  },
+  {
+    "label": "vkvideo.ru layout",
+    "actual": [
+      true,
+      false,
+      true,
+      true,
+      true
+    ],
+    "expected": [
+      true,
+      false,
+      true,
+      true,
+      true
+    ],
+    "ok": true
+  },
+  {
+    "label": "vkvideo.ru chapter",
+    "actual": true,
+    "expected": true,
+    "ok": true
+  },
+  {
+    "label": "www.pornhub.com network",
+    "actual": [
+      false,
+      true
+    ],
+    "expected": [
+      false,
+      true
+    ],
+    "ok": true
+  },
+  {
+    "label": "www.pornhub.com layout",
+    "actual": [
+      true,
+      false,
+      true,
+      true,
+      true
+    ],
+    "expected": [
+      true,
+      false,
+      true,
+      true,
+      true
+    ],
+    "ok": true
+  },
+  {
+    "label": "www.pornhub.com chapter",
+    "actual": true,
+    "expected": true,
+    "ok": true
+  },
+  {
+    "label": "podcasts.test network",
+    "actual": [
+      false,
+      true
+    ],
+    "expected": [
+      false,
+      true
+    ],
+    "ok": true
+  },
+  {
+    "label": "podcasts.test layout",
+    "actual": [
+      true,
+      false,
+      true,
+      true,
+      true
+    ],
+    "expected": [
+      true,
+      false,
+      true,
+      true,
+      true
+    ],
+    "ok": true
+  },
+  {
+    "label": "podcasts.test chapter",
+    "actual": true,
+    "expected": true,
+    "ok": true
+  },
+  {
+    "label": "news.test network",
+    "actual": [
+      false,
+      true
+    ],
+    "expected": [
+      false,
+      true
+    ],
+    "ok": true
+  },
+  {
+    "label": "news.test layout",
+    "actual": [
+      true,
+      false,
+      true,
+      true,
+      true
+    ],
+    "expected": [
+      true,
+      false,
+      true,
+      true,
+      true
+    ],
+    "ok": true
+  },
+  {
+    "label": "news.test chapter",
+    "actual": true,
+    "expected": true,
+    "ok": true
+  },
+  {
+    "label": "music.test network",
+    "actual": [
+      false,
+      true
+    ],
+    "expected": [
+      false,
+      true
+    ],
+    "ok": true
+  },
+  {
+    "label": "music.test layout",
+    "actual": [
+      true,
+      false,
+      true,
+      true,
+      true
+    ],
+    "expected": [
+      true,
+      false,
+      true,
+      true,
+      true
+    ],
+    "ok": true
+  },
+  {
+    "label": "music.test chapter",
+    "actual": true,
+    "expected": true,
+    "ok": true
+  },
+  {
+    "label": "open.spotify.com network",
+    "actual": [
+      false,
+      true
+    ],
+    "expected": [
+      false,
+      true
+    ],
+    "ok": true
+  },
+  {
+    "label": "open.spotify.com layout",
+    "actual": [
+      true,
+      false,
+      true,
+      true,
+      true
+    ],
+    "expected": [
+      true,
+      false,
+      true,
+      true,
+      true
+    ],
+    "ok": true
+  },
+  {
+    "label": "open.spotify.com chapter",
+    "actual": true,
+    "expected": true,
+    "ok": true
+  },
+  {
+    "label": "soundcloud.com network",
+    "actual": [
+      false,
+      true
+    ],
+    "expected": [
+      false,
+      true
+    ],
+    "ok": true
+  },
+  {
+    "label": "soundcloud.com layout",
+    "actual": [
+      true,
+      false,
+      true,
+      true,
+      true
+    ],
+    "expected": [
+      true,
+      false,
+      true,
+      true,
+      true
+    ],
+    "ok": true
+  },
+  {
+    "label": "soundcloud.com chapter",
+    "actual": true,
+    "expected": true,
+    "ok": true
+  },
+  {
+    "label": "music.yandex.ru network",
+    "actual": [
+      false,
+      true
+    ],
+    "expected": [
+      false,
+      true
+    ],
+    "ok": true
+  },
+  {
+    "label": "music.yandex.ru layout",
+    "actual": [
+      true,
+      false,
+      true,
+      true,
+      true
+    ],
+    "expected": [
+      true,
+      false,
+      true,
+      true,
+      true
+    ],
+    "ok": true
+  },
+  {
+    "label": "music.yandex.ru chapter",
+    "actual": true,
+    "expected": true,
+    "ok": true
+  },
+  {
+    "label": "vimeo.com network",
+    "actual": [
+      false,
+      true
+    ],
+    "expected": [
+      false,
+      true
+    ],
+    "ok": true
+  },
+  {
+    "label": "vimeo.com layout",
+    "actual": [
+      true,
+      false,
+      true,
+      true,
+      true
+    ],
+    "expected": [
+      true,
+      false,
+      true,
+      true,
+      true
+    ],
+    "ok": true
+  },
+  {
+    "label": "vimeo.com chapter",
+    "actual": true,
+    "expected": true,
+    "ok": true
+  },
+  {
+    "label": "dzen.ru network",
+    "actual": [
+      false,
+      true
+    ],
+    "expected": [
+      false,
+      true
+    ],
+    "ok": true
+  },
+  {
+    "label": "dzen.ru layout",
+    "actual": [
+      true,
+      false,
+      true,
+      true,
+      true
+    ],
+    "expected": [
+      true,
+      false,
+      true,
+      true,
+      true
+    ],
+    "ok": true
+  },
+  {
+    "label": "dzen.ru chapter",
+    "actual": true,
+    "expected": true,
+    "ok": true
+  },
+  {
+    "label": "ok.ru network",
+    "actual": [
+      false,
+      true
+    ],
+    "expected": [
+      false,
+      true
+    ],
+    "ok": true
+  },
+  {
+    "label": "ok.ru layout",
+    "actual": [
+      true,
+      false,
+      true,
+      true,
+      true
+    ],
+    "expected": [
+      true,
+      false,
+      true,
+      true,
+      true
+    ],
+    "ok": true
+  },
+  {
+    "label": "ok.ru chapter",
+    "actual": true,
+    "expected": true,
+    "ok": true
+  },
+  {
+    "label": "outside YouTube no sponsor lookup",
+    "actual": 0,
+    "expected": 0,
+    "ok": true
+  },
+  {
+    "label": "strict content security policy",
+    "actual": [
+      true,
+      false,
+      true,
+      true,
+      true
+    ],
+    "expected": [
+      true,
+      false,
+      true,
+      true,
+      true
+    ],
+    "ok": true
+  },
+  {
+    "label": "inline frame",
+    "actual": true,
+    "expected": true,
+    "ok": true
+  },
+  {
+    "label": "YouTube hash and skip",
+    "actual": true,
+    "expected": true,
+    "ok": true
+  },
+  {
+    "label": "undo YouTube skip",
+    "actual": true,
+    "expected": true,
+    "ok": true
+  },
+  {
+    "label": "privacy-enhanced YouTube embed",
+    "actual": true,
+    "expected": true,
+    "ok": true
+  },
+  {
+    "label": "neutral chapter",
+    "actual": false,
+    "expected": false,
+    "ok": true
+  },
+  {
+    "label": "ordinary subtitle",
+    "actual": false,
+    "expected": false,
+    "ok": true
+  },
+  {
+    "label": "oversized interval",
+    "actual": false,
+    "expected": false,
+    "ok": true
+  },
+  {
+    "label": "metadata",
+    "actual": true,
+    "expected": true,
+    "ok": true
+  },
+  {
+    "label": "undo inside video above controls",
+    "actual": true,
+    "expected": true,
+    "ok": true
+  },
+  {
+    "label": "undo and no repeat",
+    "actual": true,
+    "expected": true,
+    "ok": true
+  },
+  {
+    "label": "undo during player buffering",
+    "actual": true,
+    "expected": true,
+    "ok": true
+  },
+  {
+    "label": "fullscreen player skip",
+    "actual": true,
+    "expected": true,
+    "ok": true
+  },
+  {
+    "label": "fullscreen player undo",
+    "actual": true,
+    "expected": true,
+    "ok": true
+  },
+  {
+    "label": "fullscreen video skip",
+    "actual": true,
+    "expected": true,
+    "ok": true
+  },
+  {
+    "label": "fullscreen click outside undo",
+    "actual": [
+      1,
+      true
+    ],
+    "expected": [
+      1,
+      true
+    ],
+    "ok": true
+  },
+  {
+    "label": "fullscreen video undo",
+    "actual": true,
+    "expected": true,
+    "ok": true
+  },
+  {
+    "label": "paired sponsor captions",
+    "actual": true,
+    "expected": true,
+    "ok": true
+  },
+  {
+    "label": "split caption boundaries",
+    "actual": [
+      true,
+      "hidden"
+    ],
+    "expected": [
+      true,
+      "hidden"
+    ],
+    "ok": true
+  },
+  {
+    "label": "start inside a paired segment",
+    "actual": true,
+    "expected": true,
+    "ok": true
+  },
+  {
+    "label": "ordinary passage after sponsor",
+    "actual": true,
+    "expected": true,
+    "ok": true
+  },
+  {
+    "label": "no bridging over a gap",
+    "actual": false,
+    "expected": false,
+    "ok": true
+  },
+  {
+    "label": "no new cross-site subtitle request",
+    "actual": false,
+    "expected": false,
+    "ok": true
+  },
+  {
+    "label": "RUTUBE description and banner",
+    "actual": [
+      true,
+      true
+    ],
+    "expected": [
+      true,
+      true
+    ],
+    "ok": true
+  },
+  {
+    "label": "no guessed end",
+    "actual": false,
+    "expected": false,
+    "ok": true
+  },
+  {
+    "label": "only dedicated visible ad control",
+    "actual": [
+      true,
+      false
+    ],
+    "expected": [
+      true,
+      false
+    ],
+    "ok": true
+  },
+  {
+    "label": "no form actions",
+    "actual": false,
+    "expected": false,
+    "ok": true
+  },
+  {
+    "label": "SSP and query containment",
+    "actual": [
+      false,
+      true
+    ],
+    "expected": [
+      false,
+      true
+    ],
+    "ok": true
+  },
+  {
+    "label": "scope of first-party rules",
+    "actual": [
+      false,
+      true,
+      true
+    ],
+    "expected": [
+      false,
+      true,
+      true
+    ],
+    "ok": true
+  },
+  {
+    "label": "ad dashboard is usable",
+    "actual": true,
+    "expected": true,
+    "ok": true
+  },
+  {
+    "label": "same provider ad service",
+    "actual": [
+      false,
+      false,
+      true
+    ],
+    "expected": [
+      false,
+      false,
+      true
+    ],
+    "ok": true
+  },
+  {
+    "label": "format boundaries",
+    "actual": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true
+    ],
+    "expected": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true
+    ],
+    "ok": true
+  },
+  {
+    "label": "countdown untouched",
+    "actual": true,
+    "expected": true,
+    "ok": true
+  },
+  {
+    "label": "available ad button",
+    "actual": true,
+    "expected": true,
+    "ok": true
+  },
+  {
+    "label": "cross-origin player",
+    "actual": {
+      "network": false,
+      "adVisible": false,
+      "skipped": true
+    },
+    "expected": {
+      "network": false,
+      "adVisible": false,
+      "skipped": true
+    },
+    "ok": true
+  },
+  {
+    "label": "shadow player",
+    "actual": [
+      true,
+      true,
+      true
+    ],
+    "expected": [
+      true,
+      true,
+      true
+    ],
+    "ok": true
+  },
+  {
+    "label": "VK watch description with other previews",
+    "actual": true,
+    "expected": true,
+    "ok": true
+  },
+  {
+    "label": "VK description not used in feed",
+    "actual": false,
+    "expected": false,
+    "ok": true
+  },
+  {
+    "label": "VK collapsible description with standby player",
+    "actual": true,
+    "expected": true,
+    "ok": true
+  },
+  {
+    "label": "VK unrelated expandable text",
+    "actual": false,
+    "expected": false,
+    "ok": true
+  },
+  {
+    "label": "episode-specific notes one",
+    "actual": true,
+    "expected": true,
+    "ok": true
+  },
+  {
+    "label": "episode-specific notes two",
+    "actual": false,
+    "expected": false,
+    "ok": true
+  },
+  {
+    "label": "structured chapter",
+    "actual": true,
+    "expected": true,
+    "ok": true
+  },
+  {
+    "label": "timestamped chapters",
+    "actual": true,
+    "expected": true,
+    "ok": true
+  },
+  {
+    "label": "episode JSON",
+    "actual": true,
+    "expected": true,
+    "ok": true
+  },
+  {
+    "label": "timecoded notes",
+    "actual": true,
+    "expected": true,
+    "ok": true
+  },
+  {
+    "label": "no final boundary",
+    "actual": false,
+    "expected": false,
+    "ok": true
+  },
+  {
+    "label": "out of order notes",
+    "actual": false,
+    "expected": false,
+    "ok": true
+  },
+  {
+    "label": "comment not a chapter",
+    "actual": false,
+    "expected": false,
+    "ok": true
+  },
+  {
+    "label": "unrelated second player",
+    "actual": false,
+    "expected": false,
+    "ok": true
+  },
+  {
+    "label": "unrelated metadata",
+    "actual": false,
+    "expected": false,
+    "ok": true
+  },
+  {
+    "label": "late chapter",
+    "actual": true,
+    "expected": true,
+    "ok": true
+  },
+  {
+    "label": "cross-origin exception",
+    "actual": {
+      "network": true,
+      "adVisible": true,
+      "skipped": false
+    },
+    "expected": {
+      "network": true,
+      "adVisible": true,
+      "skipped": false
+    },
+    "ok": true
+  },
+  {
+    "label": "YouTube on exempt parent",
+    "actual": {
+      "ads": true,
+      "slot": true,
+      "intact": true
+    },
+    "expected": {
+      "ads": true,
+      "slot": true,
+      "intact": true
+    },
+    "ok": true
+  },
+  {
+    "label": "no sponsor request on exempt parent",
+    "actual": 1,
+    "expected": 1,
+    "ok": true
+  },
+  {
+    "label": "YouTube on ordinary parent",
+    "actual": {
+      "ads": false,
+      "slot": false,
+      "intact": true
+    },
+    "expected": {
+      "ads": false,
+      "slot": false,
+      "intact": true
+    },
+    "ok": true
+  },
+  {
+    "label": "site exception",
+    "actual": [
+      true,
+      false,
+      true
+    ],
+    "expected": [
+      true,
+      false,
+      true
+    ],
+    "ok": true
+  },
+  {
+    "label": "independent sponsors",
+    "actual": [
+      true,
+      true,
+      true
+    ],
+    "expected": [
+      true,
+      true,
+      true
+    ],
+    "ok": true
+  },
+  {
+    "label": "independent ads",
+    "actual": [
+      false,
+      false
+    ],
+    "expected": [
+      false,
+      false
+    ],
+    "ok": true
+  }
+]

@@ -1,0 +1,14 @@
+{
+  "starts": [
+    {
+      "time": 25.774151,
+      "rate": 1,
+      "offset": 0,
+      "duration": 2.56575,
+      "sourceRate": 16000,
+      "videoRate": 1
+    }
+  ],
+  "ended": 1,
+  "interrupted": 0
+}
