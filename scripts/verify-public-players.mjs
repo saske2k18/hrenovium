@@ -32,6 +32,8 @@ const sites={
   deezer:'https://www.deezer.com/',
   archive:'https://archive.org/details/opensource_audio',
   reading:'https://archive.org/embed/origin_species_librivox',
+  book:'https://librivox.org/the-origin-of-species-by-charles-darwin/',
+  speech:'https://commons.wikimedia.org/wiki/File:En-us-hello.ogg',
   audio:'https://www.w3schools.com/html/html5_audio.asp',
   news:'https://www.rbc.ru/',
   help:'https://www.pornhub.com/information',
@@ -73,6 +75,7 @@ try{
   await mkdir(out,{recursive:true});
   const endpoint=await waitFor(async()=>'http://127.0.0.1:'+(await readFile(join(profile,'DevToolsActivePort'),'utf8')).split(/\r?\n/)[0],'port');
   browser=await connect((await (await fetch(endpoint+'/json/version')).json()).webSocketDebuggerUrl);
+  await browser.send('Browser.setDownloadBehavior',{behavior:'deny'});
   const open=async(url)=>{
     const {targetId}=await browser.send('Target.createTarget',{url});
     return connect((await waitFor(async()=>(await (await fetch(endpoint+'/json/list')).json()).find(x=>x.id===targetId),'page')).webSocketDebuggerUrl);
@@ -92,7 +95,7 @@ try{
       const req=new Map(),blocked=new Set(),possible=new Set();
       let mainStatus=0,mainId='';
       await page.send('Network.enable');
-      if(!['rutube','vk','reading','audio'].includes(site)){
+      if(!['rutube','vk','reading','audio','speech','book'].includes(site)){
         // Check the web interface only. Do not start a stream or keep any media.
         // On the technical help page refuse image requests as well.
         page.on('Fetch.requestPaused',e=>void page.send('Fetch.failRequest',{
@@ -127,6 +130,33 @@ try{
         await waitFor(()=>evaluate(page,`(${allMedia})().some(m=>m.clientWidth>310) ||
           !!document.querySelector('[class*="VideoPlayer__player"],#video_player,.video_player')`),
           'visible public player',20000).catch(()=>{});
+      }
+      if(site==='speech' || site==='book'){
+        const point=await evaluate(page,`(()=>{
+          if(location.origin+location.pathname!==${JSON.stringify(url)})return null;
+          const item=document.querySelector(${JSON.stringify(site==='speech'?
+            '#file .mw-tmh-player:has(audio[data-mwtitle="En-us-hello.ogg"]) a.mw-tmh-play[href="/wiki/File:En-us-hello.ogg"][role=button]':
+            '.book-page a.play-btn[href="https://www.archive.org/download/origin_species_librivox/origin_of_species_01A_darwin_64kb.mp3"]')});
+          if(!item||item.closest('form')||item.download)return null;
+          item.scrollIntoView({block:'center',behavior:'instant'});
+          const b=item.getBoundingClientRect(),x=b.x+b.width/2,y=b.y+b.height/2;
+          return item.contains(document.elementFromPoint(x,y))?{x,y}:null;
+        })()`);
+        if(point){
+          for(const type of ['mouseMoved','mousePressed','mouseReleased']){
+            await page.send('Input.dispatchMouseEvent',{type,...point,button:'left',clickCount:1});
+          }
+          await waitFor(async()=>{
+            row.playback=await evaluate(page,`(()=>{
+              const v=[...document.querySelectorAll('audio,video')].find(v=>v.currentSrc &&
+                /(?:En-us-hello\\.ogg|origin_of_species_01A_darwin_64kb\\.mp3)/i.test(v.currentSrc));
+              if(!v)return null;
+              return {advanced:v.currentTime>.15,metadata:v.readyState>0,decodedAudio:v.webkitAudioDecodedByteCount>0,
+                error:v.error?.code||0,finished:v.ended};
+            })()`);
+            return row.playback?.advanced && row.playback.decodedAudio;
+          },'public speech',18000).catch(()=>{row.error='audio timeout';});
+        }else row.error='player inaccessible';
       }
       if(site==='audio'){
         const point=await evaluate(page,`(()=>{

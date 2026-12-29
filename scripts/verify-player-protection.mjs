@@ -13,6 +13,7 @@ import {closeNativeTestBrowser,removeNativeTestProfile} from './native-browser-u
 const [exe,out] = process.argv.slice(2);
 const before=process.argv.includes('--before');
 const fixture=await readFile('docs/audit-r11/english-fixture.webm');
+const stream=await readFile('docs/audit-r22/buffer.webm');
 const dir=await mkdtemp(join(tmpdir(),'hr-guard-'));
 const cert=join(dir,'offline.crt'), key=join(dir,'offline.key');
 const optionsURL='chrome-extension://ndhjhjmpgogamhnpmmbofookpjppfdln/options.html';
@@ -159,7 +160,7 @@ try {
     });document.body.insertAdjacentHTML('beforeend','<iframe src="https://www.youtube-nocookie.com/embed/Fixture0002" width="510" height="380"></iframe>')`);
     return waitFor(()=>read('window.embedResult'),'embedded YouTube');
   }
-  async function undo(checkPosition=false){
+  async function undo(checkPosition=false,pending=false){
     const tree=(await page.send('DOM.getDocument',{depth:-1,pierce:true})).root;
     const find=n=>{
       if(n.nodeName==='BUTTON' && n.children?.some(c=>c.nodeValue==='Вернуть'))return n;
@@ -178,13 +179,21 @@ try {
       check('undo inside video above controls',quad[0]>rect.left && quad[4]<rect.right &&
         quad[1]>rect.top && quad[5]<=rect.bottom-46,true);
     }
+    if(pending)assert(await read('film.seeking && film.readyState<2 && film.currentTime>=5.96'),'unbuffered seek required');
     for(const type of ['mouseMoved','mousePressed','mouseReleased']){
       await page.send('Input.dispatchMouseEvent',{type,x:(quad[0]+quad[4])/2,y:(quad[1]+quad[5])/2,
           button:'left',clickCount:1});
     }
+    let waited=true;
+    if(pending){
+      await delay(155);
+      waited=await read('film.seeking && film.currentTime>=5.96');
+      await read('window.fillBuffer()');
+      await waitFor(()=>read('!film.seeking && film.currentTime<4'),'buffered return',4500).catch(()=>{waited=false;});
+    }
     await read('film.play()');
     await delay(550);
-    return read('film.pause();film.currentTime>=1 && film.currentTime<4');
+    return await read('film.pause();film.currentTime>=1 && film.currentTime<4') && waited;
   }
   const stateOfPage=()=>read("['#story','.adsbygoogle','.advice','.ad-showcase','#film'].map(s=>!!document.querySelector(s)?.getClientRects().length)");
   async function cue(kind,text,from=1,to=6,tag='video'){
@@ -247,9 +256,32 @@ try {
       await delay(80);
       const name=theme==='dark'?'sponsor-undo.png':'sponsor-undo-light.png';
       await writeFile(join(out,name),Buffer.from((await page.send('Page.captureScreenshot')).data,'base64'));
+      const clip=await read('(()=>{const {x,y,width,height}=film.getBoundingClientRect();return {x,y,width,height,scale:1}})()');
+      const shot=await page.send('Page.captureScreenshot',{clip});
+      await writeFile(join(out,'player-'+name),Buffer.from(shot.data,'base64'));
     }
   }
   check('undo and no repeat',await undo(true),true);
+  await visit('plain.test');
+  // Use native MediaSource seeking. A JS getter in the page is invisible
+  // in the extension's isolated world. Hold back the second WebM cluster
+  // until the user has clicked "return" while the destination is missing.
+  await read(`(async()=>{
+    const bytes=Uint8Array.from(atob("${stream.toString('base64')}"),ch=>ch.charCodeAt(0));
+    const ms=new MediaSource();film.src=URL.createObjectURL(ms);
+    await new Promise(resolve=>ms.addEventListener('sourceopen',resolve,{once:true}));
+    const b=ms.addSourceBuffer('video/webm; codecs="vp8"');
+    const append=part=>new Promise((resolve,reject)=>{
+      b.addEventListener('updateend',resolve,{once:true});
+      b.addEventListener('error',reject,{once:true});b.appendBuffer(part);
+    });
+    const mark=${stream.indexOf(Buffer.from('1f43b675','hex'),stream.indexOf(Buffer.from('1f43b675','hex'))+4)};
+    await append(bytes.slice(0,mark));ms.duration=12;
+    window.fillBuffer=()=>append(bytes.slice(mark));
+  })()`);
+  await waitFor(()=>read('film.readyState>=2 && film.buffered.end(0)<6 && film.seekable.end(0)>6'),'initial cluster');
+  await cue('chapters','Sponsor');
+  check('undo during player buffering',await undo(false,true),true);
   for(const [name,target] of [['fullscreen player','film.parentElement'],['fullscreen video','film']]){
     await visit('plain.test');
     const entered=await page.send('Runtime.evaluate',{expression:target+'.requestFullscreen()',
@@ -360,6 +392,16 @@ try {
   await read(`history.pushState({},'','/feed');movie.currentTime=1.25;movie.play()`);
   await delay(690);
   check('VK description not used in feed',await read('movie.pause();movie.currentTime>=5.96'),false);
+  await read(`movie.getRootNode().firstElementChild.insertAdjacentHTML('beforeend','<video hidden></video>');
+    document.querySelector('[data-testid="video_page_additional_info"]').remove();
+    document.body.insertAdjacentHTML('beforeend','<div data-testid="showmoretext"><div data-testid="showmoretext-in">00:01 — Реклама<br>00:06 Разбор</div><span data-testid="video_page_show_description_button">Ещё</span></div>');
+    history.pushState({},'','/video-30_97');movie.currentTime=1.25;movie.play()`);
+  await delay(690);
+  check('VK collapsible description with standby player',await read('movie.pause();movie.currentTime>=5.96'),true);
+  await read(`document.querySelector('[data-testid="video_page_show_description_button"]').remove();
+    history.pushState({},'','/video-30_98');movie.currentTime=1.25;movie.play()`);
+  await delay(690);
+  check('VK unrelated expandable text',await read('movie.pause();movie.currentTime>=5.96'),false);
   await visit('podcasts.test');
   await read(`film.remove();document.body.insertAdjacentHTML('beforeend','<article class="podcast-episode"><audio id="one" controls src="/movie.webm"></audio><div class="show-notes">00:01 Ad break<br>00:06 News</div></article><article class="podcast-episode"><audio id="two" controls src="/movie.webm"></audio></article>')`);
   await waitFor(()=>read('one.readyState>=1 && two.readyState>=1'),'both episodes ready');

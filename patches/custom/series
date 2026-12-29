@@ -286,3 +286,4 @@ hr22-media-guard.patch
 hr22-voices-and-player-rules.patch
 hr22-embedded-media-and-resume.patch
 hr22-chapter-boundaries-and-speech-pauses.patch
+hr22-streaming-undo-and-vk-watch.patch

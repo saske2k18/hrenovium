@@ -60,16 +60,21 @@ function Confirm-Files {
 function Start-TestBrowser([switch]$Update) {
     $flags=@('--no-first-run','--no-default-browser-check','--mute-audio','--disable-background-networking',
         "--user-data-dir=$testProfile",'--new-window')
-    if($Update){$flags+=@('--remote-debugging-port=0',"--personal-update-feed=$root\feed",'chrome://personal-settings/')}
+    if($Update){$flags+=@('--remote-debugging-port=0',"--personal-update-feed=$root\feed",'about:blank')}
     else{$flags+='file:///C:/HrenQA/probe.htm'}
     $null=Start-Process -FilePath $browser -ArgumentList $flags -WindowStyle Normal -PassThru
     $null=Wait-Result {Get-Window} 'browser window'
     Start-Sleep -Seconds 4
 }
-function Invoke-TestPage([string]$Expression) {
+function Invoke-TestPage([string]$Expression,[switch]$Settings) {
     $script:sequence++
-    $data=[Text.Encoding]::UTF8.GetBytes((@{id=$script:sequence;method='Runtime.evaluate'
-        params=@{expression=$Expression;returnByValue=$true;awaitPromise=$true}}|ConvertTo-Json -Compress))
+    $request=if($Settings){
+        @{id=$script:sequence;method='Page.navigate';params=@{url='chrome://personal-settings/'}}
+    }else{
+        @{id=$script:sequence;method='Runtime.evaluate'
+            params=@{expression=$Expression;returnByValue=$true;awaitPromise=$true}}
+    }
+    $data=[Text.Encoding]::UTF8.GetBytes(($request|ConvertTo-Json -Compress))
     $cancel=[Threading.CancellationTokenSource]::new(12000)
     try{
         $null=$socket.SendAsync([ArraySegment[byte]]::new($data),[Net.WebSockets.WebSocketMessageType]::Text,
@@ -80,7 +85,8 @@ function Invoke-TestPage([string]$Expression) {
             if(!$result.EndOfMessage -or !$result.Count){throw 'Unexpected response'}
             $json=[Text.Encoding]::UTF8.GetString($buffer,0,$result.Count)|ConvertFrom-Json
         }until($json.id -eq $script:sequence)
-        if($json.error -or $json.result.exceptionDetails){throw 'Cannot operate test update page'}
+        if($json.error -or $json.result.exceptionDetails -or $json.result.errorText){throw 'Cannot operate test update page'}
+        if($Settings){return}
         return $json.result.result.value
     }finally{$cancel.Dispose()}
 }
@@ -93,13 +99,17 @@ function Start-FeedUpdate {
     Start-TestBrowser -Update
     $localPort=[int](Get-Content "$testProfile\DevToolsActivePort" -First 1)
     $tab=Wait-Result {
-        @(Invoke-RestMethod -Uri "http://127.0.0.1:$localPort/json/list" -UseBasicParsing) |
-            ForEach-Object {$_} | Where-Object {$_.url -like 'chrome://personal-settings/*'} | Select-Object -First 1
-    } 'test settings tab'
+        $list=Invoke-RestMethod -Uri "http://127.0.0.1:$localPort/json/list" -UseBasicParsing
+        $list | Where-Object {$_.type -eq 'page' -and $_.url -in @('about:blank','file:///C:/HrenQA/probe.htm','chrome://newtab/')} |
+            Select-Object -First 1
+    } 'disposable browser tab'
+    if(!$tab.webSocketDebuggerUrl.StartsWith("ws://127.0.0.1:$localPort/devtools/page/")){throw 'Wrong target'}
     $socket=[Net.WebSockets.ClientWebSocket]::new()
     $socket.Options.Proxy=$null
     try {
         $null=$socket.ConnectAsync([uri]$tab.webSocketDebuggerUrl,[Threading.CancellationToken]::None).GetAwaiter().GetResult()
+        Invoke-TestPage -Settings
+        Start-Sleep -Seconds 2
         $null=Wait-Result {Invoke-TestPage 'document.querySelector("#check-update-btn")?.disabled===false'} 'check enabled'
         $null=Invoke-TestPage 'document.querySelector("#check-update-btn").click()'
         $null=Wait-Result {Invoke-TestPage 'document.querySelector("#confirm-local-update")?.disabled===false'} 'signed offer'
@@ -140,6 +150,13 @@ function Confirm-Setup {
     $handle=$proc.Handle
     if((Get-Digest $proc.Path) -ne $meta.setup){throw 'Unexpected setup process'}
     Report 'Verified setup process'
+    # When the browser closes for an update, the guest console can become
+    # active again. Minimize only that console and raise the checked setup.
+    if($meta.phase -eq 'feed'){
+        $null=[QAGuestInput]::ShowWindow([QAGuestInput]::GetConsoleWindow(),6)
+        $null=[QAGuestInput]::SetForegroundWindow($proc.MainWindowHandle)
+        Start-Sleep -Seconds 1
+    }
     $action=Wait-Result {Get-Action $proc @('Обновить','Установить')} 'setup action' 28
     if($meta.phase -eq 'prepare'){
         $clear=Get-Action $proc @('Снять все','Снять выбор всех компонентов')
@@ -183,6 +200,9 @@ try {
 using System;
 using System.Runtime.InteropServices;
 public class QAGuestInput {
+    [DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow();
+    [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr window,int command);
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
     [StructLayout(LayoutKind.Sequential)] struct Point {public int x,y;}
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point p);

@@ -151,7 +151,17 @@ async function run(exe,index,pass){
     const feedNodes=feedEnd.nodes-feedStart.nodes;
     const feedListeners=feedEnd.jsEventListeners-feedStart.jsEventListeners;
     const feed=await memory();
-    const row={index,pass,feedNodes,feedListeners,feed,startupMs,one,eight,idleCorePct,taskMs,scriptMs,framesOver25ms:motion,
+    // Include native shadow trees. Memory.getDOMCounters also counts
+    // Chromium's built-in media controls and nodes pending collection.
+    const treeSizes=async selector=>{
+      const {result}=await first.send('Runtime.evaluate',{expression:'document.querySelector('+JSON.stringify(selector)+')'});
+      const {node}=await first.send('DOM.describeNode',{objectId:result.objectId,depth:-1,pierce:true});
+      const count=root=>1+[...root.children||[],...root.shadowRoots||[]].reduce((n,c)=>n+count(c),0);
+      return {nodes:count(node),roots:node.shadowRoots?.map(r=>r.shadowRootType)||[]};
+    };
+    const videoTree=await treeSizes('video');
+    const buttonTree=await treeSizes('[data-hrenovium-media-download]');
+    const row={index,pass,feedNodes,feedListeners,videoTree,buttonTree,feed,startupMs,one,eight,idleCorePct,taskMs,scriptMs,framesOver25ms:motion,
       inputRoundTripMs:round(median(inputs)),switchFrameMs:round(median(switches))};
     rows.push(row);
     console.log(JSON.stringify(row));

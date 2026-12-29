@@ -99,6 +99,10 @@ async function launch() {
         ++log.unexpected;
         await call('Fetch.failRequest',{requestId:params.requestId,errorReason:'BlockedByClient'},sessionId);
       }
+    } else if(method==='Runtime.exceptionThrown' && stage==='direct isolated entry'){
+      const e=params.exceptionDetails;
+      console.error('First load script failure',e.lineNumber,e.exception?.description?.split('\n')[0]?.slice(0,120));
+      ++log.exceptions;
     } else if(method==='Runtime.exceptionThrown' &&
         params.exceptionDetails.url?.startsWith('chrome-extension://'+idForFixture+'/projects.js')){
       ++log.exceptions;
@@ -129,22 +133,26 @@ async function launch() {
   await call('Target.setAutoAttach',{autoAttach:true,waitForDebuggerOnStart:true,flatten:true,
     filter:[{type:'page',exclude:false},{exclude:true}]});
   await call('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:downloads});
+  // The debugging pipe can answer before the first window exists. Wait
+  // for our own startup tab instead of racing Target.createTarget.
+  await wait(async()=>{
+    const {targetInfos}=await call('Target.getTargets');
+    return targetInfos.some(t=>t.type==='page' && t.url==='about:blank' && sessions.has(t.targetId));
+  },15000);
 }
 async function page(url=base,newWindow=false) {
   const {targetId}=await browser.call('Target.createTarget',{url:'about:blank',newWindow});
-  const sid=await wait(()=>browser.sessions.get(targetId));
+  const sid=await wait(()=>browser.sessions.get(targetId)).catch(()=>{throw Error('Target not attached')});
   const send=(method,args)=>browser.call(method,args,sid);
-  await send('Page.navigate',{url});
+  const nav=await send('Page.navigate',{url});
+  assert(!nav.errorText,'project navigation error');
   const read=async(expr)=>{
     const result=await send('Runtime.evaluate',{expression:'(async()=>{const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];return ('+expr+')})()',
       returnByValue:true,awaitPromise:true});
     if(result.exceptionDetails)throw new Error('evaluation '+result.exceptionDetails.lineNumber);
     return result.result.value;
   };
-  const ready=expr=>wait(()=>read(expr).catch(e=>{
-    if(/Execution context was destroyed|Cannot find context|Inspected target navigated/.test(e.message))return false;
-    throw e;
-  }));
+  const ready=expr=>wait(()=>read(expr));
   const top=async()=>{await send('Page.bringToFront');await ready('document.visibilityState==="visible"');};
   const click=async(selector,n=0)=>{
     await top();
@@ -171,7 +179,10 @@ async function page(url=base,newWindow=false) {
     await writeFile(join(output,name+'.png'),Buffer.from(data,'base64'));
     log.screens.push(name);
   };
-  await ready('$("#app")&&!$("#app").hidden');
+  await ready('$("#app")&&!$("#app").hidden').catch(async e=>{
+    console.log('Initial project state',await read('({protocol:location.protocol,ready:document.readyState,app:!!$("#app"),hidden:$("#app")?.hidden,extension:!!globalThis.chrome?.runtime?.id,reason:$("#unavailable")?.textContent?.trim().slice(0,100),kind:(await chrome.windows.getCurrent()).type,tab:!!(await chrome.tabs.getCurrent())})'));
+    throw e;
+  });
   return {send,read,ready,click,type,capture,size,top,targetId};
 }
 
@@ -435,7 +446,7 @@ try {
 } catch(error) {
   log.failure={stage,message:error.name,line:error.stack?.match(/verify-projects\.mjs:(\d+)/)?.[1]};
   console.error('FAIL',stage,error.name, log.failure.line);
-  if(error.message.startsWith('CDP '))console.error(error.message.slice(0,125));
+  if(/^(CDP |Target not attached|timeout)/.test(error.message))console.error(error.message.slice(0,125));
   process.exitCode=1;
 } finally {
   if(browser) await browser.close();

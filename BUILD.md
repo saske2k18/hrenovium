@@ -42,7 +42,7 @@ node scripts/verify-voice-queue.mjs "$src/chrome/browser/resources/hrenovium_sit
 node scripts/verify-studio-queue.mjs "$src/chrome/browser/resources/hrenovium_sites/worker.js"
 ```
 
-[Тестовый профиль, звук, синтетические и настоящие страницы](docs/audit-r22/README.md). Для офлайн-сценариев требуется `openssl` в PATH или по пути из сценария. Сертификат действует только для локального теста. Для сборки установщика создайте чистый рабочий каталог с зависимостями из текущего `windows.lock`.
+[Тестовый профиль, звук, синтетические и настоящие страницы](docs/audit-r22/README.md). Для офлайн-сценариев укажите исполняемый файл OpenSSL в переменной окружения `OPENSSL`. По умолчанию используется `C:/Program Files/Git/usr/bin/openssl.exe`. Сертификат действует только для локального теста. Для сборки установщика создайте чистый рабочий каталог с зависимостями из текущего `windows.lock`.
 
 ## Проверка на Windows
 

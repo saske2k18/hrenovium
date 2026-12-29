@@ -134,6 +134,9 @@ try{
     if (capture) {
       const {data}=await page.send('Page.captureScreenshot');
       await writeFile(join(capture,name+'.png'),Buffer.from(data,'base64'));
+      const clip=await readControl('#details','function(){const b=this.getBoundingClientRect();return {x:Math.max(0,Math.floor(b.left)-6),y:Math.max(0,Math.floor(b.top)-6),width:Math.ceil(b.width)+12,height:Math.ceil(b.height)+12,scale:1}}');
+      const panel=await page.send('Page.captureScreenshot',{clip});
+      await writeFile(join(capture,'panel-'+name+'.png'),Buffer.from(panel.data,'base64'));
     }
     console.log('PASS',name,r);
   }

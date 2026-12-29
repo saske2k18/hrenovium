@@ -1,0 +1,89 @@
+diff --git a/chrome/browser/resources/hrenovium_sites/media_guard.js b/chrome/browser/resources/hrenovium_sites/media_guard.js
+index 4ef1663..eb86679 100644
+--- a/chrome/browser/resources/hrenovium_sites/media_guard.js
++++ b/chrome/browser/resources/hrenovium_sites/media_guard.js
+@@ -173,7 +173,8 @@
+     // descriptions. Only consume two consecutive, ordered time stamps.
+     // Never scan comments or infer the end from a duration heuristic.
+     const lists=root.querySelectorAll(mainVK?
+-      '[data-testid="video_page_description"],[data-testid="video_page_additional_info"],[data-testid="video-description"]':
++      '[data-testid="video_page_description"],[data-testid="video_page_additional_info"],[data-testid="video-description"],'+
++      '[data-testid="showmoretext"]:has([data-testid="video_page_show_description_button"]) [data-testid="showmoretext-in"]':
+       '[data-chapters],.chapters,.video-chapters,.podcast-chapters,'+
+       '.chapter-list,[data-testid="chapters"],[aria-label="Chapters" i],[aria-label="Главы" i],'+
+       '.show-notes,.episode-description,.video-description,[data-testid="video-description"],'+
+@@ -229,10 +230,16 @@
+     const players=tree.querySelectorAll('video,audio');
+     const only=players.length===1 && players[0]===media;
+     const onlyOnPage=only && tree===document;
+-    const component=only && tree instanceof ShadowRoot?tree.host:null;
+-    const vkPlayer=component?.closest('vk-video-player');
++    const host=tree instanceof ShadowRoot?tree.host:null;
++    const component=only?host:null;
++    // VK may keep a second, hidden video for buffering. A single visible
++    // main player on the watch page can still use its own description.
++    const vkPlayer=host?.closest('vk-video-player');
+     const mainVK=!!vkPlayer && (matches('vkvideo.ru') || matches('vkvideo.com') || matches('vk.ru') || matches('vk.com')) &&
+-      /^\/video-?\d+_\d+\/?$/.test(location.pathname) && media.clientWidth>=310 &&
++      /^\/video-?\d+_\d+\/?$/.test(location.pathname) && media instanceof HTMLVideoElement &&
++      media.clientWidth>=310 && media.checkVisibility({opacityProperty:true,visibilityProperty:true}) &&
++      ![...players].some(p=>p!==media && !p.paused && p.clientWidth>=310 &&
++          p.checkVisibility({opacityProperty:true,visibilityProperty:true})) &&
+       (document.querySelectorAll('vk-video-player').length===1 ||
+         vkPlayer.closest('[class*="VideoPlayer__player"],#video_player,.video_player')!=null);
+     // A feed's chapter list must not apply to a neighbouring preview. Link
+@@ -292,7 +299,9 @@
+   function dismiss(){
+     clearTimeout(timer);
+     toastEvents?.abort();toastEvents=null;
+-    toast?.remove();toast=null;
++    // Removing a focused button fires blur synchronously.
++    const node=toast;toast=null;
++    node?.remove();
+   }
+   function undo(media,state,range,time){
+     dismiss();
+@@ -313,11 +322,27 @@
+     row.textContent='Пропущена реклама · '+Math.round(range[1]-time)+' с';
+     action.textContent='Вернуть';action.type='button';
+     function restore(){
+-      if(media.isConnected && states.get(media)===state && media.currentSrc===state.src && location.href===state.url){
+-        state.ignore=range;
+-        media.currentTime=time;
+-      }
+       dismiss();
++      const current=()=>media.isConnected && states.get(media)===state &&
++          media.currentSrc===state.src && location.href===state.url;
++      if(!current())return;
++      const rewind=()=>{
++        state.ignore=range;
++        try{media.currentTime=time;}catch{state.ignore=null;}
++      };
++      if(!media.seeking && media.readyState>=2){rewind();return;}
++      // Some streaming players commit their buffered seek after a second,
++      // immediate seek. Finish the first transition before returning. Drop
++      // the request if the viewer changes position, page or source.
++      const until=performance.now()+2400;
++      const settle=()=>{
++        if(!current() || Math.abs(media.currentTime-range[1])>1.5)return;
++        if((media.seeking || media.readyState<2) && performance.now()<until){
++          setTimeout(settle,60);return;
++        }
++        rewind();
++      };
++      setTimeout(settle,60);
+     }
+     action.addEventListener('click',event=>{if(event.isTrusted)restore();});
+     row.append(action);root.append(css,row);
+@@ -395,7 +420,10 @@
+   }
+   function getState(media){
+     let state=states.get(media);
+-    if(!state || state.src!==media.currentSrc || state.url!==location.href || state.duration!==media.duration){
++    // Streaming manifests can refine the last frame by a few milliseconds
++    // during the first seek. Keep the viewer's undo across that correction.
++    if(!state || state.src!==media.currentSrc || state.url!==location.href ||
++       !Number.isFinite(state.duration) || Math.abs(state.duration-media.duration)>.5){
+       state={src:media.currentSrc,url:location.href,duration:media.duration,readAt:-Infinity,ranges:[],checked:-Infinity,captions:new WeakMap()};
+       states.set(media,state);
+     }
