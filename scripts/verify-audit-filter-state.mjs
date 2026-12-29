@@ -7,6 +7,8 @@ import vm from 'node:vm';
 const root = process.argv[2];
 assert(root, 'Usage: node verify-audit-filter-state.mjs CHROMIUM_SRC');
 const source = await readFile(join(root, 'chrome/browser/resources/hrenovium_sites/worker.js'), 'utf8');
+const manifest = JSON.parse(await readFile(join(root, 'chrome/browser/resources/hrenovium_sites/manifest.json'), 'utf8'));
+assert.match(manifest.version, /^\d+(?:\.\d+){1,3}$/);
 const lists = ['https://lists.example.test/a', 'https://lists.example.test/b'];
 const state = {blockAds: true, stripTracking: false, filterSubscriptionUrls: lists};
 const replies = new Map([
@@ -40,6 +42,7 @@ const chrome = {
     unregisterContentScripts: async () => { runningScript = undefined; },
   },
   runtime: {
+    getManifest: () => structuredClone(manifest),
     onConnect: {addListener() {}},
     getURL: path => new URL(path, 'chrome-extension://test/').href,
     onInstalled: {addListener() {}}, onStartup: {addListener() {}},
@@ -76,6 +79,7 @@ assert.deepEqual(rule(102).condition.requestDomains, ['allowed.example.test']);
 assert.equal(rule(102).action.type, 'allow');
 assert(rule(102).priority > rule(100).priority);
 assert(rule(200).condition.requestDomains.includes('ad.mail.ru'));
+assert.equal(state.filterRevision, manifest.version, 'persist the installed filter revision after applying rules');
 const datasets=installedRules.filter(rule=>rule.id>=1000);
 assert(datasets.every(r=>r.condition.domainType==='thirdParty' && !r.condition.resourceTypes.includes('main_frame')));
 assert(datasets.flatMap(r=>r.condition.requestDomains).length>60000);
