@@ -13,11 +13,33 @@ import {voiceProbe} from './studio-voice-probe.mjs';
 import {closeNativeTestBrowser,removeNativeTestProfile} from './native-browser-uia.mjs';
 
 const [exe,out,selection='all']=process.argv.slice(2);
-assert(exe && out,'CHROME_EXE OUT [all|change|guard|SPEED|lifetime]');
+assert(exe && out,'CHROME_EXE OUT [all|change|guard|SPEED|lifetime|long] [FFMPEG_EXE]');
 const lifetime=selection==='lifetime';
-const clip=await readFile('docs/audit-r11/english-fixture.webm');
+// The extended check has its own synthetic, silent 10-minute time base.
+// No network or playback data is needed to generate it.
+const extended=selection==='long';
+const marks=extended?Array.from({length:120},(_,i)=>8+i*5+[0,.23,-.14,.11,-.06][i%5]):[8,12,16,20,24,28,32,36,40];
+const duration=610;
+async function longClip() {
+ const ffmpeg=process.argv[5]||join(process.env.LOCALAPPDATA,'HrenOvium','Video','media-downloader','ffmpeg.exe');
+ await mkdir(out,{recursive:true});
+ const path=join(await mkdtemp(join(out,'source-')),'timebase.webm');
+ await promisify(execFile)(ffmpeg,[
+   '-nostdin','-hide_banner','-loglevel','error','-f','lavfi','-i','color=0x203246:size=640x360:rate=5',
+   '-f','lavfi','-i','anullsrc=r=24000:cl=mono','-t',String(duration),'-c:v','libvpx',
+   '-threads','2','-deadline','realtime','-cpu-used','8','-g','10','-c:a','libopus','-b:a','12k',
+   '-f','webm','-n',path
+ ],{windowsHide:true,timeout:60000});
+ return readFile(path);
+}
+const clip=extended?await longClip():await readFile('docs/audit-r11/english-fixture.webm');
 const lines=['Hello, welcome to the world of science.','The green chair is empty.','We are ready to start.','Can you see the light?'];
-const marks=[8,12,16,20,24,28,32,36,40];
+if(extended)lines.push(
+ 'Could you open the window, please?', 'We have five minutes left.', 'Tell me what you see.',
+ 'This room is quiet.', 'Now let us try again.', 'There is a light on the wall.',
+ 'When will the train arrive?', 'Let us take a short break.', 'We can walk from here.',
+ 'Thank you for your help.', 'The screen is on the left.', 'Is everyone ready to go?'
+);
 const script='const track=media.addTextTrack("subtitles","Test","en");track.mode="hidden";'+
   marks.map((t,i)=>'track.addCue(new VTTCue('+t+','+(t+3.6)+','+JSON.stringify(lines[i%lines.length])+'));').join('');
 const server=createServer((req,res)=>{
@@ -36,7 +58,7 @@ const server=createServer((req,res)=>{
 await mkdir(out,{recursive:true});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const origin='http://127.0.0.1:'+server.address().port;
-const jobs=lifetime?['subtitles','speech']:[.75,1,1.25,1.5,2,'change','guard'].filter(v=>selection==='all'||String(v)===selection);
+const jobs=extended?[1,1.5]:lifetime?['subtitles','speech']:[.75,1,1.25,1.5,2,'change','guard'].filter(v=>selection==='all'||String(v)===selection);
 assert(jobs.length);
 const rows=[];
 // Request only the numeric process tree and image names. Do not query URLs,
@@ -84,7 +106,7 @@ async function trial(speed,index){
   }
   const probe=await voiceProbe(page);
   await page.send('Page.navigate',{url:origin+(speed==='speech'?'/speech':speed==='guard'?'/guard':'/scene')});
-  await waitFor(()=>evaluate(page,speed==='speech'?'window.media?.readyState>=2':'window.media?.readyState>=2 && media.textTracks[0].cues.length===9'),'cues');
+  await waitFor(()=>evaluate(page,speed==='speech'?'window.media?.readyState>=2':'window.media?.readyState>=2 && media.textTracks[0].cues.length==='+marks.length),'cues');
   await evaluate(page,'media.play()');
   await page.send('Input.dispatchMouseEvent',{type:'mouseMoved',x:402,y:242});
   const control=async selector=>{
@@ -154,13 +176,21 @@ async function trial(speed,index){
    // first resumes prefetched audio, the next two request a new tempo.
    row.marks=[8,12,16,26.3,28,18.3,20,32.4,36,40];
   }
-  await waitFor(()=>evaluate(page,'media.currentTime>43.7'),'last phrase',76000);
+  if(extended){
+   for(const at of [60,180,300,420,540,608]){
+    await waitFor(()=>evaluate(page,'media.currentTime>='+at),'playback at '+at,160000);
+    console.log('Elapsed media seconds',at,'starts',(await probe.timing()).starts.length);
+   }
+  }else await waitFor(()=>evaluate(page,'media.currentTime>43.7'),'last phrase',76000);
   await evaluate(page,'media.pause()');
   const result=await probe.timing();
   row.starts=result.starts;row.interruptions=result.interrupted;
+  if(extended)row.ended=result.ended;
   row.levelRestored=await evaluate(page,'media.volume===1');
   row.errorMs=result.starts.map((event,i)=>Math.round(1000*(event.time-row.marks[i])/event.videoRate));
-   row.pass=!!(result.starts.length===row.marks.length && Math.max(...row.errorMs.map(Math.abs))<=160 &&
+   row.pass=!!((!extended || (row.ended===marks.length && !row.interruptions &&
+    result.starts.every(e=>e.videoRate===speed && !e.offset && e.duration>0))) &&
+    result.starts.length===row.marks.length && Math.max(...row.errorMs.map(Math.abs))<=160 &&
     (speed!=='change'||(Math.abs(result.starts[3].offset-(result.starts[3].time-24)/1.5)<.05 &&
       result.starts.every((s,i)=>s.videoRate===[1,1.5,1.5,1.5,1.5,1,1,1.25,1.25,1.25][i])))&&
     row.levelRestored && result.starts.every(e=>e.rate===1 && e.sourceRate===24000));
@@ -168,7 +198,7 @@ async function trial(speed,index){
  finally{
   rows.push(row);
   console.log('Job',speed,voice,row.pass,'ms',JSON.stringify(row.errorMs),'interruptions',row.interruptions,row.error||'');
-  await writeFile(join(out,lifetime?'lifetime.json':'timeline.json'),JSON.stringify(rows,null,2)+'\n');
+  await writeFile(join(out,extended?'long.json':lifetime?'lifetime.json':'timeline.json'),JSON.stringify(rows,null,2)+'\n');
   await closeNativeTestBrowser(child,browser,page?[page]:[]);await removeNativeTestProfile(profile);
  }
 }

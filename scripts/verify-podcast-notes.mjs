@@ -1,4 +1,6 @@
-// Public show notes only. Block remote media. No site playback or profiles.
+// Use original public show notes and silence in a throwaway profile.
+// Only --original-talks plays the three specified interviews on their own sites.
+// Playback stays muted. Do not retain media, account details or request URLs.
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {mkdtemp,readFile,writeFile,mkdir} from 'node:fs/promises';
@@ -21,6 +23,16 @@ const urls=[
   "https://mave.stream/e/COVjM8e1VL"
 ];
 const before=process.argv.includes('--before');
+const interview=process.argv.includes('--original-talks');
+const skip=!process.argv.includes('--without-skip');
+assert(interview || skip,'The no-skip comparison is available for original interviews');
+// Check the exact address and title before requesting any original audio.
+const talks=new Map([
+ [urls[1],['Starling Expense Cards, Copilot Skills in Excel',3005]],
+ [urls[3],['#217 – Ильнур Садыков',3233]],
+ [urls[6],['#231 – Егор Толстой',3614]]
+]);
+assert(!interview||(!before && !process.argv.includes('--additional')));
 const timings=[[784,838],[244,282],[1482,1553],[43,98],[116,189],[114,178],[166,219],[60,130],[62,110]];
 assert.equal(urls.length,timings.length);
 const additional=process.argv.includes('--additional');
@@ -56,21 +68,24 @@ try{
  };
  prefs=await pageFor(t=>t.url===settings);
  await waitFor(()=>evaluate(prefs,'chrome.declarativeNetRequest.getDynamicRules().then(rs=>rs.some(x=>x.id===1000))'),'local list');
- await evaluate(prefs,'chrome.storage.local.set({skipSponsors:true})');
+ await evaluate(prefs,'chrome.storage.local.set({skipSponsors:'+skip+'})');
+ assert.equal(await evaluate(prefs,'chrome.storage.local.get("skipSponsors").then(p=>p.skipSponsors)'),skip);
  for(const [index,url] of urls.entries()){
+  if(interview && !talks.has(url))continue;
   if(additional && index<3)continue;
   const [start,end]=timings[index];
-  const audio=silence(Math.max(end+45,Math.ceil((end-start)*2)));
+  const audio=interview?null:silence(Math.max(end+45,Math.ceil((end-start)*2)));
   const {targetId}=await browser.send('Target.createTarget',{url:'about:blank'});
   const p=await pageFor(t=>t.id===targetId);
   let row={site:new URL(url).hostname,start,end,servedLocally:0},main;
   try{
    await p.send('Network.enable');
    await p.send('Network.setBypassServiceWorker',{bypass:true});
+   if(interview){row.publicMedia=0;row.skipEnabled=skip;}
    const answer=async e=>{
      const {requestId,request,resourceType}=e;
      // Only fetch the public episode metadata requested by the site's own UI.
-     // Keep the site player but never download its audio or submit analytics.
+     // Do not send analytics or write operations. By default serve local silence.
      const u=new URL(request.url);
      if(u.origin===new URL(url).origin &&
         (u.origin==='https://podcast.ru' && request.method==='POST' && u.pathname==='/graphql' &&
@@ -80,6 +95,10 @@ try{
      }
      if(resourceType!=='Media' || request.method!=='GET'){
         return p.send('Fetch.failRequest',{requestId,errorReason:'Aborted'});
+     }
+     if(interview){
+       if(u.protocol!=='https:')return p.send('Fetch.failRequest',{requestId,errorReason:'Aborted'});
+       return p.send('Fetch.continueRequest',{requestId});
      }
      const range=/^bytes=(\d+)-(\d*)$/.exec(request.headers.Range||request.headers.range||'');
      const a=range?+range[1]:0,b=Math.min(+(range?.[2]||audio.length-1),audio.length-1);
@@ -96,7 +115,11 @@ try{
    p.on('Fetch.requestPaused',e=>void answer(e).catch(()=>{}));
    await p.send('Fetch.enable',{patterns:['Media','Image','XHR','Fetch','Other'].map(resourceType=>({resourceType,requestStage:'Request',urlPattern:'*'}))});
    p.on('Network.requestWillBeSent',e=>{if(e.type==='Document'&&!main)main=e.requestId;});
-   p.on('Network.responseReceived',e=>{if(e.requestId===main)row.status=e.response.status;});
+   p.on('Network.responseReceived',e=>{
+     if(e.requestId===main)row.status=e.response.status;
+     if(interview && e.type==='Media' && e.response.mimeType.startsWith('audio/') &&
+        [200,206].includes(e.response.status))row.publicMedia++;
+   });
    await p.send('Page.navigate',{url});
    const inspect=expression=>evaluate(p,expression);
    const endpoint=new URL(url);
@@ -115,12 +138,18 @@ try{
     const action=await p.send('Runtime.evaluate',{expression,userGesture:true,awaitPromise:true});
     assert(!action.exceptionDetails);
    };
+   if(interview){
+     const [title]=talks.get(url);
+     assert(await inspect('document.title.trim().startsWith('+JSON.stringify(title)+')'));
+     if(external)assert(await inspect('document.querySelectorAll("button[data-time=\\"00:43\\"]").length===1 && document.querySelectorAll("button[data-time=\\"01:38\\"]").length===1'));
+   }
    await click('(()=>{const b='+activeButton+';if(b.length!==1)throw Error();b[0].click()})()');
    const duration=external?'Number('+player+'?.max)':player+'?.duration';
    await waitFor(()=>inspect(external?time+'>0':player+'?.readyState>=2'),'player',8500);
-   assert(row.servedLocally>0);
+   if(interview)assert(row.publicMedia>0 && !row.servedLocally);else assert(row.servedLocally>0);
    row.duration=await inspect(duration);
-   assert(Math.abs(row.duration-(audio.length-44)/8000)<.1);
+   if(interview)assert(Math.abs(row.duration-talks.get(url)[1])<45);
+   else assert(Math.abs(row.duration-(audio.length-44)/8000)<.1);
    if(external||mave)await waitFor(()=>inspect('!!navigator.mediaSession?.metadata?.title && document.title.startsWith(navigator.mediaSession.metadata.title)'),'active episode',9000);
    row.marked=await inspect(external||mave?
     '!!navigator.mediaSession?.metadata?.title && document.title.startsWith(navigator.mediaSession.metadata.title)':
@@ -135,10 +164,27 @@ try{
    }else{
      await click('(async()=>{const m=document.querySelector("audio");m.currentTime='+(start+.1)+';await m.play()})()');
    }
-   await delay(1400);
+   if(!skip){
+     await waitFor(async()=>{
+       const at=await inspect(time);
+       return at>=start && at<start+3;
+     },'timecode in control run',6500);
+     row.at=await inspect(time);
+     await delay(3500);
+     row.continued=await inspect(time);
+     row.skipped=await inspect('!!document.querySelector(\'html>div[style*="--hr-skip-position"]\')') || row.continued>=end-.06;
+     row.pass=!row.skipped && row.continued>row.at+1 && row.continued<start+9;
+     continue;
+   }
+   if(interview)await waitFor(async()=>{
+     const now=await inspect(time);
+     return now>=end-.06 && now<end+3;
+   },'original player skip',8000);
+   else await delay(1400);
    row.at=await inspect(time);
    row.skipped=row.at>=end-.06 && row.at<end+3;
    if(row.skipped){
+     if(interview)await waitFor(()=>inspect('!!document.querySelector(\'html>div[style*="--hr-skip-position"]\')'),'undo control',4000);
      const root=(await p.send('DOM.getDocument',{depth:-1,pierce:true})).root;
      const find=n=>{
        if(n.nodeName==='BUTTON' && n.children?.some(c=>c.nodeValue==='Вернуть') && n.attributes?.includes('button'))return n;
@@ -154,19 +200,29 @@ try{
      for(const type of ['mouseMoved','mousePressed','mouseReleased']){
        await p.send('Input.dispatchMouseEvent',{type,...hit.result.value,button:'left',clickCount:1});
      }
-     await delay(950);
+     if(interview)await waitFor(async()=>{
+       const now=await inspect(time);
+       return now>=start-.1 && now<start+3;
+     },'original player undo',6500);
+     else await delay(950);
      row.backAt=await inspect(time);
      row.returned=row.backAt>=start-.1 && row.backAt<start+3;
+     if(interview){
+       await delay(2200);
+       row.continued=await inspect(time);
+       assert(row.continued>row.backAt && row.continued<start+7,'No repeated skip');
+     }
    }
    if(!external)await inspect('document.querySelector("audio").pause()');
    row.pass=!!(row.skipped&&row.returned);
   }catch(e){row.error=e.message.split('http')[0].slice(0,65);row.pass=false;}
   finally{
     results.push(row);console.log(JSON.stringify(row));
-    await writeFile(join(out,'notes.json'),JSON.stringify(results,null,2)+'\n');
+    await writeFile(join(out,!skip?'without-skip.json':interview?'talks.json':'notes.json'),JSON.stringify(results,null,2)+'\n');
     p.close();pages.delete(p);await browser.send('Target.closeTarget',{targetId}).catch(()=>{});
   }
  }
+ if(interview)assert.equal(results.length,talks.size);
  if(!before)assert(results.every(r=>r.pass),'podcast chapter checks');
 }finally{
  await closeNativeTestBrowser(child,browser,[...pages]);await removeNativeTestProfile(profile);

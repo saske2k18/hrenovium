@@ -131,16 +131,35 @@ import sys,time,win32gui
 pid=int(sys.argv[1])
 d=Desktop(backend="uia")
 w=next(x for x in d.windows(process=pid) if x.element_info.class_name=="Chrome_WidgetWin_1" and x.rectangle().width()>900)
-w.set_focus()
-if win32gui.GetForegroundWindow()==w.handle:
- import win32api
- win32api.SetCursorPos((1000,1))
- time.sleep(.65)
-button=next(i for i in w.descendants(control_type='Button') if i.element_info.class_name=='BrowserAppMenuButton')
+import win32api,win32process
+assert win32process.GetWindowThreadProcessId(w.handle)[1]==pid
+last=win32api.GetLastInputInfo()
+if win32gui.GetForegroundWindow()!=w.handle:
+ # Do not compete for focus if the desktop is being used.
+ assert ((win32api.GetTickCount()-last)&0xffffffff)>12000,'Active desktop, no menu invocation'
+ # A direct UIA SetFocus can itself update the Windows last-input timestamp.
+ # Sample again only after confirming the isolated foreground window.
+ assert win32api.GetLastInputInfo()==last
+ w.element_info.element.SetFocus()
+ assert win32gui.GetForegroundWindow()==w.handle
+ assert win32process.GetWindowThreadProcessId(w.handle)[1]==pid
+ last=win32api.GetLastInputInfo()
+time.sleep(.85)
+buttons=[i for i in w.descendants(control_type='Button') if i.element_info.class_name=='BrowserAppMenuButton']
+assert len(buttons)==1
+button=buttons[0]
+assert button.element_info.process_id==pid and button.is_enabled()
 assert win32gui.GetForegroundWindow()==w.handle
 print(button.rectangle(),w.rectangle())
 assert win32gui.GetAncestor(win32gui.WindowFromPoint((button.rectangle().mid_point().x,button.rectangle().mid_point().y)),2)==w.handle
-button.click_input()
+# Invoke the owned UIA element directly. No global pointer input or key fallback.
+from pywinauto.uia_defines import NoPatternInterfaceError
+try:
+ action=button.iface_expand_collapse.Expand
+except NoPatternInterfaceError:
+ action=button.iface_invoke.Invoke
+assert win32gui.GetForegroundWindow()==w.handle and win32api.GetLastInputInfo()==last
+action()
 time.sleep(.7)
 captured=False
 for m in d.windows(process=pid):
@@ -163,6 +182,11 @@ for m in d.windows(process=pid):
    assert len(visible)==1
    assert box[2]-box[0]<800 and box[3]-box[1]<1400
    assert win32process.GetWindowThreadProcessId(win32gui.WindowFromPoint((box[0]+45,box[1]+45)))[1]==pid
+   assert win32gui.GetForegroundWindow() in (w.handle,m.handle)
+   # Check all window bounds, not only the top-left entry of this menu.
+   for x in range(box[0]+3,box[2]-2,24):
+    for y in range(box[1]+3,box[3]-2,24):
+     assert win32process.GetWindowThreadProcessId(win32gui.WindowFromPoint((x,y)))[1]==pid
    assert win32gui.GetForegroundWindow() in (w.handle,m.handle)
    ImageGrab.grab(box,all_screens=True).save(sys.argv[2])
    captured=True
