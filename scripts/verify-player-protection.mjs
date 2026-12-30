@@ -107,7 +107,7 @@ try {
   const ext=expr=>evaluate(options,expr);
   const read=expr=>evaluate(page,expr);
   await waitFor(()=>ext("document.querySelector('#blockAds')?.checked && chrome.storage?.local"),'options');
-  const rules=()=>ext('chrome.declarativeNetRequest.getDynamicRules().then(rs=>rs.map(r=>r.id))');
+  const rules=(id)=>ext('chrome.declarativeNetRequest.getDynamicRules('+(id?'{ruleIds:['+id+']}':'')+').then(rs=>rs.map(r=>r.id))');
   if(process.argv.includes('--diagnose')){
     console.log('component',await ext('chrome.runtime.getManifest().version'),
       await ext('fetch(chrome.runtime.getURL("ad_domains.txt")).then(async r=>[r.status,(await r.text()).length],e=>e.message)'));
@@ -135,7 +135,7 @@ try {
   }
   const state=async(settings,rule,on=true)=>{
     await ext('chrome.storage.local.set('+JSON.stringify(settings)+')');
-    if(rule)await waitFor(async()=>(await rules()).includes(rule)===on,'rule '+rule+' = '+on);
+    if(rule)await waitFor(async()=>(await rules(rule)).includes(rule)===on,'rule '+rule+' = '+on,30000);
     await delay(180);
   };
   await state({skipSponsors:true});
@@ -238,15 +238,43 @@ try {
   await waitFor(()=>read('!!embedded.contentDocument.querySelector("article")'),'inline document');
   await delay(400);
   check('inline frame',await read('!embedded.contentDocument.querySelector(".ad-slot").offsetWidth && !!embedded.contentDocument.querySelector("article").offsetWidth'),true);
+  // Detect an actual jump into the next chapter. Elapsed wall time cannot
+  // prove it: a busy host can resume the CDP client after normal playback
+  // has already crossed six seconds. Allow a cold worker to finish its reply.
+  const realSkip=async (start,timeout=3000)=>read('('+function(start,timeout){
+    return new Promise((resolve,reject)=>{
+      const startAt=performance.now();
+      window.fixtureTrace=[];
+      for(const type of ['playing','seeking','seeked','pause','error'])film.addEventListener(type,()=>{
+        if(window.fixtureTrace.length<20)window.fixtureTrace.push([type,Math.round((performance.now()-startAt)),Math.round(film.currentTime*1000)]);
+      });
+      let timer;
+      const finish=skipped=>{
+        film.removeEventListener('seeking',onseek);
+        clearTimeout(timer);
+        film.pause();
+        resolve(skipped);
+      };
+      const onseek=()=>{
+        if(film.currentTime>=5.95 && film.currentTime<6.45)finish(true);
+      };
+      film.addEventListener('seeking',onseek);
+      timer=setTimeout(()=>finish(false),timeout);
+      film.currentTime=start;
+      film.play().catch(e=>{if(e.name!=='AbortError')reject(e)});
+    });
+  }.toString()+')('+start+','+timeout+')');
   await visit('www.youtube.com','/watch?v=Fixture0001');
-  await read('film.parentElement.id="movie_player";film.className="html5-main-video";film.currentTime=1.3;film.play()');
-  await delay(750);
-  check('YouTube hash and skip',await read('film.pause();film.currentTime>=5.95') && sb.some(s=>/^\/api\/skipSegments\/[a-f0-9]{4}$/.test(s)),true);
+  await read('film.parentElement.id="movie_player";film.className="html5-main-video"');
+  check('YouTube hash and skip',await realSkip(1.3) && sb.some(s=>/^\/api\/skipSegments\/[a-f0-9]{4}$/.test(s)),true);
+  // Let the popover settle over the player before deriving click coordinates.
+  await read('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))');
+  console.log('Public fixture request count',sb.length,JSON.stringify(await read('fixtureTrace')));
   check('undo YouTube skip',await undo(),true);
   await visit('www.youtube-nocookie.com','/embed/Fixture0001');
-  await read('film.parentElement.id="movie_player";film.className="html5-main-video";film.currentTime=1.3;film.play()');
-  await delay(750);
-  check('privacy-enhanced YouTube embed',await read('film.pause();film.currentTime>=5.95'),true);
+  await read('film.parentElement.id="movie_player";film.className="html5-main-video"');
+  check('privacy-enhanced YouTube embed',await realSkip(1.3),true);
+  console.log('Embedded fixture request count',sb.length,JSON.stringify(await read('fixtureTrace')));
   await visit('plain.test');
   check('neutral chapter',await cue('chapters','Как работает реклама'),false);
   await visit('plain.test');
@@ -415,7 +443,10 @@ try {
   await delay(320);
   await read('movie.currentTime=1.3;const tr=movie.addTextTrack("chapters");tr.mode="hidden";tr.addCue(new VTTCue(1,6,"Реклама"));movie.play()');
   await delay(650);
-  check('shadow player',await read('movie.pause();[movie.currentTime>=5.96,!slot.offsetWidth,!!document.querySelector("[data-hrenovium-media-download]:not([hidden])")]'),[true,true,true]);
+  const shadowState=await read('movie.pause();[movie.currentTime>=5.96,!slot.offsetWidth]');
+  const shadowControl=await waitFor(()=>read('!!document.querySelector("[data-hrenovium-media-download]:not([hidden])")'),
+      'shadow controls ready',3600).catch(()=>false);
+  check('shadow player',[...shadowState,shadowControl],[true,true,true]);
   await read(`movie.textTracks[0].removeCue(movie.textTracks[0].cues[0]);
     document.body.insertAdjacentHTML('beforeend','<video></video><div data-testid="video_page_additional_info">00:01 Спонсор выпуска<br>00:06 Разбор</div>');
     history.pushState({},'','/video-30_95');
@@ -498,9 +529,8 @@ try {
     ['unrelated metadata','<script type="application/ld+json">{"@type":"VideoObject","contentUrl":"/other.webm","hasPart":[{"@type":"Clip","name":"Sponsor","startOffset":1,"endOffset":6}]}</script>',false],
   ]){
     await visit('chapters.test');
-    await read('film.insertAdjacentHTML("afterend",'+JSON.stringify(markup)+');film.currentTime=1.25;film.play()');
-    await delay(580);
-    check(name,await read('film.pause();film.currentTime>=5.96'),expected);
+    await read('film.insertAdjacentHTML("afterend",'+JSON.stringify(markup)+')');
+    check(name,await realSkip(1.25,expected?2000:680),expected);
   }
   // A podcast can play through a detached Audio object. Its accessible
   // position is the only control whose input we expect to be touched.

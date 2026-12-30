@@ -1,0 +1,41 @@
+diff --git a/chrome/browser/performance_manager/policies/discard_eligibility_policy.cc b/chrome/browser/performance_manager/policies/discard_eligibility_policy.cc
+index eb47b84..d5828e3 100644
+--- a/chrome/browser/performance_manager/policies/discard_eligibility_policy.cc
++++ b/chrome/browser/performance_manager/policies/discard_eligibility_policy.cc
+@@ -291,6 +291,9 @@ DiscardEligibilityPolicy::CanDiscardWithCustomRecentVisibilityWindow(
+     bool busy = page_node->UsesWebRTC() || page_node->IsHoldingWebLock() ||
+                 page_node->IsHoldingBlockingIndexedDBLock();
+     if (auto* wc = page_node->GetWebContents().get()) {
++      if (auto* tab = tabs::TabInterface::MaybeGetFromContents(wc)) {
++        busy |= tab->IsSelected() || tab->IsVisible();
++      }
+       busy |= wc->GetCurrentlyPlayingVideoCount() > 0 ||
+               wc->IsBeingCaptured() || wc->NeedToFireBeforeUnload();
+       if (auto* session = content::MediaSession::GetIfExists(wc)) {
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+index bb6be16..7da5348 100644
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+@@ -460,7 +460,8 @@ html:root main section.card {
+   text-align: start;
+ }
+ 
+-#usage-scroll small, #usage-scroll bdi {
++#usage-scroll small,
++#usage-scroll bdi {
+   display: block;
+ }
+ 
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+index c5ddc2c..d7d24e3 100644
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+@@ -707,7 +707,7 @@ async function sampleUsage(epoch: number) {
+       const before = lastUsage.get(id);
+       const known = row.cpuMs >= 0 && before !== undefined && row.cpuMs >= before &&
+           ts - sampledAt > 100;
+-      const cpu = known ? (row.cpuMs - before!) * 100 / (ts - sampledAt) : -1;
++      const cpu = known ? (row.cpuMs - before) * 100 / (ts - sampledAt) : -1;
+       const shared = (counts.get(id) ?? 0) > 1;
+       const state = loadTimeData.getString(row.unloaded ? 'personalUsageSleeping' :
+           row.active ? 'personalUsageForeground' :

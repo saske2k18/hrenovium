@@ -1,0 +1,33 @@
+{
+  "baseline": true,
+  "article": {
+    "counts": {
+      "media_guard.js": 6,
+      "content.js": 6
+    },
+    "sourceChars": {
+      "media_guard.js": 237276,
+      "content.js": 589968
+    }
+  },
+  "dynamic": {
+    "counts": {
+      "media_guard.js": 6,
+      "content.js": 6
+    },
+    "sourceChars": {
+      "media_guard.js": 237276,
+      "content.js": 589968
+    }
+  },
+  "frames": {
+    "counts": {
+      "media_guard.js": 6,
+      "content.js": 6
+    },
+    "sourceChars": {
+      "media_guard.js": 237276,
+      "content.js": 589968
+    }
+  }
+}

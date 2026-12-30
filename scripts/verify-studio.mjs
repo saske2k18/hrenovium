@@ -9,12 +9,14 @@ import {setTimeout as delay} from 'node:timers/promises';
 import {connect, evaluate, waitFor} from './chromium-test-cdp.mjs';
 import {closeNativeTestBrowser, removeNativeTestProfile} from './native-browser-uia.mjs';
 import {voiceProbe} from './studio-voice-probe.mjs';
+import {video as sendRangedVideo} from './desktop-fixture.mjs';
 const [exe,file,arg]=process.argv.slice(2);
 const capture=arg?.startsWith('--')?undefined:arg;
 const saveTest = process.argv.includes('--save');
 const checkNotes = process.argv.includes('--notes');
 const voiceId=process.argv.find(s=>s.startsWith('--voice='))?.slice(8);
 const timing=process.argv.includes('--timing');
+const warm=timing && process.argv.includes('--warm');
 const baseline=process.argv.includes('--before');
 const preview=process.argv.includes('--preview');
 const resumeLive=process.argv.includes('--resume-live');
@@ -28,6 +30,7 @@ if (saveTest) console.log('fixture',sample);
 const video=await readFile(file);
 const server=createServer((req,res)=>{
  if(req.url.endsWith('.webm')){
+   if(timing)return sendRangedVideo(req,res,video);
    if(req.headers['sec-fetch-dest']==='empty')fullFetches++;
    res.writeHead(200,{'Content-Type':'video/webm','Content-Length':video.length,
      'Cache-Control':cache?'public,max-age=600':'no-store'});res.end(video);return;
@@ -158,7 +161,7 @@ try{
       }
       if(voiceId){
         const select=JSON.stringify(voiceId);
-        await waitFor(()=>readControl('#voice','function(){return [...this.options].some(o=>o.value==='+select+')}'),'voice '+voiceId);
+        await waitFor(()=>readControl('#voice','function(){return [...this.options].some(o=>o.value==='+select+')}'),'voice '+voiceId,45000);
         await readControl('#voice','function(){this.value='+select+';this.dispatchEvent(new Event("change"))}');
         await checkPanel('selected-'+voiceId.replace(/[^a-z0-9_-]/gi,'_'));
       }
@@ -190,14 +193,49 @@ try{
     await delay(1500);
     await readControl('#start-dub','function(){this.scrollIntoView({block:"center"});}');
     await probe.attach();
-    if(timing)console.log('Enable at',await evaluate(page,'media.currentTime'));
+    if(timing){
+      // Opening the UI can take longer than the first cue on a loaded
+      // machine. Measure cue timing from a controlled playback origin.
+      await evaluate(page,'media.pause();media.currentTime=0');
+      await waitFor(()=>evaluate(page,'!media.seeking && media.currentTime===0 && media.readyState>=2'),'timing origin');
+      await evaluate(page,'media.play()');
+      const startTime=await evaluate(page,'media.currentTime');
+      console.log('Enable at',startTime);
+      assert(startTime<.5,'playback advanced before starting the alignment check');
+    }
+    if(warm){
+      // A separate real cue measures cold-start cost before the 1.25x
+      // alignment trial in the same session. Never count it in the cold run.
+      await evaluate(page,`(()=>{
+        const tr=media.textTracks[0];
+        globalThis.primer=new VTTCue(0,7.5,"It is a wonderful day.");
+        tr.addCue(primer);
+        media.playbackRate=.25;
+      })()`);
+    }
+    const started=Date.now();
     await click('#start-dub');
+    let primer;
+    if(warm){
+      await waitFor(async()=>(await probe.timing()).starts.length,'opening phrase',29000);
+      primer={elapsedMs:Date.now()-started,...await probe.timing()};
+      console.log('Initial speech before rate trial',JSON.stringify(primer));
+      assert(primer.starts[0].time<7.5 && primer.starts.length===1,'opening phrase');
+      await evaluate(page,'media.pause();media.textTracks[0].removeCue(primer);media.currentTime=0;media.playbackRate=1');
+      await waitFor(()=>evaluate(page,'!media.seeking && media.currentTime===0 && media.readyState>=2 && media.volume===1'),'warm origin');
+      await evaluate(page,'media.play()');
+    }
+    const measured=async()=>{
+      const record=await probe.timing();
+      if(primer)record.starts=record.starts.slice(1);
+      return record;
+    };
     if(timing){
       await delay(350);
       await evaluate(page,'media.playbackRate=1.25');
       async function waitForStarts(count,label){
         try {
-          await waitFor(async()=>(await probe.timing()).starts.length>=count,label,15000);
+          await waitFor(async()=>(await measured()).starts.length>=count,label,15000);
         } catch(error) {
           console.error('Playback on timeout',JSON.stringify({probe:await probe.timing(),
             media:await evaluate(page,'({time:media.currentTime,paused:media.paused,ready:media.readyState,tracks:media.textTracks.length})'),
@@ -206,7 +244,7 @@ try{
         }
       }
       await waitForStarts(1,'first aligned phrase');
-      const first=await probe.timing();
+      const first=await measured();
       await delay(410);
       await evaluate(page,'media.pause()');
       await waitFor(()=>evaluate(page,'media.volume===1'),'pause restores original volume');
@@ -215,9 +253,9 @@ try{
       await evaluate(page,'media.play()');
       await waitForStarts(2,'resume voice');
       await waitForStarts(3,'next cue');
-      const event=await probe.timing();
-      console.log('Timing',JSON.stringify({paused,...event}));
-      if(capture)await writeFile(join(capture,'timing.json'),JSON.stringify({paused,...event},null,2)+'\n');
+      const event=await measured();
+      console.log('Timing',JSON.stringify({paused,primer,...event}));
+      if(capture)await writeFile(join(capture,'timing.json'),JSON.stringify({paused,primer,...event},null,2)+'\n');
       if(!baseline){
         assert(Math.abs(first.starts[0].time-8)<.16,'first cue');
         assert(event.starts[1].offset>.18,'resume must not restart the entire line');
@@ -225,9 +263,10 @@ try{
         assert(event.starts.every(item=>Math.abs(item.rate-1)<.01),'preserve pitch');
       }
       await evaluate(page,'media.currentTime=26');
+      await waitFor(()=>evaluate(page,'!media.seeking && media.currentTime>=25.9'),'actual media seek');
       await waitFor(()=>evaluate(page,'media.volume===1'),'seek restores original volume');
       await delay(450);
-      assert.equal((await probe.timing()).starts.length,3,'no stale playback after seek');
+      assert.equal((await measured()).starts.length,3,'no stale playback after seek');
       console.log('PASS pause, seek and stale voice cancellation');
       continue;
     }

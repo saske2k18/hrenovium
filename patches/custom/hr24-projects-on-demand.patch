@@ -1,0 +1,160 @@
+diff --git a/chrome/browser/extensions/api/tabs/windows_api.cc b/chrome/browser/extensions/api/tabs/windows_api.cc
+index 1d7e8f5..28a1bf3 100644
+--- a/chrome/browser/extensions/api/tabs/windows_api.cc
++++ b/chrome/browser/extensions/api/tabs/windows_api.cc
+@@ -49,6 +49,11 @@
+ 
+ #if !BUILDFLAG(IS_ANDROID)
+ #include "base/strings/stringprintf.h"
++#include "base/strings/utf_string_conversions.h"
++#include "base/time/time.h"
++#include "chrome/browser/ui/browser_tabrestore.h"
++#include "components/sessions/core/serialized_navigation_entry.h"
++#include "extensions/common/manifest.h"
+ #include "chrome/browser/platform_util.h"
+ #include "chrome/browser/ui/browser_commands.h"
+ #include "chrome/browser/ui/browser_init_state.h"
+@@ -819,7 +824,44 @@ ExtensionFunction::ResponseValue WindowsCreateFunction::OnBrowserWindowCreated(
+ 
+   if (!navigated) {
+     bool is_first_nav = true;
++#if !BUILDFLAG(IS_ANDROID)
++    // The built-in Projects page places the selected URL first. Existing
++    // windows, other extensions, private profiles and popup callers keep the
++    // usual navigation path. Every URL has already passed normal validation.
++    const bool project = extension() &&
++        Manifest::IsComponentLocation(extension()->location()) &&
++        extension()->id() == "ndhjhjmpgogamhnpmmbofookpjppfdln" &&
++        source_url().path() == "/projects.html" &&
++        new_window->GetType() == BrowserWindowInterface::TYPE_NORMAL &&
++        !new_window->GetProfile()->IsOffTheRecord() && !set_self_as_opener_ &&
++        create_data_ && !create_data_->tab_id && urls_.size() <= 120 &&
++        std::ranges::all_of(urls_, [](const GURL& url) {
++          return url.SchemeIsHTTPOrHTTPS() && !url.has_username() &&
++                 !url.has_password();
++        });
++#endif
+     for (const GURL& url : urls_) {
++#if !BUILDFLAG(IS_ANDROID)
++      if (project && !is_first_nav) {
++        // A genuine session entry retains the address through restart,
++        // duplicate, copy, move and grouping. No placeholder page, renderer
++        // or initial request is required for an unselected tab.
++        sessions::SerializedNavigationEntry entry;
++        entry.set_index(0);
++        entry.set_virtual_url(url);
++        entry.set_title(base::UTF8ToUTF16(url.host()));
++        entry.set_transition_type(ui::PAGE_TRANSITION_LINK);
++        chrome::AddRestoredTab(
++            new_window, base::span_from_ref(entry),
++            TabListInterface::From(new_window)->GetTabCount(),
++            /*selected_navigation=*/0, /*extension_app_id=*/{},
++            /*group=*/std::nullopt, /*select=*/false, /*pin=*/false,
++            base::TimeTicks::Now(), base::Time::Now(), /*storage_namespace=*/nullptr,
++            /*user_agent_override=*/{}, /*extra_data=*/{},
++            /*from_session_restore=*/false, /*is_active_browser=*/false);
++        continue;
++      }
++#endif
+       NavigateParams navigate_params = create_nav_params(url, is_first_nav);
+       is_first_nav = false;
+       Navigate(&navigate_params);
+diff --git a/chrome/browser/resources/hrenovium_sites/projects.html b/chrome/browser/resources/hrenovium_sites/projects.html
+index 28ce636..b02e9e0 100644
+--- a/chrome/browser/resources/hrenovium_sites/projects.html
++++ b/chrome/browser/resources/hrenovium_sites/projects.html
+@@ -25,6 +25,7 @@
+     <symbol id="i-remove" viewBox="0 0 20 20"><path d="M2.6 5.2h14.8M7 5.2l.6-2a1.2 1.2 0 0 1 1.1-.9h2.6a1.2 1.2 0 0 1 1.1.9l.6 2M4.3 5.2l.8 10.4a2.2 2.2 0 0 0 2.2 2.1h5.4a2.2 2.2 0 0 0 2.2-2.1l.8-10.4M8 8.6l.3 5.6M12 8.6l-.3 5.6"/></symbol>
+     <symbol id="i-pin" viewBox="0 0 20 20"><path d="m10.5 2.6 6.9 6.9m-6-5.8-4 3.6-2.7.2-1.6 1.6 7.8 7.8 1.6-1.6.2-2.7 3.6-4M7 13l-4.6 4.6"/></symbol>
+     <symbol id="i-split" viewBox="0 0 20 20"><rect x="2.1" y="3.5" width="15.8" height="13" rx="2.5"/><path d="M10 3.5v13"/></symbol>
++    <symbol id="i-all" viewBox="0 0 20 20"><path d="M2 5.5 10 2l8 3.5L10 9zM2 10l8 3.5 8-3.5M2 14.5l8 3.5 8-3.5"/></symbol>
+     <symbol id="i-back" viewBox="0 0 20 20"><path d="m12.4 3.6-6.3 6.4 6.3 6.4"/></symbol>
+     <symbol id="i-check" viewBox="0 0 20 20"><path d="m3 10 4.4 4.4L17 5.1"/></symbol>
+     <symbol id="i-empty" viewBox="0 0 64 56">
+@@ -71,10 +72,11 @@
+             </button>
+             <div id="menu" hidden>
+               <button id="export"><svg aria-hidden="true"><use href="#i-export"/></svg>Экспорт ссылок (.txt)</button>
++              <button id="load-all" title="Открыть новое окно и сразу загрузить все страницы"><svg aria-hidden="true"><use href="#i-all"/></svg>Загрузить все</button>
+               <button id="remove" class="danger"><svg aria-hidden="true"><use href="#i-remove"/></svg>Удалить проект…</button>
+             </div>
+           </div>
+-          <button id="open" class="primary" title="Открыть в новом окне">
++          <button id="open" class="primary" title="Открыть в новом окне. Фоновые страницы загрузятся при выборе вкладки">
+             <svg aria-hidden="true"><use href="#i-open"/></svg>Открыть окно
+           </button>
+         </div>
+diff --git a/chrome/browser/resources/hrenovium_sites/projects.js b/chrome/browser/resources/hrenovium_sites/projects.js
+index 3746677..57fcd2a 100644
+--- a/chrome/browser/resources/hrenovium_sites/projects.js
++++ b/chrome/browser/resources/hrenovium_sites/projects.js
+@@ -230,12 +230,16 @@
+     return {rows, active:hinted || active, info:info.join(' ')};
+   }
+ 
+-  async function restore() {
++  async function restore(loadAll = false) {
+     const source = await ordinaryWindow(true);
+     const item = validate(current);
+     await checkRevision(item);
+     require(chrome.tabGroups?.update, 'Группы вкладок недоступны.');
+-    const w = await chrome.windows.create({url:item.tabs.map(t => t.url), incognito:false, type:'normal'});
++    // Windows.create always selects the first tab. Move that same tab back by
++    // ID before applying pins, groups and splits, even for duplicate URLs.
++    const urls = item.tabs.map(t => t.url);
++    urls.unshift(...urls.splice(item.active, 1));
++    const w = await chrome.windows.create({url:urls, incognito:false, type:'normal'});
+     require(w && w.id >= 0 && w.id !== source.windowId && !w.incognito,
+         'Не удалось создать обычное окно.');
+     // Never close tabs or move anything out of an existing window on error.
+@@ -245,6 +249,11 @@
+       require(tabs.length === item.tabs.length &&
+           tabs.every((t,i) => t.id >= 0 && t.windowId === w.id && !t.incognito && t.index === i));
+       const ids = tabs.map(t => t.id), groupIds = [];
++      if (item.active) {
++        const [selected] = ids.splice(0, 1);
++        ids.splice(item.active, 0, selected);
++        await chrome.tabs.move(selected, {windowId:w.id, index:item.active});
++      }
+       const live = async () => {
+         const list = (await chrome.tabs.query({windowId:w.id})).sort((a,b) => a.index-b.index);
+         require(list.length === ids.length && list.every((t,i) => t.id === ids[i]));
+@@ -286,6 +295,13 @@
+         const actual = finalGroups.find(a => a.id === groupIds[i]);
+         require(actual && (actual.title || '') === g.title && actual.color === g.color && actual.collapsed === g.collapsed);
+       });
++      if (loadAll) {
++        const loading = await Promise.allSettled(final.filter(t => t.status === 'unloaded')
++            .map(t => chrome.tabs.reload(t.id)));
++        if (loading.some(result => result.status === 'rejected')) {
++          throw new Problem('Не все страницы удалось загрузить сразу.');
++        }
++      }
+       if (partial) notice('Окно открыто. Некоторые пары открылись отдельными вкладками.',true);
+     } catch {
+       throw new Problem('Окно открыто, но часть расположения восстановить не удалось. Проверьте вкладки в новом окне.');
+@@ -611,6 +627,11 @@
+   action('first',create);
+   action('new',create);
+   action('open',restore);
++  action('load-all',async () => {
++    menu(false);
++    ui('more').focus();
++    await restore(true);
++  });
+   action('edit',() => begin(inflate(current),current));
+   action('back',() => {
+     delete ui('app').dataset.detail;
+diff --git a/chrome/browser/ui/webui/hrenovium_build_version.h b/chrome/browser/ui/webui/hrenovium_build_version.h
+index fc9d934..785bd66 100644
+--- a/chrome/browser/ui/webui/hrenovium_build_version.h
++++ b/chrome/browser/ui/webui/hrenovium_build_version.h
+@@ -10,7 +10,7 @@
+ #include "base/strings/string_number_conversions.h"
+ 
+ // One revision for About, Settings, chrome://version and the updater.
+-inline constexpr int kCurrentHrenoviumBuildRevision = 23;
++inline constexpr int kCurrentHrenoviumBuildRevision = 24;
+ 
+ inline std::string HrenoviumReleaseLabel(int revision) {
+   return "HrenOvium Stable 1." + base::NumberToString(revision);

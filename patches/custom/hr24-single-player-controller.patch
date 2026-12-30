@@ -1,0 +1,66 @@
+diff --git a/chrome/browser/resources/hrenovium_sites/page.js b/chrome/browser/resources/hrenovium_sites/page.js
+index d30a92b..56a62f2 100644
+--- a/chrome/browser/resources/hrenovium_sites/page.js
++++ b/chrome/browser/resources/hrenovium_sites/page.js
+@@ -553,9 +553,11 @@
+     }, opts);
+   }
+   document.addEventListener('pointerover', e => {
+-    if (e.target?.shadowRoot && e.composedPath().some(node =>
+-        node instanceof HTMLMediaElement)) {
+-      guard(e.target);
++    const shadow=e.target?.shadowRoot;
++    if (e.target instanceof HTMLMediaElement ||
++        (shadow && e.composedPath().some(node=>node instanceof HTMLMediaElement))) {
++      if (shadow) guard(e.target);
++      if (e.isTrusted && attempts===4 && !timer) attempts=0;
+       void load();
+     }
+   }, opts);
+diff --git a/chrome/browser/resources/hrenovium_sites/worker.js b/chrome/browser/resources/hrenovium_sites/worker.js
+index 7af7a29..58c9132 100644
+--- a/chrome/browser/resources/hrenovium_sites/worker.js
++++ b/chrome/browser/resources/hrenovium_sites/worker.js
+@@ -421,15 +421,34 @@ async function applyEmbeddedYouTubeFilter(sender){
+     chrome.scripting.executeScript({target,files:['youtube_ads.js'],injectImmediately:true,world:'MAIN'}),
+   ]);
+ }
++// An idle service worker can receive the original request and a retry
++// together. Share one installation per document, including the short interval
++// after executeScript returns but before the sender handles the reply.
++const installedMediaScripts = new Map();
++function installMediaOnce(target, files) {
++  const key = target.documentIds[0] + ':' + files[0];
++  const known = installedMediaScripts.get(key);
++  if (known) return known;
++  const job = chrome.scripting.executeScript({target, files,
++    world:'ISOLATED', injectImmediately:true}).then(
++      results => results.some(r => r.documentId === target.documentIds[0]),
++      () => false);
++  installedMediaScripts.set(key,job);
++  job.then(ok => {
++    if (!ok && installedMediaScripts.get(key) === job) installedMediaScripts.delete(key);
++  });
++  // Only short document IDs and results, never a page URL or media data.
++  while (installedMediaScripts.size > 256)
++    installedMediaScripts.delete(installedMediaScripts.keys().next().value);
++  return job;
++}
+ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+   if (msg?.type === 'loadMediaControls') {
+     if (sender.id !== chrome.runtime.id || !sender.documentId ||
+         !Number.isInteger(sender.tab?.id) || sender.tab.id < 0 ||
+         !/^https?:\/\//i.test(sender.url || '')) return;
+     const target = {tabId:sender.tab.id, documentIds:[sender.documentId]};
+-    chrome.scripting.executeScript({target, files:['content.js'],
+-      world:'ISOLATED', injectImmediately:true}).then(
+-        () => sendResponse(true), () => sendResponse(false));
++    installMediaOnce(target, ['content.js']).then(sendResponse);
+     return true;
+   }
+   if(msg?.type==='allowEmbeddedYouTubeFilter'){
+@@ -894,4 +913,3 @@ chrome.runtime.onConnect.addListener(client => {
+     nextStudioJob();
+   });
+ });
+-

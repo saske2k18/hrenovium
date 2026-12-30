@@ -1,0 +1,52 @@
+{
+  "paused": 8.557859,
+  "primer": {
+    "elapsedMs": 10052,
+    "starts": [
+      {
+        "time": 2.453569,
+        "contextStart": 9.861333333333333,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.256,
+        "sourceRate": 24000,
+        "videoRate": 0.25
+      }
+    ],
+    "ended": 0,
+    "interrupted": 0
+  },
+  "starts": [
+    {
+      "time": 8.006633,
+      "contextStart": 16.624,
+      "rate": 1,
+      "offset": 0,
+      "duration": 2.017625,
+      "sourceRate": 24000,
+      "videoRate": 1.25,
+      "stoppedAt": 8.557859,
+      "sampleAtStop": 17.072
+    },
+    {
+      "time": 8.630042,
+      "contextStart": 17.290666666666667,
+      "rate": 1,
+      "offset": 0.5040335999999996,
+      "duration": 2.017625,
+      "sourceRate": 24000,
+      "videoRate": 1.25
+    },
+    {
+      "time": 12.001392,
+      "contextStart": 20.042666666666666,
+      "rate": 1,
+      "offset": 0,
+      "duration": 1.0626666666666666,
+      "sourceRate": 24000,
+      "videoRate": 1.25
+    }
+  ],
+  "ended": 3,
+  "interrupted": 2
+}

@@ -690,7 +690,7 @@ try {
   })()`);
   await waitFor(() => evaluate(setA.conn, 'document.querySelector("#discard-exceptions-list").textContent.includes("example.org")'), 'example.org added to discard exceptions');
   await evaluate(setA.conn, 'document.querySelector("#sleep-tabs-btn").click()');
-  await waitFor(() => evaluate(setA.conn, 'document.querySelector("#memory-stats")?.textContent.includes("Спит (выгружено):")'), 'sleep background tabs stats updated');
+  await waitFor(() => evaluate(setA.conn, '/(?:Спит \\(выгружено\\)|Без загрузки): [0-9]+/.test(document.querySelector("#memory-stats")?.textContent)'), 'sleep background tabs stats updated');
   console.log('PASS: custom colors, strict cookie mode, clear site data, memory saver & quiet permissions verified');
 
   // Test CreateEncryptedBackup directly via Mojo proxy loaded in settings page

@@ -41,13 +41,19 @@ export async function voiceProbe(page) {
         AudioBufferSourceNode.prototype.start=function(...args){
           data.started++;
           const video=document.getElementById('media');
-          data.starts.push({time:video.currentTime,rate:this.playbackRate.value,offset:args[1]||0,
+          data.starts.push({time:video.currentTime,contextStart:this.context.currentTime,rate:this.playbackRate.value,offset:args[1]||0,
             duration:this.buffer.duration,sourceRate:this.buffer.sampleRate,videoRate:video.playbackRate});
           this.addEventListener('ended',()=>{data.ended++;});
           return start.apply(this,args);
         };
         AudioBufferSourceNode.prototype.stop=function(...args){
           data.interrupted++;
+          const video=document.getElementById('media');
+          const start=data.starts.at(-1);
+          if(start){
+            start.stoppedAt=video.currentTime;
+            start.sampleAtStop=this.context.currentTime;
+          }
           return stop.apply(this,args);
         };
       });
@@ -72,6 +78,7 @@ export async function voiceProbe(page) {
       const bytes=Buffer.from(pcm,'base64');
       if(file)await writeFile(file,bytes);
       assert([16000,24000,48000].includes(rate));
+      if(interrupted)console.error('Interrupted output',JSON.stringify(await this.timing()));
       assert.equal(interrupted,0,'a spoken sentence was cut off');
       let speech=0;
       for(let i=0;i<bytes.length;i+=2)if(Math.abs(bytes.readInt16LE(i))>300)speech++;

@@ -292,3 +292,10 @@ hr23-fit-media-filters-to-chromium-limits.patch
 hr23-verify-active-detached-podcast.patch
 hr23-sync-filter-revision-with-manifest.patch
 hr23-restore-buffered-stream-without-overriding-viewer.patch
+hr24-projects-on-demand.patch
+hr24-resource-panel-and-background-guard.patch
+hr24-load-media-controls-on-demand.patch
+hr24-selected-tab-and-panel-style.patch
+hr24-player-startup.patch
+hr24-player-hover.patch
+hr24-single-player-controller.patch

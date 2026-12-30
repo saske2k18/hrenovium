@@ -1,0 +1,1000 @@
+diff --git a/chrome/browser/performance_manager/policies/discard_eligibility_policy.cc b/chrome/browser/performance_manager/policies/discard_eligibility_policy.cc
+index 7d19744..eb47b84 100644
+--- a/chrome/browser/performance_manager/policies/discard_eligibility_policy.cc
++++ b/chrome/browser/performance_manager/policies/discard_eligibility_policy.cc
+@@ -17,6 +17,7 @@
+ #include "components/url_matcher/url_matcher.h"
+ #include "components/url_matcher/url_util.h"
+ #include "content/public/browser/web_contents.h"
++#include "content/public/browser/media_session.h"
+ 
+ #if BUILDFLAG(IS_ANDROID)
+ #include "base/android/device_info.h"
+@@ -283,6 +284,27 @@ DiscardEligibilityPolicy::CanDiscardWithCustomRecentVisibilityWindow(
+                                  CanDiscardResult::kProtected);
+   }
+ 
++  // A muted call or video can be active even if it has no audible samples.
++  // The standard Memory Saver timer must respect the same protections as the
++  // collapsed-group and gaming checks. Keep urgent memory pressure separate.
++  if (is_proactive_or_suggested) {
++    bool busy = page_node->UsesWebRTC() || page_node->IsHoldingWebLock() ||
++                page_node->IsHoldingBlockingIndexedDBLock();
++    if (auto* wc = page_node->GetWebContents().get()) {
++      busy |= wc->GetCurrentlyPlayingVideoCount() > 0 ||
++              wc->IsBeingCaptured() || wc->NeedToFireBeforeUnload();
++      if (auto* session = content::MediaSession::GetIfExists(wc)) {
++        const auto info = session->GetMediaSessionInfoSync();
++        busy |= info && info->playback_state ==
++                            media_session::mojom::MediaPlaybackState::kPlaying;
++      }
++    }
++    if (busy) {
++      add_reason_and_update_result(CannotDiscardReason::kBackgroundActivity,
++                                   CanDiscardResult::kProtected);
++    }
++  }
++
+   // Don't discard tabs that are playing or have recently played audio.
+   if (page_node->IsAudible()) {
+     add_reason_and_update_result(CannotDiscardReason::kAudible,
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+index 1a5be85..bb6be16 100644
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.css
+@@ -393,6 +393,96 @@ html:root main section.card {
+   border-block-start: 1px solid var(--line);
+ }
+ 
++.game-settings {
++  border-block-start: 1px solid var(--line);
++  margin-block-start: 6px;
++  padding-block: 8px;
++}
++
++.game-policy {
++  display: flex;
++  align-items: center;
++  justify-content: space-between;
++  gap: 8px 16px;
++  flex-wrap: wrap;
++}
++
++.game-settings .hint,
++#game-auto {
++  margin-block: 6px;
++}
++
++#game-error {
++  margin-block-start: 6px;
++  color: light-dark(#a52220, #ffaaa6);
++}
++
++#game-state {
++  color: var(--link);
++}
++
++#usage-panel {
++  padding-block: 6px;
++}
++
++#usage-scroll {
++  max-height: min(45vh, 360px);
++  overflow: auto;
++  scrollbar-gutter: stable;
++  border-radius: 8px;
++}
++
++#usage-scroll table {
++  width: 100%;
++  table-layout: fixed;
++  border-spacing: 0;
++  text-align: end;
++  font-variant-numeric: tabular-nums;
++}
++
++#usage-scroll th {
++  position: sticky;
++  top: 0;
++  background: var(--rail);
++  font-weight: 600;
++}
++
++#usage-scroll :is(th, td) {
++  padding: 6px 8px;
++  overflow-wrap: anywhere;
++}
++
++#usage-scroll th:not(:first-child) {
++  width: clamp(62px, 17%, 112px);
++}
++
++#usage-scroll :is(th, td):first-child {
++  text-align: start;
++}
++
++#usage-scroll small, #usage-scroll bdi {
++  display: block;
++}
++
++#usage-scroll small {
++  font-size: 13px;
++  color: var(--muted);
++}
++
++#usage-scroll td {
++  border-block-end: 1px solid var(--line);
++}
++
++#usage-scroll:focus-visible {
++  outline: 2px solid var(--link);
++  outline-offset: 2px;
++}
++
++@media (forced-colors: active) {
++  #usage-scroll th { background: Canvas; }
++  #usage-scroll:focus-visible { outline-color: Highlight; }
++}
++
+ .memory-options {
+   display: flex;
+   flex-wrap: wrap;
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.html b/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
+index d190aa1..9bd1b44 100644
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
+@@ -107,6 +107,10 @@
+         <span>$i18n{personalAutomaticallyPutInactiveTabsToSleepMemory}</span>
+         <input id="pref-memory-saver" type="checkbox">
+       </label>
++      <label class="toggle-row">
++        <span>$i18n{personalCollapsedSleep}</span>
++        <input id="pref-sleep-groups" type="checkbox">
++      </label>
+       <div class="tab-sizing">
+         <div class="number-field">
+           <label for="pref-discard-minutes">$i18n{personalDiscardInactiveTabsAfterMinutes}</label>
+@@ -136,6 +140,42 @@
+           </div>
+         </div>
+       </div>
++      <div class="game-settings">
++        <label class="game-policy">
++          <span>$i18n{personalGaming}</span>
++          <select id="pref-gaming" aria-describedby="game-note">
++            <option value="0">$i18n{personalGamingOff}</option>
++            <option value="1">$i18n{personalGamingAuto}</option>
++            <option value="2">$i18n{personalGamingOn}</option>
++          </select>
++        </label>
++        <p id="game-note" class="hint" hidden>$i18n{personalGamingNote}</p>
++        <div id="game-auto" hidden>
++          <p id="game-detect" class="hint">$i18n{personalGamingAutoNote}</p>
++          <label class="game-policy">
++            <span>$i18n{personalGamingApps}</span>
++            <input id="game-apps" type="text" maxlength="510" spellcheck="false"
++                placeholder="game.exe, racing.exe" aria-describedby="game-detect game-error">
++          </label>
++          <p id="game-error" role="alert" hidden>$i18n{personalGamingInvalid}</p>
++        </div>
++      </div>
++      <details class="mac-disclosure" id="usage-panel">
++        <summary><svg class="setting-symbol" viewBox="0 0 20 20" aria-hidden="true"><use href="#hr-disclose"/></svg>$i18n{personalTabUsage}</summary>
++        <p class="hint" id="usage-help">$i18n{personalUsageRule}</p>
++        <div id="game-state" hidden></div>
++        <div id="usage-fallback" role="status">$i18n{personalUsageLoading}</div>
++        <div id="usage-scroll" role="region" aria-label="$i18n{personalTabUsage}" tabindex="0" hidden>
++          <table aria-describedby="usage-help">
++            <thead><tr>
++              <th scope="col">$i18n{personalUsageTab}</th>
++              <th scope="col">$i18n{personalUsageMemory}</th>
++              <th scope="col">$i18n{personalUsageCpu}</th>
++            </tr></thead>
++            <tbody id="usage-rows"></tbody>
++          </table>
++        </div>
++      </details>
+       <div class="memory-options">
+         <details class="mac-disclosure">
+           <summary><svg class="setting-symbol" viewBox="0 0 20 20" aria-hidden="true"><use href="#hr-disclose"/></svg>$i18n{personalTabSleepExceptionsAndStatistics}</summary>
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+index 781e467..c5ddc2c 100644
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+@@ -41,6 +41,17 @@ const elGlass = document.querySelector<HTMLInputElement>('#pref-glass')!;
+ const elSideOverlay = document.querySelector<HTMLInputElement>('#pref-side-panel-overlay')!;
+ const elConfirmClose = document.querySelector<HTMLInputElement>('#pref-confirm-window-close')!;
+ const elMemorySaver = document.querySelector<HTMLInputElement>('#pref-memory-saver')!;
++const sleepGroups = document.querySelector<HTMLInputElement>('#pref-sleep-groups')!;
++const gaming = document.querySelector<HTMLSelectElement>('#pref-gaming')!;
++const gameApps = document.querySelector<HTMLInputElement>('#game-apps')!;
++const gameNote = document.querySelector<HTMLElement>('#game-note')!;
++const gameAuto = document.querySelector<HTMLElement>('#game-auto')!;
++const gameError = document.querySelector<HTMLElement>('#game-error')!;
++const usagePanel = document.querySelector<HTMLDetailsElement>('#usage-panel')!;
++const usageRows = document.querySelector<HTMLTableSectionElement>('#usage-rows')!;
++const usageScroll = document.querySelector<HTMLElement>('#usage-scroll')!;
++const usageFallback = document.querySelector<HTMLElement>('#usage-fallback')!;
++const gameState = document.querySelector<HTMLElement>('#game-state')!;
+ const memoryStats = document.querySelector<HTMLDivElement>('#memory-stats')!;
+ const sleepTabsBtn = document.querySelector<HTMLButtonElement>('#sleep-tabs-btn')!;
+ const discardDomainInput = document.querySelector<HTMLInputElement>('#discard-domain-input')!;
+@@ -211,6 +222,13 @@ function applyState(
+   elSideOverlay.checked = state.sidePanelOverlay;
+   elConfirmClose.checked = state.confirmWindowClose;
+   elMemorySaver.checked = state.memorySaverEnabled;
++  sleepGroups.checked = state.collapsedSleep;
++  gaming.value = String(state.gamingMode);
++  gameNote.hidden = state.gamingMode === 0;
++  gameAuto.hidden = state.gamingMode !== 1;
++  if (gameError.hidden && document.activeElement !== gameApps) {
++    gameApps.value = state.gameApps;
++  }
+   memoryStats.textContent = loadTimeData.getStringF('personalTabCountSummary', state.openTabsCount, state.sleepingTabsCount);
+   renderDiscardExceptions(state.tabDiscardExceptions || []);
+   elQuietPerms.checked = state.quietPermissions;
+@@ -446,6 +464,9 @@ const noChanges: PersonalSettingsChanges = {
+   sidePanelOverlay: null,
+   confirmWindowClose: null,
+   memorySaverEnabled: null,
++  collapsedSleep: null,
++  gamingMode: null,
++  gameApps: null,
+   discardMinutes: null,
+   tabNormalWidth: null,
+   tabMinWidth: null,
+@@ -601,6 +622,7 @@ const toggles = {
+   sidePanelOverlay: elSideOverlay,
+   confirmWindowClose: elConfirmClose,
+   memorySaverEnabled: elMemorySaver,
++  collapsedSleep: sleepGroups,
+   strictCookies: elStrictCookies,
+   quietPermissions: elQuietPerms,
+   ...btnCheckboxes,
+@@ -613,6 +635,133 @@ for (const [field, input] of Object.entries(toggles)) {
+ elDwell.addEventListener('change', () => {
+   void saveSettings({topBarDwellMs: Number(elDwell.value)});
+ });
++gaming.addEventListener('change', () => {
++  gameNote.hidden = gaming.value === '0';
++  gameAuto.hidden = gaming.value !== '1';
++  void saveSettings({gamingMode: Number(gaming.value)});
++});
++gameApps.addEventListener('change', () => {
++  const names = gameApps.value.split(',').map(s => s.trim()).filter(Boolean);
++  const invalid = names.length > 24 || names.some(name =>
++    !/^[^\\/:*?"<>|\r\n]+\.exe$/i.test(name) ||
++    new TextEncoder().encode(name).length > 255);
++  gameError.hidden = !invalid;
++  gameApps.setAttribute('aria-invalid', String(invalid));
++  if (!invalid) {
++    gameApps.value = names.join(', ');
++    void saveSettings({gameApps: gameApps.value});
++  }
++});
++gameApps.addEventListener('keydown', e => {
++  if (e.key === 'Enter') {
++    e.preventDefault();
++    gameApps.blur();
++    gameApps.focus();
++  }
++});
++
++// CPU time is cumulative per renderer. The first reading and missing samples
++// have no meaningful percentage. Renderer IDs are scoped to this browser.
++let usageEpoch = 0;
++let usageTimer = 0;
++let lastUsage = new Map<number, number>();
++let sampledAt = 0;
++const usageNumber = new Intl.NumberFormat(navigator.language, {maximumFractionDigits: 1});
++function usageVisible(): boolean {
++  return usagePanel.open && !document.hidden && usagePanel.getClientRects().length > 0;
++}
++
++async function sampleUsage(epoch: number) {
++  if (!usageVisible() || epoch !== usageEpoch) return;
++  try {
++    const {rows, gaming: active} = await handler.getPersonalTabUsage();
++    if (epoch !== usageEpoch || !usageVisible()) return;
++    const ts = performance.now();
++    const now = new Map<number, number>();
++    const counts = new Map<number, number>();
++    for (const row of rows) {
++      if (row.rendererId) {
++        counts.set(row.rendererId, (counts.get(row.rendererId) ?? 0) + 1);
++        if (row.cpuMs >= 0) now.set(row.rendererId, row.cpuMs);
++      }
++    }
++    gameState.hidden = gaming.value === '0';
++    gameState.textContent = loadTimeData.getString(
++        active ? 'personalGamingActive' : 'personalGamingWaiting');
++    const unavailable = loadTimeData.getString('personalUsageNone');
++    usageFallback.textContent = unavailable;
++    usageFallback.hidden = rows.length > 0;
++    usageScroll.hidden = !rows.length;
++    memoryStats.textContent = loadTimeData.getStringF('personalTabCountSummary',
++        rows.length, rows.filter(t => t.unloaded).length);
++    for (const [index, row] of rows.entries()) {
++      let tr = usageRows.rows.item(index);
++      if (!tr) {
++        tr = usageRows.insertRow();
++        const label = tr.insertCell();
++        label.append(document.createElement('bdi'), document.createElement('small'));
++        tr.insertCell();
++        tr.insertCell();
++      }
++      const {rendererId: id} = row;
++      const before = lastUsage.get(id);
++      const known = row.cpuMs >= 0 && before !== undefined && row.cpuMs >= before &&
++          ts - sampledAt > 100;
++      const cpu = known ? (row.cpuMs - before!) * 100 / (ts - sampledAt) : -1;
++      const shared = (counts.get(id) ?? 0) > 1;
++      const state = loadTimeData.getString(row.unloaded ? 'personalUsageSleeping' :
++          row.active ? 'personalUsageForeground' :
++          row.protectedTab ? 'personalUsageProtected' :
++          row.collapsed ? 'personalUsageFolded' : 'personalUsageBackground');
++      const name = row.title || row.host || loadTimeData.getString('personalUsageTab');
++      const details = [row.host !== name && row.host, state,
++        shared && loadTimeData.getString('personalUsageShared')].filter(Boolean).join(' · ');
++      const cell = tr.cells.item(0)!;
++      const set = (el: Element, value: string) => {
++        if (el.textContent !== value) el.textContent = value;
++      };
++      set(cell.firstElementChild!, name);
++      set(cell.lastElementChild!, details);
++      cell.title = name + '\n' + details;
++      set(tr.cells.item(1)!, row.privateMib < 0 ? '—' :
++          usageNumber.format(row.privateMib));
++      set(tr.cells.item(2)!, cpu < 0 ? '—' : usageNumber.format(cpu));
++    }
++    while (usageRows.rows.length > rows.length) usageRows.deleteRow(-1);
++    sampledAt = ts;
++    lastUsage = now;
++  } catch {
++    if (epoch !== usageEpoch) return;
++    usageFallback.hidden = false;
++    usageFallback.textContent = loadTimeData.getString('personalUsageNone');
++    usageScroll.hidden = true;
++    lastUsage.clear();
++  }
++  if (epoch === usageEpoch && usageVisible()) {
++    usageTimer = window.setTimeout(() => void sampleUsage(epoch), 2000);
++  }
++}
++function updateUsage() {
++  ++usageEpoch;
++  clearTimeout(usageTimer);
++  lastUsage.clear();
++  usageRows.replaceChildren();
++  usageFallback.hidden = false;
++  usageFallback.textContent = loadTimeData.getString('personalUsageLoading');
++  usageScroll.hidden = true;
++  gameState.hidden = true;
++  if (usageVisible()) void sampleUsage(usageEpoch);
++}
++usagePanel.addEventListener('toggle', updateUsage);
++document.addEventListener('visibilitychange', updateUsage);
++let usageRendered = usagePanel.getClientRects().length > 0;
++new ResizeObserver(() => {
++  const rendered = usagePanel.getClientRects().length > 0;
++  if (rendered !== usageRendered) {
++    usageRendered = rendered;
++    if (usagePanel.open) updateUsage();
++  }
++}).observe(usagePanel);
+ elCarouselBg.addEventListener('change', () => {
+   void saveSettings({carouselBackground: elCarouselBg.value});
+ });
+diff --git a/chrome/browser/ui/browser_commands.cc b/chrome/browser/ui/browser_commands.cc
+index acb6adf..76bbe6d 100644
+--- a/chrome/browser/ui/browser_commands.cc
++++ b/chrome/browser/ui/browser_commands.cc
+@@ -3,6 +3,14 @@
+ // found in the LICENSE file.
+ 
+ #include "chrome/browser/ui/browser_commands.h"
++#include "chrome/browser/ui/hrenovium_performance.h"
++#include "chrome/browser/performance_manager/policies/page_discarding_helper.h"
++#include "components/performance_manager/public/graph/graph.h"
++#include "base/files/file_path.h"
++#include "base/strings/string_split.h"
++#include "base/timer/timer.h"
++#include "components/prefs/pref_change_registrar.h"
++#include "content/public/browser/media_session.h"
+ #include "components/performance_manager/public/decorators/page_live_state_decorator.h"
+ #include "components/performance_manager/public/graph/page_node.h"
+ #include "components/performance_manager/public/performance_manager.h"
+@@ -268,6 +276,7 @@
+ 
+ #if BUILDFLAG(IS_WIN)
+ #include <windows.h>
++#include <shellapi.h>
+ 
+ #include "ui/aura/window.h"
+ #include "ui/aura/window_tree_host.h"
+@@ -3255,56 +3264,204 @@ void CopyPersonalCleanUrl(BrowserWindowInterface* browser,
+   scw.WriteText(base::UTF8ToUTF16(cleaned.spec()));
+ }
+ 
++bool CanSleepHrenoviumTab(TabStripModel* model, int index, PrefService* prefs) {
++  if (!model || !model->ContainsIndex(index) || model->IsTabSelected(index) ||
++      model->IsTabPinned(index)) {
++    return false;
++  }
++  content::WebContents* wc = model->GetWebContentsAt(index);
++  if (!wc || wc->WasDiscarded() || wc->GetController().NeedsReload() ||
++      wc->IsCurrentlyAudible() || wc->GetVisibility() != content::Visibility::HIDDEN ||
++      wc->IsLoading() || wc->GetCurrentlyPlayingVideoCount() ||
++      wc->IsBeingCaptured() || wc->HasPictureInPictureVideo() ||
++      wc->HasPictureInPictureDocument() || wc->NeedToFireBeforeUnload()) {
++    return false;
++  }
++  const GURL& url = wc->GetLastCommittedURL();
++  if (!prefs || !url.SchemeIsHTTPOrHTTPS() || !url.is_valid() ||
++      performance_manager::user_tuning::prefs::IsSiteInTabDiscardExceptionsList(
++          prefs, url.GetHost())) {
++    return false;
++  }
++  if (auto* session = content::MediaSession::GetIfExists(wc)) {
++    const auto info = session->GetMediaSessionInfoSync();
++    if (info && info->playback_state ==
++                    media_session::mojom::MediaPlaybackState::kPlaying) {
++      return false;
++    }
++  }
++  const auto page =
++      performance_manager::PerformanceManager::GetPrimaryPageNodeForWebContents(wc);
++  using Live = performance_manager::PageLiveStateDecorator;
++  if (!page || page->GetContentsMimeType() == "application/pdf" ||
++      page->HadUserEdits() || page->HadFormInteraction() ||
++      page->UsesWebRTC() || page->IsHoldingWebLock() ||
++      page->IsHoldingBlockingIndexedDBLock() || page->IsAudible() ||
++      Live::IsCapturingAudio(wc) || Live::IsCapturingVideo(wc) ||
++      Live::IsCapturingWindow(wc) || Live::IsCapturingDisplay(wc) ||
++      Live::IsBeingMirrored(wc) || Live::IsConnectedToUSBDevice(wc) ||
++      Live::IsConnectedToBluetoothDevice(wc) || Live::IsConnectedToHidDevice(wc) ||
++      Live::IsConnectedToSerialPort(wc) || Live::IsDevToolsOpen(wc)) {
++    return false;
++  }
++  auto* unit =
++      resource_coordinator::TabLifecycleUnitExternal::FromWebContents(wc);
++  return unit && unit->IsAutoDiscardable();
++}
++
+ int DiscardPersonalBackgroundTabs(BrowserWindowInterface* browser) {
+-  if (!browser || !browser->GetTabStripModel()) {
++  if (!browser || !browser->GetTabStripModel() || !browser->GetProfile()) {
+     return 0;
+   }
+-  TabStripModel* const tsm = browser->GetTabStripModel();
+-  PrefService* const prefs =
+-      browser->GetProfile() ? browser->GetProfile()->GetPrefs() : nullptr;
++  TabStripModel* model = browser->GetTabStripModel();
+   int discarded = 0;
+-  for (int i = 0; i < tsm->count(); ++i) {
+-    if (tsm->IsTabSelected(i) || tsm->IsTabPinned(i)) {
++  for (int i = 0; i < model->count(); ++i) {
++    if (!CanSleepHrenoviumTab(model, i, browser->GetProfile()->GetPrefs())) {
+       continue;
+     }
+-    content::WebContents* wc = tsm->GetWebContentsAt(i);
+-    if (!wc || wc->WasDiscarded() || wc->IsCurrentlyAudible() ||
+-        wc->GetVisibility() != content::Visibility::HIDDEN || wc->IsLoading() ||
+-        wc->GetCurrentlyPlayingVideoCount() || wc->IsBeingCaptured() ||
+-        wc->HasPictureInPictureVideo() || wc->HasPictureInPictureDocument()) {
+-      continue;
++    auto* unit = resource_coordinator::TabLifecycleUnitExternal::FromWebContents(
++        model->GetWebContentsAt(i));
++    if (unit && unit->DiscardTab(::mojom::LifecycleUnitDiscardReason::URGENT)) {
++      ++discarded;
+     }
+-    // Never force a reload of a local editor, a form with unsaved edits,
+-    // a call, or a tab connected to a device through the sleep command.
+-    const GURL& url = wc->GetLastCommittedURL();
+-    if (!url.SchemeIsHTTPOrHTTPS()) {
+-      continue;
++  }
++  return discarded;
++}
++
++#if BUILDFLAG(IS_WIN)
++bool HrenoviumGamingActive(const PrefService& prefs) {
++  const int mode = prefs.GetInteger(kHrenoviumGamingMode);
++  if (mode != 1) {
++    return mode == 2;
++  }
++  DWORD pid = 0;
++  const HWND foreground = ::GetForegroundWindow();
++  if (!foreground || !::GetWindowThreadProcessId(foreground, &pid) ||
++      !pid || pid == ::GetCurrentProcessId()) {
++    return false;
++  }
++  // QUNS_BUSY also covers slideshows. Only use the exclusive Direct3D signal.
++  QUERY_USER_NOTIFICATION_STATE state = QUNS_ACCEPTS_NOTIFICATIONS;
++  if (SUCCEEDED(::SHQueryUserNotificationState(&state)) &&
++      state == QUNS_RUNNING_D3D_FULL_SCREEN) {
++    return true;
++  }
++  const auto& names = prefs.GetString(kHrenoviumGameApps);
++  if (names.empty()) {
++    return false;
++  }
++  // Optional borderless/windowed games. Match only a foreground basename, never
++  // enumerate applications, retain paths or send process information to JS.
++  HANDLE process = ::OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
++  if (!process) {
++    return false;
++  }
++  std::wstring path(32768, L'\0');
++  DWORD length = static_cast<DWORD>(path.size());
++  const bool ok =
++      ::QueryFullProcessImageNameW(process, 0, path.data(), &length);
++  ::CloseHandle(process);
++  if (!ok) {
++    return false;
++  }
++  path.resize(length);
++  const auto basename = base::FilePath(path).BaseName();
++  for (const auto& name : base::SplitString(
++           names, ",", base::TRIM_WHITESPACE, base::SPLIT_WANT_NONEMPTY)) {
++    if (base::FilePath::CompareEqualIgnoreCase(basename.value(),
++                                             base::UTF8ToWide(name))) {
++      return true;
+     }
+-    const auto page =
+-        performance_manager::PerformanceManager::GetPrimaryPageNodeForWebContents(wc);
+-    using Live = performance_manager::PageLiveStateDecorator;
+-    if (!page || page->HadUserEdits() || Live::IsCapturingAudio(wc) ||
+-        Live::IsCapturingVideo(wc) || Live::IsCapturingWindow(wc) ||
+-        Live::IsCapturingDisplay(wc) || Live::IsBeingMirrored(wc) ||
+-        Live::IsConnectedToUSBDevice(wc) || Live::IsConnectedToBluetoothDevice(wc) ||
+-        Live::IsConnectedToHidDevice(wc) || Live::IsConnectedToSerialPort(wc) ||
+-        Live::IsDevToolsOpen(wc)) {
+-      continue;
++  }
++  return false;
++}
++
++namespace {
++// Owned by the window's PrefChangeRegistrar. Its repeating timer disappears
++// when both options are off, and cannot keep a window or a profile alive.
++class HrenoviumWindowPerformance {
++ public:
++  explicit HrenoviumWindowPerformance(BrowserWindowInterface* window)
++      : window_(window->GetWeakPtr()) {}
++
++  void Update() {
++    timer_.Stop();
++    if (!window_) {
++      return;
+     }
+-    if (prefs && url.is_valid() && !url.GetHost().empty() &&
+-        performance_manager::user_tuning::prefs::IsSiteInTabDiscardExceptionsList(
+-            prefs, url.GetHost())) {
+-      continue;
++    const auto* prefs = window_->GetProfile()->GetPrefs();
++    if (prefs->GetBoolean(kHrenoviumCollapsedSleep) ||
++        prefs->GetInteger(kHrenoviumGamingMode)) {
++      timer_.Start(FROM_HERE, base::Seconds(20), this,
++                   &HrenoviumWindowPerformance::CheckBackgroundTabs);
+     }
+-    auto* unit =
+-        resource_coordinator::TabLifecycleUnitExternal::FromWebContents(wc);
+-    if (unit && unit->IsAutoDiscardable() &&
+-        unit->DiscardTab(::mojom::LifecycleUnitDiscardReason::URGENT)) {
+-      ++discarded;
++  }
++
++ private:
++  void CheckBackgroundTabs() {
++    if (!window_ || !window_->GetTabStripModel()) {
++      return;
++    }
++    auto* prefs = window_->GetProfile()->GetPrefs();
++    auto* model = window_->GetTabStripModel();
++    if (model->count() < 2) {
++      return;
++    }
++    const bool groups = prefs->GetBoolean(kHrenoviumCollapsedSleep);
++    const bool gaming = HrenoviumGamingActive(*prefs);
++    if (!groups && !gaming) {
++      return;
++    }
++    const auto now = base::TimeTicks::Now();
++    // Bound each pass even when hundreds of tabs have become eligible.
++    int budget = 8;
++    for (int i = 0; i < model->count() && budget > 0; ++i) {
++      if (!gaming && !model->IsTabCollapsed(i)) {
++        continue;
++      }
++      content::WebContents* wc = model->GetWebContentsAt(i);
++      if (!wc || now - wc->GetLastActiveTimeTicks() <
++                     (gaming ? base::Minutes(1) : base::Minutes(2)) ||
++          !CanSleepHrenoviumTab(model, i, prefs)) {
++        continue;
++      }
++      const auto page = performance_manager::PerformanceManager::
++          GetPrimaryPageNodeForWebContents(wc);
++      if (!page || now - page->GetLastVisibilityChangeTime() < base::Minutes(1) ||
++          page->GetTimeSinceLastAudibleChange().value_or(base::Minutes(2)) <
++              base::Minutes(1)) {
++        continue;
++      }
++      // Apply Chromium's normal background policy too, including managed
++      // exceptions, permissions, activity and protected document types.
++      using Helper = performance_manager::policies::PageDiscardingHelper;
++      using Policy = performance_manager::policies::DiscardEligibilityPolicy;
++      auto* helper = page->GetGraph()->GetRegisteredObjectAs<Helper>();
++      if (helper && helper->ImmediatelyDiscardMultiplePages(
++                        {page.get()}, Policy::DiscardReason::PROACTIVE)) {
++        --budget;
++      }
+     }
+   }
+-  return discarded;
++
++  base::WeakPtr<BrowserWindowInterface> window_;
++  base::RepeatingTimer timer_;
++};
++}  // namespace
++
++void ObserveHrenoviumPerformance(BrowserWindowInterface* browser,
++                                 PrefChangeRegistrar& registrar) {
++  if (!browser || !browser->GetProfile()->IsRegularProfile() ||
++      browser->GetType() != BrowserWindowInterface::TYPE_NORMAL) {
++    return;
++  }
++  auto update = base::BindRepeating(&HrenoviumWindowPerformance::Update,
++      std::make_unique<HrenoviumWindowPerformance>(browser));
++  registrar.Add(kHrenoviumCollapsedSleep, update);
++  registrar.Add(kHrenoviumGamingMode, update);
++  update.Run();
+ }
++#endif  // BUILDFLAG(IS_WIN)
+ 
+ int CountPersonalDiscardedTabs(BrowserWindowInterface* browser) {
+   if (!browser || !browser->GetTabStripModel()) {
+@@ -3314,7 +3471,7 @@ int CountPersonalDiscardedTabs(BrowserWindowInterface* browser) {
+   TabStripModel* const tsm = browser->GetTabStripModel();
+   for (int i = 0; i < tsm->count(); ++i) {
+     content::WebContents* wc = tsm->GetWebContentsAt(i);
+-    if (wc && wc->WasDiscarded()) {
++    if (wc && (wc->WasDiscarded() || wc->GetController().NeedsReload())) {
+       ++sleeping;
+     }
+   }
+diff --git a/chrome/browser/ui/browser_ui_prefs.cc b/chrome/browser/ui/browser_ui_prefs.cc
+index e639fb1..d50235b 100644
+--- a/chrome/browser/ui/browser_ui_prefs.cc
++++ b/chrome/browser/ui/browser_ui_prefs.cc
+@@ -5,6 +5,7 @@
+ #include "chrome/browser/ui/browser_ui_prefs.h"
+ 
+ #include "chrome/browser/ui/personal_top_bar_prefs.h"
++#include "chrome/browser/ui/hrenovium_performance.h"
+ 
+ #include <memory>
+ #include <string>
+@@ -135,6 +136,9 @@ void RegisterBrowserUserPrefs(user_prefs::PrefRegistrySyncable* registry) {
+                                 pref_registration_flags);
+   registry->RegisterStringPref(kHrenoviumSecondAccountId, std::string());
+   registry->RegisterBooleanPref(prefs::kPersonalTopBarPinned, false);
++  registry->RegisterBooleanPref(chrome::kHrenoviumCollapsedSleep, false);
++  registry->RegisterIntegerPref(chrome::kHrenoviumGamingMode, 0);
++  registry->RegisterStringPref(chrome::kHrenoviumGameApps, "");
+   registry->RegisterIntegerPref(hrenovium::kTopBarDwellMs,
+                                 hrenovium::kDefaultTopBarDwellMs);
+   registry->RegisterBooleanPref(prefs::kPersonalShowBackButton, true);
+diff --git a/chrome/browser/ui/hrenovium_performance.h b/chrome/browser/ui/hrenovium_performance.h
+new file mode 100644
+index 0000000..b4e090c
+--- /dev/null
++++ b/chrome/browser/ui/hrenovium_performance.h
+@@ -0,0 +1,27 @@
++// Copyright 2026 The HrenOvium Authors
++// Use of this source code is governed by a BSD-style license.
++
++#ifndef CHROME_BROWSER_UI_HRENOVIUM_PERFORMANCE_H_
++#define CHROME_BROWSER_UI_HRENOVIUM_PERFORMANCE_H_
++
++class BrowserWindowInterface;
++class PrefChangeRegistrar;
++class PrefService;
++class TabStripModel;
++
++namespace chrome {
++
++inline constexpr char kHrenoviumCollapsedSleep[] = "personal_browser.sleep_groups";
++inline constexpr char kHrenoviumGamingMode[] = "personal_browser.game_mode";
++inline constexpr char kHrenoviumGameApps[] = "personal_browser.game_apps";
++
++// Keep the controller bound to the window and its preferences. An inactive
++// controller owns no running timer.
++void ObserveHrenoviumPerformance(BrowserWindowInterface* browser,
++                                 PrefChangeRegistrar& registrar);
++bool HrenoviumGamingActive(const PrefService& prefs);
++bool CanSleepHrenoviumTab(TabStripModel* model, int index, PrefService* prefs);
++
++}  // namespace chrome
++
++#endif  // CHROME_BROWSER_UI_HRENOVIUM_PERFORMANCE_H_
+diff --git a/chrome/browser/ui/views/frame/browser_view.cc b/chrome/browser/ui/views/frame/browser_view.cc
+index 6a47fb6..cf880a3 100644
+--- a/chrome/browser/ui/views/frame/browser_view.cc
++++ b/chrome/browser/ui/views/frame/browser_view.cc
+@@ -5,6 +5,7 @@
+ #include "chrome/browser/ui/views/frame/browser_view.h"
+ 
+ #include "chrome/browser/ui/personal_top_bar_prefs.h"
++#include "chrome/browser/ui/hrenovium_performance.h"
+ 
+ #include "chrome/browser/ui/views/tabs/dragging/tab_drag_context.h"
+ #include "ui/native_theme/translucent_surfaces.h"
+@@ -1292,6 +1293,9 @@ BrowserView::BrowserView(BrowserWindowInterface* browser)
+ #endif
+ 
+   registrar_.Init(GetProfile()->GetPrefs());
++#if BUILDFLAG(IS_WIN)
++  chrome::ObserveHrenoviumPerformance(browser_, registrar_);
++#endif
+   registrar_.Add(
+       prefs::kFullscreenAllowed,
+       base::BindRepeating(&BrowserView::UpdateFullscreenAllowedFromPolicy,
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
+index 7dd9f5f..dacf646 100644
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
+@@ -70,6 +70,20 @@ struct PersonalShortcuts {
+   string command_palette;
+ };
+ 
++// A snapshot for the open settings disclosure only. Shared main renderer
++// processes are explicitly identified so their memory need not be summed.
++struct PersonalTabUsage {
++  string title;
++  string host;
++  uint32 renderer_id;
++  double private_mib = -1;
++  double cpu_ms = -1;
++  bool active;
++  bool protected_tab;
++  bool unloaded;
++  bool collapsed;
++};
++
+ struct PersonalSettingsState {
+   bool top_bar_pinned;
+   int32 top_bar_dwell_ms = 320;
+@@ -87,6 +101,9 @@ struct PersonalSettingsState {
+   bool strict_cookies;
+   array<string> trusted_cookie_domains;
+   bool memory_saver_enabled;
++  bool collapsed_sleep;
++  int32 gaming_mode;
++  string game_apps;
+   array<string> tab_discard_exceptions;
+   int32 open_tabs_count;
+   int32 sleeping_tabs_count;
+@@ -105,6 +122,9 @@ struct PersonalSettingsChanges {
+   bool? side_panel_overlay;
+   bool? confirm_window_close;
+   bool? memory_saver_enabled;
++  bool? collapsed_sleep;
++  int32? gaming_mode;
++  string? game_apps;
+   int32? discard_minutes;
+   int32? tab_normal_width;
+   int32? tab_min_width;
+@@ -261,6 +281,7 @@ interface PageHandler {
+       => (PersonalSettingsState updated);
+   SleepBackgroundTabsNow()
+       => (int32 discarded_count, PersonalSettingsState updated);
++  GetPersonalTabUsage() => (array<PersonalTabUsage> rows, bool gaming);
+   OpenSandboxWindowNow() => (bool ok);
+   GetPersonalNtpState() => (PersonalNtpState state);
+   RestoreHiddenHomeSites(string expected_presentation) => (bool ok);
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+index 0a8735b..5569506 100644
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+@@ -5,6 +5,7 @@
+ #include "chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h"
+ 
+ #include "chrome/browser/ui/personal_top_bar_prefs.h"
++#include "chrome/browser/ui/hrenovium_performance.h"
+ 
+ #include <algorithm>
+ #include <limits>
+@@ -27,6 +28,10 @@
+ #include "base/base64.h"
+ #include "base/files/file_util.h"
+ #include "base/files/important_file_writer.h"
++#include "base/process/process_metrics.h"
++#include "base/strings/string_split.h"
++#include "content/public/browser/render_frame_host.h"
++#include "content/public/browser/render_process_host.h"
+ #include "base/task/thread_pool.h"
+ #include "chrome/browser/history/top_sites_factory.h"
+ #include "chrome/browser/lifetime/application_lifetime.h"
+@@ -804,6 +809,10 @@ new_tab_page_third_party::mojom::PersonalSettingsStatePtr BuildSettingsState(
+   }
+   state->confirm_window_close =
+       prefs->GetBoolean(prefs::kPersonalConfirmWindowClose);
++  state->collapsed_sleep = prefs->GetBoolean(chrome::kHrenoviumCollapsedSleep);
++  state->gaming_mode = std::clamp(
++      prefs->GetInteger(chrome::kHrenoviumGamingMode), 0, 2);
++  state->game_apps = prefs->GetString(chrome::kHrenoviumGameApps);
+   state->quiet_permissions =
+       prefs->GetBoolean(prefs::kPersonalQuietPermissions);
+   if (profile) {
+@@ -924,6 +933,22 @@ void NewTabPageThirdPartyHandler::SetPersonalSettings(
+   }
+   set_bool(prefs::kPersonalSidePanelOverlay, changes->side_panel_overlay);
+   set_bool(prefs::kPersonalConfirmWindowClose, changes->confirm_window_close);
++  set_bool(chrome::kHrenoviumCollapsedSleep, changes->collapsed_sleep);
++  if (changes->gaming_mode && *changes->gaming_mode >= 0 &&
++      *changes->gaming_mode <= 2) {
++    prefs->SetInteger(chrome::kHrenoviumGamingMode, *changes->gaming_mode);
++  }
++  if (changes->game_apps && changes->game_apps->size() <= 2048) {
++    const auto names = base::SplitString(*changes->game_apps, ",",
++        base::TRIM_WHITESPACE, base::SPLIT_WANT_NONEMPTY);
++    if (names.size() <= 24 && std::ranges::all_of(names, [](const auto& name) {
++          return name.size() > 4 && name.size() <= 255 &&
++              name.find_first_of("\\/:*?\"<>|\r\n") == std::string::npos &&
++              base::EndsWith(name, ".exe", base::CompareCase::INSENSITIVE_ASCII);
++        })) {
++      prefs->SetString(chrome::kHrenoviumGameApps, base::JoinString(names, ", "));
++    }
++  }
+   if (changes->memory_saver_enabled.has_value()) {
+     namespace tuning = performance_manager::user_tuning::prefs;
+     g_browser_process->local_state()->SetInteger(
+@@ -1078,6 +1103,72 @@ void NewTabPageThirdPartyHandler::RemoveTabDiscardException(
+       BuildSettingsState(profile_, profile_ ? profile_->GetPrefs() : nullptr));
+ }
+ 
++void NewTabPageThirdPartyHandler::GetPersonalTabUsage(
++    GetPersonalTabUsageCallback callback) {
++  namespace ntp = new_tab_page_third_party::mojom;
++  std::vector<ntp::PersonalTabUsagePtr> rows;
++  if (!profile_ || !profile_->IsRegularProfile() || !web_contents_ ||
++      !web_contents_->GetLastCommittedURL().SchemeIs("chrome") ||
++      (web_contents_->GetLastCommittedURL().host() != "personal-settings" &&
++       web_contents_->GetLastCommittedURL().host() != "settings") ||
++      web_contents_->GetVisibility() == content::Visibility::HIDDEN) {
++    std::move(callback).Run(std::move(rows), false);
++    return;
++  }
++  auto* prefs = profile_->GetPrefs();
++  std::map<uint32_t, size_t> measured;
++  if (auto* coll = ProfileBrowserCollection::GetForProfile(profile_)) {
++    coll->ForEach([&](BrowserWindowInterface* window) {
++      if (!window || window->GetProfile() != profile_ ||
++          window->GetType() != BrowserWindowInterface::TYPE_NORMAL ||
++          !window->GetTabStripModel()) {
++        return true;
++      }
++      auto* model = window->GetTabStripModel();
++      for (int i = 0; i < model->count(); ++i) {
++        auto* wc = model->GetWebContentsAt(i);
++        if (!wc) {
++          continue;
++        }
++        auto row = ntp::PersonalTabUsage::New();
++        const auto& url = wc->GetLastCommittedURL();
++        row->host = url.SchemeIsHTTPOrHTTPS() ? url.GetHost() : "";
++        row->title = base::UTF16ToUTF8(wc->GetTitle().substr(0, 150));
++        row->active = model->active_index() == i;
++        row->collapsed = model->IsTabCollapsed(i);
++        row->unloaded = wc->WasDiscarded() || wc->GetController().NeedsReload();
++        row->protected_tab = !chrome::CanSleepHrenoviumTab(model, i, prefs);
++        auto* frame = wc->GetPrimaryMainFrame();
++        if (!row->unloaded && frame && frame->IsRenderFrameLive()) {
++          auto* host = frame->GetProcess();
++          auto& process = host->GetProcess();
++          if (process.IsValid()) {
++            row->renderer_id = host->GetID().value();
++            auto [entry, first] = measured.emplace(row->renderer_id, rows.size());
++            if (first) {
++              auto metrics =
++                  base::ProcessMetrics::CreateProcessMetrics(process.Handle());
++              if (auto memory = metrics->GetMemoryInfo(); memory.has_value()) {
++                row->private_mib = memory->private_bytes / 1048576.0;
++              }
++              if (auto cpu = metrics->GetCumulativeCPUUsage(); cpu.has_value()) {
++                row->cpu_ms = cpu->InMillisecondsF();
++              }
++            } else {
++              const auto& prior = rows[entry->second];
++              row->private_mib = prior->private_mib;
++              row->cpu_ms = prior->cpu_ms;
++            }
++          }
++        }
++        rows.push_back(std::move(row));
++      }
++      return true;
++    });
++  }
++  std::move(callback).Run(std::move(rows), chrome::HrenoviumGamingActive(*prefs));
++}
++
+ void NewTabPageThirdPartyHandler::SleepBackgroundTabsNow(
+     SleepBackgroundTabsNowCallback callback) {
+   int total_discarded = 0;
+@@ -1600,6 +1691,11 @@ void NewTabPageThirdPartyHandler::RemoveTabDiscardException(
+   GetPersonalSettings(std::move(callback));
+ }
+ 
++void NewTabPageThirdPartyHandler::GetPersonalTabUsage(
++    GetPersonalTabUsageCallback callback) {
++  std::move(callback).Run({}, false);
++}
++
+ void NewTabPageThirdPartyHandler::SleepBackgroundTabsNow(
+     SleepBackgroundTabsNowCallback callback) {
+   GetPersonalSettings(base::BindOnce(
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
+index 52fc07c..9fc5b39 100644
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.h
+@@ -104,6 +104,7 @@ class NewTabPageThirdPartyHandler
+       RemoveTabDiscardExceptionCallback callback) override;
+   void SleepBackgroundTabsNow(
+       SleepBackgroundTabsNowCallback callback) override;
++  void GetPersonalTabUsage(GetPersonalTabUsageCallback callback) override;
+   void OpenSandboxWindowNow(
+       OpenSandboxWindowNowCallback callback) override;
+   void GetPersonalNtpState(GetPersonalNtpStateCallback callback) override;
+diff --git a/chrome/browser/ui/webui/personal_ui_strings.cc b/chrome/browser/ui/webui/personal_ui_strings.cc
+index 22fa5f4..4fd5b75 100644
+--- a/chrome/browser/ui/webui/personal_ui_strings.cc
++++ b/chrome/browser/ui/webui/personal_ui_strings.cc
+@@ -43,6 +43,35 @@ void AddPersonalShellStrings(content::WebUIDataSource* source) {
+       {"personalHelpLink", "Как пользоваться браузером", "Browser guide"},
+       {"personalWindow", "Окно", "Window"},
+       {"personalTabsAndMemory", "Вкладки и память", "Tabs and memory"},
++      {"personalCollapsedSleep", "Усыплять вкладки свёрнутых групп после 2 минут в фоне",
++       "Sleep tabs in collapsed groups after 2 minutes in the background"},
++      {"personalGaming", "Игровой режим", "Game mode"},
++      {"personalGamingOff", "Выключен", "Off"},
++      {"personalGamingAuto", "При запуске игры", "Detect games"},
++      {"personalGamingOn", "Всегда включён", "Always on"},
++      {"personalGamingNote", "После минуты в фоне браузер выгружает неиспользуемые страницы. Закреплённые вкладки, ввод текста, звонки и воспроизведение защищены.",
++       "After a minute in the background, idle pages can be unloaded. Pinned tabs, text input, calls and playback are protected."},
++      {"personalGamingAutoNote", "Windows сообщает об игре в эксклюзивном полноэкранном режиме Direct3D. Для других игр укажите имена файлов EXE через запятую. Режим работает, пока игра на переднем плане.",
++       "Windows detects exclusive full-screen Direct3D games. For other games, enter EXE names separated by commas. The mode applies while the game is in the foreground."},
++      {"personalGamingApps", "Дополнительные игры", "Additional games"},
++      {"personalGamingInvalid", "Укажите до 24 имён файлов .exe без путей.",
++       "Enter up to 24 .exe file names without paths."},
++      {"personalTabUsage", "Память и процессор по вкладкам", "Memory and CPU by tab"},
++      {"personalUsageRule", "Показана выделенная память основного процесса страницы. Если процесс общий, значения повторяются. 100 % ЦП соответствует одному логическому ядру.",
++       "Private memory is shown for each page’s main renderer. Shared process figures repeat. 100% CPU equals one logical core."},
++      {"personalUsageLoading", "Собираем данные…", "Collecting samples…"},
++      {"personalUsageNone", "Данные недоступны в этом окне.", "Metrics unavailable in this window."},
++      {"personalUsageTab", "Вкладка", "Tab"},
++      {"personalUsageMemory", "МиБ", "MiB"},
++      {"personalUsageCpu", "ЦП, %", "CPU, %"},
++      {"personalUsageShared", "Общий процесс", "Shared process"},
++      {"personalUsageForeground", "Активна", "Active"},
++      {"personalUsageProtected", "Защищена", "Protected"},
++      {"personalUsageBackground", "В фоне", "Background"},
++      {"personalUsageFolded", "В свёрнутой группе", "In a collapsed group"},
++      {"personalUsageSleeping", "Выгружена", "Unloaded"},
++      {"personalGamingActive", "Игровой режим работает", "Game mode active"},
++      {"personalGamingWaiting", "Ожидание запуска игры", "Waiting for a game"},
+       {"personalAppearance", "Оформление", "Appearance"},
+       {"personalButtons", "Кнопки", "Buttons"},
+       {"personalKeyboardShortcuts", "Горячие клавиши", "Keyboard shortcuts"},
+@@ -529,8 +558,8 @@ void AddPersonalPageStrings(content::WebUIDataSource* source) {
+       {"personalLanguagesAndSpelling", "Языки и орфография", "Languages and spelling"},
+       {"personalAboutHrenOvium", "О HrenOvium", "About HrenOvium"},
+       {"personalTabCountSummary",
+-       "Открыто вкладок: $1 · Спит (выгружено): $2",
+-       "Open tabs: $1 · Sleeping (discarded): $2"},
++       "Открыто вкладок: $1 · Без загрузки: $2",
++       "Open tabs: $1 · Unloaded: $2"},
+       {"personalNoTabSleepExceptions",
+        "Нет доменов в исключениях сна",
+        "No tab sleep exceptions"},

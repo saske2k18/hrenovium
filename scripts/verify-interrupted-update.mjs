@@ -154,10 +154,17 @@ const server=createServer((req,res)=>{
   }
   if(partial) {
     // Let the browser consume the prefix, then tear down just this HTTP stream.
-    res.write(part,()=>setTimeout(()=>{
+    const sever=()=>{
+      if(res.destroyed)return;
       row.interrupted=true;
       res.destroy();
-    },500));
+    };
+    res.write(part,()=>{
+      if(action==='resume-progress'){
+        ctx.advancePrefix=sever;
+        setTimeout(sever,5500).unref();
+      }else setTimeout(sever,500).unref();
+    });
     return;
   }
   if(parsed && action==='resume-progress') {
@@ -166,7 +173,17 @@ const server=createServer((req,res)=>{
     setTimeout(()=>{
       if(res.destroyed)return;
       res.write(part.subarray(cut-4096,cut));
-      setTimeout(()=>res.end(part.subarray(cut),()=>{row.finished=true;}),650).unref();
+      // Hold the 50% checkpoint until the UI has actually been sampled.
+      // Later chunks once raced the 120 ms poll and a valid download
+      // could finish with a last observed value of 51% or higher.
+      ctx.checkpoint='half';
+      const finish=()=>{
+        if(ctx.checkpoint!=='half' || res.destroyed)return;
+        ctx.checkpoint='released';
+        res.end(part.subarray(cut),()=>{row.finished=true;});
+      };
+      ctx.advance=finish;
+      setTimeout(finish,7000).unref();
     },250).unref();
     return;
   }
@@ -279,7 +296,11 @@ async function outcome(s,ntp=false,ctx) {
     if(ctx?.options.interrupt && ctx.body.length<=2) {
       const percent=await s.read('document.getElementById("update-download-progress")?.value').catch(()=>0);
       const field=ctx.body.length===1?'partialPercent':'resumedPercent';
-      if(percent>0 && percent<100)ctx[field]=Math.max(percent,ctx[field]||0);
+      if(percent>0 && percent<100 && ctx.checkpoint!=='released'){
+        ctx[field]=Math.max(percent,ctx[field]||0);
+        if(field==='partialPercent' && percent===25)ctx.advancePrefix?.();
+        if(ctx.checkpoint==='half' && percent===50)ctx.advance();
+      }
     }
     const state=await s.read(ntp?
         'document.getElementById("update-notice-install").disabled ? "waiting" : "rejected"':

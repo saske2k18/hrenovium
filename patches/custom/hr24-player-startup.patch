@@ -1,0 +1,109 @@
+diff --git a/chrome/browser/resources/hrenovium_sites/page.js b/chrome/browser/resources/hrenovium_sites/page.js
+index f207c96..4895508 100644
+--- a/chrome/browser/resources/hrenovium_sites/page.js
++++ b/chrome/browser/resources/hrenovium_sites/page.js
+@@ -474,32 +474,62 @@
+       'podcast-player,media-theme,[data-media-player],[data-player]';
+   const encrypted = globalThis.hrenoviumEncryptedMedia ??= new WeakSet();
+   const early = new AbortController();
+-  let pending = false, retry = 0;
++  // Protect open player roots immediately, while the component worker is
++  // starting. In particular a site can move a playing video into a shadow
++  // tree before its first round trip to the extensions API has finished.
++  const guard = node => {
++    if (!node.shadowRoot) return;
++    globalThis.hrenoviumObservePlayerRoot?.(node.shadowRoot);
++    const earlyPlayers = globalThis.hrenoviumEarlyPlayers ??= new Set();
++    if (earlyPlayers.size < 64) earlyPlayers.add(node);
++  };
++  let attempts = 0, timer = 0;
+   const observer = new MutationObserver(records => {
+-    if (pending || retry > 2) return;
+     for (const record of records) {
+       for (const node of record.addedNodes) {
+-        if (node instanceof Element && (node.shadowRoot || node.matches(hint) ||
+-            node.firstElementChild && node.querySelector(hint))) {
+-          void load();
+-          return;
+-        }
++        if (node instanceof Element) scan(node);
+       }
+     }
+   });
+-  async function load() {
+-    if (pending || early.signal.aborted) return;
+-    pending = true;
+-    try {
+-      await chrome.runtime.sendMessage({type:'loadMediaControls'});
+-    } catch {}
+-    pending = false;
+-    if (globalThis.hrenoviumMediaReady) {
+-      observer.disconnect();
+-      early.abort();
+-    } else if (retry++ < 2) {
+-      setTimeout(load, 300 * retry);
++  function scan(node) {
++    if (finish()) return;
++    let found = false;
++    if (node instanceof Element && (node.matches(hint) ||
++        node.shadowRoot?.querySelector(hint))) {
++      guard(node);
++      found = true;
+     }
++    if (node.firstElementChild) {
++      for (const host of node.querySelectorAll(hint)) {
++        guard(host);
++        found = true;
++      }
++    }
++    if (found) load();
++  }
++  function finish() {
++    if (early.signal.aborted) return true;
++    if (!globalThis.hrenoviumMediaReady) return false;
++    clearTimeout(timer);
++    observer.disconnect();
++    early.abort();
++    delete globalThis.hrenoviumEarlyPlayers;
++    return true;
++  }
++  function load() {
++    if (finish() || timer || attempts >= 4) return;
++    // Do not wait indefinitely for a reply after worker suspension or a
++    // renderer switch. Never resend once the controller has started.
++    timer = setTimeout(() => {
++      timer = 0;
++      if (!finish()) {
++        if (attempts < 4) load();
++        else delete globalThis.hrenoviumEarlyPlayers;
++      }
++    }, [350, 800, 1700, 3600][attempts++]);
++    try {
++      void chrome.runtime.sendMessage({type:'loadMediaControls'}).then(finish,finish);
++    } catch { finish(); }
+   }
+   const opts = {capture:true, passive:true, signal:early.signal};
+   document.addEventListener('encrypted', e => {
+@@ -508,16 +538,19 @@
+   }, opts);
+   for (const name of ['loadedmetadata','play','playing']) {
+     document.addEventListener(name, e => {
+-      if (e.target instanceof HTMLMediaElement) void load();
++      if (e.target instanceof HTMLMediaElement) {
++        if (name === 'play' && attempts === 4 && !timer) attempts = 0;
++        load();
++      }
+     }, opts);
+   }
+   document.addEventListener('pointerover', e => {
+     if (e.target?.shadowRoot && e.composedPath().some(node =>
+         node instanceof HTMLMediaElement)) {
+-      globalThis.hrenoviumEarlyPlayers = [e.target];
++      guard(e.target);
+       void load();
+     }
+   }, opts);
+   observer.observe(document, {subtree:true, childList:true});
+-  if (document.querySelector(hint)) void load();
++  scan(document);
+ })();

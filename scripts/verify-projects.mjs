@@ -83,10 +83,9 @@ async function launch() {
       const sid=params.sessionId;
       if(params.targetInfo.type==='page') {
         await call('Fetch.enable',{patterns:[{urlPattern:'http://*'},{urlPattern:'https://*'}]},sid);
-        await call('Runtime.enable',{},sid);
         sessions.set(params.targetInfo.targetId,sid);
       }
-      await call('Runtime.runIfWaitingForDebugger',{},sid);
+      if(params.waitingForDebugger)void call('Runtime.runIfWaitingForDebugger',{},sid).catch(()=>{});
     } else if(method==='Fetch.requestPaused') {
       const url=new URL(params.request.url);
       if(url.hostname.endsWith('.invalid')) {
@@ -144,6 +143,10 @@ async function page(url=base,newWindow=false) {
   const {targetId}=await browser.call('Target.createTarget',{url:'about:blank',newWindow});
   const sid=await wait(()=>browser.sessions.get(targetId)).catch(()=>{throw Error('Target not attached')});
   const send=(method,args)=>browser.call(method,args,sid);
+  // Enable Runtime on the actual project page only. Inactive restored tabs
+  // have no renderer to answer Runtime.enable. Blocking their debugger
+  // resume on that command can stall the second visible pane indefinitely.
+  await send('Runtime.enable',{});
   const nav=await send('Page.navigate',{url});
   assert(!nav.errorText,'project navigation error');
   const read=async(expr)=>{
@@ -335,7 +338,21 @@ try {
   await A.click('#open');
   await A.ready('!$("#app").hasAttribute("aria-busy")');
   const newWindow=await wait(()=>A.read('(await chrome.windows.getAll({windowTypes:["normal"]})).find(w=>!'+JSON.stringify(beforeWindows)+'.includes(w.id))'));
-  await A.ready('(await chrome.tabs.query({windowId:'+newWindow.id+'})).every(t=>!t.pendingUrl)');
+  // A restored split can initially expose a debugger target without a live
+  // renderer. Resume it again when the second visible pane starts loading.
+  const resumed=new Set();
+  await wait(async()=>{
+    const pending=await A.read('(await chrome.tabs.query({windowId:'+newWindow.id+'})).filter(t=>t.pendingUrl).length');
+    if(!pending)return true;
+    for (const sid of browser.sessions.values()) {
+      if(resumed.has(sid))continue;
+      resumed.add(sid);
+      void browser.call('Runtime.runIfWaitingForDebugger',{},sid)
+        .catch(()=>{}).finally(()=>resumed.delete(sid));
+    }
+    await delay(240);
+    return false;
+  }).catch(()=>{throw Error('timeout waiting for attached split renderers')});
   const restored=await A.read('(await chrome.tabs.query({windowId:'+newWindow.id+'})).map(t=>({url:t.url,pin:t.pinned,active:t.active,group:t.groupId,pair:t.splitViewId}))');
   log.recovery={previous:beforeWindows.length,tabs:restored.length,matched:restored.map(t=>expected.indexOf(t.url))};
   assert.deepEqual(restored.map(t=>t.url),expected);

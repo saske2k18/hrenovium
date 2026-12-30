@@ -1,0 +1,61 @@
+diff --git a/chrome/browser/resources/hrenovium_sites/content.js b/chrome/browser/resources/hrenovium_sites/content.js
+index 72b6699..b82760c 100644
+--- a/chrome/browser/resources/hrenovium_sites/content.js
++++ b/chrome/browser/resources/hrenovium_sites/content.js
+@@ -12,8 +12,9 @@
+   let openControl = null;
+   let updateFrame = 0;
+   let pointerFrame = 0;
+-  let pointerX = -1;
+-  let pointerY = -1;
++  let pointerX = globalThis.hrenoviumEarlyPointer?.x;
++  let pointerY = globalThis.hrenoviumEarlyPointer?.y;
++  delete globalThis.hrenoviumEarlyPointer;
+   let pageUrl = location.href;
+   let pageStartedAt = 0;
+ 
+@@ -1483,7 +1484,10 @@
+ 
+   function updatePointer(control) {
+     const rect = control.rect;
+-    const near = rect && pointerX >= rect.left - buttonSize && pointerX <= rect.right + buttonSize &&
++    // The cursor may already be stationary over a player while our worker
++    // loads, including on a page restored from the back/forward cache.
++    const near = pointerX === undefined ? control.media.matches(':hover') :
++        rect && pointerX >= rect.left - buttonSize && pointerX <= rect.right + buttonSize &&
+         pointerY >= rect.top - buttonSize && pointerY <= rect.bottom + buttonSize;
+     control.host.toggleAttribute('data-pointer-near', Boolean(near) || !control.details.hidden);
+   }
+diff --git a/chrome/browser/resources/hrenovium_sites/page.js b/chrome/browser/resources/hrenovium_sites/page.js
+index 4895508..d30a92b 100644
+--- a/chrome/browser/resources/hrenovium_sites/page.js
++++ b/chrome/browser/resources/hrenovium_sites/page.js
+@@ -518,19 +518,27 @@
+   }
+   function load() {
+     if (finish() || timer || attempts >= 4) return;
++    if (!attempts) addEventListener('pointermove', rememberPointer, opts);
+     // Do not wait indefinitely for a reply after worker suspension or a
+     // renderer switch. Never resend once the controller has started.
+     timer = setTimeout(() => {
+       timer = 0;
+       if (!finish()) {
+         if (attempts < 4) load();
+-        else delete globalThis.hrenoviumEarlyPlayers;
++        else {
++          removeEventListener('pointermove', rememberPointer, true);
++          delete globalThis.hrenoviumEarlyPointer;
++          delete globalThis.hrenoviumEarlyPlayers;
++        }
+       }
+     }, [350, 800, 1700, 3600][attempts++]);
+     try {
+       void chrome.runtime.sendMessage({type:'loadMediaControls'}).then(finish,finish);
+     } catch { finish(); }
+   }
++  function rememberPointer(event) {
++    if (!finish()) globalThis.hrenoviumEarlyPointer = {x:event.clientX, y:event.clientY};
++  }
+   const opts = {capture:true, passive:true, signal:early.signal};
+   document.addEventListener('encrypted', e => {
+     if (e.target instanceof HTMLMediaElement) encrypted.add(e.target);
