@@ -1,0 +1,65 @@
+{
+  "baseline": false,
+  "article": {
+    "counts": {
+      "media_guard.js": 6,
+      "page.js": 6
+    },
+    "sourceChars": {
+      "media_guard.js": 244380,
+      "page.js": 133506
+    }
+  },
+  "repeatReplies": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+  ],
+  "repeated": {
+    "counts": {
+      "media_guard.js": 6,
+      "page.js": 6,
+      "content.js": 1,
+      "segments.js": 1
+    },
+    "sourceChars": {
+      "media_guard.js": 244380,
+      "page.js": 133506,
+      "content.js": 80672,
+      "segments.js": 8366
+    }
+  },
+  "dynamic": {
+    "counts": {
+      "media_guard.js": 6,
+      "page.js": 6,
+      "content.js": 1,
+      "segments.js": 1
+    },
+    "sourceChars": {
+      "media_guard.js": 244380,
+      "page.js": 133506,
+      "content.js": 80672,
+      "segments.js": 8366
+    }
+  },
+  "frames": {
+    "counts": {
+      "media_guard.js": 6,
+      "page.js": 6,
+      "content.js": 2,
+      "segments.js": 2
+    },
+    "sourceChars": {
+      "media_guard.js": 244380,
+      "page.js": 133506,
+      "content.js": 161344,
+      "segments.js": 16732
+    }
+  }
+}

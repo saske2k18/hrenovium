@@ -1,0 +1,17 @@
+{
+  "result": "Здравствуйте, добро пожаловать в мир науки.",
+  "fullFetches": 1,
+  "starts": [
+    {
+      "time": 16.26966,
+      "contextStart": 11.312,
+      "rate": 1,
+      "offset": 0,
+      "duration": 2.487041666666667,
+      "sourceRate": 24000,
+      "videoRate": 1
+    }
+  ],
+  "ended": 1,
+  "interrupted": 0
+}

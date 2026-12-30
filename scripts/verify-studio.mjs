@@ -47,6 +47,12 @@ try{
  server.listen(0,'127.0.0.1');await once(server,'listening');
  const baseUrl='http://127.0.0.1:'+server.address().port;
  const extensionArgs=[];
+  const testExtension=process.argv.indexOf('--test-extension');
+  if(testExtension>=0){
+    const extension=resolve(process.argv[testExtension+1]);
+    if(!extension.startsWith(resolve(tmpdir())+'\\') || !extension.endsWith('\\sites') || extension.includes(','))throw Error('Use an isolated fixture directory');
+    extensionArgs.push('--disable-component-extensions-with-background-pages','--load-extension='+extension);
+  }
   child = spawn(resolve(exe), [
     '--headless=new', '--mute-audio', '--no-first-run', '--no-default-browser-check',
     '--disable-background-networking', '--remote-debugging-port=0',
@@ -58,6 +64,14 @@ try{
       (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split(/\r?\n/)[0], 'CDP port');
   const version = await (await fetch(endpoint + '/json/version')).json();
   browser = await connect(version.webSocketDebuggerUrl);
+  const adHint=process.argv.includes('--ad-hint');
+  if(adHint){
+    const {targetId}=await browser.send('Target.createTarget',{url:'chrome-extension://ndhjhjmpgogamhnpmmbofookpjppfdln/options.html'});
+    const fixture=await connect((await waitFor(async()=>(await (await fetch(endpoint+'/json/list')).json()).find(x=>x.id===targetId),'settings')).webSocketDebuggerUrl);
+    await waitFor(()=>evaluate(fixture,'!!document.querySelector("#speechAdHints")'),'local hint controls');
+    await evaluate(fixture,'chrome.storage.local.set({speechAdHints:true,skipSponsors:true})');
+    await browser.send('Target.closeTarget',{targetId});fixture.close();
+  }
   const target = await waitFor(async () =>
     (await (await fetch(endpoint + '/json/list')).json()).find(tab =>
       tab.type === 'page' && tab.url === 'about:blank'), 'initial tab');
@@ -277,6 +291,17 @@ try{
       assert.match(result,/[а-яё]/i);
       assert.equal(await readControl('#captions','function(){return this.hidden}'),false);
       await waitFor(()=>evaluate(page,'document.querySelector("#media").volume<0.5'), 'voice ducking');
+      if(adHint){
+        const prompt=async()=>{
+          const {root}=await page.send('DOM.getDocument',{depth:-1,pierce:true});
+          const tree=JSON.stringify(root);
+          return tree.includes('Возможная интеграция') && (tree.includes('Вперёд на 15 с')||tree.includes('Пропустить'));
+        };
+        await waitFor(prompt,'ASR hint visible',4000);
+        const t=await evaluate(page,'media.currentTime');
+        assert(t<22,'prompt must not auto-skip');
+        console.log('PASS locally recognized speech, explicit hint without automatic seek',t);
+      }
       if(resumeLive){
         await delay(500);
         await evaluate(page,'media.pause()');

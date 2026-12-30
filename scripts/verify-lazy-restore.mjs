@@ -36,8 +36,12 @@ async function start(...urls) {
 }
 async function stop() {
   if (!proc) return;
+  const start = Date.now();
   await browser?.send('Browser.close').catch(() => {});
-  await Promise.race([exited, delay(5000, false, {ref:false})]);
+  // Allow the isolated profile to finish flushing on a busy disk. An
+  // unclean exit would invalidate the subsequent restore measurement.
+  await Promise.race([exited, delay(20000, false, {ref:false})]);
+  console.log('Shutdown after Browser.close, ms', Date.now() - start);
   if (proc.exitCode === null) { proc.kill(); await exited; throw Error('Ungraceful browser shutdown'); }
   browser?.close();
   browser = null;

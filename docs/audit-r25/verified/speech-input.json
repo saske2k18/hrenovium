@@ -1,0 +1,14 @@
+[
+  {
+    "input": "This video is sponsored by our test partner.",
+    "asr": "This video was sponsored by our test partner.",
+    "lang": "en",
+    "seconds": 2.798
+  },
+  {
+    "input": "And now back to the video.",
+    "asr": "and I'll back to the video.",
+    "lang": "en",
+    "seconds": 1.428
+  }
+]

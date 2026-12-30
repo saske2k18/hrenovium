@@ -1,0 +1,17 @@
+{
+  "result": "Это видео было спонсировано нашим партнером по тестированию.",
+  "fullFetches": 1,
+  "starts": [
+    {
+      "time": 16.305038,
+      "contextStart": 13.194666666666667,
+      "rate": 1,
+      "offset": 0,
+      "duration": 2.6430833333333332,
+      "sourceRate": 24000,
+      "videoRate": 1
+    }
+  ],
+  "ended": 1,
+  "interrupted": 0
+}

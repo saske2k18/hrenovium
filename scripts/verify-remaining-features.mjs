@@ -163,6 +163,7 @@ async function launchChrome(profileDir, helperDir, extraArgs = []) {
   const helper = await connectCdp(bgTarget.webSocketDebuggerUrl);
   session.helper = helper;
   await helper.send('Runtime.enable');
+  await waitFor(() => evaluate(helper, 'self.__helperReady === true && typeof globalThis.chrome?.tabs?.create === "function"'), 'isolated helper activation');
 
   return session;
 }

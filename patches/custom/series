@@ -299,3 +299,5 @@ hr24-selected-tab-and-panel-style.patch
 hr24-player-startup.patch
 hr24-player-hover.patch
 hr24-single-player-controller.patch
+hr25-site-shield-and-local-sponsor-marks.patch
+hr25-show-markers-after-metadata.patch

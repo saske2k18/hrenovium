@@ -1,0 +1,242 @@
+[
+  {
+    "size": 24,
+    "active": 0,
+    "pinned": 0,
+    "pair": -1,
+    "all": false,
+    "baseline": false,
+    "seen": 1,
+    "uniqueRequests": 1,
+    "totalRequests": 1,
+    "inCollapsed": 0,
+    "status": {
+      "pair": true,
+      "correct": true,
+      "unloaded": 23,
+      "count": 24,
+      "active": 0,
+      "complete": 1,
+      "discarded": 0,
+      "collapsed": 1
+    },
+    "before": [
+      293,
+      8,
+      5496
+    ],
+    "after": [
+      377,
+      9,
+      9569
+    ],
+    "delta": 84,
+    "cpuDeltaMs": 4073,
+    "firstRequestMs": 401,
+    "mid": [
+      377,
+      9,
+      9781
+    ],
+    "idle": [
+      367,
+      9,
+      9975
+    ],
+    "afterSwitch": {
+      "pair": true,
+      "correct": true,
+      "unloaded": 21,
+      "count": 24,
+      "active": 0,
+      "complete": 3,
+      "discarded": 0,
+      "collapsed": 0
+    }
+  },
+  {
+    "size": 12,
+    "active": 4,
+    "pinned": 2,
+    "pair": -1,
+    "all": false,
+    "baseline": false,
+    "seen": 1,
+    "uniqueRequests": 1,
+    "totalRequests": 1,
+    "inCollapsed": 0,
+    "status": {
+      "pair": true,
+      "correct": true,
+      "unloaded": 11,
+      "count": 12,
+      "active": 4,
+      "complete": 1,
+      "discarded": 0,
+      "collapsed": 1
+    },
+    "before": [
+      288,
+      8,
+      5080
+    ],
+    "after": [
+      369,
+      9,
+      9720
+    ],
+    "delta": 81,
+    "cpuDeltaMs": 4640,
+    "firstRequestMs": 308,
+    "afterSwitch": {
+      "pair": true,
+      "correct": true,
+      "unloaded": 9,
+      "count": 12,
+      "active": 4,
+      "complete": 3,
+      "discarded": 0,
+      "collapsed": 0
+    }
+  },
+  {
+    "size": 12,
+    "active": 3,
+    "pinned": 2,
+    "pair": 2,
+    "all": false,
+    "baseline": false,
+    "seen": 2,
+    "uniqueRequests": 2,
+    "totalRequests": 2,
+    "inCollapsed": 0,
+    "status": {
+      "pair": true,
+      "correct": true,
+      "unloaded": 10,
+      "count": 12,
+      "active": 3,
+      "complete": 2,
+      "discarded": 0,
+      "collapsed": 1
+    },
+    "before": [
+      302,
+      8,
+      5440
+    ],
+    "after": [
+      431,
+      10,
+      8214
+    ],
+    "delta": 129,
+    "cpuDeltaMs": 2774,
+    "firstRequestMs": 164
+  },
+  {
+    "size": 12,
+    "active": 2,
+    "pinned": 0,
+    "pair": 2,
+    "all": false,
+    "baseline": false,
+    "seen": 2,
+    "uniqueRequests": 2,
+    "totalRequests": 2,
+    "inCollapsed": 0,
+    "status": {
+      "pair": true,
+      "correct": true,
+      "unloaded": 10,
+      "count": 12,
+      "active": 2,
+      "complete": 2,
+      "discarded": 0,
+      "collapsed": 1
+    },
+    "before": [
+      302,
+      8,
+      3134
+    ],
+    "after": [
+      434,
+      10,
+      5073
+    ],
+    "delta": 132,
+    "cpuDeltaMs": 1939,
+    "firstRequestMs": 116
+  },
+  {
+    "size": 12,
+    "active": 1,
+    "pinned": 0,
+    "pair": 8,
+    "all": false,
+    "baseline": false,
+    "seen": 1,
+    "uniqueRequests": 1,
+    "totalRequests": 1,
+    "inCollapsed": 0,
+    "status": {
+      "pair": true,
+      "correct": true,
+      "unloaded": 11,
+      "count": 12,
+      "active": 1,
+      "complete": 1,
+      "discarded": 0,
+      "collapsed": 1
+    },
+    "before": [
+      300,
+      8,
+      2495
+    ],
+    "after": [
+      379,
+      9,
+      4151
+    ],
+    "delta": 79,
+    "cpuDeltaMs": 1656,
+    "firstRequestMs": 119
+  },
+  {
+    "size": 12,
+    "active": 3,
+    "pinned": 2,
+    "pair": -1,
+    "all": true,
+    "baseline": false,
+    "seen": 12,
+    "uniqueRequests": 12,
+    "totalRequests": 12,
+    "inCollapsed": 6,
+    "status": {
+      "pair": true,
+      "correct": true,
+      "unloaded": 0,
+      "count": 12,
+      "active": 3,
+      "complete": 12,
+      "discarded": 0,
+      "collapsed": 1
+    },
+    "before": [
+      297,
+      8,
+      2866
+    ],
+    "after": [
+      628,
+      20,
+      7128
+    ],
+    "delta": 331,
+    "cpuDeltaMs": 4262,
+    "firstRequestMs": 393
+  }
+]

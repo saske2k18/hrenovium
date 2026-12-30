@@ -1,0 +1,67 @@
+{
+  "before": true,
+  "geometry": {
+    "subscriptions": [
+      1080,
+      860,
+      1065,
+      1425
+    ],
+    "shield": [
+      384,
+      600,
+      384,
+      600
+    ],
+    "trial": [
+      1070,
+      828,
+      1070,
+      828
+    ]
+  },
+  "checks": [
+    {
+      "name": "subscriptions fits",
+      "actual": true,
+      "expected": true,
+      "pass": true
+    },
+    {
+      "name": "shield fits",
+      "actual": true,
+      "expected": true,
+      "pass": true
+    },
+    {
+      "name": "trial fits",
+      "actual": true,
+      "expected": true,
+      "pass": true
+    },
+    {
+      "name": "online list scheduling control",
+      "actual": false,
+      "expected": true,
+      "pass": false
+    },
+    {
+      "name": "shield actions reachable",
+      "actual": false,
+      "expected": true,
+      "pass": false
+    },
+    {
+      "name": "ad popup suppressed",
+      "actual": 1,
+      "expected": 0,
+      "pass": false
+    },
+    {
+      "name": "origin preserved after forced ad",
+      "actual": "popads.net",
+      "expected": "trial.test",
+      "pass": false
+    }
+  ]
+}

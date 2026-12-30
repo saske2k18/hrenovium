@@ -1,0 +1,1269 @@
+diff --git a/chrome/browser/resources/component_extension_resources.grd b/chrome/browser/resources/component_extension_resources.grd
+index cd8df36..f2f661a 100644
+--- a/chrome/browser/resources/component_extension_resources.grd
++++ b/chrome/browser/resources/component_extension_resources.grd
+@@ -28,6 +28,10 @@
+       <if expr="is_win">
+         <include name="IDR_HRENOVIUM_SITES_CONTENT_JS" file="hrenovium_sites/content.js" type="BINDATA" />
+         <include name="IDR_HRENOVIUM_SITES_WORKER_JS" file="hrenovium_sites/worker.js" type="BINDATA" />
++        <include name="IDR_HRENOVIUM_SITES_FILTER_UPDATES_JS" file="hrenovium_sites/filter_updates.js" type="BINDATA" />
++        <include name="IDR_HRENOVIUM_SITES_AD_NAVIGATION_JS" file="hrenovium_sites/ad_navigation.js" type="BINDATA" />
++        <include name="IDR_HRENOVIUM_SITES_ELEMENT_PICKER_JS" file="hrenovium_sites/element_picker.js" type="BINDATA" />
++        <include name="IDR_HRENOVIUM_SITES_SEGMENTS_JS" file="hrenovium_sites/segments.js" type="BINDATA" />
+         <include name="IDR_HRENOVIUM_SITES_YOUTUBE_ADS_JS" file="hrenovium_sites/youtube_ads.js" type="BINDATA" />
+         <include name="IDR_HRENOVIUM_SITES_YOUTUBE_ADS_CSS" file="hrenovium_sites/youtube_ads.css" type="BINDATA" />
+         <include name="IDR_HRENOVIUM_SITES_YOUTUBE_SPONSORS_JS" file="hrenovium_sites/youtube_sponsors.js" type="BINDATA" />
+diff --git a/chrome/browser/resources/hrenovium_sites/ad_navigation.js b/chrome/browser/resources/hrenovium_sites/ad_navigation.js
+new file mode 100644
+index 0000000..89caf08
+--- /dev/null
++++ b/chrome/browser/resources/hrenovium_sites/ad_navigation.js
+@@ -0,0 +1,33 @@
++// No extension privileges in the main world. Guard only the known advertising
++// destinations of script opens / unsolicited navigations. Keep ordinary links,
++// popup-based sign in, payment and in-page routing untouched.
++(()=>{
++  const sites=['popads.net','popcash.net','popunder.net','popunder.ru',
++    'trafficjunky.com','trafficjunky.net','trafficfactory.biz','onclickads.net',
++    'onclicksuper.com','onclickperformance.com','adsterra.com','adsterra.net',
++    'adclickmedia.com','go.padsdel.com','go.onclasrv.com','go.trafficshop.com',
++    'adf.ly','adfly.com','exosrv.com','a.exdynsrv.com','syndication.exoclick.com',
++    'ad.doubleclick.net','googleadservices.com','adfox.ru','betweendigital.com',
++    'ads.trafficstars.com','ads.vk.com','ads.rutube.ru','ad.mail.ru'];
++  const parse=URL, domain=location.hostname;
++  const onList=host=>sites.some(d=>host===d || host.endsWith('.'+d));
++  if(onList(domain))return;
++  function unwanted(value){
++    if(typeof value!=='string' || value.length>16384)return false;
++    try{
++      const target=new parse(value,document.baseURI);
++      return (target.protocol==='http:' || target.protocol==='https:') && onList(target.hostname);
++    }catch{return false;}
++  }
++  const original=window.open;
++  if(typeof original==='function'){
++    window.open=new Proxy(original,{apply(target,receiver,args){
++      if(unwanted(args[0]))return null;
++      return Reflect.apply(target,receiver,args);
++    }});
++  }
++  window.navigation?.addEventListener('navigate',event=>{
++    if(event.cancelable && !event.userInitiated && event.navigationType!=='traverse' &&
++       unwanted(event.destination.url))event.preventDefault();
++  },true);
++})();
+diff --git a/chrome/browser/resources/hrenovium_sites/content.js b/chrome/browser/resources/hrenovium_sites/content.js
+index b82760c..06a8912 100644
+--- a/chrome/browser/resources/hrenovium_sites/content.js
++++ b/chrome/browser/resources/hrenovium_sites/content.js
+@@ -5,6 +5,7 @@
+   const youtube = /(^|\.)youtube(?:-nocookie)?\.com$/.test(pageHost);
+   const instagram = /(^|\.)instagram\.com$/.test(pageHost);
+   const mediaStates = new Map();
++  globalThis.hrenoviumPlayers=()=>mediaStates.keys();
+   const encrypted = globalThis.hrenoviumEncryptedMedia ??= new WeakSet();
+   const hosts = new WeakSet();
+   const buttonSize = 34;
+@@ -1141,6 +1142,7 @@
+     }
+     control.endSession=()=>{saved=[];stop(true);output.textContent='';};
+     control.isDubbing=()=>!!session;
++    let localSpeech=false;
+     async function translate(data,live=false) {
+       const epoch=generation;
+       const rate=m.playbackRate;
+@@ -1158,6 +1160,7 @@
+       const record={start:item.start,end:item.end,text:item.text,translation:item.translation,voice:response.voice};
+       if(!saved.some(v=>Math.abs(v.start-item.start)<.03)){
+         saved.push(record);saved.sort((a,b)=>a.start-b.start);exportButton.hidden=false;
++        if(data.pcm && localSpeech)globalThis.hrenoviumAnalyzePhrase?.(m,record);
+       }
+       return item;
+     }
+@@ -1342,6 +1345,7 @@
+         if(!session || life.signal.aborted)return;
+         const {studioConfig:settings={}}=await chrome.storage.local.get('studioConfig');
+         if(!session || life.signal.aborted)return;
++        localSpeech=settings.mode!=='cloud';
+         if(!info.local && (!settings.mode || settings.mode==='local'))throw Error('Добавьте локальные языковые пакеты в настройках видео.');
+         if(method.value==='auto'){
+           const tracks=[...m.textTracks].filter(t=>['captions','subtitles'].includes(t.kind));
+diff --git a/chrome/browser/resources/hrenovium_sites/element_picker.js b/chrome/browser/resources/hrenovium_sites/element_picker.js
+new file mode 100644
+index 0000000..9398311
+--- /dev/null
++++ b/chrome/browser/resources/hrenovium_sites/element_picker.js
+@@ -0,0 +1,128 @@
++// Loaded after a click in the shield, only in the verified top-level document.
++(()=>{
++  if(window!==top || !location.hostname || !document.body || chrome.extension.inIncognitoContext)return false;
++  globalThis.hrenoviumCancelPicker?.();
++  const events=new AbortController(),{signal}=events;
++  const overlay=document.createElement('div');
++  overlay.style.cssText='all:initial!important;position:fixed!important;inset:0!important;z-index:2147483647!important;cursor:crosshair!important;display:block!important;pointer-events:auto!important';
++  const root=overlay.attachShadow({mode:'closed'});
++  const style=document.createElement('style');
++  style.textContent=':host{color-scheme:light dark}#mark{position:fixed;box-sizing:border-box;pointer-events:none;'+
++    'border:3px solid #3997ff;background:#3486ef28;border-radius:6px;box-shadow:0 0 0 200vmax #07162626}'+
++    'section{cursor:default;position:fixed;top:16px;left:50%;transform:translateX(-50%);display:flex;flex-wrap:wrap;'+
++    'max-width:calc(100vw - 32px);width:max-content;box-sizing:border-box;gap:8px;align-items:center;padding:10px 12px;'+
++    'font:14px/1.35 "Segoe UI",sans-serif;border:1px solid #80808060;border-radius:17px;'+
++    'color:light-dark(#171b22,#fafafa);background:light-dark(#fcfdff,#26292e);box-shadow:0 6px 26px #0003}'+
++    'span{overflow-wrap:anywhere;max-width:min(360px,100%)}button{cursor:pointer;border:1px solid #8886;border-radius:10px;'+
++    'padding:7px 12px;font:inherit;color:inherit;background:#8882}button:enabled:hover{background:#8884}'+
++    'button:focus-visible{outline:2px solid Highlight}button:disabled{opacity:.5;cursor:default}#save{background:#1163bf;color:white}'+
++    '@media(forced-colors:active){#mark{border-color:Highlight}section,button{border-color:ButtonText}}';
++  const mark=document.createElement('div'),bar=document.createElement('section'),message=document.createElement('span');
++  mark.id='mark';mark.hidden=true;
++  bar.setAttribute('role','dialog');bar.setAttribute('aria-label','Скрыть элемент на этом сайте');
++  message.setAttribute('role','status');
++  message.textContent='Выберите элемент. Esc отменяет выбор.';
++  bar.append(message);
++  const oldFocus=document.activeElement;
++  let choice=null,chosen='';
++  function end(){
++    events.abort();overlay.remove();
++    if(oldFocus?.isConnected && oldFocus!==document.body)oldFocus.focus({preventScroll:true});
++    delete globalThis.hrenoviumCancelPicker;
++  }
++  globalThis.hrenoviumCancelPicker=end;
++  function button(label,id,fn){
++    const b=document.createElement('button');b.type='button';b.textContent=label;b.id=id;
++    b.addEventListener('click',e=>{if(e.isTrusted)fn();},{signal});bar.append(b);return b;
++  }
++  const up=button('Шире','up',()=>select(choice?.parentElement));
++  const reset=button('Заново','reset',()=>{
++    choice=null;chosen='';mark.hidden=true;message.textContent='Выберите элемент.';
++    up.hidden=reset.hidden=save.hidden=true;cancel.focus();
++  });
++  const save=button('Скрыть','save',async()=>{
++    if(!choice?.isConnected || !chosen || selector(choice)!==chosen){
++      message.textContent='Страница изменилась. Выберите элемент заново.';return;
++    }
++    const key='cosmetic:'+location.hostname;
++    save.disabled=true;
++    try{
++      const data=(await chrome.storage.local.get({[key]:[]}))[key];
++      if(data.length>=100){message.textContent='Лимит в 100 правил. Удалите ненужные через щит.';return;}
++      if(!signal.aborted)await chrome.storage.local.set({[key]:[...new Set([...data,chosen])]});
++      end();
++    }catch{message.textContent='Не удалось сохранить правило.';}
++    finally{save.disabled=false;}
++  });
++  const cancel=button('Отмена','cancel',end);
++  up.hidden=reset.hidden=save.hidden=true;
++  root.append(style,mark,bar);document.documentElement.append(overlay);
++  cancel.focus({preventScroll:true});
++  const valid=node=>node instanceof Element && node!==overlay && !node.matches('html,body,main,[role=main]');
++  const simple=id=>/^[a-zA-Z_][a-zA-Z0-9_-]{0,62}$/.test(id) && !/\d{6}/.test(id);
++  function selector(node){
++    if(!valid(node))return '';
++    const path=[];
++    let current=node;
++    function single(s){return s.length<=384 && document.querySelectorAll(s).length===1 && document.querySelector(s)===node;}
++    for(let depth=0;depth<9 && current?.parentElement;depth++,current=current.parentElement){
++      let part=current.localName;
++      if(!/^[a-zA-Z][a-zA-Z0-9-]*$/.test(part))return '';
++      if(simple(current.id)){
++        const key=[part+'#'+current.id,...path].join('>');
++        if(single(key))return key;
++      }
++      const classes=[...current.classList].filter(simple).slice(0,2);
++      if(classes.length){
++        part+='.'+classes.join('.');
++        const key=[part,...path].join('>');
++        if(single(key))return key;
++      }
++      let index=1;
++      for(let sib=current.previousElementSibling;sib;sib=sib.previousElementSibling)
++        if(sib.localName===current.localName)++index;
++      path.unshift(part+':nth-of-type('+index+')');
++      // Avoid applying a lone nth-of-type across unrelated containers.
++      if(current.parentElement===document.body){
++        const key=['body',...path].join('>');
++        return single(key)?key:'';
++      }
++    }
++    return '';
++  }
++  function show(node){
++    mark.hidden=!valid(node);
++    if(mark.hidden)return;
++    const b=node.getBoundingClientRect();
++    Object.assign(mark.style,{left:b.left+'px',top:b.top+'px',width:b.width+'px',height:b.height+'px'});
++  }
++  function select(node){
++    if(!valid(node))return;
++    choice=node;show(choice);
++    chosen=selector(choice);
++    message.textContent=chosen?'Скрыть «'+chosen+'» на '+location.hostname+'?':'Нет устойчивого правила. Выберите другой элемент.';
++    save.hidden=up.hidden=reset.hidden=false;
++    save.disabled=!chosen;
++    up.disabled=!valid(node.parentElement);
++    (save.disabled?reset:save).focus({preventScroll:true});
++  }
++  const beneath=e=>document.elementsFromPoint(e.clientX,e.clientY).find(n=>n!==overlay);
++  overlay.addEventListener('pointermove',e=>{if(!choice)show(beneath(e));},{signal});
++  root.addEventListener('click',e=>e.stopPropagation(),{signal});
++  overlay.addEventListener('click',e=>{
++    e.preventDefault();e.stopImmediatePropagation();
++    if(e.isTrusted && !choice)select(beneath(e));
++  },{signal});
++  for(const name of ['scroll','resize'])window.addEventListener(name,()=>show(choice),{signal,passive:true});
++  window.addEventListener('pagehide',end,{signal,once:true});
++  window.addEventListener('keydown',e=>{
++    if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();end();}
++    if(e.key==='Tab'){
++      e.preventDefault();e.stopImmediatePropagation();
++      const buttons=[...bar.querySelectorAll('button:not([hidden]):enabled')];
++      const index=buttons.indexOf(root.activeElement);
++      buttons[(index+(e.shiftKey?-1:1)+buttons.length)%buttons.length].focus();
++    }
++  },{signal,capture:true});
++  return true;
++})();
+diff --git a/chrome/browser/resources/hrenovium_sites/filter_updates.js b/chrome/browser/resources/hrenovium_sites/filter_updates.js
+new file mode 100644
+index 0000000..a194fbb
+--- /dev/null
++++ b/chrome/browser/resources/hrenovium_sites/filter_updates.js
+@@ -0,0 +1,117 @@
++// Scheduled work runs only for sources explicitly enabled in this profile.
++// Lists are data, never code. Keep the last complete pair when one file fails.
++const listAlarm = 'hrenovium-filter-update';
++const dayMillis = 86400000;
++let configuring = Promise.resolve();
++async function listSettings() {
++  return chrome.storage.local.get({
++    autoFilterUpdates:false, onlineDomainList:false, filterSubscriptionUrls:[],
++    lastSubscriptionAttempt:0, lastDomainAttempt:0,
++  });
++}
++function scheduleLists() {
++  configuring = configuring.catch(()=>{}).then(async()=>{
++    const s = await listSettings();
++    const next = [];
++    if (s.autoFilterUpdates && s.filterSubscriptionUrls.length) next.push(s.lastSubscriptionAttempt + dayMillis);
++    if (s.onlineDomainList) next.push(s.lastDomainAttempt + 4*dayMillis);
++    if (!next.length) {
++      await chrome.alarms.clear(listAlarm);
++      return;
++    }
++    const when = Math.max(Date.now()+30000,Math.min(...next));
++    await chrome.alarms.create(listAlarm,{when, persistAcrossSessions:true});
++  });
++  return configuring;
++}
++chrome.runtime.onInstalled.addListener(scheduleLists);
++chrome.runtime.onStartup.addListener(scheduleLists);
++chrome.alarms.onAlarm.addListener(async ({name})=>{
++  if (name!==listAlarm) return;
++  const s = await listSettings();
++  try {
++    if (s.onlineDomainList && Date.now() >= s.lastDomainAttempt + 4*dayMillis)
++      await updateDomainList();
++    if (s.autoFilterUpdates && s.filterSubscriptionUrls.length &&
++        Date.now() >= s.lastSubscriptionAttempt + dayMillis) await refreshSubscriptions();
++  } finally { await scheduleLists(); }
++});
++async function fetchFilterText(raw, limit=8388608) {
++  const url = new URL(raw);
++  if (url.username || url.password || (url.protocol!=='https:' &&
++      !(url.protocol==='http:' && ['localhost','127.0.0.1'].includes(url.hostname)))) {
++    throw Error('Unsupported address');
++  }
++  const resp = await fetch(url.href,{cache:'no-store',credentials:'omit',
++    referrerPolicy:'no-referrer',redirect:'error',signal:AbortSignal.timeout(18000)});
++  if (!resp.ok || !resp.body || Number(resp.headers.get('Content-Length'))>limit ||
++      /^text\/html/i.test(resp.headers.get('Content-Type') || '')) throw Error('Unavailable');
++  const chunks = [];
++  let size = 0;
++  const reader = resp.body.getReader();
++  try {
++    for (;;) {
++      const {value,done} = await reader.read();
++      if (done) break;
++      size+=value.byteLength;
++      if (size>limit) throw Error('Too large');
++      chunks.push(value);
++    }
++  } finally { await reader.cancel().catch(()=>{}); }
++  return new Blob(chunks).text();
++}
++function parseBaseLists(lists) {
++  // Same conservative subset as scripts/build-ad-domains.py. Drop ancestors
++  // if any exception depends on a path or a more specific subdomain.
++  const excluded=new Set(), candidates=new Set();
++  function protect(host) {
++    for (let h=host;h.includes('.');h=h.slice(h.indexOf('.')+1)) excluded.add(h);
++  }
++  ['sponsor.ajay.app','youtube.com','rutube.ru','vk.com','vkvideo.ru','googlevideo.com',
++    'vkuser.net','userapi.com','phncdn.com','googleapis.com','ytimg.com','github.com',
++    'githubusercontent.com','easylist.to'].forEach(protect);
++  for (const [title,raw] of lists) {
++    if (!raw.startsWith('[Adblock Plus ') || !raw.slice(0,512).includes('! Title: '+title) ||
++        raw.length<400000) throw Error('Invalid list');
++    for (const line of raw.split(/\r?\n/)) {
++      if (line.length>1024) continue;
++      const ex=/^@@(?:\|\||\|?https?:\/\/)([a-z0-9.-]+)/i.exec(line);
++      if (ex) { protect(ex[1].toLowerCase().replace(/\.+$/,''));continue; }
++      const m=/^\|\|((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9-]{2,63})\^(?:\$(?:third-party|3p))?$/i.exec(line);
++      if (m && m[1].length<=253 && !/\.\d+$/.test(m[1])) candidates.add(m[1].toLowerCase());
++    }
++  }
++  for(const entry of excluded) candidates.delete(entry);
++  const names=[];
++  for(const host of candidates) {
++    let redundant=false;
++    for(let d=host;d.includes('.');) {
++      d=d.slice(d.indexOf('.')+1);
++      if(candidates.has(d)){redundant=true;break;}
++    }
++    if (!redundant) names.push(host);
++  }
++  if(names.length<30000 || names.length>140000) throw Error('Incomplete list');
++  return names.sort();
++}
++let onlineRefresh;
++function updateDomainList() {
++  if (onlineRefresh) return onlineRefresh;
++  onlineRefresh=(async()=>{
++    if (!(await listSettings()).onlineDomainList) return {ok:false};
++    const now=Date.now();
++    try {
++      const lists=await Promise.all(['EasyList','EasyPrivacy'].map(async name=>
++        [name,await fetchFilterText('https://easylist.to/easylist/'+name.toLowerCase()+'.txt')]));
++      const hosts=parseBaseLists(lists);
++      if (!(await listSettings()).onlineDomainList) return {ok:false};
++      await updateFilter({domainText:hosts.join('\n'),domainCount:hosts.length,
++        lastDomainUpdate:now,lastDomainAttempt:now,domainUpdateFailed:false});
++      return {ok:true,count:hosts.length};
++    } catch {
++      await chrome.storage.local.set({lastDomainAttempt:now,domainUpdateFailed:true});
++      return {ok:false};
++    } finally { await scheduleLists(); }
++  })().finally(()=>{ onlineRefresh=undefined; });
++  return onlineRefresh;
++}
+diff --git a/chrome/browser/resources/hrenovium_sites/manifest.json b/chrome/browser/resources/hrenovium_sites/manifest.json
+index d40995e..2509ce0 100644
+--- a/chrome/browser/resources/hrenovium_sites/manifest.json
++++ b/chrome/browser/resources/hrenovium_sites/manifest.json
+@@ -1,6 +1,6 @@
+ {
+   "manifest_version": 3,
+-  "version": "1.5.4",
++  "version": "1.5.5",
+   "icons": {
+     "16": "brand16.png",
+     "32": "brand32.png",
+@@ -11,6 +11,8 @@
+   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvKXH/jipAdpcBnmi2wYQWQWohdRG8973ofXP1OA04kXN7qUshDqkn+FHvsRmBnB2DRrDJ7o1LQdRwqWOSQmtZa7WZrpdUi31pNZPLm9Bqxsw5NL51vyeEFQk5+P26fjMroeFXYFpx7XdrAqOdG4zKgvyz9vI5uYPZRm/iHb7JH7XduGzWdL3t/CXYyt1SMSrN8EIakYcPpqrCcTaJ5NSj3g6/wz3LEXt/prOPqR3KCi0UnGX1H6m5y7rF5sEOfws3TAwVwBUb6gOLaJPFEhObpQ+pl9v3yARVuJNAmNnC1Eka8x5M+TufYUbugbXLtsVmyBEmXRmlA+bo5yo1UnJ5QIDAQAB",
+   "permissions": [
+     "storage",
++    "alarms",
++    "declarativeNetRequestFeedback",
+     "bookmarks",
+     "contextMenus",
+     "declarativeNetRequest",
+diff --git a/chrome/browser/resources/hrenovium_sites/media_guard.js b/chrome/browser/resources/hrenovium_sites/media_guard.js
+index 06163fe..2771485 100644
+--- a/chrome/browser/resources/hrenovium_sites/media_guard.js
++++ b/chrome/browser/resources/hrenovium_sites/media_guard.js
+@@ -1,7 +1,12 @@
+ // Isolated world. No player URLs, page text or timecodes are sent to a service.
+ // The separate YouTube integration can use SponsorBlock only when opted in.
+ (() => {
+-  const defaults={blockAds:true,skipSponsors:false,adExceptSites:[]};
++  const cosmeticKey='cosmetic:'+location.hostname;
++  const defaults={blockAds:true,skipSponsors:false,adExceptSites:[],sponsorExceptions:[],[cosmeticKey]:[]};
++  let customStyle;
++  let speechHints=false;
++  defaults.speechAdHints=false;
++  globalThis.hrenoviumAllowHints=()=>sponsors && speechHints;
+   const hosts=[location.hostname];
+   for(const origin of location.ancestorOrigins || []){
+     try{hosts.push(new URL(origin).hostname);}catch{}
+@@ -60,7 +65,22 @@
+     const exception=Array.isArray(data.adExceptSites) && data.adExceptSites.some(domain=>
+        typeof domain==='string' && hosts.some(h=>matches(domain.trim().toLowerCase(),h)));
+     ads=!!data.blockAds && !exception;
+-    sponsors=!!data.skipSponsors && !exception;
++    speechHints=!!data.speechAdHints;
++    sponsors=!!data.skipSponsors && !exception && !data.sponsorExceptions.some(domain=>
++      hosts.some(h=>matches(domain,h)));
++    customStyle?.remove();customStyle=null;
++    if(ads && window===top && Array.isArray(data[cosmeticKey])){
++      const rules=data[cosmeticKey].slice(0,100).filter(s=>typeof s==='string' && s.length<=384 &&
++        s.split('>').every(part=>/^[a-zA-Z][\w-]*(?:[.#][a-zA-Z_][\w-]*){0,2}(?::nth-of-type\(\d+\))?$/.test(part)));
++      if(rules.length){
++        customStyle=document.createElement('style');
++        customStyle.textContent=rules.map(s=>s+':not(html,body,main,[role=main]){display:none!important}').join('\n');
++        const add=()=>{if(token===epoch && customStyle && ads)
++          (document.head||document.documentElement)?.append(customStyle);};
++        if(document.documentElement)add();
++        else document.addEventListener('DOMContentLoaded',add,{once:true});
++      }
++    }
+     filters();
+     if(ads && window!==top && !youtubeRequested && data.adExceptSites?.length &&
+        location.protocol==='https:' && (matches('youtube.com') || matches('youtube-nocookie.com'))){
+@@ -566,7 +586,7 @@
+     const clock=performance.now();
+     if(clock-state.checked<180 && event.type==='timeupdate')return;
+     state.checked=clock;
+-    let range;
++    let range=globalThis.hrenoviumLocalRange?.(media,now);
+     for(let i=0;i<Math.min(media.textTracks.length,24) && !range;i++){
+       range=activeTrack(media,media.textTracks[i],now,state);
+     }
+diff --git a/chrome/browser/resources/hrenovium_sites/options.css b/chrome/browser/resources/hrenovium_sites/options.css
+index f222754..707ae86 100644
+--- a/chrome/browser/resources/hrenovium_sites/options.css
++++ b/chrome/browser/resources/hrenovium_sites/options.css
+@@ -213,6 +213,7 @@ input:focus-visible, a:focus-visible, summary:focus-visible {
+ }
+ .sub-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+ .sub-row button { padding: 7px 10px; font-size: 13px; }
++.sub-row output { flex: 1 1 190px; overflow-wrap: anywhere; font-size: 13px; }
+ @media (prefers-reduced-motion: reduce) {
+   button, input[type="checkbox"], input[type="checkbox"]::after { transition: none; }
+   button:active:not(:disabled) { transform: none; }
+diff --git a/chrome/browser/resources/hrenovium_sites/options.html b/chrome/browser/resources/hrenovium_sites/options.html
+index e03855a..afc5f63 100644
+--- a/chrome/browser/resources/hrenovium_sites/options.html
++++ b/chrome/browser/resources/hrenovium_sites/options.html
+@@ -39,9 +39,13 @@
+ <form>
+ <section id="privacy"><h2>Приватность и фильтры</h2>
+ <label class="toggle"><input id="blockAds" type="checkbox"><span>Блокировать рекламу и трекеры на страницах, в видео и аудио</span></label>
++<label class="toggle"><input id="preventAdNavigation" type="checkbox"><span>Останавливать всплывающие окна и автоматические переходы на известные рекламные сайты</span></label>
+ <label class="toggle"><input id="skipSponsors" type="checkbox"><span>Пропускать рекламные главы в видео и аудио. На YouTube также используется SponsorBlock. Сервис получает начало хеша ID ролика. На других сайтах метки обрабатываются на компьютере.</span></label>
++<label class="toggle"><input id="speechAdHints" type="checkbox"><span>Подсказывать интеграции по речи во время перевода. Нужны пропуск интеграций и локальное распознавание. Решение о перемотке принимаете вы.</span></label>
+ <label class="toggle"><input id="stripTracking" type="checkbox"><span>Удалять метки отслеживания из ссылок (utm, fbclid, yclid)</span></label>
+ <details class="advanced"><summary>Исключения, свои фильтры и подписки</summary>
++<label class="toggle"><input id="onlineDomainList" type="checkbox"><span>Обновлять базу с easylist.to каждые четыре дня. Браузер загружает EasyList и EasyPrivacy без cookie. Учитываются домены сторонних ресурсов.</span></label>
++<div class="sub-row"><button type="button" id="updateDomains" disabled>Обновить базу</button><output id="domainStatus" aria-live="polite"></output></div>
+ <label for="adExceptSites">Сайты без блокировки рекламы, трекеров и пропуска интеграций</label>
+ <textarea id="adExceptSites" rows="2" placeholder="Один домен в строке" spellcheck="false"></textarea>
+ <label for="customFilterRules">Пользовательские фильтры (домены, hosts, ||domain.com^, $third-party и @@||domain.com^)</label>
+@@ -50,7 +54,8 @@
+ <input id="customFilterFile" type="file" accept=".txt">
+ <label for="filterSubscriptionUrls">Подписки на списки фильтров (URL, один в строке)</label>
+ <textarea id="filterSubscriptionUrls" rows="2" placeholder="https://easylist.to/easylist/easylist.txt" spellcheck="false"></textarea>
+-<div class="sub-row"><button id="refreshSubscriptionsBtn" type="button">Обновить подписки</button> <span id="subscriptionStatus"></span></div>
++<label class="toggle"><input id="autoFilterUpdates" type="checkbox"><span>Проверять мои списки раз в сутки без cookie. До 16 адресов HTTPS, до 8 МиБ каждый.</span></label>
++<div class="sub-row"><button id="refreshSubscriptionsBtn" type="button">Обновить подписки</button> <output id="subscriptionStatus" aria-live="polite"></output></div>
+ </details>
+ <label class="toggle"><input id="rejectConsent" type="checkbox"><span>Отклонять необязательные cookies в распознанных баннерах</span></label>
+ <label class="toggle"><input id="blockAnnoyances" type="checkbox"><span>Скрывать окна подписки и возвращать прокрутку</span></label>
+diff --git a/chrome/browser/resources/hrenovium_sites/options.js b/chrome/browser/resources/hrenovium_sites/options.js
+index 0b691f5..298ebe3 100644
+--- a/chrome/browser/resources/hrenovium_sites/options.js
++++ b/chrome/browser/resources/hrenovium_sites/options.js
+@@ -9,8 +9,12 @@ const defaults = {
+   adExceptSites: [],
+   customFilterRules: '',
+   filterSubscriptionUrls: [],
++  onlineDomainList: false, autoFilterUpdates: false, preventAdNavigation: true,
++  lastDomainUpdate: 0, domainCount: 0, domainUpdateFailed: false,
++  lastSubscriptionUpdate: 0, subscriptionFailed: false,
+   blockAds: true,
+   skipSponsors: false,
++  speechAdHints: false,
+   stripTracking: true,
+   rejectConsent: true,
+   blockAnnoyances: true,
+@@ -28,11 +32,57 @@ async function init() {
+   el('customFilterRules').value = state.customFilterRules || '';
+   el('filterSubscriptionUrls').value = (state.filterSubscriptionUrls || []).join('\n');
+   el('exceptSites').value = (state.exceptSites || []).join('\n');
++  for (const id of ['autoFilterUpdates','onlineDomainList','preventAdNavigation','speechAdHints'])
++    el(id).checked=!!state[id];
++  el('updateDomains').disabled=!state.onlineDomainList;
++  await displayFilterStatus();
++}
++async function displayFilterStatus(){
++  const s=await chrome.storage.local.get(defaults);
++  const date=t=>new Date(t).toLocaleString('ru-RU',{dateStyle:'short',timeStyle:'short'});
++  const unavailable='Ошибка обновления. Сохранены прежние правила. ';
++  el('domainStatus').textContent=!s.onlineDomainList?'База из комплекта браузера.':
++    (s.domainUpdateFailed?unavailable:'')+(s.lastDomainUpdate?
++    s.domainCount.toLocaleString('ru-RU')+' доменов · '+date(s.lastDomainUpdate):'База из комплекта браузера.');
++  el('subscriptionStatus').textContent=(s.subscriptionFailed?unavailable:'')+
++    (s.lastSubscriptionUpdate?'Обновлено '+date(s.lastSubscriptionUpdate):'');
++}
++el('onlineDomainList').addEventListener('change',()=>{
++  el('updateDomains').disabled=!el('onlineDomainList').checked;
++  el('domainStatus').textContent='Сохраните изменения для переключения базы.';
++});
++el('updateDomains').addEventListener('click',async()=>{
++  if(!el('onlineDomainList').checked)return;
++  const button=el('updateDomains');
++  button.disabled=true;
++  el('domainStatus').textContent='Загружаем обе базы…';
++  try{
++    await chrome.storage.local.set({onlineDomainList:true});
++    await chrome.runtime.sendMessage({type:'updateDomainList'});
++    await displayFilterStatus();
++  }catch{el('domainStatus').textContent='Не удалось обновить базу.';}
++  finally{button.disabled=!el('onlineDomainList').checked;}
++});
++function listAddresses(){
++  const urls=[...new Set(el('filterSubscriptionUrls').value.trim().split(/\s+/).filter(Boolean))];
++  const valid=urls.length<=16 && urls.every(raw=>{
++    try{
++      const u=new URL(raw);
++      return raw.length<=2048 && !u.username && !u.password &&
++        (u.protocol==='https:' || (u.protocol==='http:' && ['localhost','127.0.0.1'].includes(u.hostname)));
++    }catch{return false;}
++  });
++  if(valid)return urls;
++  el('filterSubscriptionUrls').closest('details').open=true;
++  el('filterSubscriptionUrls').focus();
++  el('subscriptionStatus').textContent='Укажите до 16 адресов HTTPS без имени и пароля.';
++  return null;
+ }
+ el('refreshSubscriptionsBtn').addEventListener('click', async () => {
+   const status = el('subscriptionStatus');
+-  const urls = el('filterSubscriptionUrls').value.trim().split(/\s+/).filter(Boolean);
+-  await chrome.storage.local.set({filterSubscriptionUrls: urls});
++  const urls = listAddresses();
++  if(!urls)return;
++  await chrome.storage.local.set({filterSubscriptionUrls: urls,autoFilterUpdates:el('autoFilterUpdates').checked});
+   status.textContent = 'Обновление...';
+   const res = await chrome.runtime.sendMessage({type: 'refreshSubscriptions'});
+   status.textContent = res?.ok ? `Обновлено доменов: ${res.count}. Пропущено правил: ${res.skipped}.` : (res?.message || 'Ошибка обновления');
+@@ -76,19 +126,25 @@ document.querySelector('form').addEventListener('submit', async e => {
+     status.value = 'Укажите домен без протокола и пути, например example.org.';
+     return;
+   }
+-  const filterSubscriptionUrls = el('filterSubscriptionUrls').value.trim().split(/\s+/).filter(Boolean);
++  const filterSubscriptionUrls = listAddresses();
++  if(!filterSubscriptionUrls)return;
+   await chrome.storage.local.set({
+     slower, faster, resetSpeed, pipKey,
+     rememberVideoSpeed: el('rememberVideoSpeed').checked,
+     exceptSites, adExceptSites,
+     customFilterRules: el('customFilterRules').value,
+     filterSubscriptionUrls,
++    autoFilterUpdates:el('autoFilterUpdates').checked,
++    onlineDomainList:el('onlineDomainList').checked,
++    preventAdNavigation:el('preventAdNavigation').checked,
+     blockAds: el('blockAds').checked,
+     skipSponsors: el('skipSponsors').checked,
++    speechAdHints: el('speechAdHints').checked,
+     stripTracking: el('stripTracking').checked,
+     rejectConsent: el('rejectConsent').checked,
+     blockAnnoyances: el('blockAnnoyances').checked,
+   });
++  await displayFilterStatus();
+   status.value = 'Сохранено в этом профиле.';
+ });
+ init();
+diff --git a/chrome/browser/resources/hrenovium_sites/popup.html b/chrome/browser/resources/hrenovium_sites/popup.html
+index df57f07..ba2a6c3 100644
+--- a/chrome/browser/resources/hrenovium_sites/popup.html
++++ b/chrome/browser/resources/hrenovium_sites/popup.html
+@@ -277,6 +277,24 @@
+         box-shadow: inset 0 1px #fff5, 0 2px 6px #00142b1f;
+       }
+     }
++    [hidden], main[data-managing] > :is(.tools,#shot-help,#status,#site-controls,#reading,nav),
++    main[data-not-site] #site-protection { display:none!important; }
++    #protection-pane { margin-top:4px; padding:6px 5px 4px; max-height:502px; overflow:auto; }
++    #protection-pane h3 { font:600 13px/1.4 'Segoe UI',sans-serif; margin:14px 0 5px; }
++    #protection-pane p, .rule-items { font-size:12px; color:var(--secondary); overflow-wrap:anywhere; }
++    #protection-pane button { padding:5px 9px; background:var(--control); }
++    #protection-pane button:enabled:hover { background:var(--hover); }
++    #protection-back svg { transform:rotate(180deg); width:15px; height:15px; }
++    .rule-items>div { display:flex; gap:5px; align-items:center; justify-content:space-between;
++      padding:4px 0; border-top:1px solid var(--line); }
++    .rule-items button { flex-shrink:0; max-width:48%; overflow-wrap:anywhere; }
++    #inspect-rules, #pick-element { width:100%; justify-content:center; margin:7px 0; }
++    #range-player { margin-bottom:5px; width:100%; padding:6px; border:1px solid var(--line); border-radius:8px;
++      font:inherit; background:var(--control); color:inherit; }
++    #range-actions { display:flex; flex-wrap:wrap; gap:5px; margin:6px 0; }
++    #range-actions button { flex:auto; justify-content:center; }
++    #rule-feedback:not(:empty) { display:block; padding:6px; margin:6px 0 0; font-size:12px;
++      color:var(--ink); background:var(--control); border-radius:9px; overflow-wrap:anywhere; }
+   </style>
+ </head>
+ <body>
+@@ -417,6 +435,11 @@
+       </label>
+     </section>
+     <nav class="links" aria-label="Поиск и настройки">
++      <button type="button" id="site-protection" disabled>
++        <svg aria-hidden="true"><use href="#shield"/></svg>
++        Правила сайта и интеграции
++        <svg aria-hidden="true" class="next"><use href="#next"/></svg>
++      </button>
+       <button type="button" id="open-research">
+         <svg aria-hidden="true"><use href="#research"/></svg>
+         Поиск по вкладкам
+@@ -433,6 +456,31 @@
+         <svg aria-hidden="true" class="next"><use href="#next"/></svg>
+       </button>
+     </nav>
++    <section id="protection-pane" aria-label="Правила сайта" hidden>
++      <button id="protection-back" type="button"><svg aria-hidden="true"><use href="#next"/></svg>Назад</button>
++      <label><span>Защита от рекламных переходов</span><input id="site-navigation" type="checkbox" role="switch"></label>
++      <label><span>Пропуск интеграций</span><input id="site-sponsors" type="checkbox" role="switch"></label>
++      <p>Настройки зависят от общей защиты сайта и фильтров браузера.</p>
++      <div id="manual-ranges" hidden>
++        <h3>Отметить интеграцию</h3>
++        <select id="range-player" aria-label="Запись"></select>
++        <p>Нажмите «Начало», перемотайте к концу и снова откройте щит. Границы сохранятся в этом профиле.</p>
++        <div id="range-actions">
++          <button type="button" id="range-start">Начало</button>
++          <button type="button" id="range-end" disabled>Конец</button>
++          <button type="button" id="range-cancel" hidden>Отмена</button>
++        </div>
++        <p id="range-status" role="status"></p>
++        <div class="rule-items" id="range-items"></div>
++      </div>
++      <button type="button" id="pick-element" disabled>Выбрать элемент на странице</button>
++      <div class="rule-items" id="hidden-items"></div>
++      <h3>Если что-то не работает</h3>
++      <p>Проверьте сетевые правила. Отключайте по одному и перезагружайте страницу. Изменения действуют и на поддоменах.</p>
++      <button type="button" id="inspect-rules" disabled>Проверить срабатывания</button>
++      <div class="rule-items" id="rule-items"></div>
++      <div role="status" id="rule-feedback"></div>
++    </section>
+   </main>
+   <script src="shot-start.js"></script>
+   <script src="popup.js"></script>
+diff --git a/chrome/browser/resources/hrenovium_sites/popup.js b/chrome/browser/resources/hrenovium_sites/popup.js
+index 434b65c..4436775 100644
+--- a/chrome/browser/resources/hrenovium_sites/popup.js
++++ b/chrome/browser/resources/hrenovium_sites/popup.js
+@@ -158,6 +158,7 @@ async function init() {
+     }
+     darkEl.checked = darkSites.includes(host);
+ 
++    await setupProtection(target);
+     if (tabId !== null) {
+       chrome.tabs.sendMessage(tabId, {type: 'queryReaderState'}, {frameId: 0}, res => {
+         if (!chrome.runtime.lastError && res) {
+@@ -286,4 +287,189 @@ async function init() {
+   }
+ }
+ 
++async function setupProtection(target){
++  if (!target.host || target.privateWindow) return;
++  const {host,tabId}=target;
++  const main=document.querySelector('main');
++  const status=el('rule-feedback');
++  const toggle=el('site-protection');
++  const pick=el('pick-element');
++  const local='cosmetic:'+host;
++  const defaults={skipSponsors:false,preventAdNavigation:true,navigationExceptions:[],
++    sponsorExceptions:[],disabledSiteRules:{},[local]:[]};
++  const covers=d=>d===host || host.endsWith('.'+d);
++  let rows=new Map();
++  function addAction(parent,text,verb,action,enabled=true){
++    const row=document.createElement('div'), label=document.createElement('span');
++    const button=document.createElement('button');
++    label.textContent=text;button.type='button';button.textContent=verb;
++    button.setAttribute('aria-label',verb+' · '+text);
++    button.disabled=!enabled;
++    button.onclick=async()=>{
++      button.disabled=true;
++      try{await action();await draw();}
++      catch{button.disabled=false;status.textContent='Не удалось изменить правило.';}
++    };
++    row.append(label,button);parent.append(row);
++  }
++  async function draw(){
++    const state=await chrome.storage.local.get(defaults);
++    const active=el('site-ads').checked;
++    pick.disabled=!active || tabId===null;
++    for(const [id,pref,list] of [
++      ['site-navigation','preventAdNavigation','navigationExceptions'],
++      ['site-sponsors','skipSponsors','sponsorExceptions']]){
++      const input=el(id), inherited=state[list].find(d=>d!==host && covers(d));
++      input.disabled=!active || !state[pref] || !!inherited;
++      input.checked=active && !!state[pref] && !state[list].some(covers);
++      input.parentElement.title=inherited?'Исключение для '+inherited:input.disabled?
++        'Включите защиту сайта и нужную функцию в настройках фильтров.':'';
++      input.onchange=async()=>{
++        input.disabled=true;
++        const values=new Set((await chrome.storage.local.get(defaults))[list]);
++        if(input.checked)values.delete(host);else values.add(host);
++        await chrome.storage.local.set({[list]:[...values]});
++        status.textContent='Сохранено. Перезагрузите страницу для применения всех изменений.';
++        await draw();
++      };
++    }
++    const hidden=el('hidden-items');
++    hidden.replaceChildren();
++    for(const selector of state[local])addAction(hidden,selector,'Вернуть',async()=>{
++      const values=(await chrome.storage.local.get({[local]:[]}))[local];
++      await chrome.storage.local.set({[local]:values.filter(v=>v!==selector)});
++      status.textContent='Элемент снова виден, если его не скрывает другое правило.';
++    });
++    if(!hidden.childElementCount)hidden.textContent='Здесь пока нет своих правил.';
++    const box=el('rule-items');box.replaceChildren();
++    const keys=new Set([...Object.keys(state.disabledSiteRules)
++      .filter(id=>state.disabledSiteRules[id].some(covers)).map(Number), ...rows.keys()]);
++    const names=id=>id===1?'Сторонние счётчики':id===200?'Серверы видеорекламы':
++      id>=1000?'Список сторонних доменов':id>=201?'Адрес медиарекламы':
++      id>=100?'Свои фильтры':id>=20?'Запрос YouTube':'Защита';
++    for (const id of keys){
++      const disabled=(state.disabledSiteRules[id]||[]).find(covers);
++      const name=names(id)+' №'+id+(rows.has(id)?' × '+rows.get(id):'');
++      addAction(box,name,disabled?(disabled===host?'Вернуть':'Отключено для '+disabled):'Отключить',async()=>{
++        const {disabledSiteRules}=await chrome.storage.local.get({disabledSiteRules:{}});
++        const list=new Set(disabledSiteRules[id]||[]);
++        if(disabled)list.delete(host);else list.add(host);
++        if(list.size)disabledSiteRules[id]=[...list];else delete disabledSiteRules[id];
++        await chrome.storage.local.set({disabledSiteRules});
++        status.textContent='Исключение изменено для '+host+' и его поддоменов. Перезагрузите страницу.';
++      },!disabled || disabled===host);
++    }
++    if(!box.childElementCount)box.textContent=tabId===null?'Откройте щит на сайте.':'Нет отмеченных правил.';
++  }
++  async function documentInfo(){
++    if(!await stillCurrent(target))throw Error();
++    const [where]=await chrome.scripting.executeScript({target:{tabId,frameIds:[0]},
++      func:()=>[location.href,performance.timeOrigin]});
++    if(!where?.documentId || where.result[0]!==target.tabUrl)throw Error();
++    return where;
++  }
++  el('inspect-rules').disabled=tabId===null;
++  el('inspect-rules').onclick=async()=>{
++    el('inspect-rules').disabled=true;
++    try{
++      const info=await documentInfo();
++      const {rulesMatchedInfo}=await chrome.declarativeNetRequest.getMatchedRules({
++        tabId,minTimeStamp:info.result[1]});
++      if(!await stillCurrent(target))throw Error();
++      const hits=new Map();
++      for(const {rule} of rulesMatchedInfo){
++        if(rule.rulesetId!=='_dynamic' || [2,3,102].includes(rule.ruleId))continue;
++        hits.set(rule.ruleId,1+(hits.get(rule.ruleId)||0));
++      }
++      rows=hits;
++      status.textContent='Срабатывания с момента загрузки. Одно правило может охватывать группу адресов.';
++      await draw();
++    }catch{status.textContent='Страница изменилась или достигнут лимит проверок. Повторите позже.';}
++    finally{el('inspect-rules').disabled=false;}
++  };
++  pick.onclick=async()=>{
++    try{
++      const info=await documentInfo();
++      const [injected]=await chrome.scripting.executeScript({
++        files:['element_picker.js'],target:{tabId,documentIds:[info.documentId]}});
++      if(!injected?.result)throw Error();
++      window.close();
++    }catch{status.textContent='Откройте щит ещё раз на обычной странице.';}
++  };
++  const mediaBox=el('manual-ranges'), videoList=el('range-player'), notice=el('range-status');
++  const stamp=t=>[Math.floor(t/60),String(Math.floor(t%60)).padStart(2,'0')].join(':');
++  let chosen=null,found=[],epoch=0;
++  async function segmentRequest(action,removeKey){
++    const src=chosen;
++    if(!src || !await stillCurrent(target))throw Error();
++    const [frame]=await chrome.scripting.executeScript({
++      target:{tabId,documentIds:[src.frame]},world:'ISOLATED',
++      func:(act,idx,key,removal)=>globalThis.hrenoviumSegmentAction?.(act,idx,key,removal),
++      args:[action,src.i,src.id||null,removeKey||null]});
++    const result=frame?.result;
++    if(!result || chosen!==src)throw Error();
++    if(result.error){notice.textContent=result.error;return;}
++    src.id=result.id;
++    notice.textContent=(result.draft===null?'Позиция '+stamp(result.now)+'.':'Начало в '+stamp(result.draft)+'.')+
++      (el('site-sponsors').checked?'':' Для автоматического пропуска включите интеграции.');
++    el('range-start').textContent=result.draft===null?'Начало':'Изменить начало';
++    el('range-end').disabled=result.draft===null;
++    el('range-cancel').hidden=result.draft===null;
++    const items=el('range-items');
++    items.replaceChildren();
++    for(const range of result.ranges)addAction(items,stamp(range[0])+' – '+stamp(range[1]),
++      'Удалить',()=>segmentRequest('remove',range.join(':')));
++  }
++  async function refreshMedia(){
++    const token=++epoch;
++    chosen=null;mediaBox.hidden=true;
++    if(tabId===null || !await stillCurrent(target))return;
++    const frames=await chrome.scripting.executeScript({target:{tabId,allFrames:true},
++      func:()=>globalThis.hrenoviumSegmentAction?.('list')});
++    if(token!==epoch)return;
++    found=frames.flatMap(f=>(f.result||[]).map(item=>({...item,frame:f.documentId})))
++      .sort((a,b)=>Number(b.playing)-Number(a.playing) || b.area-a.area);
++    if(!found.length)return;
++    videoList.replaceChildren();
++    found.forEach((v,i)=>videoList.add(new Option((i+1)+'. '+(v.kind==='video'?'Видео':'Аудио')+
++      ' · '+stamp(v.time)+' / '+stamp(v.duration)+(v.playing?' · Играет':''),String(i))));
++    videoList.hidden=found.length<=1;
++    chosen=found[0];
++    await segmentRequest('status');
++    mediaBox.hidden=false;
++  }
++  function changedPlayer(){
++    notice.textContent='Запись изменилась. Откройте щит ещё раз.';
++    el('range-end').disabled=true;
++  }
++  videoList.onchange=()=>{
++    chosen=found[Number(videoList.value)];
++    segmentRequest('status').catch(changedPlayer);
++  };
++  for(const name of ['start','end','cancel']){
++    const b=el('range-'+name);
++    b.onclick=async()=>{
++      b.disabled=true;
++      try{await segmentRequest(name);}
++      catch{changedPlayer();}
++      finally{if(name!=='end' || !el('range-cancel').hidden)b.disabled=false;}
++    };
++  }
++  function closePanel(){
++    main.removeAttribute('data-managing');
++    el('protection-pane').hidden=true;
++    toggle.focus();
++  }
++  el('protection-back').onclick=closePanel;
++  toggle.disabled=false;
++  toggle.onclick=async()=>{
++    main.toggleAttribute('data-managing',true);
++    el('protection-pane').hidden=false;
++    el('protection-back').focus();
++    status.textContent='';
++    await draw();
++    await refreshMedia().catch(changedPlayer);
++  };
++}
++
+ void init();
+diff --git a/chrome/browser/resources/hrenovium_sites/segments.js b/chrome/browser/resources/hrenovium_sites/segments.js
+new file mode 100644
+index 0000000..5b0e6a9
+--- /dev/null
++++ b/chrome/browser/resources/hrenovium_sites/segments.js
+@@ -0,0 +1,159 @@
++// Isolated world in media documents only. No raw address, transcript or
++// content identifier is stored in the user's list of time ranges.
++(()=>{
++  if(globalThis.hrenoviumSegmentAction || chrome.extension.inIncognitoContext)return;
++  const states=new WeakMap();
++  const owns=m=>m && m.isConnected && !m.srcObject && Number.isFinite(m.duration) && m.duration>1;
++  const players=()=>[...(globalThis.hrenoviumPlayers?.()||[])].filter(owns);
++  function state(m){
++    let s=states.get(m);
++    if(!s || s.source!==m.currentSrc || s.url!==location.href || Math.abs(s.duration-m.duration)>.5){
++      s={url:location.href,source:m.currentSrc,duration:m.duration,draft:null,hints:[],ranges:[],phrases:[]};
++      states.set(m,s);
++    }
++    return s;
++  }
++  async function load(m,s){
++    if(s.promise)return s.promise;
++    s.promise=(async()=>{
++      const u=new URL(s.url);
++      const keys=['v','id','video','vid','track','episode','clip','p','item','videoId','show'];
++      const src=/^https?:/i.test(s.source)?new URL(s.source):null;
++      const identity=JSON.stringify([u.origin,u.pathname,keys.map(k=>u.searchParams.get(k)),
++        src?.origin,src?.pathname,m.localName,Math.round(s.duration)]);
++      if(identity.length>8192)throw Error();
++      const id=await chrome.runtime.sendMessage({type:'localSegmentKey',identity});
++      if(!/^[a-f0-9]{64}$/.test(id))throw Error();
++      s.id=id;
++      const key='segments:'+id;
++      s.ranges=(await chrome.storage.local.get({[key]:[]}))[key];
++    })().catch(e=>{s.promise=null;throw e;});
++    return s.promise;
++  }
++  let hasSaved=false;
++  chrome.storage.local.get({hasManualSegments:false}).then(s=>{hasSaved=s.hasManualSegments;});
++  chrome.storage.onChanged.addListener((changes,area)=>{
++    if(area!=='local')return;
++    if(changes.hasManualSegments)hasSaved=changes.hasManualSegments.newValue;
++    if(!Object.keys(changes).some(key=>key.startsWith('segments:')))return;
++    for(const m of players()){
++      const s=states.get(m);
++      if(!s?.id)continue;
++      const change=changes['segments:'+s.id];
++      if(change)s.ranges=change.newValue||[];
++    }
++  });
++  const clean=t=>String(t||'').slice(0,320).trim().replace(/\s+/g,' ');
++  const starts=/(?:^|[.!?]\s+)(?:this (?:episode|video|show|podcast) (?:is|was) (?:sponsored by|brought to you by)\b|a (?:quick )?word from (?:our|today.s) sponsor|спонсор (?:этого |сегодняшнего )?(?:выпуска|ролика|видео|подкаста)(?:\s|[,:—-])|начало реклам(?:ы|ной интеграции)|рекламная пауза|партн[её]р (?:сегодняшнего |этого )?выпуска)/iu;
++  const ends=/(?:^|[.!?]\s+)(?:(?:and )?now[, ]+back to (?:the |our )?(?:video|show|episode|podcast)|(?:а )?(?:теперь )?возвращаемся к (?:нашему |нашей )?(?:видео|выпуску|ролику|подкасту|теме)|конец реклам(?:ы|ной интеграции))/iu;
++  const promo=/(?:по (?:моему |нашему )?промокоду|use (?:my |our )?(?:promo )?code |переходите по ссылке в описании|link in (?:the )?description.{0,30}(?:discount|% off))/iu;
++  let message,timeout;
++  function dismiss(){
++    clearTimeout(timeout);message?.remove();message=null;
++  }
++  function suggest(m,s,range){
++    if(range.shown || m.paused || m.seeking || !m.isConnected || m.currentTime>=range[1]-.5)return;
++    const rect=m.getBoundingClientRect();
++    if(rect.bottom<=0 || rect.top>=innerHeight || !rect.width)return;
++    range.shown=true;dismiss();
++    const host=message=document.createElement('div'),root=host.attachShadow({mode:'closed'});
++    const style=document.createElement('style');
++    style.textContent=':host{all:initial!important;position:fixed!important;z-index:2147483646!important;inset:auto 12px 66px auto!important}'+
++      'div{font:13px/1.35 "Segoe UI",sans-serif;display:flex;flex-wrap:wrap;align-items:center;gap:8px;max-width:calc(100vw - 46px);'+
++      'padding:7px 10px 7px 14px;background:light-dark(#fcfdff,#242933);color:light-dark(#132136,#fafafa);'+
++      'border:1px solid #8886;box-shadow:0 3px 14px #0003;border-radius:14px;color-scheme:light dark}'+
++      'button{font:inherit;background:#8882;color:inherit;border:1px solid #8884;border-radius:9px;padding:7px;cursor:pointer}'+
++      'button:hover{background:#8884}button:focus-visible{outline:2px solid Highlight}';
++    const row=document.createElement('div');row.setAttribute('role','status');
++    row.textContent='Возможная интеграция';
++    const go=document.createElement('button'),stay=document.createElement('button');
++    go.textContent=range.approx?'Вперёд на 15 с':'Пропустить';
++    stay.textContent='Оставить';
++    go.onclick=e=>{
++      if(!e.isTrusted)return;
++      dismiss();
++      if(state(m)!==s || m.currentTime<range[0] || m.currentTime>=range[1])return;
++      globalThis.hrenoviumSkipSegment?.(m,range.approx?Math.min(m.duration-.1,m.currentTime+15):range[1]);
++    };
++    stay.onclick=e=>{if(e.isTrusted)dismiss();};
++    row.append(go,stay);root.append(style,row);
++    (document.fullscreenElement||document.documentElement).append(host);
++    timeout=setTimeout(dismiss,9000);
++  }
++  globalThis.hrenoviumAnalyzePhrase=(m,phrase)=>{
++    if(!owns(m) || !globalThis.hrenoviumAllowHints?.())return;
++    const {start,end}=phrase;
++    if(!Number.isFinite(start) || !Number.isFinite(end) || start<0 || end<=start)return;
++    const s=state(m), t=clean(phrase.text);
++    // Keep boundary flags only. The recognizer does not run unless the user
++    // starts the local voice translation. Ambiguous phrases never auto-seek.
++    const a=starts.test(t), b=ends.test(t), p=promo.test(t);
++    if(!(a||b||p) || s.phrases.some(item=>Math.abs(item.at-start)<.03))return;
++    s.phrases.push({a,b,p,at:start,end});
++    s.phrases.sort((x,y)=>x.at-y.at);
++    if(s.phrases.length>160)s.phrases.shift();
++    let open;
++    for(const cue of s.phrases){
++      if(cue.a)open=cue;
++      if(cue.b && open && cue.at-open.at>=1 && cue.at-open.at<=300 && cue.at<m.duration){
++        const prev=s.hints.find(r=>r[0]===open.at);
++        if(prev){prev[1]=cue.at;prev.approx=false;}
++        else s.hints.push([open.at,cue.at]);
++        open=null;
++      }
++    }
++    if((a||p) && !s.hints.some(r=>start>=r[0] && start<r[1]+15)){
++      const range=[start,Math.min(m.duration-.1,Math.max(end,m.currentTime)+15)];
++      range.approx=true;s.hints.push(range);
++    }
++    if(s.hints.length>80)s.hints.shift();
++  };
++  globalThis.hrenoviumLocalRange=(m,now)=>{
++    if(!owns(m))return;
++    const s=state(m);
++    if(hasSaved && !s.promise)void load(m,s).catch(()=>{});
++    const range=s.ranges.find(([a,b])=>now>=a && now<b);
++    if(range)return range;
++    if(globalThis.hrenoviumAllowHints?.()){
++      const hint=s.hints.find(([a,b])=>now>=a && now<b);
++      if(hint)suggest(m,s,hint);
++    }
++  };
++  globalThis.hrenoviumSegmentAction=async(action,index,key,keyOfRemoval)=>{
++    const items=players();
++    if(action==='list')return items.map((m,i)=>{
++      const rect=m.getBoundingClientRect();
++      return {i,playing:!m.paused,area:Math.max(0,rect.width)*Math.max(0,rect.height),
++        time:m.currentTime,duration:m.duration,kind:m.localName};
++    });
++    const m=items[index];if(!m)return null;
++    const s=state(m);await load(m,s);
++    if(state(m)!==s || (key && key!==s.id))return null;
++    const now=Math.round(m.currentTime*100)/100;
++    if(action==='start')s.draft=now;
++    else if(action==='cancel')s.draft=null;
++    else if(action==='end' || action==='remove'){
++      const name='segments:'+s.id;
++      const ranges=(await chrome.storage.local.get({[name]:[]}))[name];
++      if(action==='end'){
++        if(s.draft===null || now-s.draft<.65 || now-s.draft>600 || now>=m.duration ||
++            ranges.length>=60 || ranges.some(([a,b])=>s.draft<b && now>a))
++          return {error:'Нужен отдельный отрезок от 0,65 с до 10 минут. Не более 60 на запись.'};
++        ranges.push([s.draft,now]);ranges.sort((a,b)=>a[0]-b[0]);
++      }else{
++        const found=ranges.findIndex(r=>r.join(':')===keyOfRemoval);
++        if(found<0)return null;
++        ranges.splice(found,1);
++      }
++      if(ranges.length)await chrome.storage.local.set({[name]:ranges,hasManualSegments:true});
++      else {
++        await chrome.storage.local.remove(name);
++        if(!(await chrome.storage.local.getKeys()).some(key=>key.startsWith('segments:')))
++          await chrome.storage.local.remove('hasManualSegments');
++      }
++      s.draft=null;s.ranges=ranges;
++    }
++    return {id:s.id,now,draft:s.draft,ranges:s.ranges};
++  };
++  addEventListener('pagehide',dismiss);
++})();
+diff --git a/chrome/browser/resources/hrenovium_sites/worker.js b/chrome/browser/resources/hrenovium_sites/worker.js
+index 58c9132..c8c8b91 100644
+--- a/chrome/browser/resources/hrenovium_sites/worker.js
++++ b/chrome/browser/resources/hrenovium_sites/worker.js
+@@ -1,3 +1,5 @@
++importScripts('filter_updates.js');
++
+ const blockedHosts = [
+   'doubleclick.net', 'googlesyndication.com', 'googleadservices.com',
+   'googletagmanager.com', 'google-analytics.com', 'analytics.google.com',
+@@ -82,7 +84,7 @@ const playerAdPaths = [
+     'smotrim.ru','dzen.ru','kinopoisk.ru','ivi.ru','okko.tv','premier.one','netflix.com','disneyplus.com'],
+     ['/video-ads/','/api/ads/','/ads/vast/','/adserver/']],
+ ];
+-async function addPlayerProtection(rules, allowHosts) {
++async function addPlayerProtection(rules, allowHosts, candidate) {
+   const exclusions=allowHosts.length ?
+       {excludedInitiatorDomains:allowHosts,excludedTopDomains:allowHosts} : {};
+   const block=(id,condition)=>rules.push({id,priority:1,action:{type:'block'},
+@@ -105,9 +107,14 @@ async function addPlayerProtection(rules, allowHosts) {
+   }
+   // A local, licensed list is parsed at installation / filter changes, never
+   // once per tab, once per request, or each time the worker wakes up.
+-  const response=await fetch(chrome.runtime.getURL('ad_domains.txt'),{credentials:'omit'});
+-  if(!response.ok)throw Error('Missing local ad domain data');
+-  const hosts=(await response.text()).split(/\r?\n/).filter(h=>/^[a-z0-9.-]+\.[a-z0-9-]+$/.test(h));
++  const {onlineDomainList,domainText}=await chrome.storage.local.get({onlineDomainList:false,domainText:''});
++  let list=onlineDomainList && (candidate?.domainText ?? domainText);
++  if(!list) {
++    const response=await fetch(chrome.runtime.getURL('ad_domains.txt'),{credentials:'omit'});
++    if(!response.ok)throw Error('Missing local ad domain data');
++    list=await response.text();
++  }
++  const hosts=list.split(/\r?\n/).filter(h=>/^[a-z0-9.-]+\.[a-z0-9-]+$/.test(h));
+   if(!hosts.length)throw Error('Empty local ad domain data');
+   for(let i=0;i<hosts.length;i+=1600)block(1000+i/1600,{
+     requestDomains:hosts.slice(i,i+1600),domainType:'thirdParty',
+@@ -192,14 +199,46 @@ async function syncYouTubeAdScript(blockAds, allowHosts) {
+   }
+ }
+ 
++async function syncAdNavigation(enabled, exceptions) {
++  const id='hrenovium-ad-navigation';
++  const [current]=await chrome.scripting.getRegisteredContentScripts({ids:[id]});
++  if (!enabled) {
++    if(current) await chrome.scripting.unregisterContentScripts({ids:[id]});
++    return;
++  }
++  const excludeMatches=exceptions.sort().map(d=>'*://*.'+d+'/*');
++  const entry={id, matches:['http://*/*','https://*/*'], excludeMatches,
++    js:['ad_navigation.js'],allFrames:false,world:'MAIN',runAt:'document_start'};
++  if(!current) await chrome.scripting.registerContentScripts([entry]);
++  else if(JSON.stringify(current.excludeMatches || [])!==JSON.stringify(excludeMatches))
++    await chrome.scripting.updateContentScripts([entry]);
++}
++
+ let updates = Promise.resolve();
+-function updateFilter() {
++function updateFilter(candidate, expectedUrls) {
+   updates = updates.catch(console.error).then(async () => {
+-    const {blockAds, adExceptSites, customFilterRules, cachedSubscriptionRules, stripTracking} =
++    try {
++      await installFilter(candidate,expectedUrls);
++    } catch (error) {
++      // DNR changes are atomic, storage is a separate transaction. Reapply
++      // the last persisted configuration if registration or persistence fails.
++      if (candidate) await installFilter();
++      throw error;
++    }
++  });
++  return updates;
++}
++
++async function installFilter(candidate, expectedUrls) {
++    const {blockAds, adExceptSites, customFilterRules, cachedSubscriptionRules, stripTracking,
++           disabledSiteRules, preventAdNavigation, navigationExceptions} =
+         await chrome.storage.local.get({
+           blockAds: true,
+           adExceptSites: [],
+           customFilterRules: '',
++          disabledSiteRules: {},
++          preventAdNavigation: true,
++          navigationExceptions: [],
+           cachedSubscriptionRules: '',
+           stripTracking: true,
+         });
+@@ -218,7 +257,8 @@ function updateFilter() {
+         },
+       });
+       const custom = parseCustomFilterHosts(
+-          [customFilterRules, cachedSubscriptionRules].filter(Boolean).join('\n'));
++          [customFilterRules, candidate?.cachedSubscriptionRules ?? cachedSubscriptionRules]
++              .filter(Boolean).join('\n'));
+       if (custom.exceptions.length) {
+         addRules.push({
+           id: 102,
+@@ -286,7 +326,14 @@ function updateFilter() {
+           if (rule.action.type === 'block') rule.condition.excludedTopDomains = allowHosts;
+         }
+       }
+-      await addPlayerProtection(addRules,allowHosts);
++      await addPlayerProtection(addRules,allowHosts,candidate);
++      for (const rule of addRules) {
++        if (rule.action.type!=='block') continue;
++        const hosts=normalizeHosts(disabledSiteRules[rule.id]);
++        if (hosts.length) rule.condition.excludedTopDomains=[...new Set([
++          ...(rule.condition.excludedTopDomains||[]), ...hosts
++        ])];
++      }
+     }
+     if (stripTracking) {
+       addRules.push({
+@@ -310,14 +357,35 @@ function updateFilter() {
+     }
+     await chrome.declarativeNetRequest.updateDynamicRules({removeRuleIds, addRules});
+     await syncYouTubeAdScript(blockAds, allowHosts);
+-    await chrome.storage.local.set({filterRevision:filterGeneration});
+-  });
+-  return updates;
++    await syncAdNavigation(blockAds && preventAdNavigation,
++      normalizeHosts([...allowHosts,...navigationExceptions]));
++    if (candidate) {
++      const current = await listSettings();
++      if ((candidate.domainText && !current.onlineDomainList) ||
++          (expectedUrls && JSON.stringify(current.filterSubscriptionUrls)!==JSON.stringify(expectedUrls)))
++        throw Error('List preferences changed');
++    }
++    await chrome.storage.local.set({filterRevision:filterGeneration,...candidate});
++}
++
++async function pruneSubscriptions() {
++  const {filterSubscriptionUrls:urls,subscriptionCache:cache,cachedSubscriptionRules:all} =
++      await chrome.storage.local.get({filterSubscriptionUrls:[],subscriptionCache:{},cachedSubscriptionRules:''});
++  const next=Object.fromEntries(urls.filter(u=>Object.hasOwn(cache,u)).map(u=>[u,cache[u]]));
++  if (Object.keys(next).length===Object.keys(cache).length && (urls.length || !all)) return;
++  await updateFilter({subscriptionCache:next,cachedSubscriptionRules:Object.values(next).join('\n')},urls);
+ }
+ 
+ let refreshing;
+ function refreshSubscriptions() {
+-  refreshing ??= fetchSubscriptions().finally(() => { refreshing = undefined; });
++  refreshing ??= fetchSubscriptions().then(async result=>{
++    await chrome.storage.local.set({lastSubscriptionAttempt:Date.now(),subscriptionFailed:!result.ok,
++      ...(result.ok?{lastSubscriptionUpdate:Date.now()}: {})});
++    return result;
++  },async error=>{
++    await chrome.storage.local.set({lastSubscriptionAttempt:Date.now(),subscriptionFailed:true});
++    throw error;
++  }).finally(() => { refreshing = undefined; return scheduleLists(); });
+   return refreshing;
+ }
+ 
+@@ -327,20 +395,13 @@ async function fetchSubscriptions() {
+         filterSubscriptionUrls: [], subscriptionCache: {}, cachedSubscriptionRules: '',
+       });
+   const urls = [...new Set(filterSubscriptionUrls)];
++  if (urls.length>16) return {ok:false,message:'Оставьте не больше 16 разных списков.'};
+   const next = {};
+   let failed = 0;
+   let skipped = 0;
+   for (const raw of urls) {
+     try {
+-      const url = new URL(raw);
+-      const local = ['127.0.0.1', 'localhost'].includes(url.hostname);
+-      if (url.protocol !== 'https:' && !(local && url.protocol === 'http:')) {
+-        throw new Error('Unsupported subscription URL');
+-      }
+-      const response = await fetch(url.href, {cache: 'no-store', credentials: 'omit',
+-                                             signal: AbortSignal.timeout(15000)});
+-      if (!response.ok) throw new Error('Subscription unavailable');
+-      const rules = parseCustomFilterHosts(await response.text());
++      const rules = parseCustomFilterHosts(await fetchFilterText(raw));
+       if (!rules.supportedLines.length) throw new Error('No supported rules');
+       next[raw] = rules.supportedLines.join('\n');
+       skipped += rules.skipped;
+@@ -355,8 +416,9 @@ async function fetchSubscriptions() {
+     return {ok: false, message: 'Не все списки доступны. Прежние правила сохранены.'};
+   }
+   const combined = Object.values(next).join('\n');
+-  await chrome.storage.local.set({subscriptionCache: next, cachedSubscriptionRules: combined});
+-  await updateFilter();
++  if(JSON.stringify(filterSubscriptionUrls)!==JSON.stringify((await listSettings()).filterSubscriptionUrls))
++    return {ok:false,message:'Адреса изменились. Обновите новый список.'};
++  await updateFilter({subscriptionCache:next,cachedSubscriptionRules:combined},filterSubscriptionUrls);
+   const parsed = parseCustomFilterHosts(combined);
+   return {ok: !failed, count: parsed.anyParty.length + parsed.thirdPartyOnly.length,
+           skipped, message: failed ? 'Часть списков недоступна. Сохранены последние доступные правила.' : ''};
+@@ -372,11 +434,11 @@ async function lookupSponsorSegments(videoId, senderUrl, topUrl) {
+   if (!fromYouTube || !/^[a-zA-Z0-9_-]{11}$/.test(videoId)) return [];
+   const domains = [source.hostname];
+   if(topUrl) domains.push(new URL(topUrl).hostname);
+-  const {skipSponsors, adExceptSites} = await chrome.storage.local.get({
+-    skipSponsors: false, adExceptSites: [],
++  const {skipSponsors, adExceptSites, sponsorExceptions} = await chrome.storage.local.get({
++    skipSponsors: false, adExceptSites: [], sponsorExceptions: [],
+   });
+   if (!skipSponsors ||
+-      normalizeHosts(adExceptSites).some(host => domains.some(domain=>
++      normalizeHosts([...adExceptSites,...sponsorExceptions]).some(host => domains.some(domain=>
+         domain === host || domain.endsWith('.' + host)))) {
+     return [];
+   }
+@@ -443,12 +505,20 @@ function installMediaOnce(target, files) {
+   return job;
+ }
+ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
++  if(msg?.type==='localSegmentKey' && sender.id===chrome.runtime.id &&
++     !sender.tab?.incognito && Number.isInteger(sender.tab?.id) &&
++     typeof msg.identity==='string' && msg.identity.length<=8192) {
++    crypto.subtle.digest('SHA-256',new TextEncoder().encode(msg.identity))
++      .then(value=>sendResponse(Array.from(new Uint8Array(value),x=>x.toString(16).padStart(2,'0')).join('')),
++        ()=>sendResponse(null));
++    return true;
++  }
+   if (msg?.type === 'loadMediaControls') {
+     if (sender.id !== chrome.runtime.id || !sender.documentId ||
+         !Number.isInteger(sender.tab?.id) || sender.tab.id < 0 ||
+         !/^https?:\/\//i.test(sender.url || '')) return;
+     const target = {tabId:sender.tab.id, documentIds:[sender.documentId]};
+-    installMediaOnce(target, ['content.js']).then(sendResponse);
++    installMediaOnce(target, ['content.js','segments.js']).then(sendResponse);
+     return true;
+   }
+   if(msg?.type==='allowEmbeddedYouTubeFilter'){
+@@ -459,7 +529,11 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+     lookupSponsorSegments(msg.videoId, sender.url, sender.tab?.url).then(sendResponse, () => sendResponse([]));
+     return true;
+   }
+-  if (msg && msg.type === 'refreshSubscriptions') {
++  if (msg?.type==='updateDomainList' && sender.url?.startsWith(chrome.runtime.getURL('options.html'))) {
++    updateDomainList().then(sendResponse,()=>sendResponse({ok:false}));
++    return true;
++  }
++  if (msg && msg.type === 'refreshSubscriptions' && sender.url?.startsWith(chrome.runtime.getURL('options.html'))) {
+     refreshSubscriptions().then(sendResponse, () => sendResponse({ok: false}));
+     return true;
+   }
+@@ -475,9 +549,14 @@ chrome.runtime.onStartup.addListener(async()=>{
+   if(filterRevision!==filterGeneration)scheduleFilterUpdate();
+ });
+ chrome.storage.onChanged.addListener((changes, area) => {
++  if (area==='local' && (changes.autoFilterUpdates || changes.onlineDomainList || changes.filterSubscriptionUrls))
++    void scheduleLists();
++  if (area==='local' && changes.filterSubscriptionUrls)
++    void pruneSubscriptions().catch(()=>scheduleFilterUpdate());
+   if (area === 'local' &&
+       (changes.blockAds || changes.adExceptSites ||
+-       changes.customFilterRules || changes.cachedSubscriptionRules ||
++       changes.customFilterRules || changes.onlineDomainList || changes.disabledSiteRules ||
++       changes.preventAdNavigation || changes.navigationExceptions ||
+        changes.stripTracking)) {
+     scheduleFilterUpdate();
+   }
+diff --git a/chrome/browser/ui/webui/hrenovium_build_version.h b/chrome/browser/ui/webui/hrenovium_build_version.h
+index 785bd66..de0cf63 100644
+--- a/chrome/browser/ui/webui/hrenovium_build_version.h
++++ b/chrome/browser/ui/webui/hrenovium_build_version.h
+@@ -10,7 +10,7 @@
+ #include "base/strings/string_number_conversions.h"
+ 
+ // One revision for About, Settings, chrome://version and the updater.
+-inline constexpr int kCurrentHrenoviumBuildRevision = 24;
++inline constexpr int kCurrentHrenoviumBuildRevision = 25;
+ 
+ inline std::string HrenoviumReleaseLabel(int revision) {
+   return "HrenOvium Stable 1." + base::NumberToString(revision);

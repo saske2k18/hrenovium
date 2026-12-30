@@ -15,11 +15,15 @@ const replies = new Map([
   [lists[0], '||ads.example.test^\n@@||allowed.example.test^\n||ignore.example.test^$script'],
   [lists[1], '||cross.example.test^$third-party'],
 ]);
-let installedRules = [], runningScript;
+let installedRules = [];
+const registered=new Map();
+const alarms=new Map();
+let alarmFired;
 let requestCount = 0;
 let observeResponse;
 const messages = [];
 const chrome = {
+  alarms: {onAlarm:{addListener(cb){alarmFired=cb;}},create:async(n,v)=>alarms.set(n,v),clear:async n=>alarms.delete(n)},
   webRequest: {onCompleted: {addListener(callback) { observeResponse = callback; }}},
   contextMenus: {onClicked: {addListener() {}}},
   tabs: {onRemoved: {addListener() {}}, onUpdated: {addListener() {}}},
@@ -36,10 +40,10 @@ const chrome = {
     updateDynamicRules: async ({addRules}) => { installedRules = structuredClone(addRules); },
   },
   scripting: {
-    getRegisteredContentScripts: async () => runningScript ? [runningScript] : [],
-    registerContentScripts: async ([script]) => { runningScript = script; },
-    updateContentScripts: async ([script]) => { runningScript = script; },
-    unregisterContentScripts: async () => { runningScript = undefined; },
+    getRegisteredContentScripts: async ({ids}) => ids.map(id=>registered.get(id)).filter(Boolean),
+    registerContentScripts: async ([script]) => { registered.set(script.id,script); },
+    updateContentScripts: async ([script]) => { registered.set(script.id,script); },
+    unregisterContentScripts: async ({ids}) => { for(const id of ids)registered.delete(id); },
   },
   runtime: {
     getManifest: () => structuredClone(manifest),
@@ -58,12 +62,17 @@ const fetch = async (url, options) => {
   assert.equal(options.credentials, 'omit');
   assert(replies.has(String(url)), 'unexpected network URL ' + url);
   const body = replies.get(String(url));
+  if(typeof body==='string')return new Response(body);
   return body === undefined ? {ok: false, status: 503} : {
     ok: true, text: async () => body, json: async () => body,
   };
 };
 const context = vm.createContext({chrome, fetch, console, URL, AbortSignal,
-                                  crypto: webcrypto, TextEncoder});
+                                  crypto: webcrypto, TextEncoder, Blob});
+if(source.includes("importScripts('filter_updates.js')")){
+  const filters=await readFile(join(root,'chrome/browser/resources/hrenovium_sites/filter_updates.js'),'utf8');
+  context.importScripts=file=>{assert.equal(file,'filter_updates.js');vm.runInContext(filters,context);};
+}
 vm.runInContext(source, context);
 const evaluate = code => vm.runInContext(code, context);
 const refresh = () => evaluate('refreshSubscriptions()');
@@ -93,6 +102,57 @@ replies.set(lists[1], undefined);
 assert.equal((await refresh()).ok, false);
 assert.deepEqual(rule(100).condition.requestDomains, ['fresh.example.test']);
 assert.deepEqual(rule(101).condition.requestDomains, ['cross.example.test']);
+if(alarmFired) {
+  assert.equal(alarms.size,0);
+  state.autoFilterUpdates=true;
+  state.lastSubscriptionAttempt=0;
+  replies.set(lists[1], '||more.example.test^$third-party');
+  await evaluate('scheduleLists()');
+  assert.equal(alarms.size,1);
+  await alarmFired({name:[...alarms.keys()][0]});
+  assert.deepEqual(rule(101).condition.requestDomains,['more.example.test']);
+  assert([...alarms.values()][0].when-Date.now()>86000000);
+  state.autoFilterUpdates=false;
+  await evaluate('scheduleLists()');
+  assert.equal(alarms.size,0);
+  replies.delete(lists[1]);
+  console.log('PASS opted-in alarm, update applied and disabled');
+}
+const previousCache=structuredClone(state.subscriptionCache);
+const previousAggregate=state.cachedSubscriptionRules;
+const replaceRules=chrome.declarativeNetRequest.updateDynamicRules;
+const persist=chrome.storage.local.set;
+let rejectNext=false;
+chrome.declarativeNetRequest.updateDynamicRules=async change=>{
+  if (rejectNext) {rejectNext=false;throw Error('Rejected test rules');}
+  await replaceRules(change);
+};
+chrome.storage.local.set=async fields=>{
+  if(fields.cachedSubscriptionRules?.includes('storage.test'))throw Error('No storage space');
+  await persist(fields);
+};
+for(const [domain,ruleFailure] of [['reject.example.test',true],['reject.storage.test',false]]){
+  rejectNext=ruleFailure;
+  const candidate={subscriptionCache:{[lists[0]]:domain},cachedSubscriptionRules:domain};
+  await assert.rejects(evaluate('updateFilter('+JSON.stringify(candidate)+')'),ruleFailure?/Rejected test rules/:/No storage space/);
+  assert.deepEqual(state.subscriptionCache,previousCache);
+  assert.equal(state.cachedSubscriptionRules,previousAggregate);
+  assert.deepEqual(rule(100).condition.requestDomains,['fresh.example.test']);
+}
+chrome.declarativeNetRequest.updateDynamicRules=replaceRules;
+chrome.storage.local.set=persist;
+state.filterSubscriptionUrls=[lists[0]];
+await evaluate('pruneSubscriptions()');
+assert.deepEqual(Object.keys(state.subscriptionCache),[lists[0]]);
+assert.equal(rule(101),undefined);
+assert.deepEqual(rule(100).condition.requestDomains,['fresh.example.test']);
+state.filterSubscriptionUrls=[];
+await evaluate('pruneSubscriptions()');
+assert.equal(rule(100),undefined);
+assert.equal(state.cachedSubscriptionRules,'');
+assert.deepEqual(state.subscriptionCache,{});
+state.filterSubscriptionUrls=lists;
+console.log('PASS rejected rules, storage quota rollback, removed subscriptions');
 delete state.subscriptionCache;
 state.cachedSubscriptionRules = 'legacy.example.test';
 assert.equal((await refresh()).ok, false);
@@ -101,7 +161,7 @@ state.blockAds = false;
 state.stripTracking = true;
 await evaluate('updateFilter()');
 assert.deepEqual(installedRules.map(x => x.id), [3]);
-assert.equal(runningScript, undefined);
+assert.equal(registered.size,0);
 state.skipSponsors = true;
 const videoId = 'Fixture0001';
 const digest = await webcrypto.subtle.digest('SHA-256', new TextEncoder().encode(videoId));

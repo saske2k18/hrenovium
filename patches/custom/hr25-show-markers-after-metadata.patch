@@ -1,0 +1,56 @@
+diff --git a/chrome/browser/resources/hrenovium_sites/popup.js b/chrome/browser/resources/hrenovium_sites/popup.js
+index 4436775..79b98e9 100644
+--- a/chrome/browser/resources/hrenovium_sites/popup.js
++++ b/chrome/browser/resources/hrenovium_sites/popup.js
+@@ -423,20 +423,35 @@ async function setupProtection(target){
+   async function refreshMedia(){
+     const token=++epoch;
+     chosen=null;mediaBox.hidden=true;
+-    if(tabId===null || !await stillCurrent(target))return;
+-    const frames=await chrome.scripting.executeScript({target:{tabId,allFrames:true},
+-      func:()=>globalThis.hrenoviumSegmentAction?.('list')});
+-    if(token!==epoch)return;
+-    found=frames.flatMap(f=>(f.result||[]).map(item=>({...item,frame:f.documentId})))
+-      .sort((a,b)=>Number(b.playing)-Number(a.playing) || b.area-a.area);
+-    if(!found.length)return;
++    if(tabId===null)return;
++    // A user can open the shield before the first loadedmetadata event or
++    // while content.js is still being attached. Retry only in that case and
++    // only while this panel is open on its original tab.
++    for(const pause of [0,130,260,480,810,1300,1800]){
++      if(pause)await new Promise(resolve=>setTimeout(resolve,pause));
++      if(token!==epoch || el('protection-pane').hidden || !await stillCurrent(target))return;
++      const frames=await chrome.scripting.executeScript({target:{tabId,allFrames:true},
++        func:async()=>{
++          const items=await globalThis.hrenoviumSegmentAction?.('list')||[];
++          const pending=!items.length && (document.readyState!=='complete' ||
++            [...document.querySelectorAll('audio,video')].some(m=>
++              !m.error && !m.srcObject && m.duration!==Infinity &&
++              (!Number.isFinite(m.duration)||m.duration>1)));
++          return {items,pending};
++        }});
++      if(token!==epoch || el('protection-pane').hidden)return;
++      found=frames.flatMap(f=>(f.result?.items||[]).map(item=>({...item,frame:f.documentId})))
++        .sort((a,b)=>Number(b.playing)-Number(a.playing) || b.area-a.area);
++      if(found.length || !frames.some(f=>f.result?.pending))break;
++    }
++    if(!found.length || token!==epoch)return;
+     videoList.replaceChildren();
+     found.forEach((v,i)=>videoList.add(new Option((i+1)+'. '+(v.kind==='video'?'Видео':'Аудио')+
+       ' · '+stamp(v.time)+' / '+stamp(v.duration)+(v.playing?' · Играет':''),String(i))));
+     videoList.hidden=found.length<=1;
+     chosen=found[0];
+     await segmentRequest('status');
+-    mediaBox.hidden=false;
++    if(token===epoch && !el('protection-pane').hidden)mediaBox.hidden=false;
+   }
+   function changedPlayer(){
+     notice.textContent='Запись изменилась. Откройте щит ещё раз.';
+@@ -456,6 +471,7 @@ async function setupProtection(target){
+     };
+   }
+   function closePanel(){
++    ++epoch;chosen=null;mediaBox.hidden=true;
+     main.removeAttribute('data-managing');
+     el('protection-pane').hidden=true;
+     toggle.focus();
