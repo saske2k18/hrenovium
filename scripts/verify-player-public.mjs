@@ -33,6 +33,7 @@ function allMedia(root=document) {
 
 // Act only on the closed shadow tree of the installed component, in this
 // disposable browser. Never click through an overlay or accept a site dialog.
+let coveredByConsent;
 async function click(page,id,inspect=false){
   let hover=0;
   const button=await waitFor(async()=>{
@@ -52,11 +53,13 @@ async function click(page,id,inspect=false){
           const root=this.getRootNode();
           const el=document.elementFromPoint(x,y);
           const target=root.elementFromPoint(x,y);
+          if(r.width&&r.height&&el!==root.host&&el?.id==='fast-cmp-iframe')return {consent:true};
           if(r.width&&r.height&&el===root.host&&!this.contains(target)&&!root.host.hasAttribute('data-pointer-near'))return {hover:true,x,y};
           if(this.disabled||!target||!this.contains(target)||el!==root.host||!r.width||!r.height||
              !root.querySelector('#details')||!root.host.hasAttribute('data-hrenovium-media-download'))return null;
           return {x,y};
         }`});
+      if(result.value?.consent){coveredByConsent=true;continue;}
       if(result.value?.hover){
         if(hover++<4)await page.send('Input.dispatchMouseEvent',{type:'mouseMoved',x:result.value.x+(hover%2),y:result.value.y});
         continue;
@@ -82,6 +85,7 @@ try{
   await browser.send('Browser.setDownloadBehavior',{behavior:'deny'});
   for(const [name,url] of Object.entries(sites)){
     if(only.length&&!only.includes(name))continue;
+    coveredByConsent=false;
     const item={site:name,playing:false,panel:false,sound:false,restored:false};
     let tag=['audio','speech'].includes(name)?'audio':'video';
     const current=expression=>evaluate(page,`(()=>{const player=(${getMain})((${allMedia})(),'${tag}');return player&&(${expression});})()`);
@@ -149,7 +153,23 @@ try{
       }
       item.restored=!!await waitFor(()=>current('!player.muted'),'effect off',3500);
       stage='done';
-    }catch{item.unavailable=stage;}
+    }catch{
+      item.unavailable=stage;
+      if(coveredByConsent)item.consentOverControl=true;
+      if(page) item.observation=await evaluate(page,`(()=>{
+        const seen=e=>{const r=e.getBoundingClientRect();
+          return r.width>0&&r.height>0&&r.bottom>0&&r.right>0&&r.y<innerHeight&&r.x<innerWidth;
+        };
+        const roots=Array.from(document.querySelectorAll('[data-hrenovium-media-download]'));
+        const layers=roots.filter(seen).map(e=>{
+          const r=e.getBoundingClientRect();
+          const front=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+          return front===e?'panel':front?.localName==='iframe'?'frame':front?'covered':'outside';
+        });
+        return {controls:roots.length,layers,consent:[...document.querySelectorAll(
+            '#fast-cmp-iframe,#onetrust-banner-sdk,iframe[title*="consent" i],[aria-modal="true"]')].some(seen)};
+      })()`).catch(()=>null);
+    }
     finally{
       if(page){
         await page.send('Page.close').catch(()=>{});page.close();page=null;

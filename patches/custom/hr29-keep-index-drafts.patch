@@ -1,0 +1,110 @@
+diff --git a/chrome/browser/resources/hrenovium_sites/research.js b/chrome/browser/resources/hrenovium_sites/research.js
+index 2ecfdb9..89c0974 100644
+--- a/chrome/browser/resources/hrenovium_sites/research.js
++++ b/chrome/browser/resources/hrenovium_sites/research.js
+@@ -184,14 +184,23 @@ function resetResults(){
+   get('results').replaceChildren();status.textContent='';
+   if(ordinary)get('tip').hidden=!!query.value.trim();
+ }
+-async function refreshIndex(changeSettings=false) {
++function pendingPolicy() {
++  return state && (Number(get('capacity').value)!==state.limit ||
++      get('excluded').value!==state.except.join('\n'));
++}
++async function refreshIndex(submitted) {
+   const p=await lib.info();
++  // A <details> toggle or a cross-window event may finish after the next edit.
++  if(state && p.revision<state.revision)return;
++  const replace=!pendingPolicy() || (submitted &&
++      get('capacity').value===submitted.limit && get('excluded').value===submitted.except);
+   state=p;
+   get('space').textContent=describe(lib.bytes(p))+' из '+p.limit+' МиБ';
+-  if(changeSettings){
++  if(replace){
+     get('capacity').value=p.limit;
+     get('excluded').value=p.except.join('\n');
+   }
++  get('capacity').disabled=get('excluded').disabled=get('apply-policy').disabled=false;
+   get('wipe').disabled=!p.list.length;
+   const list=get('library-list');
+   list.replaceChildren();
+@@ -210,6 +219,7 @@ async function refreshIndex(changeSettings=false) {
+   }
+   if(!controls.open)return;
+   const tabs=await chrome.tabs.query({currentWindow:true});
++  if(state!==p)return;
+   pages.clear();
+   const select=get('sources');
+   select.replaceChildren();
+@@ -227,13 +237,14 @@ let updating=false;
+ async function edit(task){
+   if(updating || !ordinary)return;
+   updating=true;controls.setAttribute('aria-busy','true');
++  let submitted;
+   try{
+     say('');
+-    await task();
++    submitted=await task();
+     resetResults();
+   } catch(e){say(shortError(e));}
+   finally{
+-    try{await refreshIndex(true);}catch(e){say(shortError(e));}
++    try{await refreshIndex(submitted);}catch(e){say(shortError(e));}
+     controls.removeAttribute('aria-busy');updating=false;
+   }
+ }
+@@ -248,7 +259,7 @@ function captureArticle(expected) {
+ }
+ function bindIndex(){
+   controls.ontoggle=()=>{
+-    if(controls.open)refreshIndex(true).catch(e=>say(shortError(e)));
++    if(controls.open)refreshIndex().catch(e=>say(shortError(e)));
+   };
+   get('keep-page').onclick=()=>edit(async()=>{
+     const source=pages.get(+get('sources').value);
+@@ -276,11 +287,13 @@ function bindIndex(){
+     });
+   };
+   get('apply-policy').onclick=()=>edit(async()=>{
+-    const list=lib.parseList(get('excluded').value);
++    const fields={limit:get('capacity').value,except:get('excluded').value};
++    const list=lib.parseList(fields.except);
+     const count=state.list.filter(row=>lib.blocked(row,{except:list})).length;
+     if(count&&!confirm('Будет удалено из индекса материалов: '+count+'. Применить исключения?'))return;
+-    await lib.config(+get('capacity').value,list,state.revision);
++    await lib.config(+fields.limit,list,state.revision);
+     say('Размер и исключения сохранены.');
++    return fields;
+   });
+   get('wipe').onclick=()=>edit(async()=>{
+     if(!state.list.length||!confirm('Очистить локальный индекс? Копии PDF, статьи и расшифровки будут удалены из поиска.'))return;
+@@ -488,6 +501,8 @@ async function searchOther(request,phrase,p){
+       (unavailable.length?'. Недоступно: '+unavailable.join(', '):'');
+ }
+ function beginSearch(){
++  get('capacity').disabled=get('excluded').disabled=get('apply-policy').disabled=true;
++  get('wipe').disabled=get('keep-page').disabled=true;
+   scope='all';controls.hidden=false;
+   get('places').hidden=false;
+   get('heading').textContent='Поиск по браузеру';
+@@ -510,17 +525,15 @@ function beginSearch(){
+     resetResults();
+     if(viewer.open)viewer.close();
+     if(updating)return;
+-    const editing=controls.open && state && (Number(get('capacity').value)!==state.limit ||
+-        get('excluded').value!==state.except.join('\n'));
+-    if(editing){
++    if(pendingPolicy()){
+       get('library-list').replaceChildren();
+       say('Индекс изменился в другом окне. Проверьте настройки перед сохранением.');
+       return;
+     }
+-    refreshIndex(true).catch(e=>say(shortError(e)));
++    refreshIndex().catch(e=>say(shortError(e)));
+   });
+   bindIndex();
+-  refreshIndex(true).catch(e=>say(shortError(e)));
++  refreshIndex().catch(e=>say(shortError(e)));
+ }
+ 
+ query.oninput = resetResults;

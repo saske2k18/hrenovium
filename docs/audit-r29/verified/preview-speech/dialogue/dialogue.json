@@ -1,0 +1,117 @@
+{
+  "trace": {
+    "starts": [
+      {
+        "time": 6.798125,
+        "preset": "ru-voca-m",
+        "role": 1,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.7660833333333333,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 8.322506,
+        "preset": "ru-voca-m",
+        "role": 1,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.4942083333333334,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 13.286397,
+        "preset": "ru-voca-f",
+        "role": 2,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.6629166666666666,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 19.795663,
+        "preset": "ru-voca-m",
+        "role": 1,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.0895833333333333,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 21.807868,
+        "preset": "ru-voca-m",
+        "role": 1,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.1220833333333333,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 26.273997,
+        "preset": "ru-voca-f",
+        "role": 2,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.7662083333333334,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 28.047176,
+        "preset": "ru-voca-f",
+        "role": 2,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.0135833333333333,
+        "sourceRate": 24000,
+        "videoRate": 1
+      }
+    ],
+    "ended": 7,
+    "interrupted": 0
+  },
+  "fullFetches": 1,
+  "transcript": [
+    [
+      "6.54",
+      "00:06 · Голос 1\nДоброе утро.\nGood morning."
+    ],
+    [
+      "8.06",
+      "00:08 · Голос 1\nТы видел мой синий блокнот?\nHave you seen my blue notebook?"
+    ],
+    [
+      "13.02",
+      "00:13 · Голос 2\nЯ видела это на кухонном столе.\nI saw it on the kitchen table."
+    ],
+    [
+      "19.54",
+      "00:19 · Голос 1\nБольшое спасибо.\nThank you very much."
+    ],
+    [
+      "21.54",
+      "00:21 · Голос 1\nМне это нужно для работы.\nI need it for work."
+    ],
+    [
+      "26.02",
+      "00:26 · Голос 2\nПожалуйста.\nYou are welcome."
+    ],
+    [
+      "27.78",
+      "00:27 · Голос 2\nХорошего дня!\nHave a great day!"
+    ]
+  ],
+  "negative": -0.19391800000000003,
+  "index": {
+    "saved": 7,
+    "match": "Синий",
+    "time": 8.06,
+    "reached": 8.06,
+    "paused": true
+  }
+}

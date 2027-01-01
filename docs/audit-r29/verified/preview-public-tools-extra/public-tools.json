@@ -1,0 +1,32 @@
+[
+  {
+    "site": "demo",
+    "playing": false,
+    "panel": false,
+    "sound": false,
+    "restored": false,
+    "unavailable": "media",
+    "observation": {
+      "controls": 0,
+      "layers": [],
+      "consent": false
+    }
+  },
+  {
+    "site": "audio",
+    "playing": true,
+    "panel": false,
+    "sound": false,
+    "restored": false,
+    "shortLoop": true,
+    "unavailable": "button",
+    "consentOverControl": true,
+    "observation": {
+      "controls": 1,
+      "layers": [
+        "panel"
+      ],
+      "consent": true
+    }
+  }
+]

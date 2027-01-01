@@ -1,0 +1,35 @@
+[
+  {
+    "round": 0,
+    "cold": true,
+    "early": true,
+    "skipped": true,
+    "control": true,
+    "count": 2,
+    "panels": 1,
+    "hovered": true,
+    "stopped": true
+  },
+  {
+    "round": 1,
+    "cold": true,
+    "early": true,
+    "skipped": true,
+    "control": true,
+    "count": 0,
+    "panels": 1,
+    "hovered": true,
+    "stopped": true
+  },
+  {
+    "round": 2,
+    "cold": true,
+    "early": true,
+    "skipped": true,
+    "control": true,
+    "count": 3,
+    "panels": 1,
+    "hovered": true,
+    "stopped": true
+  }
+]

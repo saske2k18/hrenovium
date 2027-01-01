@@ -1,4 +1,4 @@
-# Сборка HrenOvium 1.28 для Windows x64
+# Сборка HrenOvium 1.29 для Windows x64
 
 Для сборки нужны Windows 10 или 11 x64 с поддержкой длинных путей (`LongPathsEnabled = 1`), PowerShell 7, Visual Studio 2022 с компонентом «Разработка классических приложений на C++», Windows SDK `10.0.28000.0` с метаданными WinRT для распознавания текста, Git, Python 3.11 или новее с `httplib2` в окружении `.venv`, Node.js и 7-Zip (`7z.exe`). Для проверок используйте Node.js 22 или новее со встроенным WebSocket. Дополнительные требования к установщику перечислены в [руководстве по компонентам](tools/studio/README.md).
 
@@ -6,12 +6,12 @@
 
 ## Исходники и сборка
 
-В [versions.lock.json](versions.lock.json) закреплён тег ungoogled-chromium-windows `158.0.8127.88-1.1`. Скрипт подготовки применяет [патчи HrenOvium](patches/custom/series) по порядку. После применения всей серии проверьте, что в `hrenovium_build_version.h` номер ревизии равен 28. Его используют браузер, установщики и средство подготовки выпуска. В интерфейсе видны **HrenOvium Stable 1.28** и **HrenOvium Preview 1.28**. Тег выпуска Stable на GitHub — `158.0.8127.88-1.1-r28`. В манифесте `tag` равен `158.0.8127.88-1.1`, а `build_revision` равен `28`. При одинаковой версии движка обновление с 1.27 определяется по ревизии.
+В [versions.lock.json](versions.lock.json) закреплён тег ungoogled-chromium-windows `158.0.8127.88-1.1`. Скрипт подготовки применяет [патчи HrenOvium](patches/custom/series) по порядку. После применения всей серии проверьте, что в `hrenovium_build_version.h` номер ревизии равен 29. Его используют браузер, установщики и средство подготовки выпуска. В интерфейсе видны **HrenOvium Stable 1.29** и **HrenOvium Preview 1.29**. Тег выпуска Stable на GitHub — `158.0.8127.88-1.1-r29`. В манифесте `tag` равен `158.0.8127.88-1.1`, а `build_revision` равен `29`. При одинаковой версии движка обновление с 1.28 определяется по ревизии.
 
 ```powershell
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-env.ps1
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\scripts\prepare-sources.ps1
-pwsh -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-and-verify.ps1 -PersonalNewTab -OutputDirectory dist/hr28-review -Jobs 8 -SkipRunTest
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-and-verify.ps1 -PersonalNewTab -OutputDirectory dist/hr29-review -Jobs 8 -SkipRunTest
 ```
 
 Для каждой сборки используйте новый каталог. Флаг `-SkipRunTest` откладывает проверку запуска. До установки проверьте содержимое архива и запустите проверки с распакованным браузером. Для обычной установки Stable используйте отдельную виртуальную машину Windows.
@@ -36,7 +36,7 @@ node scripts/verify-player-public.mjs "$browser" "$output/public-tools" example 
 
 Проверьте переходы между всеми подборками новой вкладки в узком и широком окнах. Повторите проверку при отключённых анимациях. Проверьте выбор Liquid Glass при первом запуске, ползунок в разделе оформления, сохранение выбора после перезапуска и независимость обычных страниц от настройки браузера. Для сравнения карусели запустите capture-native-satin.mjs с одинаковыми параметрами на предыдущей версии и кандидате. Файл draw-intervals.json содержит интервалы между вызовами Display::DrawAndSwap в миллисекундах. Эти данные характеризуют отрисовку, но по ним нельзя определить время вывода каждого кадра монитором.
 
-Патч `hr18-home-cleanup.patch` переносит возврат скрытых сайтов с главной в **Настройки → Оформление** (`chrome://settings/#appearance-title`). В тестовом профиле 1.27 скройте с главной сайт из закладок и обновитесь до 1.28. Проверьте, что закладка сохранилась, сайт скрыт, а плашки возврата на главной нет. В разделе «Тема и карусель вкладок» рядом с настройками обоев проверьте число скрытых сайтов. Нажмите «Вернуть скрытые сайты». Проверьте сообщение «Сайты снова видны на главной». Убедитесь, что сайт снова доступен на главной, а кнопка в настройках исчезла.
+Патч `hr18-home-cleanup.patch` переносит возврат скрытых сайтов с главной в **Настройки → Оформление** (`chrome://settings/#appearance-title`). В тестовом профиле 1.28 скройте с главной сайт из закладок и обновитесь до 1.29. Проверьте, что закладка сохранилась, сайт скрыт, а плашки возврата на главной нет. В разделе «Тема и карусель вкладок» рядом с настройками обоев проверьте число скрытых сайтов. Нажмите «Вернуть скрытые сайты». Проверьте сообщение «Сайты снова видны на главной». Убедитесь, что сайт снова доступен на главной, а кнопка в настройках исчезла.
 
 В 1.17 изменилось размещение кнопки загрузки под видео YouTube. На тестовой странице `/watch` проверьте два варианта строки действий, со штатной кнопкой «Скачать» и без неё. В обоих случаях должна быть видна одна кнопка загрузки HrenOvium. Сузьте окно и откройте панель. Убедитесь, что границы строки не обрезают панель и все команды доступны. Для защищённого видео проверьте, что штатные элементы остались без изменений.
 
@@ -55,7 +55,7 @@ $media = Join-Path $env:LOCALAPPDATA 'HrenOvium/Video'
 & $python -B scripts/fixtures/dialogue.py tools/studio $media "$output/input"
 & $python -B scripts/fixtures/check-roles.py tools/studio "$output/input"
 & $python -B tools/studio/verify-voice-choices.py $media
-node scripts/verify-dialogue.mjs "$browser" "$output/input/dialogue.webm" "$output/dialogue"
+node scripts/verify-dialogue.mjs "$browser" "$output/input/dialogue.webm" "$output/dialogue" --library
 & $python -B scripts/fixtures/recognize-output.py $media "$output/dialogue"
 & $python -B scripts/fixtures/check-voices.py tools/studio "$output/dialogue"
 node scripts/verify-dialogue.mjs "$browser" "$output/input/dialogue.webm" "$output/no-range" --no-range
@@ -65,11 +65,11 @@ foreach ($action in 'stop','play','seek','paused') {
 }
 ```
 
-У Preview и Stable общая локальная служба. Проверяйте её версию перед измерениями. Ключ `--legacy` для `verify-dialogue.mjs` нужен лишь для сравнения со службой 1.26. В текущей сборке проверьте обе роли, фактически поданный в Web Audio звук, время начала каждой фразы и остановку при перемотке. Для сравнения режимов на одной записи запускайте `verify-studio.mjs` с `--ahead --origin` и отдельно с `--ahead --hold`. [Результаты](docs/audit-r28/README.md).
+У Preview и Stable общая локальная служба. Проверяйте её версию перед измерениями. Ключ `--legacy` для `verify-dialogue.mjs` нужен лишь для сравнения со службой 1.26. В текущей сборке проверьте обе роли, фактически поданный в Web Audio звук, время начала каждой фразы и остановку при перемотке. Для сравнения режимов на одной записи запускайте `verify-studio.mjs` с `--ahead --origin` и отдельно с `--ahead --hold`. [Результаты](docs/audit-r29/README.md).
 
 ## Фильтры и локальный перевод
 
-Выпуск 1.28 использует снимок EasyList и EasyPrivacy. В каталоге исходников EasyList переключитесь на коммит `4c68e527bd86a59c16234a42c19a05516aabf9e9`. При проверке передайте путь к этому каталогу в `$easylist`. Список уже включён в серию, для сборки не нужно скачивать его повторно.
+Выпуск 1.29 использует снимок EasyList и EasyPrivacy. В каталоге исходников EasyList переключитесь на коммит `4c68e527bd86a59c16234a42c19a05516aabf9e9`. При проверке передайте путь к этому каталогу в `$easylist`. Список уже включён в серию, для сборки не нужно скачивать его повторно.
 
 ```powershell
 py -3.13 scripts/build-ad-domains.py $easylist "$env:TEMP/ad_domains.txt"
@@ -79,7 +79,7 @@ node scripts/verify-voice-queue.mjs "$src/chrome/browser/resources/hrenovium_sit
 node scripts/verify-studio-queue.mjs "$src/chrome/browser/resources/hrenovium_sites/worker.js"
 ```
 
-[Тестовый профиль, звук, синтетические и настоящие страницы](docs/audit-r28/README.md). Для офлайн-сценариев укажите исполняемый файл OpenSSL в переменной окружения `OPENSSL`. По умолчанию используется `C:/Program Files/Git/usr/bin/openssl.exe`. Сертификат действует только для локального теста. Для сборки установщика создайте чистый рабочий каталог с зависимостями из текущего `windows.lock`.
+[Тестовый профиль, звук, синтетические и настоящие страницы](docs/audit-r29/README.md). Для офлайн-сценариев укажите исполняемый файл OpenSSL в переменной окружения `OPENSSL`. По умолчанию используется `C:/Program Files/Git/usr/bin/openssl.exe`. Сертификат действует только для локального теста. Для сборки установщика создайте чистый рабочий каталог с зависимостями из текущего `windows.lock`.
 
 ## Группы, проекты и разделение экрана
 
@@ -97,29 +97,41 @@ py -3.13 scripts/fixtures/isolated-grid.py $browser "$out/grid-dark" 3 4 2 --dar
 
 В ручном сценарии `scripts/windows-qa.py manual` гостевая Windows дополнительно открывает два, три и четыре тестовых документа. Проверка двигает разделители внутри отключённой от сети гостевой системы, затем сопоставляет размеры областей до и после. Операции мышью разрешены лишь в проверенном окне этой машины. К проверке подписанного источника обновлений в `scripts/verify-public-update.mjs` добавьте `--repeat`, чтобы проверить время ручного запроса при двух открытых страницах настроек.
 
+## Поиск и локальный индекс
+
+В серии используются `hr29-local-unified-library.patch`, `hr29-keep-index-drafts.patch` и `hr29-transcript-save-focus.patch`. Сборка включает готовые модули [PDF.js](https://github.com/mozilla/pdf.js) из `pdfjs-dist@6.5.438`, сохранённые в первом патче вместе с лицензией. Обращение к npm при сборке не требуется.
+
+```powershell
+node scripts/verify-unified-library.mjs $browser "$out/unified" docs/audit-r11/english-fixture.webm
+```
+
+Запускайте эту проверку на распакованном ZIP, установленной Preview и установленной Stable с новыми каталогами результатов. Временный профиль читает страницы собственного сервера на 127.0.0.1. PDF из двух страниц создаётся внутри браузера. Проверьте переход на вторую страницу, переход из найденной реплики в плеер, открытие нужной заметки и проекта. Для исключений тест принудительно повторяет асинхронное чтение индекса во время ввода, затем проверяет отказ при опечатке, удаление статьи, очистку связанных записей и сохранность исходников.
+
+Ключ `--library` в проверке диалога дополнительно даёт тестовому материалу адрес HTTPS с временным сертификатом на локальном сервере. Скрипт нажимает «Сохранить для поиска», проверяет фокус и число реплик, ищет слово из перевода и сверяет остановку на исходной секунде. Закрытая гостевая Windows при ручной установке также проверяет Ctrl + Enter в палитре, выдачу по собственной странице и отсутствие текста фразы в адресе результатов.
+
 ## Проверка на Windows
 
 Для проверки формы используйте каталог с доверенной локальной сборкой. Укажите доступные для записи пути на месте `$out` и `$dist`. Прогон открывает форму за пределами рабочего стола и не запускает установку. Он проверяет две темы, четыре масштаба, небольшую рабочую область, клавиатурный фокус и прежние наборы голосов.
 
 ```powershell
-powershell.exe -NoProfile -File scripts/verify-setup-form.ps1 -Path "$dist/HrenOvium-setup-x64.exe" -Out "$out/manual.png" -Revision 28 -Stable -ManualUpgrade -Matrix
-powershell.exe -NoProfile -File scripts/verify-setup-form.ps1 -Path "$dist/HrenOvium-setup-x64.exe" -Out "$out/browser.png" -Revision 28 -Stable -FromBrowser -Matrix
+powershell.exe -NoProfile -File scripts/verify-setup-form.ps1 -Path "$dist/HrenOvium-setup-x64.exe" -Out "$out/manual.png" -Revision 29 -Stable -ManualUpgrade -Matrix
+powershell.exe -NoProfile -File scripts/verify-setup-form.ps1 -Path "$dist/HrenOvium-setup-x64.exe" -Out "$out/browser.png" -Revision 29 -Stable -FromBrowser -Matrix
 ```
 
-Для публичного пакета соберите файлы браузера из архива в папку `HrenOvium-windows-x64` и упакуйте её в `dist/hrenovium-r28/HrenOvium-windows-x64.zip`. В корне этой папки должны лежать `chrome.exe`, `chrome.dll`, `resources.pak` и каталог `locales`. Проверьте, что файлы соответствуют сборке из `out/Default`. Установщик Stable включает `mini_installer.exe`, локальный установщик Preview включает ZIP этой же сборки. Сверьте содержимое каждого установщика с исходным пакетом.
+Для публичного пакета соберите файлы браузера из архива в папку `HrenOvium-windows-x64` и упакуйте её в `dist/hrenovium-r29/HrenOvium-windows-x64.zip`. В корне этой папки должны лежать `chrome.exe`, `chrome.dll`, `resources.pak` и каталог `locales`. Проверьте, что файлы соответствуют сборке из `out/Default`. Установщик Stable включает `mini_installer.exe`, локальный установщик Preview включает ZIP этой же сборки. Сверьте содержимое каждого установщика с исходным пакетом.
 
 Упаковка проверяет каждый файл. Путь назначения должен быть свободен.
 
 ```powershell
-$archive = Get-ChildItem dist/hr28-review -Filter *.zip
+$archive = Get-ChildItem dist/hr29-review -Filter *.zip
 if ($archive.Count -ne 1) {throw 'Expected one Windows archive'}
-py -3.13 scripts/package-desktop-zip.py $archive.FullName dist/hrenovium-r28/HrenOvium-windows-x64.zip
+py -3.13 scripts/package-desktop-zip.py $archive.FullName dist/hrenovium-r29/HrenOvium-windows-x64.zip
 ```
 
 Задайте в `$browser` путь к распакованному `chrome.exe`, в `$previous` путь к исполняемому файлу предыдущего публичного выпуска, в `$sample` путь к тестовому WebM длительностью от 21 секунды, в `$evidence` путь к пустой папке. Проверьте главную и значки отдельно командами `node scripts/verify-home-r15.mjs CHROME_EXE OUT_DIR` и `node scripts/verify-site-marks.mjs CHROME_EXE OUT_DIR`. Название сценария главной сохранилось с 1.15.
 
 ```powershell
-$rev = 28
+$rev = 29
 $dist = "dist/hrenovium-r$rev"
 $work = Join-Path $env:TEMP "hr-build-$rev"
 .\tools\studio\Build.ps1 -Source $src -Work $work -Installer "$src\out\Default\mini_installer.exe" -Output "$dist\HrenOvium-setup-x64.exe"
@@ -170,7 +182,7 @@ python scripts/prepare-release.py --source $src --repo $releaseRepo --dist $dist
 python .\scripts\sign-release-manifest.py path\to\release-manifest.json
 ```
 
-Проверьте обновление предыдущей Stable вручную и через подписанный манифест. После перезапуска проверьте версию и сохранность тестовой закладки. После успешной установки Stable в отдельной виртуальной машине повторите подготовку с флагом `--installed` и снова подпишите манифест. Поле `install_test_passed` получает значение `true`. Для совместимости с прежними загрузчиками поле `installed` сохраняет значение `false`. Проверьте итоговый файл командой `node scripts/verify-release-manifest.mjs MANIFEST_PATH 158.0.8127.88-1.1-r28`.
+Проверьте обновление предыдущей Stable вручную и через подписанный манифест. После перезапуска проверьте версию и сохранность тестовой закладки. После успешной установки Stable в отдельной виртуальной машине повторите подготовку с флагом `--installed` и снова подпишите манифест. Поле `install_test_passed` получает значение `true`. Для совместимости с прежними загрузчиками поле `installed` сохраняет значение `false`. Проверьте итоговый файл командой `node scripts/verify-release-manifest.mjs MANIFEST_PATH 158.0.8127.88-1.1-r29`.
 
 Для черновика выпуска сопровождающий запускает `scripts/publish-desktop.ps1 -Dist $dist -Commit $sha -PreviousBrowser $previous -CandidateBrowser $browser -Channel Draft`. Скрипт проверяет отправленный коммит и файлы выпуска. Передайте токен GitHub только в окружении текущего процесса. После проверки черновика используйте `-Channel Publish -DraftId $draftId`. Загрузите опубликованные файлы без авторизации, сверьте контрольные суммы и подпись манифеста. В `scripts/verify-public-update.mjs` ожидайте состояние `available` для прежней версии и `current` для новой. Установщик Preview и тестовые профили остаются локально.
 

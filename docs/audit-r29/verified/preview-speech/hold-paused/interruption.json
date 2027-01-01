@@ -1,0 +1,10 @@
+{
+  "action": "paused",
+  "initial": 0.005594,
+  "after": {
+    "paused": true,
+    "position": 0.005594
+  },
+  "configEnabled": true,
+  "staleStarts": 0
+}

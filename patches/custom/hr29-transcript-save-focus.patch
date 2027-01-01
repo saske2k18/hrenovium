@@ -1,0 +1,25 @@
+diff --git a/chrome/browser/resources/hrenovium_sites/content.js b/chrome/browser/resources/hrenovium_sites/content.js
+index e1ad4d5..1b793a8 100644
+--- a/chrome/browser/resources/hrenovium_sites/content.js
++++ b/chrome/browser/resources/hrenovium_sites/content.js
+@@ -849,16 +849,17 @@
+     const phrases=add(timeline,'div','','phrase-list');
+     const paging=add(timeline,'div','','phrase-paging');
+     const keepText=btn(timeline,'Сохранить для поиска','keep-phrases',async b=>{
+-      if(!navigator.userActivation.isActive || b.disabled || !saved.length ||
++      if(!navigator.userActivation.isActive || b.getAttribute('aria-disabled')==='true' || !saved.length ||
+           m.mediaKeys || m.srcObject || !Number.isFinite(m.duration))return;
+-      b.disabled=true;
++      // Native disabled blurs this button, which would dismiss the panel before feedback.
++      b.setAttribute('aria-disabled','true');
+       try{
+         const rows=saved.map(row=>({time:row.start,text:[row.text,row.translation].filter(Boolean).join(' · ')}));
+         const result=await chrome.runtime.sendMessage({type:'libraryTranscript',duration:m.duration,
+             player:[...document.querySelectorAll('video,audio')].indexOf(m),rows});
+         note(result?.ok?'В локальном индексе фраз: '+rows.length+'.':
+             result?.error||'Не удалось сохранить текст.');
+-      }finally{b.disabled=false;}
++      }finally{b.removeAttribute('aria-disabled');}
+     });
+     keepText.title='Сохранить доступные фразы и адрес этой записи в профиле. Удалить их можно в поиске.';
+     const size=40;

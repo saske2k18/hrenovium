@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import {spawn} from 'node:child_process';
+import {spawn,execFileSync} from 'node:child_process';
+import {createHash,X509Certificate} from 'node:crypto';
+import {createServer as createTLS} from 'node:https';
 import {once} from 'node:events';
 import {mkdtemp,readFile,writeFile,mkdir} from 'node:fs/promises';
 import {createServer} from 'node:http';
@@ -29,7 +31,7 @@ if (saveTest) console.log('fixture',sample);
 const video=await readFile(file);
 const nonSeekable=process.argv.includes('--no-range');
 const {video:serveMedia}=await import('./desktop-fixture.mjs');
-const server=createServer((req,res)=>{
+const serve=(req,res)=>{
  if(req.url.endsWith('.webm')){
    if(req.headers['sec-fetch-dest']==='empty')fullFetches++;
    if(!nonSeekable)return serveMedia(req,res,video);
@@ -41,13 +43,25 @@ const server=createServer((req,res)=>{
  (blob?'<script>fetch("/'+sample+'").then(r=>r.blob()).then(b=>{media.src=URL.createObjectURL(b)})</script>':'')+
  (req.url==='/timing'?'<script>const tr=media.addTextTrack("subtitles","Test","en");tr.mode="hidden";tr.addCue(new VTTCue(8,10.6,"Hello, welcome to the world of science."));tr.addCue(new VTTCue(12,16,"The green chair is empty."));</script>':'')+
  (req.url==='/text'?'<script>const tr=media.addTextTrack("subtitles","Test","en");tr.mode="hidden";tr.addCue(new VTTCue(0,37,"The green chair is empty."));</script>':''));
-});
+};
 const profile=await mkdtemp(join(tmpdir(),'studio-test-'));
-let browser,page,child;
+const library=process.argv.includes('--library');
+let browser,page,child,server;
 try{
- server.listen(0,'127.0.0.1');await once(server,'listening');
- const baseUrl='http://127.0.0.1:'+server.address().port;
  const extensionArgs=[];
+ if(library) {
+   const cert=join(profile,'offline.crt'),key=join(profile,'offline.key');
+   execFileSync(process.env.OPENSSL || 'C:/Program Files/Git/usr/bin/openssl.exe',
+     ['req','-x509','-newkey','rsa:2048','-keyout',key,'-out',cert,'-days','1','-nodes',
+      '-subj','/CN=offline.test','-addext','subjectAltName=DNS:offline.test'],{stdio:'pipe',windowsHide:true});
+   const crt=await readFile(cert);
+   const pin=createHash('sha256').update(new X509Certificate(crt).publicKey.export({type:'spki',format:'der'})).digest('base64');
+   server=createTLS({cert:crt,key:await readFile(key)},serve);
+   extensionArgs.push('--ignore-certificate-errors-spki-list='+pin,'--no-proxy-server','--disable-quic');
+ } else server=createServer(serve);
+ server.listen(0,'127.0.0.1');await once(server,'listening');
+ const baseUrl=library?'https://offline.test':'http://127.0.0.1:'+server.address().port;
+ if(library)extensionArgs.push('--host-resolver-rules=MAP * 127.0.0.1:'+server.address().port+', EXCLUDE 127.0.0.1');
   const testExtension=process.argv.indexOf('--test-extension');
   if(testExtension>=0){
     const extension=resolve(process.argv[testExtension+1]);
@@ -270,6 +284,31 @@ try{
     assert(Math.abs(report.negative+.2)<.12,'negative delay '+report.negative);
     await evaluate(page,'media.pause()');
     await click('#back-timeline');await click('#start-dub');
+    if(library) {
+      // Save what the player actually heard. Use only a synthetic HTTPS site.
+      await click('#open-timeline');
+      await click('#keep-phrases');
+      await waitFor(async()=>/В локальном индексе фраз: 7/.test(await status()),'real saved phrases',7500);
+      const seen=await readControl('#keep-phrases','function(){const r=this.getBoundingClientRect();return {width:r.width,expanded:!this.closest("#details").hidden,focus:this.getRootNode().activeElement===this}}');
+      console.log('Post-save panel',seen);
+      assert(seen.expanded&&seen.focus&&seen.width>0,'panel stays open after saving');
+      await screenshot('kept');
+      const {targetId}=await browser.send('Target.createTarget',{url:'chrome-extension://ndhjhjmpgogamhnpmmbofookpjppfdln/research.html'});
+      const searchTab=await connect((await waitFor(async()=>(await (await fetch(endpoint+'/json/list')).json()).find(x=>x.id===targetId),'search tab')).webSocketDebuggerUrl);
+      try {
+        await waitFor(()=>evaluate(searchTab,'document.querySelector("#places [data-group=video]")&&!document.getElementById("capacity").disabled'),'search ready');
+        await evaluate(searchTab,"document.querySelector('#places [data-group=video]').click();get('query').value='Синий';get('search').requestSubmit()");
+        await waitFor(()=>evaluate(searchTab,"document.querySelectorAll('#results [data-type=video] button').length===1"),'indexed dialog');
+        assert.equal(await evaluate(searchTab,"document.querySelector('#results').innerText.toLowerCase().includes('notebook')"),true);
+        await evaluate(searchTab,"document.querySelector('#results [data-type=video] button').click()");
+        const time=Number(match[0][0]);
+        await waitFor(()=>evaluate(page,'!media.seeking&&Math.abs(media.currentTime-'+time+')<0.24'),'return from index',8000);
+        const reached=await evaluate(page,'[document.visibilityState,media.currentTime,media.paused]');
+        assert.equal(reached[0],'visible');assert.equal(reached[2],true);
+        report.index={saved:7,match:'Синий',time,reached:reached[1],paused:reached[2]};
+        console.log('PASS saved lookup',report.index);
+      } finally {searchTab.close();await browser.send('Target.closeTarget',{targetId});}
+    }
   }
   await writeFile(join(capture,'dialogue.json'),JSON.stringify(report,null,2)+'\n');
   console.log('PASS dialogue',JSON.stringify(report));
@@ -277,7 +316,7 @@ try{
   await checkDialogue();
 }finally{
   await closeNativeTestBrowser(child,browser,page?[page]:[]);
-  server.closeAllConnections();
-  server.close();
+  server?.closeAllConnections();
+  server?.close();
   await removeNativeTestProfile(profile);
 }

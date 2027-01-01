@@ -304,3 +304,6 @@ hr25-show-markers-after-metadata.patch
 hr26-player-picture-and-audio.patch
 hr27-timing-timeline-and-speakers.patch
 hr28-workspaces-and-adjustable-grids.patch
+hr29-local-unified-library.patch
+hr29-keep-index-drafts.patch
+hr29-transcript-save-focus.patch

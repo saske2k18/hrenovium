@@ -19,7 +19,8 @@ const timing=process.argv.includes('--timing');
 const interrupt=process.argv.find(s=>s.startsWith('--hold-action='))?.split('=')[1];
 if(interrupt)assert(timing && ['paused','stop','seek','play'].includes(interrupt));
 const aheadTrial=process.argv.includes('--ahead') &&
-    (process.argv.includes('--origin') || process.argv.includes('--hold'));
+    (process.argv.includes('--origin') || process.argv.includes('--hold') ||
+     (process.argv.includes('--ad-hint') && !process.argv.includes('--late-start')));
 const hold=(timing || aheadTrial) && (!!interrupt||process.argv.includes('--hold'));
 const warm=timing && !hold && process.argv.includes('--warm');
 const baseline=process.argv.includes('--before');
@@ -236,6 +237,14 @@ try{
       })()`);
     }
     if(interrupt==='paused')await evaluate(page,'media.pause()');
+    if(adHint) {
+      await evaluate(page,`(()=>{
+        window.hrHintSeeks = [];
+        media.addEventListener('seeking', () => hrHintSeeks.push(media.currentTime));
+        return true;
+      })()`);
+      console.log('Ad playback before translation',await evaluate(page,'media.currentTime'));
+    }
     const started=Date.now();
     await click('#start-dub');
     if(interrupt){
@@ -346,7 +355,10 @@ try{
         };
         await waitFor(prompt,'ASR hint visible',4000);
         const t=await evaluate(page,'media.currentTime');
-        assert(t<22,'prompt must not auto-skip');
+        const seeks=await evaluate(page,'window.hrHintSeeks');
+        console.log('Hint on media timeline',t,'seeks',JSON.stringify(seeks));
+        assert.deepEqual(seeks,[],'prompt must not auto-skip');
+        assert(t<22,'label did not appear during the sponsored phrase');
         console.log('PASS locally recognized speech, explicit hint without automatic seek',t);
       }
       if(resumeLive){

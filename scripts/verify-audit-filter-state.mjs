@@ -24,6 +24,7 @@ let observeResponse;
 const messages = [];
 const chrome = {
   alarms: {onAlarm:{addListener(cb){alarmListeners.push(cb);}},create:async(n,v)=>alarms.set(n,v),clear:async n=>alarms.delete(n)},
+  history: {onVisitRemoved: {addListener() {}}},
   webRequest: {onCompleted: {addListener(callback) { observeResponse = callback; }}},
   contextMenus: {onClicked: {addListener() {}}},
   tabs: {onDetached: {addListener() {}}, onRemoved: {addListener() {}}, onUpdated: {addListener() {}}},
@@ -71,7 +72,7 @@ const context = vm.createContext({chrome, fetch, console, URL, AbortSignal,
                                   crypto: webcrypto, TextEncoder, Blob});
 const assets=join(root,'chrome/browser/resources/hrenovium_sites');
 const scripts=new Map();
-for(const file of ['filter_updates.js','deferred_tabs.js']){
+for(const file of ['filter_updates.js','deferred_tabs.js','local_library.js']){
   if(source.includes("'"+file+"'"))scripts.set(file,await readFile(join(assets,file),'utf8'));
 }
 context.importScripts=(...files)=>{

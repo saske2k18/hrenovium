@@ -1,0 +1,30 @@
+{
+  "profiles": 2,
+  "opened": 4,
+  "rows": [
+    {
+      "fixture": "a1",
+      "cookieSent": true,
+      "cookieRead": true,
+      "domStorage": true
+    },
+    {
+      "fixture": "b1",
+      "cookieSent": true,
+      "cookieRead": true,
+      "domStorage": true
+    },
+    {
+      "fixture": "a2",
+      "cookieSent": true,
+      "cookieRead": true,
+      "domStorage": true
+    },
+    {
+      "fixture": "b2",
+      "cookieSent": true,
+      "cookieRead": true,
+      "domStorage": true
+    }
+  ]
+}

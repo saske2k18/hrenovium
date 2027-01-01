@@ -1,0 +1,10 @@
+{
+  "action": "seek",
+  "initial": 2.2,
+  "after": {
+    "paused": true,
+    "position": 2.2
+  },
+  "configEnabled": true,
+  "staleStarts": 0
+}

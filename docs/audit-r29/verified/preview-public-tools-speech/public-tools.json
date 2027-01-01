@@ -1,0 +1,15 @@
+[
+  {
+    "site": "speech",
+    "playing": false,
+    "panel": false,
+    "sound": false,
+    "restored": false,
+    "unavailable": "playing",
+    "observation": {
+      "controls": 0,
+      "layers": [],
+      "consent": false
+    }
+  }
+]

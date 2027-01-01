@@ -175,6 +175,34 @@ function Test-PaneResize([int]$Count) {
         $cells=$next
     }
     Report "Pointer resize $Count verified"
+    if($Count -eq 2 -and $meta.revision -ge 29){
+        [QAGuestInput]::Palette($h,$win.Id,$false)
+        $field=Wait-Result {
+            $items=$node.FindAll($tree,[Windows.Automation.Condition]::TrueCondition)
+            $edits=@($items|Where-Object {$_.Current.ProcessId -eq $win.Id -and $_.Current.ControlType -eq [Windows.Automation.ControlType]::Edit -and $_.Current.HasKeyboardFocus})
+            if($edits.Count -ne 1 -or $edits[0].Current.ClassName -eq 'OmniboxViewViews'){return}
+            if(!@($items|Where-Object {$_.Current.Name -like '*PaneTrial2*' -and !$_.Current.IsOffscreen}).Count){return}
+            $edits[0]
+        } 'second palette on verified test browser' 35
+        $value=$field.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern)
+        if($value.Current.Value -or !$field.Current.HasKeyboardFocus){throw 'Use only an empty palette'}
+        [QAGuestInput]::SearchTerm($h,$win.Id)
+        $null=Wait-Result {$value.Current.Value -eq 'resize' -and $field.Current.HasKeyboardFocus} 'test string' 12
+        if(!$field.Current.HasKeyboardFocus -or $field.Current.ProcessId -ne $win.Id){throw 'Test field changed'}
+        [QAGuestInput]::SearchShortcut($h,$win.Id)
+        $page='chrome-extension://ndhjhjmpgogamhnpmmbofookpjppfdln/research.html'
+        $null=Wait-Result {
+            (Invoke-RestMethod -Uri "http://127.0.0.1:$localPort/json/list" -UseBasicParsing) |
+                Where-Object {$_.url -eq $page -and $_.title -like 'Поиск по браузеру*'}
+        } 'clean search URL after shortcut' 35
+        $null=Wait-Result {
+            $items=$node.FindAll($tree,[Windows.Automation.Condition]::TrueCondition)
+            $term=@($items|Where-Object {$_.Current.AutomationId -eq 'query' -and $_.Current.ProcessId -eq $win.Id})
+            if($term.Count -ne 1 -or $term[0].GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).Current.Value -ne 'resize'){return}
+            @($items|Where-Object {$_.Current.Name -match '^Найдено: [1-9]'}).Count -gt 0
+        } 'palette query in local results' 35
+        Report 'Ctrl+Enter verified with filled search field, local hits and clean URL'
+    }
     Close-TestBrowser
 }
 function Start-FeedUpdate {
@@ -312,6 +340,24 @@ public class QAGuestInput {
         }else if(!PostMessage(top,0x100,(IntPtr)13,(IntPtr)1)||
                  !PostMessage(top,0x101,(IntPtr)13,(IntPtr)unchecked((int)0xc0000001)))
             throw new Exception("Palette selection");
+    }
+    [DllImport("user32.dll")] static extern void keybd_event(byte key,byte scan,uint flags,UIntPtr info);
+    public static void SearchTerm(IntPtr top,int id) {
+        foreach(char c in "resize") {
+            CheckBrowser(top,id);
+            if(!PostMessage(top,0x102,(IntPtr)(int)c,(IntPtr)1))
+                throw new Exception("Test string");
+        }
+    }
+    public static void SearchShortcut(IntPtr top,int id) {
+        CheckBrowser(top,id);
+        keybd_event(17,29,0,UIntPtr.Zero);
+        try {
+            System.Threading.Thread.Sleep(125);
+            CheckBrowser(top,id);
+            keybd_event(13,28,0,UIntPtr.Zero);
+            keybd_event(13,28,2,UIntPtr.Zero);
+        } finally { keybd_event(17,29,2,UIntPtr.Zero); }
     }
     static void Pointer(IntPtr top,int id,int x,int y) {
         CheckBrowser(top,id);

@@ -72,3 +72,13 @@ threads and disable spinning. The installed model includes LICENSE and NOTICE.
 The accent dictionary and accent models use ruaccent under the MIT license.
 See [component notices](tools/studio/NOTICES.txt) and the pinned
 [Python dependencies](tools/studio/windows.lock).
+
+## 11. Local PDF reading
+
+[Mozilla PDF.js](https://github.com/mozilla/pdf.js) is distributed under the
+[Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0).
+The release includes the unmodified prebuilt modules `build/pdf.min.mjs`
+and `build/pdf.worker.min.mjs` from
+[pdfjs-dist 6.5.438](https://www.npmjs.com/package/pdfjs-dist/v/6.5.438).
+The package license is included as `pdfjs-license.txt` in the built-in
+component and linked from the local index. No remote PDF service is used.

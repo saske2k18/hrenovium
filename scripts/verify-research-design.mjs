@@ -30,9 +30,9 @@ async function inspect(){
         hex=>String.fromCharCode(97+parseInt(hex,16)));
     await writeFile(join(dir,'manifest.json'),JSON.stringify({
       name:'Research fixture',version:'1.0',manifest_version:3,key:key.toString('base64'),
-      permissions:['tabs','bookmarks','scripting','storage'],host_permissions:['http://127.0.0.1/*'],
+      permissions:['tabs','history','bookmarks','scripting','storage'],host_permissions:['http://127.0.0.1/*'],
     }));
-    for(const f of ['research.html','research.js'])await copyFile(join(research,f),join(dir,f));
+    for(const f of ['research.html','research.js','local_library.js','local_pdf.js'])await copyFile(join(research,f),join(dir,f));
     for(const f of ['notebook.html','notebook.css','notebook.js'])await copyFile(join(notebook,f),join(dir,f));
     fixtures.push(dir);
   }
