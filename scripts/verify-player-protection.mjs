@@ -600,6 +600,16 @@ try {
   check('YouTube on exempt parent',await youtubeEmbed('frame.test'),{ads:true,slot:true,intact:true});
   check('no sponsor request on exempt parent',sb.length,requests);
   check('YouTube on ordinary parent',await youtubeEmbed('other.test'),{ads:false,slot:false,intact:true});
+  if(process.argv.includes('--repeat-embed')){
+    // Each navigation gets a new top document and a new cross-origin frame.
+    // Keep the 950 ms check and the original ordinary and exempt cases.
+    for(let i=1;i<=10;i++){
+      const prior=sb.length;
+      check('exempt frame '+i,await youtubeEmbed('frame.test'),{ads:true,slot:true,intact:true});
+      check('private frame '+i,sb.length,prior);
+      check('ordinary frame '+i,await youtubeEmbed('other.test'),{ads:false,slot:false,intact:true});
+    }
+  }
   await visit('rutube.ru');
   check('site exception', [await fetchOK(matrix[1][1]),await cue('chapters','Реклама'),(await stateOfPage())[1]],[true,false,true]);
   await state({adExceptSites:[],blockAds:false},1,false);

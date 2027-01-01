@@ -1,0 +1,36 @@
+{
+  "paused": 8.661514,
+  "starts": [
+    {
+      "time": 8.005054,
+      "contextStart": 6.554666666666667,
+      "rate": 1,
+      "offset": 0,
+      "duration": 2.0170416666666666,
+      "sourceRate": 24000,
+      "videoRate": 1.25,
+      "stoppedAt": 8.661514,
+      "sampleAtStop": 7.072
+    },
+    {
+      "time": 8.727521,
+      "contextStart": 7.28,
+      "rate": 1,
+      "offset": 0.5820167999999996,
+      "duration": 2.0170416666666666,
+      "sourceRate": 24000,
+      "videoRate": 1.25
+    },
+    {
+      "time": 12.01608,
+      "contextStart": 9.973333333333333,
+      "rate": 1,
+      "offset": 0,
+      "duration": 1.068875,
+      "sourceRate": 24000,
+      "videoRate": 1.25
+    }
+  ],
+  "ended": 2,
+  "interrupted": 1
+}

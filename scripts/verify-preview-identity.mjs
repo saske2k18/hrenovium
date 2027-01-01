@@ -19,7 +19,11 @@ let browser,page;
 try {
   const endpoint=await waitFor(async()=>'http://127.0.0.1:'+(await readFile(join(profile,'DevToolsActivePort'),'utf8')).split(/\r?\n/)[0],'port');
   browser=await connect((await (await fetch(endpoint+'/json/version')).json()).webSocketDebuggerUrl);
-  page=await connect((await (await fetch(endpoint+'/json/list')).json()).find(x=>x.type==='page').webSocketDebuggerUrl);
+  const target=await waitFor(async()=>{
+    const list=await (await fetch(endpoint+'/json/list')).json();
+    return list.find(item=>item.type==='page' && item.webSocketDebuggerUrl);
+  },'browser tab');
+  page=await connect(target.webSocketDebuggerUrl);
   await page.send('Page.enable');
   const read=expr=>evaluate(page,expr);
   const go=async url=>{
@@ -125,7 +129,9 @@ try {
       if(name==='intro') {
         await find('#acceptSignInButton','e.click()');
         assert(await waitFor(()=>find('#profileGuide','e.getClientRects().length > 0'),'profile guide'));
-        await find('#declineSignInButton','e.click()');
+        // The confirmation navigates away from the calling renderer.
+        // Return the evaluation reply before it releases the frame.
+        await find('#declineSignInButton','setTimeout(()=>e.click(),0)');
         await waitFor(()=>read('location.host!=="intro" && location.protocol==="chrome:"'),'open new tab');
       }
     }

@@ -1,0 +1,37 @@
+[
+  {
+    "site": "example",
+    "playing": true,
+    "panel": true,
+    "sound": true,
+    "restored": true
+  },
+  {
+    "site": "audio",
+    "playing": true,
+    "panel": true,
+    "sound": true,
+    "restored": true
+  },
+  {
+    "site": "lesson",
+    "playing": true,
+    "panel": true,
+    "sound": true,
+    "restored": true
+  },
+  {
+    "site": "rutube",
+    "playing": true,
+    "panel": true,
+    "sound": true,
+    "restored": true
+  },
+  {
+    "site": "vk",
+    "playing": true,
+    "panel": true,
+    "sound": true,
+    "restored": true
+  }
+]

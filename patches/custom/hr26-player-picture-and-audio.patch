@@ -1,0 +1,930 @@
+diff --git a/chrome/browser/resources/component_extension_resources.grd b/chrome/browser/resources/component_extension_resources.grd
+index f2f661a..58fae26 100644
+--- a/chrome/browser/resources/component_extension_resources.grd
++++ b/chrome/browser/resources/component_extension_resources.grd
+@@ -31,6 +31,7 @@
+         <include name="IDR_HRENOVIUM_SITES_FILTER_UPDATES_JS" file="hrenovium_sites/filter_updates.js" type="BINDATA" />
+         <include name="IDR_HRENOVIUM_SITES_AD_NAVIGATION_JS" file="hrenovium_sites/ad_navigation.js" type="BINDATA" />
+         <include name="IDR_HRENOVIUM_SITES_ELEMENT_PICKER_JS" file="hrenovium_sites/element_picker.js" type="BINDATA" />
++        <include name="IDR_HRENOVIUM_SITES_PLAYER_TOOLS_JS" file="hrenovium_sites/player_tools.js" type="BINDATA" />
+         <include name="IDR_HRENOVIUM_SITES_SEGMENTS_JS" file="hrenovium_sites/segments.js" type="BINDATA" />
+         <include name="IDR_HRENOVIUM_SITES_YOUTUBE_ADS_JS" file="hrenovium_sites/youtube_ads.js" type="BINDATA" />
+         <include name="IDR_HRENOVIUM_SITES_YOUTUBE_ADS_CSS" file="hrenovium_sites/youtube_ads.css" type="BINDATA" />
+diff --git a/chrome/browser/resources/hrenovium_sites/content.js b/chrome/browser/resources/hrenovium_sites/content.js
+index 06a8912..61c0e59 100644
+--- a/chrome/browser/resources/hrenovium_sites/content.js
++++ b/chrome/browser/resources/hrenovium_sites/content.js
+@@ -36,7 +36,27 @@
+     }
+     button:focus-visible { outline: 2px solid #b9c9ff; outline-offset: 2px; }
+     button[aria-disabled=true] { opacity: .65; cursor: progress; }
+-    #toggle, #translate-toggle { width: 34px; padding: 0; }
++    #toggle, #translate-toggle, #audio-tools { width: 34px; padding: 0; }
++    #audio-tools { position:absolute;inset:0 auto auto 40px; }
++    #audio-tools svg {width:18px;height:18px}
++    #details .fx { display:grid;gap:7px;min-width:0 }
++    #details .fx h4 {font:600 12px/1.35 system-ui;color:var(--muted);margin:7px 4px 0}
++    #details .fx button {min-width:0;justify-content:center;text-align:center;white-space:normal;
++      padding:6px;min-height:32px;background:var(--fill);border-radius:9px}
++    #details .fx button:hover {background:var(--hover)}
++    #details .fx button[aria-pressed=true], #details .fx button.primary {color:#132740;background:#b9daff}
++    #details .fx label {line-height:1.35}
++    #details .fx .tick {display:flex;align-items:center;justify-content:flex-start;gap:8px;padding:4px;cursor:pointer}
++    #details .fx input[type=checkbox] {width:17px;height:17px;margin:0;flex-shrink:0;accent-color:var(--accent)}
++    #details .fx .band {display:grid;grid-template-columns:1fr max-content;padding:0 4px;gap:1px 5px}
++    #details .fx .channels {display:flex;gap:3px;padding:3px;background:var(--fill);border-radius:11px}
++    #details .fx .channels button {flex:1;background:transparent;min-height:29px;font-size:12px;padding:4px}
++    #details .fx .channels button[aria-pressed=true]{color:var(--ink);background:#ffffff20;box-shadow:0 1px 5px #0002}
++    #details .fx output {order:0;font-variant-numeric:tabular-nums;color:var(--accent)}
++    #details .fx .band input {grid-column:span 2;width:100%;margin:1px 0;accent-color:var(--accent)}
++    #details .fx .actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
++    #details .fx .hint {color:var(--muted);text-align:left;font-size:12px;line-height:1.4;padding:0 4px}
++    @media(forced-colors:active) { #details .fx button {border:1px solid ButtonText} }
+     :host([data-docked]) #toggle {
+       width: var(--media-toggle-size, 34px); min-height: var(--media-toggle-size, 34px);
+       border-color: transparent;
+@@ -44,7 +64,7 @@
+     :host([data-docked]) #toggle:focus-visible {outline-offset:-2px}
+     :host([data-instagram]) #toggle:not(:hover, :focus-visible) { background: transparent; }
+     @media (hover: hover) and (pointer: fine) {
+-      :host(:not([data-docked], [data-pointer-near], :focus-within)) :is(#toggle,#translate-toggle) {
++      :host(:not([data-docked], [data-pointer-near], :focus-within)) :is(#toggle,#translate-toggle,#audio-tools) {
+         opacity: 0; pointer-events: none;
+       }
+     }
+@@ -467,6 +487,29 @@
+     scheduleUpdate();
+   });
+ 
++  let pendingTools;
++  function tools() {
++    if (globalThis.hrenoviumPlayerTools) return Promise.resolve(globalThis.hrenoviumPlayerTools);
++    if (!pendingTools) {
++      pendingTools = chrome.runtime.sendMessage({type:'loadPlayerTools'}).then(()=>{
++        if (!globalThis.hrenoviumPlayerTools) throw Error('Откройте плеер ещё раз.');
++        return globalThis.hrenoviumPlayerTools;
++      }).finally(()=>{pendingTools=null;});
++    }
++    return pendingTools;
++  }
++  // No position history is created unless explicitly enabled for this origin.
++  let resumeSite;
++  const resumeKey='resumeSite:'+location.origin;
++  async function onPlaying(e) {
++    const m=e.target;
++    if (m.srcObject || m.mediaKeys || encrypted.has(m) || chrome.extension?.inIncognitoContext) return;
++    if (resumeSite===undefined) resumeSite=!!(await chrome.storage.local.get(resumeKey))[resumeKey];
++    if (resumeSite && m.isConnected && !m.paused) (await tools()).resume(m);
++  }
++  chrome.storage.onChanged.addListener((changes,area)=>{
++    if(area==='local' && changes[resumeKey])resumeSite=!!changes[resumeKey].newValue;
++  });
+   function observeMedia(media) {
+     if (mediaStates.has(media)) return;
+     mediaStates.set(media, {
+@@ -475,6 +518,7 @@
+     });
+     intersection.observe(media);
+     media.addEventListener('encrypted', markEncrypted);
++    media.addEventListener('playing',onPlaying);
+   }
+ 
+   function markEncrypted(event) {
+@@ -526,6 +570,7 @@
+     // leaving the button anchored inside the site's own action row.
+     if (expanded && panel.popover && !panel.matches(':popover-open') &&
+         panel.isConnected) panel.showPopover();
++    if(control.sound)control.sound.setAttribute('aria-expanded',String(expanded));
+     if (control.mediaType === 'video') {
+       control.toggle.setAttribute('aria-expanded', String(expanded));
+     }
+@@ -746,7 +791,7 @@
+     const config=page('config','Параметры','dub','dub-options');
+     const exportsPage=page('exports','Сохранить','dub','export');
+     const heading=add(main,'header');
+-    add(heading,'strong',control.voiceOnly?'Видео':'Скачать');
++    add(heading,'strong','Видео');
+     tool(heading,'Настройки видео','video-options','tune',prefs);
+     const quick=add(main,'div','','quick');
+     quick.className='pair';
+@@ -796,6 +841,20 @@
+         }
+       }finally{button.disabled=false;}
+     }
++    const extra=page('player','Плеер','','player-tools');
++    entry(main,'Звук и изображение','player-tools','tune',async()=>{
++      const helper=await tools();
++      if(control.life.signal.aborted || box.hidden)return;
++      if(!control.playerPanel) {
++        control.playerPanel=helper.build({
++          m, section:extra, signal:control.life.signal, note,
++          close:()=>setExpanded(control,false), resize:()=>positionPanel(control),
++          subtitles:()=>saved.findLast(t=>t.start<=m.currentTime && m.currentTime<t.end)?.translation || '',
++        });
++      }
++      show('player');
++      await control.playerPanel.open();
++    },true);
+     const moment=entry(main,'В конспект','video-note','notes',takeMoment);
+     const stamp=add(moment,'span','','note-time');
+     const capture=tool(dub.firstElementChild,'В конспект','dub-note','notes',takeMoment);
+@@ -1433,6 +1492,42 @@
+       toggle.title = 'Скачать аудио';
+       toggle.dataset.kind = 'audio';
+       control.buttons.push(toggle);
++      const sound=document.createElement('button');
++      sound.id='audio-tools';
++      sound.type='button';
++      sound.title='Настроить звук';
++      sound.setAttribute('aria-label',sound.title);
++      sound.setAttribute('aria-expanded','false');
++      sound.setAttribute('aria-controls',details.id);
++      const icon=downloadIcon();
++      icon.firstElementChild.setAttribute('d','M4 10v4M8 5v14M12 2v20M16 7v10M20 9v6');
++      sound.append(icon);
++      control.sound=sound;
++      shadow.append(sound);
++      details.setAttribute('role','group');
++      details.setAttribute('aria-label','Звук');
++      sound.addEventListener('click',async e=>{
++        if(!e.isTrusted)return;
++        if(!details.hidden){setExpanded(control,false);return;}
++        try {
++          const helper=await tools();
++          if(!host.isConnected || host.hidden)return;
++          if(!control.playerPanel){
++            control.life=new AbortController();
++            const header=document.createElement('header');
++            const title=document.createElement('strong');
++            title.textContent='Звук';header.append(title);
++            const section=document.createElement('div');
++            details.prepend(header,section);
++            control.playerPanel=helper.build({m:media,section,signal:control.life.signal,
++              note:text=>{status.textContent=text;positionPanel(control);},
++              close:()=>setExpanded(control,false),resize:()=>positionPanel(control)});
++          }
++          status.textContent='';
++          setExpanded(control,true);
++          await control.playerPanel.open();
++        } catch {setStatus(control,'Не удалось открыть настройки звука.');}
++      });
+       toggle.addEventListener('click', event => void download(event, control, 'audio'));
+     } else {
+       toggle.title = target.voiceOnly?'Перевести видео':'Скачать или перевести видео';
+@@ -1561,11 +1656,13 @@
+             if (!state.control.host.hidden) state.control.host.hidden = true;
+             continue;
+           }
++          state.control.life?.abort();
+           state.control.host.remove();
+           state.control = null;
+         }
+         if (!connected) {
+           media.removeEventListener('encrypted', markEncrypted);
++          media.removeEventListener('playing',onPlaying);
+           intersection.unobserve(media);
+           mediaStates.delete(media);
+         }
+@@ -1582,6 +1679,7 @@
+       const targetKey = JSON.stringify(target);
+       if (control.targetKey !== targetKey) {
+         control.endSession?.();
++        control.playerPanel?.reset();
+         control.targetKey = targetKey;
+         setStatus(control, '');
+         setExpanded(control, false);
+@@ -1619,8 +1717,8 @@
+       }
+       const anchor = useDock ? host.getBoundingClientRect() : null;
+       const x = anchor ? anchor.left : isAudio ?
+-          Math.min(right + gap, innerWidth - buttonSize - gap) : left + gap;
+-      const y = anchor ? anchor.top : isAudio && right + buttonSize + gap * 2 > innerWidth ?
++          Math.min(right + gap, Math.max(gap,innerWidth - buttonSize * 2 - gap * 2)) : left + gap;
++      const y = anchor ? anchor.top : isAudio && right + buttonSize * 2 + gap * 3 > innerWidth ?
+           (top >= buttonSize + gap ? top - buttonSize - gap : rect.bottom + gap) :
+           top + (isAudio ? 0 : gap);
+       const panelWidth = Math.min(252, innerWidth - gap * 2);
+@@ -1639,7 +1737,13 @@
+         }
+       }
+       control.positionCaptions?.();
+-      control.rect = rect;
++      // Audio actions sit outside the media rectangle. Keep the entire
++      // path to both buttons active, including the row above narrow tracks.
++      const rowY = Math.min(y, innerHeight - buttonSize - gap);
++      control.rect = isAudio && !anchor ? {
++        left:Math.min(rect.left,x), right:Math.max(rect.right,x+40+buttonSize),
++        top:Math.min(rect.top,rowY), bottom:Math.max(rect.bottom,rowY+buttonSize),
++      } : rect;
+       updatePointer(control);
+     }
+   }
+diff --git a/chrome/browser/resources/hrenovium_sites/manifest.json b/chrome/browser/resources/hrenovium_sites/manifest.json
+index 2509ce0..3d4cbed 100644
+--- a/chrome/browser/resources/hrenovium_sites/manifest.json
++++ b/chrome/browser/resources/hrenovium_sites/manifest.json
+@@ -1,6 +1,6 @@
+ {
+   "manifest_version": 3,
+-  "version": "1.5.5",
++  "version": "1.5.6",
+   "icons": {
+     "16": "brand16.png",
+     "32": "brand32.png",
+diff --git a/chrome/browser/resources/hrenovium_sites/player_tools.js b/chrome/browser/resources/hrenovium_sites/player_tools.js
+new file mode 100644
+index 0000000..4373bbf
+--- /dev/null
++++ b/chrome/browser/resources/hrenovium_sites/player_tools.js
+@@ -0,0 +1,658 @@
++// Loaded by the built-in extension only for an explicit player action or an
++// origin where the user opted into resuming playback. No background loop.
++(()=>{
++  if(globalThis.hrenoviumPlayerTools)return;
++  const local=chrome.storage.local;
++  const privateWindow=!!chrome.extension?.inIncognitoContext;
++  const key='resumeSite:'+location.origin;
++  const preset='playerEQ:'+location.origin;
++  const positions=new WeakMap();
++  const accessible=m=>m.isConnected && !m.srcObject && !m.mediaKeys &&
++    !globalThis.hrenoviumEncryptedMedia?.has(m);
++  const finite=m=>accessible(m)&&Number.isFinite(m.duration)&&m.duration>0;
++  const canSeek=(m,t)=>{
++    if(!finite(m)||!Number.isFinite(t))return false;
++    for(let i=0;i<m.seekable.length;i++)
++      if(m.seekable.start(i)<=t && m.seekable.end(i)>=t)return true;
++    return false;
++  };
++  const time=t=>!Number.isFinite(t)?'—':[
++    ...(t>=3600?[Math.floor(t/3600)]:[]),Math.floor(t/60)%60,Math.floor(t)%60
++  ].map(n=>String(n).padStart(2,'0')).join(':');
++  function cues(m){
++    for(const lane of m.textTracks){
++      if(!['subtitles','captions'].includes(lane.kind)||lane.mode==='disabled')continue;
++      const line=[...(lane.activeCues||[])].map(c=>c.getCueAsHTML?.().textContent||'').join(' ').trim();
++      if(line)return line.slice(0,600);
++    }
++    return '';
++  }
++  async function digest(text){
++    if(!crypto.subtle){
++      const key=await chrome.runtime.sendMessage({type:'localSegmentKey',identity:text});
++      if(!/^[a-f0-9]{64}$/.test(key||''))throw Error('Не удалось запомнить эту запись.');
++      return key.slice(0,32);
++    }
++    const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));
++    return [...new Uint8Array(hash)].slice(0,16).map(n=>n.toString(16).padStart(2,'0')).join('');
++  }
++  function positionId(m){
++    const p=new URL(location.href);
++    const values=u=>['v','id','video','vid','track','episode','clip','p','item','videoId','show']
++      .map(k=>u.searchParams.get(k)||'');
++    const src=/^https?:/i.test(m.currentSrc)?new URL(m.currentSrc):null;
++    return JSON.stringify([p.origin,p.pathname,values(p),src?.hostname,src?.pathname,
++      src?values(src):[],m.tagName,Math.round(m.duration)]);
++  }
++  async function retire(){
++    const keys=(await local.getKeys()).filter(k=>k.startsWith('played:'));
++    if(keys.length<=120)return;
++    const entries=Object.entries(await local.get(keys));
++    await local.remove(entries.sort((a,b)=>a[1].at-b[1].at).slice(0,-120).map(e=>e[0]));
++  }
++  async function resume(m,fromMenu=false){
++    if(privateWindow || !finite(m) || m.duration<25 || !m.currentSrc)return;
++    const id=positionId(m);
++    const prior=positions.get(m);
++    if(prior?.id===id)return prior.ready;
++    prior?.stop();
++    const controller=new AbortController();
++    const signal=controller.signal;
++    let db,stamp=0,last=-1,ready=false;
++    const stop=()=>{controller.abort();positions.delete(m);};
++    const s={id,stop};
++    positions.set(m,s);
++    const current=()=>!signal.aborted && finite(m) && positionId(m)===id;
++    const save=()=>{
++      if(!ready||!current())return;
++      stamp=performance.now();
++      if(m.ended || m.duration-m.currentTime<4){
++        if(last!==0)void local.remove(db);
++        last=0;
++      }else if(m.currentTime>=5 && Math.abs(last-m.currentTime)>.99){
++        const trim=last<0;
++        last=m.currentTime;
++        void local.set({[db]:{t:last,at:Date.now()}}).then(()=>{if(trim)void retire();});
++      }
++    };
++    s.ready=(async()=>{
++      try{
++        db='played:'+(await digest(location.origin))+':'+(await digest(id));
++        if(!current())return;
++        const prefs=await local.get([key,db]);
++        if(!current()||!prefs[key])return;
++        const t=prefs[db]?.t;
++        if(!fromMenu && m.currentTime<3 && t>=5 && t<m.duration-4 && canSeek(m,t) &&
++           !/[?&#](?:t|time|start)=/i.test(location.href)){
++          m.currentTime=t;
++          last=t;
++        }
++        ready=true;
++        const on=(name,fn)=>m.addEventListener(name,fn,{signal});
++        on('timeupdate',()=>{
++          if(!finite(m)||!m.isConnected){stop();return;}
++          if(!m.seeking && performance.now()-stamp>10000){
++            if(!current()){stop();return;}
++            save();
++          }
++        });
++        on('pause',save);on('seeked',save);on('ended',save);on('emptied',stop);on('encrypted',stop);
++        addEventListener('pagehide',()=>{save();stop();},{signal,once:true});
++        const changed=(changes,area)=>{if(area==='local' && changes[key] && !changes[key].newValue)stop();};
++        chrome.storage.onChanged.addListener(changed);
++        signal.addEventListener('abort',()=>chrome.storage.onChanged.removeListener(changed),{once:true});
++        if(fromMenu)save();
++      }finally{if(!ready && !signal.aborted)stop();}
++    })();
++    return s.ready;
++  }
++  // The graph uses a copy of the media track. Never claim the page's audio
++  // element with createMediaElementSource; it cannot then be detached.
++  async function connectSound(m,signal,off){
++    if(!accessible(m))throw Error('Для этой записи звук недоступен.');
++    if(m.paused || m.muted || m.volume===0)throw Error('Включите воспроизведение со звуком.');
++    let stream,ctx,owned=false,closed=false;
++    const life=new AbortController();
++    const opts={signal:life.signal};
++    function close(){
++      if(closed)return;
++      closed=true;life.abort();
++      signal.removeEventListener('abort',close);
++      stream?.getTracks().forEach(t=>t.stop());
++      if(ctx)void ctx.close().catch(()=>{});
++      if(owned && m.muted)m.muted=false;
++      off();
++    }
++    try{
++      ctx=new AudioContext({latencyHint:'interactive'});
++      stream=m.captureStream();
++      stream.getVideoTracks().forEach(t=>t.stop());
++      const track=stream.getAudioTracks()[0];
++      if(!track||track.readyState!=='live')throw Error();
++      const source=ctx.createMediaStreamSource(new MediaStream([track]));
++      const filter=(type,f,q)=>{
++        const node=ctx.createBiquadFilter();node.type=type;
++        node.frequency.value=f;node.Q.value=q;
++        return node;
++      };
++      const bass=filter('lowshelf',180,.7),mid=filter('peaking',900,.8),
++        high=filter('highshelf',4800,.7),voice=filter('peaking',2050,.92);
++      const dynamics=ctx.createDynamicsCompressor();
++      dynamics.knee.value=9;dynamics.attack.value=.006;dynamics.release.value=.24;
++      const out=ctx.createGain();out.gain.value=0;
++      source.connect(bass).connect(mid).connect(high).connect(voice).connect(dynamics).connect(out).connect(ctx.destination);
++      await ctx.resume();
++      if(signal.aborted || ctx.state!=='running' || !accessible(m) || m.muted ||
++         track.readyState!=='live' || track.muted || m.paused)throw Error();
++      let normal=false;
++      const level=()=>out.gain.setTargetAtTime(m.volume*(normal?1.38:.92),ctx.currentTime,.018);
++      function set(p){
++        normal=p.normalize;
++        for(const [filter,gain] of [[bass,p.bass-(p.voice?2:0)],[mid,p.mid],
++            [high,p.high],[voice,p.voice?5:0]])filter.gain.setTargetAtTime(gain,ctx.currentTime,.02);
++        dynamics.threshold.setTargetAtTime(normal?-24:-2,ctx.currentTime,.012);
++        dynamics.ratio.setTargetAtTime(normal?4:10,ctx.currentTime,.012);
++        level();
++      }
++      owned=true;m.muted=true;
++      signal.addEventListener('abort',close,{once:true});
++      m.addEventListener('volumechange',()=>{if(!m.muted)close();else level();},opts);
++      m.addEventListener('pause',()=>{if(!closed)void ctx.suspend().catch(close);},opts);
++      m.addEventListener('playing',()=>{if(!closed)void ctx.resume().catch(close);},opts);
++      for(const type of ['emptied','ended','encrypted','error'])m.addEventListener(type,close,opts);
++      track.addEventListener('ended',close,opts);
++      track.addEventListener('mute',()=>{if(!m.paused && !m.seeking && m.readyState>=3)close();},opts);
++      addEventListener('pagehide',close,opts);
++      return {close,set};
++    }catch{
++      close();
++      throw Error('Плеер не передал доступную звуковую дорожку.');
++    }
++  }
++  // Determine constant frame duration from presented media timestamps.
++  // Never claim that every stream is 25 or 30 fps.
++  function meter(m){
++    let last=null,frame=0,count=0,stopped=false;
++    const steps=[];
++    function onframe(_,f){
++      if(stopped)return;
++      if(last && f.presentedFrames>last.presentedFrames){
++        const dt=(f.mediaTime-last.mediaTime)/(f.presentedFrames-last.presentedFrames);
++        if(dt>=1/144-.0001&&dt<.124 && !m.seeking){
++          steps.push(dt);
++          if(steps.length>12)steps.shift();
++        }
++      }
++      last=f;
++      if(++count<60 && steps.length<12)frame=m.requestVideoFrameCallback(onframe);
++    }
++    const start=()=>{if(!stopped && !frame)frame=m.requestVideoFrameCallback(onframe);};
++    start();
++    return {
++      get time(){return last?.mediaTime??m.currentTime;},
++      get dt(){
++        const sorted=[...steps].sort((a,b)=>a-b);
++        if(sorted.length<3)return 0;
++        const dt=sorted[Math.floor(sorted.length/2)];
++        const common=[10,12,15,20,23.976,24,25,29.97,30,48,50,59.94,60,90,120,144]
++          .find(f=>Math.abs(1/f-dt)<.00025);
++        return common?1/common:dt;
++      },
++      stop(){stopped=true;if(frame)m.cancelVideoFrameCallback(frame);},
++    };
++  }
++  async function step(m,clock,dir){
++    if(!finite(m))throw Error('Кадры доступны у записей с перемоткой.');
++    const dt=clock?.dt;
++    if(!dt)throw Error('Дайте видео проиграться секунду для оценки частоты кадров.');
++    m.pause();
++    const t=Math.max(0,Math.min(m.duration-.001,m.currentTime+dir*dt));
++    if(!canSeek(m,t))throw Error('Этот участок пока недоступен.');
++    if(Math.abs(m.currentTime-t)<.001)return;
++    await new Promise((ok,fail)=>{
++      const done=()=>{clearTimeout(timer);ok();};
++      const timer=setTimeout(()=>{m.removeEventListener('seeked',done);fail(Error('Кадр пока не готов.'));},3200);
++      m.addEventListener('seeked',done,{once:true});m.currentTime=t;
++    });
++  }
++  function frameCanvas(m,w=m.videoWidth,h=m.videoHeight){
++    if(!accessible(m)||!w||!h||m.readyState<2||w*h>33554432)throw Error('Кадр недоступен.');
++    const c=document.createElement('canvas');
++    c.width=w;c.height=h;
++    const ctx=c.getContext('2d',{willReadFrequently:true});
++    try{
++      ctx.drawImage(m,0,0,w,h);
++      ctx.getImageData(0,0,1,1);
++    }catch{throw Error('Сайт не даёт доступ к пикселям этой записи.');}
++    return c;
++  }
++  function save(m){
++    const c=frameCanvas(m);
++    const a=document.createElement('a');
++    a.download='HrenOvium-'+time(m.currentTime).replaceAll(':','-')+'-'+String(Math.floor(1000*m.currentTime)%1000).padStart(3,'0')+'.png';
++    return new Promise((resolve,reject)=>c.toBlob(blob=>{
++      if(!blob){reject(Error('Не удалось создать PNG.'));return;}
++      const url=a.href=URL.createObjectURL(blob);
++      a.click();setTimeout(()=>URL.revokeObjectURL(url),20000);
++      resolve();
++    },'image/png'));
++  }
++  // Estimate only matching dark borders. A fade to black, or a broad uniform
++  // dark scene, is not evidence of letterboxing.
++  function edges(m){
++    const w=Math.min(512,m.videoWidth),h=Math.min(360,m.videoHeight);
++    const rgb=frameCanvas(m,w,h).getContext('2d').getImageData(0,0,w,h).data;
++    const bright=(x,y)=>{const i=(y*w+x)*4;return Math.max(rgb[i],rgb[i+1],rgb[i+2]);};
++    let useful=0;
++    for(let y=0;y<18;y++)for(let x=0;x<32;x++)
++      if(bright(Math.floor(w*(.25+x/64)),Math.floor(h*(.25+y/36)))>50)useful++;
++    if(useful<60)return null;
++    const border=(size,span,sample)=>{
++      let k=0;
++      for(;k<Math.floor(size*.25);k++){
++        let lit=0;
++        for(let j=2;j<span-2;j+=2)if(sample(k,j)>22)lit++;
++        if(lit>span*.018)break;
++      }
++      return k;
++    };
++    const pair=(a,b,n)=>a>=3 && b>=3 && Math.abs(a-b)<=3 && Math.max(a,b)<n*.245?
++        Math.min(a,b)/n:0;
++    return {
++      x:pair(border(w,h,bright),border(w,h,(x,y)=>bright(w-1-x,y)),w),
++      y:pair(border(h,w,(y,x)=>bright(x,y)),border(h,w,(y,x)=>bright(x,h-1-y)),h),
++    };
++  }
++  function createRenderer(canvas,m,options){
++    // Use one GPU pass for upscaling, a 5-tap low-pass and edge contrast.
++    // The local texture is never read back on the playback path.
++    const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:false,stencil:false,
++      powerPreference:'low-power',preserveDrawingBuffer:false});
++    let crop={x:0,y:0},probeCount=0,guess;
++    if(!gl && (options.sharp || options.denoise))throw Error('Для фильтров требуется WebGL 2.');
++    let draw,dispose=()=>{};
++    if(gl){
++      const program=gl.createProgram();
++      for(const [type,src] of [[gl.VERTEX_SHADER,`#version 300 es
++        out vec2 point;
++        void main(){
++          vec2 pos=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));
++          point=vec2(pos.x,1.0-pos.y);gl_Position=vec4(2.0*pos-1.0,0.0,1.0);
++        }`],[gl.FRAGMENT_SHADER,`#version 300 es
++        precision highp float;
++        in vec2 point; out vec4 pixel;
++        uniform sampler2D frame;
++        uniform vec2 crop,stepSize;
++        uniform float sharp,soft;
++        vec3 readColor(vec2 p){return texture(frame,p).rgb;}
++        void main(){
++          vec2 uv=crop+point*(vec2(1.0)-crop*2.0);
++          vec3 center=readColor(uv);
++          vec2 dx=vec2(stepSize.x,0.0),dy=vec2(0.0,stepSize.y);
++          vec3 around=(readColor(uv+dx)+readColor(uv-dx)+readColor(uv+dy)+readColor(uv-dy))*.25;
++          vec3 edge=center-around;
++          float amount=smoothstep(.02,.19,length(edge));
++          vec3 clean=center-edge*soft*(1.0-amount);
++          pixel=vec4(clamp(clean+clamp(edge,vec3(-.12),vec3(.12))*sharp*amount,0.,1.),1.);
++        }`]]){
++        const shader=gl.createShader(type);
++        gl.shaderSource(shader,src);gl.compileShader(shader);
++        if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error('Не удалось подготовить фильтр.');
++        gl.attachShader(program,shader);gl.deleteShader(shader);
++      }
++      gl.linkProgram(program);
++      if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error('Фильтр не поддерживается.');
++      gl.useProgram(program);
++      const u=name=>gl.getUniformLocation(program,name);
++      const src=gl.createTexture();
++      gl.bindTexture(gl.TEXTURE_2D,src);
++      for(const p of [gl.TEXTURE_MAG_FILTER,gl.TEXTURE_MIN_FILTER])gl.texParameteri(gl.TEXTURE_2D,p,gl.LINEAR);
++      for(const p of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,p,gl.CLAMP_TO_EDGE);
++      gl.uniform1i(u('frame'),0);
++      gl.uniform1f(u('sharp'),options.sharp/100);
++      gl.uniform1f(u('soft'),options.denoise/100);
++      const pad=u('crop'),texel=u('stepSize');
++      draw=()=>{
++        if(gl.isContextLost())throw Error('Видеоадаптер недоступен.');
++        gl.viewport(0,0,canvas.width,canvas.height);
++        gl.uniform2f(pad,crop.x,crop.y);gl.uniform2f(texel,1/m.videoWidth,1/m.videoHeight);
++        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,m);
++        gl.drawArrays(gl.TRIANGLES,0,3);
++      };
++      dispose=()=>{gl.deleteTexture(src);gl.deleteProgram(program);gl.getExtension('WEBGL_lose_context')?.loseContext();};
++    }else{
++      const ctx=canvas.getContext('2d');
++      draw=()=>{
++        const x=m.videoWidth*crop.x,y=m.videoHeight*crop.y;
++        ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
++        ctx.drawImage(m,x,y,m.videoWidth-2*x,m.videoHeight-2*y,0,0,canvas.width,canvas.height);
++      };
++    }
++    return {dispose,draw(){
++      if(!accessible(m)||!m.videoWidth)throw Error('Видео недоступно.');
++      if(options.crop && probeCount<16 && probeCount++%5===0){
++        const c=edges(m);
++        if(c && guess && Math.abs(c.x-guess.x)<.015 && Math.abs(c.y-guess.y)<.015){
++          crop=c;probeCount=16;
++        }
++        guess=c;
++      }
++      const w=m.videoWidth*(1-2*crop.x),h=m.videoHeight*(1-2*crop.y);
++      const scale=Math.min(options.upscale?2:1,Math.max(1,2560/w),Math.max(1,1440/h));
++      if(canvas.width!==Math.round(w*scale))canvas.width=Math.round(w*scale);
++      if(canvas.height!==Math.round(h*scale))canvas.height=Math.round(h*scale);
++      draw();
++    }};
++  }
++  async function view(m,pip,options,subtitles,signal,notify,stepFrame){
++    if(!accessible(m))throw Error('Для этой записи плеер недоступен.');
++    frameCanvas(m,2,2);
++    const life=new AbortController();
++    const opts={signal:life.signal};
++    let frame=0,win,dialog,host,target,renderer,closed=false;
++    const opening=m.currentSrc;
++    function close(){
++      if(closed)return;
++      closed=true;
++      life.abort();
++      signal.removeEventListener('abort',close);
++      if(frame)m.cancelVideoFrameCallback(frame);
++      renderer?.dispose();
++      if(win && !win.closed)win.close();
++      dialog?.close();host?.remove();
++    }
++    try{
++      if(pip){
++        if(!window.documentPictureInPicture || top!==window || m.disablePictureInPicture)
++          throw Error('Для этого сайта доступно только обычное плавающее окно.');
++        win=await window.documentPictureInPicture.requestWindow({width:560,height:366});
++        win.addEventListener('pagehide',close,opts);
++        target=win.document.body;
++        target.style.cssText='margin:0;height:100dvh;background:#090b10;color:#fff;';
++      }else{
++        host=document.createElement('div');
++        host.style.cssText='all:initial!important;position:fixed!important;inset:0 auto auto 0!important';
++        const shadow=host.attachShadow({mode:'closed'});
++        dialog=document.createElement('dialog');
++        dialog.setAttribute('aria-label','Плеер HrenOvium');
++        shadow.append(dialog);
++        (document.fullscreenElement||document.documentElement).append(host);
++        dialog.addEventListener('close',close,opts);
++        dialog.showModal();
++        target=dialog;
++      }
++      if(signal.aborted || !accessible(m))throw Error('Запись сменилась.');
++      const doc=target.ownerDocument;
++      const add=(p,tag,text='',id='')=>{
++        const el=doc.createElement(tag);el.id=id;el.textContent=text;p.append(el);return el;
++      };
++      const style=add(target,'style');
++      style.textContent=`
++        dialog{color:#fff;background:#090b10;width:min(94vw,1640px);height:fit-content;max-height:90dvh;border:1px solid #ffffff3d;border-radius:22px;overflow:hidden;padding:0;box-shadow:0 12px 52px #03030a77}
++        dialog::backdrop{background:#05070bc9;backdrop-filter:blur(8px)}
++        #screen{font:500 14px/1.35 "Segoe UI",sans-serif;display:grid;grid-template-rows:minmax(0,1fr) auto;height:100%;user-select:none;container-type:inline-size}
++        #picture{min-height:0;position:relative;background:#050609;display:grid;place-items:center}
++        #picture canvas{position:absolute;width:100%;height:100%;object-fit:contain}
++        #subtitles{position:absolute;inset:auto 4% 5%;font:600 clamp(14px,3cqw,38px)/1.32 "Segoe UI",sans-serif;white-space:pre-line;text-align:center;pointer-events:none;text-shadow:0 1px 3px #000;max-height:50%;overflow:hidden}
++        #subtitles span:not(:empty){background:#050609c9;color:white;padding:2px 6px;box-decoration-break:clone}
++        #bar{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;padding:6px 12px 9px;background:linear-gradient(160deg,#222936,#121722)}
++        #bar input{flex:1 0 100%;min-width:0;margin:0;height:16px;accent-color:#accfff}
++        #bar button,#bar select{font:inherit;background:#ffffff16;border:1px solid #ffffff20;border-radius:10px;padding:5px 9px;min-height:31px;color:#fff;cursor:pointer}
++        #bar button:hover,#bar select:hover{background:#ffffff32}
++        #bar button[aria-pressed=true]{color:#102439;background:#bbdbff}
++        #bar button:disabled{opacity:.55}
++        #bar button:focus-visible,#bar select:focus-visible,#bar input:focus-visible{outline:2px solid #b2d8ff;outline-offset:1px}
++        #bar select option{background:#1b2232;color:white}
++        #clock{margin-right:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
++        @container(max-width:650px){#bar{padding:5px;gap:4px}#bar button,#bar select{font-size:13px;padding:4px 6px}#clock,.step{display:none}}
++        @container(max-width:360px){#bar .jump{display:none}#bar button,#bar select{min-height:25px}}
++        @media(forced-colors:active){#bar button[aria-pressed=true]{border:2px solid Highlight}#bar button{border-color:ButtonText}}
++      `;
++      const root=add(target,'div','','screen');
++      const picture=add(root,'div','','picture');
++      const canvas=add(picture,'canvas');
++      const lines=add(add(picture,'div','','subtitles'),'span');
++      const bar=add(root,'div','','bar');
++      const slider=add(bar,'input','','position');
++      slider.type='range';slider.min=0;slider.step='0.01';slider.setAttribute('aria-label','Позиция');
++      const clock=add(bar,'span','','clock');
++      let mode='both',lastCaption,drag=false;
++      const update=()=>{
++        if(closed)return;
++        slider.disabled=!finite(m);
++        if(!slider.disabled && !drag){slider.max=m.duration;slider.value=m.currentTime;}
++        clock.textContent=time(m.currentTime)+' / '+time(m.duration);
++        play.textContent=m.paused?'Пуск':'Пауза';
++        const original=mode==='off'||mode==='dub'?'':cues(m);
++        const dub=mode==='off'||mode==='src'?'':subtitles();
++        const text=[...new Set([original,dub])].filter(Boolean).join('\n');
++        if(text!==lastCaption){lastCaption=text;lines.textContent=text;}
++      };
++      const action=(title,id,fn,kind='')=>{
++        const b=add(bar,'button',title,id);b.type='button';b.className=kind;
++        b.addEventListener('click',async e=>{
++          if(!e.isTrusted)return;
++          try{await fn();update();}catch(err){lines.textContent=err.message;lastCaption=null;}
++        },opts);return b;
++      };
++      const jump=n=>{const t=Math.max(0,Math.min(m.duration-.01,m.currentTime+n));if(canSeek(m,t))m.currentTime=t;};
++      action('−10 с','rear',()=>jump(-10),'jump');
++      const play=action('Пуск','play',()=>m.paused?m.play():m.pause());
++      action('+10 с','next',()=>jump(10),'jump');
++      action('−1 кадр','prev-frame',()=>stepFrame(-1),'step');
++      action('+1 кадр','next-frame',()=>stepFrame(1),'step');
++      function select(label,id,values,selected,onchange){
++        const el=add(bar,'select','',id);
++        el.setAttribute('aria-label',label);
++        for(const [key,value] of values)add(el,'option',value).value=key;
++        el.value=selected;
++        el.addEventListener('change',()=>{onchange(el.value);update();},opts);
++        return el;
++      }
++      const speeds=[.5,.75,1,1.25,1.5,1.75,2];
++      if(!speeds.includes(m.playbackRate))speeds.push(m.playbackRate);
++      select('Скорость','speed',speeds.sort((a,b)=>a-b).map(n=>[n,n+'×']),m.playbackRate,v=>m.playbackRate=Number(v));
++      select('Субтитры','lines',[['both','Обе строки'],['dub','Перевод'],['src','Оригинал'],['off','Без текста']],mode,v=>mode=v);
++      action('Закрыть','close',close);
++      slider.addEventListener('input',()=>{drag=true;},opts);
++      slider.addEventListener('change',()=>{
++        drag=false;if(canSeek(m,+slider.value))m.currentTime=+slider.value;
++      },opts);
++      for(const type of ['play','pause','timeupdate','durationchange','seeked'])m.addEventListener(type,update,opts);
++      for(const type of ['emptied','encrypted','error'])m.addEventListener(type,close,opts);
++      addEventListener('pagehide',close,opts);
++      signal.addEventListener('abort',close,{once:true});
++      renderer=createRenderer(canvas,m,options);
++      let ratio=0;
++      function fit(){
++        if(!dialog)return;
++        ratio=canvas.width/canvas.height;
++        dialog.style.width='min(94vw,1640px,calc((90dvh - '+(bar.offsetHeight+6)+'px) * '+ratio+'))';
++        picture.style.aspectRatio=String(ratio);
++        root.style.height='auto';
++        root.style.gridTemplateRows='auto auto';
++      }
++      const sizing=new ResizeObserver(()=>fit());
++      if(dialog)sizing.observe(bar);
++      life.signal.addEventListener('abort',()=>sizing.disconnect(),{once:true});
++      function tick(){
++        if(closed)return;
++        if(!accessible(m)||m.currentSrc!==opening){close();return;}
++        try{
++          if(m.readyState>=2){
++            renderer.draw();
++            if(dialog && ratio!==canvas.width/canvas.height)fit();
++          }
++          frame=m.requestVideoFrameCallback(tick);
++        }catch{close();notify('Не удалось показать это видео в отдельном плеере.');}
++      }
++      update();
++      tick();
++      return close;
++    }catch(error){close();throw error;}
++  }
++  function build({m,section,signal,close,note,resize,subtitles}){
++    const isVideo=m instanceof HTMLVideoElement;
++    const root=document.createElement('div');
++    root.className='fx';section.append(root);
++    let sound=null,clock,closeView,pending=false;
++    const add=(p,tag,text='',id='')=>{
++      const el=document.createElement(tag);el.id=id;el.textContent=text;p.append(el);return el;
++    };
++    const actions=()=>{const row=add(root,'div');row.className='actions';return row;};
++    const btn=(p,label,id,action)=>{
++      const b=add(p,'button',label,id);b.type='button';
++      b.addEventListener('click',async e=>{
++        if(!e.isTrusted||pending)return;
++        pending=true;
++        try{note('');await action();}
++        catch(e){note(e.name==='Error'?e.message:'Действие недоступно для этого плеера.');}
++        finally{pending=false;resize();}
++      },{signal});return b;
++    };
++    const hint=text=>{const el=add(root,'div',text);el.className='hint';return el;};
++    const tick=(label,id)=>{
++      const wrap=add(root,'label');wrap.className='tick';
++      const box=add(wrap,'input','',id);box.type='checkbox';add(wrap,'span',label);
++      return box;
++    };
++    const band=(name,id,min,max,v,unit=' дБ')=>{
++      const wrap=add(root,'label',name);wrap.className='band';
++      const out=add(wrap,'output');const el=add(wrap,'input','',id);
++      el.type='range';el.min=min;el.max=max;el.value=v;
++      el.setAttribute('aria-label',name);
++      const change=()=>{
++        out.textContent=(min<0&&Number(el.value)>0?'+':'')+el.value+unit;
++        el.style.setProperty('--value',(100*(+el.value-min)/(max-min))+'%');
++        el.setAttribute('aria-valuetext',out.textContent);
++      };
++      change();
++      el.addEventListener('input',change,{signal});
++      return el;
++    };
++    const prefs=()=>({bass:+bass.value,mid:+mid.value,high:+high.value,normalize:normal.checked,voice:voice.checked});
++    function setPrefs(p={}){
++      for(const [el,value] of [[bass,p.bass],[mid,p.mid],[high,p.high]]){
++        el.value=Number.isFinite(value)?value:0;
++        el.dispatchEvent(new Event('input'));
++      }
++      voice.checked=!!p.voice;normal.checked=!!p.normalize;sound?.set(prefs());
++    }
++    const resumeBox=tick('Продолжать с места остановки','resume');
++    resumeBox.parentElement.hidden=privateWindow;
++    resumeBox.addEventListener('change',async e=>{
++      if(!e.isTrusted || privateWindow)return;
++      const enabled=resumeBox.checked;
++      try{
++        await local.set({[key]:enabled});
++        if(enabled) {
++          await resume(m,true);
++          note('На этом сайте запоминаются записи от 25 секунд.');
++        }else{
++          positions.get(m)?.stop();
++          const prefix='played:'+(await digest(location.origin))+':';
++          const keys=(await local.getKeys()).filter(k=>k.startsWith(prefix));
++          if(keys.length)await local.remove(keys);
++          note('Сохранённые позиции этого сайта удалены.');
++        }
++      }catch{note('Не удалось изменить настройку.');}
++    },{signal});
++    const tabs=actions();tabs.className='channels';
++    const soundStart=add(root,'h4','Звук');
++    soundStart.hidden=true;
++    let group=0,sectionStart;
++    const groups=[];
++    function groupFrom(start){
++      groups.push([...root.children].slice([...root.children].indexOf(start)+1));
++    }
++    function choose(index){
++      group=index;
++      for(const [i,els] of groups.entries()){
++        for(const el of els)el.hidden=i!==index;
++        tabs.children[i].setAttribute('aria-pressed',String(i===index));
++      }
++      section.closest('#details').scrollTop=0;resize();
++    }
++    const soundBtn=btn(root,'Включить обработку','sound-on',async()=>{
++      if(sound){sound.close();return;}
++      sound=await connectSound(m,signal,()=>{
++        sound=null;soundBtn.textContent='Включить обработку';soundBtn.setAttribute('aria-pressed','false');
++      });
++      sound.set(prefs());
++      soundBtn.textContent='Выключить обработку';soundBtn.setAttribute('aria-pressed','true');
++    });
++    soundBtn.setAttribute('aria-pressed','false');
++    const normal=tick('Выровнять громкость','normalize');
++    const voice=tick('Усилить речь','dialogues');
++    const bass=band('Низкие','bass',-12,12,0);
++    const mid=band('Средние','mid',-12,12,0);
++    const high=band('Высокие','treble',-12,12,0);
++    for(const el of [normal,voice,bass,mid,high])el.addEventListener('input',()=>sound?.set(prefs()),{signal});
++    const soundActions=actions();
++    const keep=btn(soundActions,'Запомнить','save-eq',async()=>{
++      if(privateWindow)return;
++      await local.set({[preset]:prefs()});note('Настройки звука сохранены для этого сайта.');
++    });
++    keep.hidden=privateWindow;
++    btn(soundActions,'Сбросить','reset-eq',async()=>{
++      setPrefs();
++      if(!privateWindow)await local.remove(preset);
++      note('Настройки звука сброшены.');
++    });
++    const advance=async dir=>{
++      await step(m,clock,dir);
++      note('Позиция '+m.currentTime.toFixed(3).replace('.',',')+' с');
++    };
++    if(isVideo){
++      groupFrom(soundStart);
++      sectionStart=add(root,'h4','Кадры');
++      sectionStart.hidden=true;
++      const frames=actions();
++      btn(frames,'−1 кадр','frame-back',()=>advance(-1));
++      btn(frames,'+1 кадр','frame-next',()=>advance(1));
++      btn(root,'Сохранить кадр PNG','frame-save',async()=>{await save(m);note('Кадр передан в загрузки.');});
++      groupFrom(sectionStart);
++      sectionStart=add(root,'h4','Изображение');
++      sectionStart.hidden=true;
++      const bars=tick('Убрать чёрные полосы','crop-bars');
++      const large=tick('Увеличить до 2×','upscale');
++      const sharp=band('Резкость','sharpen',0,100,0,'%');
++      const noise=band('Подавление шума','denoise',0,100,0,'%');
++      hint('Фильтры работают в окнах ниже. Для перевода сначала запустите озвучку или субтитры.');
++      const openView=async pip=>{
++        closeView?.();
++        closeView=await view(m,pip,{crop:bars.checked,upscale:large.checked,
++          sharp:+sharp.value,denoise:+noise.value},subtitles,signal,note,advance);
++        close();
++      };
++      btn(root,'Открыть в плеере','player-window',()=>openView(false)).className='primary';
++      const floating=btn(root,'Поверх окон с текстом','player-pip',()=>openView(true));
++      groupFrom(sectionStart);
++      if(!window.documentPictureInPicture || top!==window || m.disablePictureInPicture){
++        floating.remove();groups[2].pop();
++      }
++      for(const [i,name] of ['Звук','Кадр','Видео'].entries())btn(tabs,name,'player-part-'+i,()=>choose(i));
++      choose(group);
++    }else tabs.hidden=true;
++    function reset(){
++      sound?.close();clock?.stop();clock=null;
++      closeView?.();closeView=null;
++    }
++    signal.addEventListener('abort',reset,{once:true});
++    m.addEventListener('emptied',reset,{signal});
++    m.addEventListener('encrypted',reset,{signal});
++    let init=false;
++    return {reset,async open(){
++      if(isVideo && !clock)clock=meter(m);
++      if(!privateWindow && !init){
++        const p=await local.get([key,preset]);
++        if(signal.aborted)return;
++        resumeBox.checked=!!p[key];
++        if(p[preset])setPrefs(p[preset]);
++        init=true;
++      }
++      resize();
++    }};
++  }
++  globalThis.hrenoviumPlayerTools={build,resume};
++})();
+diff --git a/chrome/browser/resources/hrenovium_sites/worker.js b/chrome/browser/resources/hrenovium_sites/worker.js
+index c8c8b91..497fd76 100644
+--- a/chrome/browser/resources/hrenovium_sites/worker.js
++++ b/chrome/browser/resources/hrenovium_sites/worker.js
+@@ -513,12 +513,13 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+         ()=>sendResponse(null));
+     return true;
+   }
+-  if (msg?.type === 'loadMediaControls') {
++  if (msg?.type === 'loadMediaControls' || msg?.type === 'loadPlayerTools') {
+     if (sender.id !== chrome.runtime.id || !sender.documentId ||
+         !Number.isInteger(sender.tab?.id) || sender.tab.id < 0 ||
+         !/^https?:\/\//i.test(sender.url || '')) return;
+     const target = {tabId:sender.tab.id, documentIds:[sender.documentId]};
+-    installMediaOnce(target, ['content.js','segments.js']).then(sendResponse);
++    const files=msg.type==='loadMediaControls'?['content.js','segments.js']:['player_tools.js'];
++    installMediaOnce(target, files).then(sendResponse);
+     return true;
+   }
+   if(msg?.type==='allowEmbeddedYouTubeFilter'){
+diff --git a/chrome/browser/ui/webui/hrenovium_build_version.h b/chrome/browser/ui/webui/hrenovium_build_version.h
+index de0cf63..041beb0 100644
+--- a/chrome/browser/ui/webui/hrenovium_build_version.h
++++ b/chrome/browser/ui/webui/hrenovium_build_version.h
+@@ -10,7 +10,7 @@
+ #include "base/strings/string_number_conversions.h"
+ 
+ // One revision for About, Settings, chrome://version and the updater.
+-inline constexpr int kCurrentHrenoviumBuildRevision = 25;
++inline constexpr int kCurrentHrenoviumBuildRevision = 26;
+ 
+ inline std::string HrenoviumReleaseLabel(int revision) {
+   return "HrenOvium Stable 1." + base::NumberToString(revision);

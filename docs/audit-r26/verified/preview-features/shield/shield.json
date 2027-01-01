@@ -1,0 +1,423 @@
+{
+  "before": false,
+  "geometry": {
+    "subscriptions": [
+      1080,
+      860,
+      1065,
+      1521
+    ],
+    "shield": [
+      384,
+      600,
+      384,
+      600
+    ],
+    "trial": [
+      1070,
+      828,
+      1070,
+      828
+    ],
+    "schedule": [
+      980,
+      900,
+      965,
+      2082
+    ],
+    "list-dark": [
+      860,
+      710,
+      845,
+      2069
+    ],
+    "list-small": [
+      390,
+      798,
+      375,
+      2267
+    ],
+    "rules": [
+      354,
+      598,
+      354,
+      598
+    ],
+    "rules-dark": [
+      322,
+      598,
+      322,
+      598
+    ],
+    "matches": [
+      380,
+      600,
+      380,
+      600
+    ],
+    "saved": [
+      376,
+      600,
+      376,
+      600
+    ],
+    "pick": [
+      1070,
+      828,
+      1070,
+      828
+    ]
+  },
+  "checks": [
+    {
+      "name": "subscriptions fits",
+      "actual": true,
+      "expected": true,
+      "pass": true
+    },
+    {
+      "name": "shield fits",
+      "actual": true,
+      "expected": true,
+      "pass": true
+    },
+    {
+      "name": "trial fits",
+      "actual": true,
+      "expected": true,
+      "pass": true
+    },
+    {
+      "name": "online list scheduling control",
+      "actual": true,
+      "expected": true,
+      "pass": true
+    },
+    {
+      "name": "shield actions reachable",
+      "actual": true,
+      "expected": true,
+      "pass": true
+    },
+    {
+      "name": "ad popup suppressed",
+      "actual": 0,
+      "expected": 0,
+      "pass": true
+    },
+    {
+      "name": "origin preserved after forced ad",
+      "actual": "trial.test",
+      "expected": "trial.test",
+      "pass": true
+    },
+    {
+      "name": "ordinary new tab opens",
+      "actual": true,
+      "expected": true,
+      "pass": true
+    },
+    {
+      "name": "no unsolicited lists",
+      "actual": true,
+      "expected": true,
+      "pass": true
+    },
+    {
+      "name": "schedule fits",
+      "actual": true,
+      "expected": true,
+      "pass": true
+    },
+    {
+      "name": "scheduled for tomorrow",
+      "actual": true,
+      "expected": true,
+      "pass": true
+    },
+    {
+      "name": "blocks subscription",
+      "actual": false,
+      "expected": false,
+      "pass": true
+    },
+    {
+      "name": "broken list reported",
+      "actual": false,
+      "expected": false,
+      "pass": true
+    },
+    {
+      "name": "last good filter retained",
+      "actual": false,
+      "expected": false,
+      "pass": true
+    },
+    {
+      "name": "automatic swap old and new",
+      "actual": [
+        true,
+        false
+      ],
+      "expected": [
+        true,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "name": "lists without cookies",
+      "actual": true,
+      "expected": true,
+      "pass": true
+    },
+    {
+      "name": "disabled source no alarm",
+      "actual": true,
+      "expected": true,
+      "pass": true
+    },
+    {
+      "name": "third party update applied",
+      "actual": false,
+      "expected": false,
+      "pass": true
+    },
+    {
+      "name": "allow list ancestor kept",
+      "actual": true,
+      "expected": true,
+      "pass": true
+    },
+    {
+      "name": "old base kept when privacy unavailable",
+      "actual": false,
+      "expected": false,
+      "pass": true
+    },
+    {
+      "name": "list-dark fits",
+      "actual": true,
+      "expected": true,
+      "pass": true
+    },
+    {
+      "name": "list-small fits",
+      "actual": true,
+      "expected": true,
+      "pass": true
+    },
+    {
+      "name": "back to local base",
+      "actual": true,
+      "expected": true,
+      "pass": true
+    },
+    {
+      "name": "rules fits",
+      "actual": true,
+      "expected": true,
+      "pass": true
+    },
+    {
+      "name": "rules-dark fits",
+      "actual": true,
+      "expected": true,
+      "pass": true
+    },
+    {
+      "name": "fresh match to inspect",
+      "actual": false,
+      "expected": false,
+      "pass": true
+    },
+    {
+      "name": "active document rule identified",
+      "actual": true,
+      "expected": true,
+      "pass": true
+    },
+    {
+      "name": "matches fits",
+      "actual": true,
+      "expected": true,
+      "pass": true
+    },
+    {
+      "name": "disabled on one site",
+      "actual": true,
+      "expected": true,
+      "pass": true
+    },
+    {
+      "name": "other site still protected",
+      "actual": false,
+      "expected": false,
+      "pass": true
+    },
+    {
+      "name": "rule restored",
+      "actual": false,
+      "expected": false,
+      "pass": true
+    },
+    {
+      "name": "navigation exception works",
+      "actual": true,
+      "expected": true,
+      "pass": true
+    },
+    {
+      "name": "zero length rejected",
+      "actual": true,
+      "expected": true,
+      "pass": true
+    },
+    {
+      "name": "draft survives closing panel",
+      "actual": true,
+      "expected": true,
+      "pass": true
+    },
+    {
+      "name": "saved fits",
+      "actual": true,
+      "expected": true,
+      "pass": true
+    },
+    {
+      "name": "only digest key",
+      "actual": true,
+      "expected": true,
+      "pass": true
+    },
+    {
+      "name": "saved bounds",
+      "actual": [
+        [
+          1.25,
+          9
+        ]
+      ],
+      "expected": [
+        [
+          1.25,
+          9
+        ]
+      ],
+      "pass": true
+    },
+    {
+      "name": "saved segment auto skipped",
+      "actual": true,
+      "expected": true,
+      "pass": true
+    },
+    {
+      "name": "undo does not skip again",
+      "actual": true,
+      "expected": true,
+      "pass": true
+    },
+    {
+      "name": "sponsor exception respected",
+      "actual": true,
+      "expected": true,
+      "pass": true
+    },
+    {
+      "name": "segment removed from profile",
+      "actual": 0,
+      "expected": 0,
+      "pass": true
+    },
+    {
+      "name": "deleted range no skip",
+      "actual": true,
+      "expected": true,
+      "pass": true
+    },
+    {
+      "name": "recognized phrases require confirmation",
+      "actual": true,
+      "expected": true,
+      "pass": true
+    },
+    {
+      "name": "approved exact speech hint",
+      "actual": true,
+      "expected": true,
+      "pass": true
+    },
+    {
+      "name": "speech hint rollback",
+      "actual": true,
+      "expected": true,
+      "pass": true
+    },
+    {
+      "name": "start picker",
+      "actual": true,
+      "expected": true,
+      "pass": true
+    },
+    {
+      "name": "escape leaves content",
+      "actual": true,
+      "expected": true,
+      "pass": true
+    },
+    {
+      "name": "reopen picker",
+      "actual": true,
+      "expected": true,
+      "pass": true
+    },
+    {
+      "name": "pick fits",
+      "actual": true,
+      "expected": true,
+      "pass": true
+    },
+    {
+      "name": "only selected element hidden",
+      "actual": [
+        false,
+        true,
+        true,
+        true
+      ],
+      "expected": [
+        false,
+        true,
+        true,
+        true
+      ],
+      "pass": true
+    },
+    {
+      "name": "persisted cosmetic rule",
+      "actual": false,
+      "expected": false,
+      "pass": true
+    },
+    {
+      "name": "cosmetic undo",
+      "actual": true,
+      "expected": true,
+      "pass": true
+    },
+    {
+      "name": "no cached rules for deleted list",
+      "actual": "",
+      "expected": "",
+      "pass": true
+    },
+    {
+      "name": "removed subscription no longer blocks",
+      "actual": true,
+      "expected": true,
+      "pass": true
+    }
+  ]
+}

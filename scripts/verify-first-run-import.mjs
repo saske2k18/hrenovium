@@ -66,8 +66,11 @@ try {
   }, 'isolated browser');
   const version = await (await fetch(endpoint + '/json/version')).json();
   browser = await connect(version.webSocketDebuggerUrl);
-  const targets = await (await fetch(endpoint + '/json/list')).json();
-  page = await connect(targets.find(target => target.type === 'page').webSocketDebuggerUrl);
+  const firstPage = await waitFor(async () => {
+    const targets = await (await fetch(endpoint + '/json/list')).json();
+    return targets.find(target => target.type === 'page' && target.webSocketDebuggerUrl);
+  }, 'first-run tab');
+  page = await connect(firstPage.webSocketDebuggerUrl);
   const read = expression => evaluate(page, expression);
   const ready = () => read(`document.querySelector('#welcome')?.open &&
       document.querySelector('#welcome-enable-import')?.disabled === false`);

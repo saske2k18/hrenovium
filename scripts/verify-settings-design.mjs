@@ -40,7 +40,9 @@ async function inspect() {
       (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split(/\r?\n/)[0], 'CDP port');
     const base = 'http://127.0.0.1:' + port;
     browser = await connect((await (await fetch(base + '/json/version')).json()).webSocketDebuggerUrl);
-    const target = (await (await fetch(base + '/json/list')).json()).find(t => t.type === 'page');
+    const target = await waitFor(async () =>
+      (await (await fetch(base + '/json/list')).json()).find(t => t.type === 'page' && t.webSocketDebuggerUrl),
+      'initial settings test tab');
     page = await connect(target.webSocketDebuggerUrl);
     await page.send('Emulation.setFocusEmulationEnabled',{enabled:true});
     const read = expression => evaluate(page, expression);
