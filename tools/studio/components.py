@@ -72,7 +72,12 @@ def install(groups,cache,stage):
         else:part=p['name'].removesuffix('.zip')
         if part not in entries:entries.append(part)
         if p['group'] not in selected:continue
-        if p['group'] in current.get('groups',[]) and (ROOT/part).exists() and p['hash'] in current.get('hashes',[]):
+        previous_groups=current.get('groups',[])
+        legacy=p['group'] in ('irina','dmitri','lessac') and 'voices' in previous_groups
+        retained=(p['group'] in previous_groups or legacy) and (ROOT/part).exists() and p['hash'] in current.get('hashes',[])
+        if retained and p['name'].startswith('voices/'):
+            retained=(ROOT/part).is_file() and (ROOT/part).stat().st_size==p['size'] and digest(ROOT/part)==p['hash']
+        if retained:
             entries.remove(part)
             continue
         file=stage/'packages'/p['name']

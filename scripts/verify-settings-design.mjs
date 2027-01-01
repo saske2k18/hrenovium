@@ -181,10 +181,22 @@ async function inspect() {
       const inner=await tokens(inside,theme,scheme);
       assert.deepEqual(outer,inner,'both WebUIs must have the same colors');
       const [accent,onAccent,link]=outer;
-      assert.deepEqual(await read(`(()=>{
+      const selectedColors=()=>read(`(()=>{
         const s=getComputedStyle(ui.querySelector('#personalLinks a[aria-current]'));
         return [s.backgroundColor,s.color];
-      })()`),[accent,onAccent],'active sidebar item');
+      })()`);
+      // The WebUI variables and the painted item update on separate frames.
+      // Keep the original assertion after a bounded wait for the real colors.
+      const since=performance.now();
+      let painted=await selectedColors();
+      const initial=painted;
+      while((painted[0]!==accent || painted[1]!==onAccent) && performance.now()-since<1800) {
+        await delay(50);
+        painted=await selectedColors();
+      }
+      if(initial!==painted)console.log('sidebar settled',theme,scheme,initial,painted,
+                                      Math.round(performance.now()-since));
+      assert.deepEqual(painted,[accent,onAccent],'active sidebar item');
       await waitFor(()=>inside(`getComputedStyle(document.querySelector('.toggle-row input:checked')).backgroundColor===${JSON.stringify(accent)}`),'switch transition');
       assert.deepEqual(await inside(`(()=>{
         const style=s=>getComputedStyle(document.querySelector(s));

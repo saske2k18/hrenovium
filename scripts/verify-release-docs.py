@@ -28,7 +28,7 @@ for term in ("## Начало работы", "## Как обновиться", "
 if rev >= 15:
     for term in ("Снимок", "Запись", "Блокнот", "Абрикос", "Часто посещаемые"):
         require(term in text, "Review the feature guide: " + term)
-anchors = {m.lower().replace(" ", "-") for m in re.findall(r"^## (.+)$", text, re.M)}
+anchors = {m.lower().replace(" ", "-") for m in re.findall(r"^#{1,6} (.+)$", text, re.M)}
 links = re.findall(r'(?:src|href)="([^"]+)"|\]\(([^)]+)\)', text)
 images = set()
 binaries = set()

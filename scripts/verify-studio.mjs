@@ -16,7 +16,10 @@ const saveTest = process.argv.includes('--save');
 const checkNotes = process.argv.includes('--notes');
 const voiceId=process.argv.find(s=>s.startsWith('--voice='))?.slice(8);
 const timing=process.argv.includes('--timing');
-const warm=timing && process.argv.includes('--warm');
+const interrupt=process.argv.find(s=>s.startsWith('--hold-action='))?.split('=')[1];
+if(interrupt)assert(timing && ['paused','stop','seek','play'].includes(interrupt));
+const hold=timing && (!!interrupt||process.argv.includes('--hold'));
+const warm=timing && !hold && process.argv.includes('--warm');
 const baseline=process.argv.includes('--before');
 const preview=process.argv.includes('--preview');
 const resumeLive=process.argv.includes('--resume-live');
@@ -173,6 +176,9 @@ try{
         const selected=await readControl('#method','function(){this.value='+JSON.stringify(method)+';this.dispatchEvent(new Event("change"));return this.value}');
         assert.equal(selected,method);
       }
+      if(hold){
+        assert.equal(await readControl('#first-phrase','function(){this.value="wait";this.dispatchEvent(new Event("change"));return this.value}'),'wait');
+      }
       if(voiceId){
         const select=JSON.stringify(voiceId);
         await waitFor(()=>readControl('#voice','function(){return [...this.options].some(o=>o.value==='+select+')}'),'voice '+voiceId,45000);
@@ -227,8 +233,37 @@ try{
         media.playbackRate=.25;
       })()`);
     }
+    if(interrupt==='paused')await evaluate(page,'media.pause()');
     const started=Date.now();
     await click('#start-dub');
+    if(interrupt){
+      await waitFor(()=>evaluate(page,'media.paused'),'held source',3500);
+      if(interrupt==='seek'){
+        await evaluate(page,'media.currentTime=2.2');
+        await waitFor(()=>evaluate(page,'!media.seeking && media.currentTime>2'),'owner seek');
+      }else if(interrupt==='play'){
+        await evaluate(page,'media.play()');await delay(200);await evaluate(page,'media.pause()');
+      }
+      const initial=await evaluate(page,'media.currentTime');
+      if(interrupt!=='stop'){
+        await waitFor(async()=>!(await readControl('#export','function(){return this.hidden}')),'ready while paused',55000);
+        await delay(460);
+        assert.equal(await evaluate(page,'media.paused'),true);
+        assert(Math.abs(await evaluate(page,'media.currentTime')-initial)<.05);
+      }
+      await click('#start-dub');
+      await waitFor(()=>readControl('#start-dub','function(){return this.textContent==="Начать перевод"}'),'session ended');
+      if(interrupt==='stop')await waitFor(()=>evaluate(page,'!media.paused && media.currentTime>.2'),'resume held source');
+      await delay(450);
+      const after=await evaluate(page,'({paused:media.paused,position:media.currentTime})');
+      assert.equal(after.paused,interrupt!=='stop');
+      await click('#dub-options');
+      assert.equal(await readControl('#first-phrase','function(){return this.disabled}'),false);
+      assert.equal((await probe.timing()).starts.length,0);
+      const result={action:interrupt,initial,after,configEnabled:true,staleStarts:0};
+      if(capture)await writeFile(join(capture,'interruption.json'),JSON.stringify(result,null,2)+'\n');
+      console.log('PASS preparation ownership',result);continue;
+    }
     let primer;
     if(warm){
       await waitFor(async()=>(await probe.timing()).starts.length,'opening phrase',29000);
@@ -238,6 +273,16 @@ try{
       await evaluate(page,'media.pause();media.textTracks[0].removeCue(primer);media.currentTime=0;media.playbackRate=1');
       await waitFor(()=>evaluate(page,'!media.seeking && media.currentTime===0 && media.readyState>=2 && media.volume===1'),'warm origin');
       await evaluate(page,'media.play()');
+    }
+    let prebuffer;
+    if(hold){
+      await waitFor(()=>evaluate(page,'media.paused'),'preparing voice',3500);
+      prebuffer={time:await evaluate(page,'media.currentTime')};
+      assert(prebuffer.time<1,'video must wait before the first phrase');
+      await waitFor(()=>evaluate(page,'!media.paused'),'first prepared voice',75000);
+      prebuffer.elapsedMs=Date.now()-started;
+      console.log('Prepared before playing',JSON.stringify(prebuffer));
+      assert.equal((await probe.timing()).starts.length,0);
     }
     const measured=async()=>{
       const record=await probe.timing();
@@ -268,8 +313,8 @@ try{
       await waitForStarts(2,'resume voice');
       await waitForStarts(3,'next cue');
       const event=await measured();
-      console.log('Timing',JSON.stringify({paused,primer,...event}));
-      if(capture)await writeFile(join(capture,'timing.json'),JSON.stringify({paused,primer,...event},null,2)+'\n');
+      console.log('Timing',JSON.stringify({paused,primer,prebuffer,...event}));
+      if(capture)await writeFile(join(capture,'timing.json'),JSON.stringify({paused,primer,prebuffer,...event},null,2)+'\n');
       if(!baseline){
         assert(Math.abs(first.starts[0].time-8)<.16,'first cue');
         assert(event.starts[1].offset>.18,'resume must not restart the entire line');

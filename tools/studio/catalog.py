@@ -17,7 +17,7 @@ for voice in ['ru/ru_RU/irina/medium/ru_RU-irina-medium','ru/ru_RU/dmitri/medium
     name=voice.split('/')[-1]
     for ext in ('.onnx.json','.onnx','.txt'):
         tail=voice+ext if ext!='.txt' else voice.rsplit('/',1)[0]+'/MODEL_CARD'
-        add('voices','voices/'+name+ext,q/'voices'/(name+ext),'https://huggingface.co/rhasspy/piper-voices/resolve/main/'+tail)
+        add(name.split('-')[1],'voices/'+name+ext,q/'voices'/(name+ext),'https://huggingface.co/rhasspy/piper-voices/resolve/main/'+tail)
 voca='https://huggingface.co/vlapky/tiny-voca-ru/resolve/932c7067d651b3fbe828d888c6c2f329fde34c83/'
 for name in ['model.json','model.onnx','omograph.onnx','NOTICE','LICENSE']:
     add('voices','voices/voca/'+name,q/'voices/voca'/name,voca+('onnx/' if name.endswith(('.json','.onnx')) else '')+name)

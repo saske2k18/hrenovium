@@ -1,0 +1,46 @@
+[
+  {
+    "source": "Good morning. Have you seen my blue notebook?",
+    "sourceRole": "Male",
+    "time": 6.5,
+    "length": 3.964,
+    "text": "Good morning. Have you seen my blue notebook?",
+    "translation": "Доброе утро. Ты видел мой синий блокнот?",
+    "voice": "ru-voca-m",
+    "role": 1,
+    "timed": true
+  },
+  {
+    "source": "I saw it on the kitchen table.",
+    "sourceRole": "Female",
+    "time": 13,
+    "length": 2.354125,
+    "text": "I saw it on the kitchen table.",
+    "translation": "Я видела это на кухонном столе.",
+    "voice": "ru-voca-f",
+    "role": 2,
+    "timed": true
+  },
+  {
+    "source": "Thank you very much. I need it for work.",
+    "sourceRole": "Male",
+    "time": 19.5,
+    "length": 3.9240625,
+    "text": "Thank you very much. I need it for work.",
+    "translation": "Большое спасибо. Мне это нужно для работы.",
+    "voice": "ru-voca-m",
+    "role": 1,
+    "timed": true
+  },
+  {
+    "source": "You are welcome. Have a great day!",
+    "sourceRole": "Female",
+    "time": 26,
+    "length": 3.4091875,
+    "text": "You are welcome. Have a great day.",
+    "translation": "Пожалуйста. Хорошего дня.",
+    "voice": "ru-voca-f",
+    "role": 2,
+    "timed": true
+  }
+]

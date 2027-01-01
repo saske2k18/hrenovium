@@ -1,0 +1,65 @@
+{
+  "trace": {
+    "starts": [
+      {
+        "time": 6.5518,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.7776666666666666,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 8.067435,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.55775,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 13.027792,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.6880833333333334,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 19.549447,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.20475,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 21.548146,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.131,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 26.02409,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.0781666666666667,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 27.79304,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.0109166666666667,
+        "sourceRate": 24000,
+        "videoRate": 1
+      }
+    ],
+    "ended": 7,
+    "interrupted": 0
+  },
+  "fullFetches": 1
+}

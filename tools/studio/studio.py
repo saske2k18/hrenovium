@@ -148,6 +148,11 @@ def convert(text,src,dst,c):
     if src==dst:return text
     def translate(s,a,b):
         if not s.strip():return ''
+        # Translate a standalone reply, not the beginning of a greeting
+        # or an invitation. Explicit glossary matches still take priority.
+        if a=='en' and b=='ru' and src=='en' and not terms:
+            reply=re.fullmatch(r"you(?:\s+are|['’]re)\s+(?:(?:very|most)\s+)?welcome([.!…]?)",s.strip(),re.I)
+            if reply:return 'Пожалуйста'+reply[1]
         if a!='en' and b!='en':return translate(translate(s,a,'en'),'en',b)
         model,encode,decode=translator(a+'-'+b)
         return decode(model.translate_batch([encode(s)],beam_size=2,max_decoding_length=512)[0].hypotheses[0])
@@ -208,14 +213,97 @@ def compact_tts():
             self._input_names={i.name for i in self.session.get_inputs()}
     return LocalSynthesizer(),FullStress(root/'omograph.onnx',local_files_only=True)
 
+# Compact two-voice casting. All statistics are transient for one native
+# connection. Do not retain waveforms, infer identity or persist voiceprints.
+actors=[]
+last_cast=0
+def speech_shape(pcm):
+    import numpy as np
+    if len(pcm)>320000 or len(pcm)%2 or len(pcm)<6400:return
+    src=np.frombuffer(pcm,'<i2').astype('float32')/32768
+    # Short overlapping windows. Measure the period after smoothing the
+    # spectrum and compensate for the autocorrelation of the Hann window.
+    width=768
+    frames=np.lib.stride_tricks.sliding_window_view(src,width)[::320]
+    power=np.mean(frames**2,axis=1)
+    frames=frames[power>max(1.6e-5,float(np.quantile(power,.90))*.04)]
+    if len(frames)<7:return
+    window=np.hanning(width).astype('float32')
+    frames=(frames-frames.mean(axis=1,keepdims=True))*window
+    freq=np.fft.rfftfreq(2048,d=1/16000.)
+    shape=np.abs(np.fft.rfft(frames,n=2048,axis=1))**2
+    low=shape*np.exp(-((freq/910.)**2))[None,:]
+    ac=np.fft.irfft(low,n=2048,axis=1)[:,:240].copy()
+    norm=np.correlate(window,window,'full')[width-1:width+239]
+    ac/=np.maximum(ac[:,:1]*norm[None,:]/norm[0],1.e-9)
+    q=ac[:,45:230]
+    candidate=np.where((q>=ac[:,44:229])&(q>ac[:,46:231])&(q>.51),q,-2.)
+    # Prefer the fundamental when a similarly strong subharmonic exists.
+    best=(candidate-np.arange(185)[None,:]*.00065).argmax(axis=1)
+    keep=candidate[np.arange(len(frames)),best]>.51
+    if int(keep.sum())<6 or keep.mean()<.14:return
+    pitch=16000./(best[keep]+45)
+    hz=float(np.median(pitch))
+    notes=12*np.log2(pitch/hz)
+    if np.median(np.abs(notes))>5.5:return
+    # Average broad, level-independent bands for a second cue when
+    # similar speakers differ in timbre. No waveform leaves this process.
+    bands=np.array([shape[keep,a:b].sum(axis=1) for a,b in
+        ((13,42),(42,90),(90,157),(157,240),(240,340),(340,480))])
+    spectrum=np.log(bands+1e-5)
+    color=np.median(spectrum-spectrum.mean(axis=0),axis=1)
+    return hz,color
+
+def cast_voice(pcm):
+    import numpy as np
+    global last_cast
+    measured=speech_shape(pcm)
+    if measured is None:return (last_cast,0)
+    hz,color=measured
+    # Allocate one of two presentation voices. These are roles, never
+    # claims about the original speaker's identity, age or sex.
+    distances=[abs(12*np.log2(hz/base))+.8*min(3.,float(np.mean(abs(color-timbre))))
+               for base,timbre,_,_ in actors]
+    best=int(np.argmin(distances)) if actors else 0
+    if not actors or (len(actors)==1 and distances[best]>4.35):
+        index=1-int(actors[0][2]) if actors else int(hz<161)
+        actors.append([hz,color,index,1])
+        last_cast=index
+        return index,len(actors)
+    base,timbre,index,count=actors[best]
+    if distances[best]<3.8:
+        part=1/min(8,count+1)
+        actors[best]=[base+(hz-base)*part,timbre+(color-timbre)*part,index,count+1]
+    last_cast=index
+    return index,best+1
+
 def compact_speech(text,voice):
+    # Keep one utterance for normal phrases. Use stronger boundaries only
+    # when there is a complete sentence followed by a new phrase.
+    parts=re.split(r'(?<=[?!.…])\s+(?=[А-ЯЁA-Z])',text,maxsplit=4)
+    if len(parts)==1 or len(text)>350 or any(len(p)<4 for p in parts):
+        return compact_phrase(text,voice)
+    rate=compact_tts()[0].sample_rate
+    body=bytearray()
+    last=''
+    for part in parts:
+        data=compact_phrase(part,voice)
+        if not data:continue
+        if body:body.extend(bytes(2*int(rate*(.155 if last in '?!' else .115))))
+        with wave.open(io.BytesIO(data),'rb') as current:
+            body.extend(current.readframes(current.getnframes()))
+        last=part[-1]
+    return wav(bytes(body),rate) if body else b''
+
+def compact_phrase(text,voice):
     import numpy as np
     from tiny_voca_ru.frontend import NothingToPronounce
     synth,stress=compact_tts()
     try:
         result=synth.synthesize(text,voice='M' if voice==VOCA[1] else 'F',stress=stress,
-            pitch_range=1.14 if '?' in text or '!' in text else 1.06,
-            pause_seconds=.085,peak=.94)
+            pitch_range=1.20 if '?' in text else 1.16 if '!' in text else 1.08,
+            speed=.975 if text.endswith(('?', '…')) else 1.0,
+            pause_seconds=.12 if any(ch in text for ch in ',—;:') else .09,peak=.94)
     except NothingToPronounce:
         return b''
     samples=result.audio
@@ -312,6 +400,49 @@ def speak(text,dst,voice,c,speaker=''):
         finally:stream.Close()
         return file.read_bytes(),voice
 
+# Local two-person narration only. An English first-person past tense
+# often lacks agreement cues present in Russian. Limit the adjustment to
+# short unambiguous clauses and the role already selected for narration.
+_FIRST_PERSON_PAST={
+    'saw':('видел','увидел','заметил'),
+    'found':('нашёл','нашел','обнаружил'),
+    'heard':('слышал','услышал'),
+    'took':('взял','забрал'),
+    'bought':('купил','приобрёл','приобрел'),
+    'left':('оставил','забыл'),
+    'lost':('потерял','утратил'),
+    'made':('сделал','изготовил','создал'),
+    'read':('прочитал','читал'),
+    'wrote':('написал','писал'),
+    'sent':('послал','отправил','прислал'),
+    'opened':('открыл','открывал'),
+    'closed':('закрыл','закрывал'),
+    'checked':('проверил','проверял'),
+    'finished':('закончил','завершил'),
+    'tried':('пробовал','попробовал'),
+    'forgot':('забыл',),
+    'remembered':('вспомнил','помнил'),
+    'understood':('понял','понимал'),
+}
+
+def agree_role(text,translation,voice):
+    if voice not in VOCA:return translation
+    # Restrict the subject, object, optional location and sentence boundary.
+    # Preserve reported speech, self-descriptions, other subjects, multiple
+    # predicates and verbs without a known corresponding English form.
+    src=re.fullmatch(r"I ([a-z]+) (?:it|them|this|that)(?: (?:at|in|on|under|near|by|from|to|behind|before|after) (?:the |a |my |your )?[a-z]+(?: [a-z]+){0,2}| (?:earlier|here|there|today|yesterday|already))?[.!…]?",text.strip(),re.I)
+    if not src or re.search(r'\b(and|or|but|as|when|who|that I|while|if|because|so)\b',text,re.I):return translation
+    verbs=_FIRST_PERSON_PAST.get(src[1].lower(),())
+    target=re.fullmatch(r"(Я )([а-яё]+)( (?:это|его|её|ее|их)(?: [а-яёА-ЯЁ-]+){0,6}[.!…]?)",translation)
+    if not target or re.search(r'\b(?:и|или|но|а|как|когда|если|затем|потом)\b',translation,re.I):return translation
+    for stem in verbs:
+        # Some verbs also change the stem vowel or stress (нашёл/нашла).
+        feminine='нашла' if stem in ('нашёл','нашел') else (
+            'приобрела' if stem in ('приобрёл','приобрел') else stem+'а')
+        if target[2] in (stem,feminine):
+            return target[1]+(feminine if voice==VOCA[0] else stem)+target[3]
+    return translation
+
 def phrase(req):
     c=req.get('options',{})
     src=req.get('source','auto')
@@ -319,25 +450,37 @@ def phrase(req):
     rate=max(.25,min(4.,float(req.get('rate') or 1.)))
     span=max(0.,min(120.,float(req.get('span') or 0.)))
     choice=req.get('voice','auto')
+    role=0
+    pcm=base64.b64decode(req['pcm'],validate=True) if req['action']=='listen' else None
     if c.get('mode')!='cloud' and choice in ('auto','multi'):
-        choice=voice_for(choice,dst,req.get('speaker',''))
-    key=hashlib.sha256(json.dumps(['v22',choice,rate,span]+[req.get(k) for k in ('pcm','text','target','source','speaker','voice')]+
+        if choice=='multi' and dst=='ru' and compact_voices() and pcm and not req.get('speaker'):
+            index,role=cast_voice(pcm)
+            choice=VOCA[index]
+        else:
+            multi=choice=='multi'
+            choice=voice_for(choice,dst,req.get('speaker',''))
+            if multi and req.get('speaker') in speakers:role=speakers[req['speaker']]+1
+    key=hashlib.sha256(json.dumps(['v27c',choice,rate,span,role]+[req.get(k) for k in ('pcm','text','target','source','speaker','voice')]+
         [c.get(k) for k in ('mode','engine','server','glossary')],ensure_ascii=False).encode()).hexdigest()
     if c.get('cache'):
         with db() as con:
             row=con.execute('select value from clips where id=?',(key,)).fetchone()
             if row:return json.loads(row[0])
     if req['action']=='listen':
-        text,src=recognize(base64.b64decode(req['pcm'],validate=True),src,c)
+        text,src=recognize(pcm,src,c)
     else:text=req['text']
     text=text[:2000].strip()
     if not text:return {'text':''}
     translation=convert(text,src,dst,c)
+    if (pcm and src=='en' and dst=='ru' and role and req.get('voice')=='multi'
+            and not req.get('speaker') and not c.get('glossary','').strip()
+            and c.get('mode','local')=='local'):
+        translation=agree_role(text,translation,choice)
     audio,voice=speak(translation,dst,choice,c,req.get('speaker',''))
     if audio and (span or rate!=1):
         audio=fit_tempo(audio,rate,span)
     if len(audio)>680000:raise ValueError('Слишком длинная реплика. Выберите режим субтитров.')
-    result=dict(text=text,translation=translation,voice=voice,audio=base64.b64encode(audio).decode(),timed=True)
+    result=dict(text=text,translation=translation,voice=voice,role=role,audio=base64.b64encode(audio).decode(),timed=True)
     if c.get('cache'):
         with db() as con:
             con.execute('insert or replace into clips values (?,?)',(key,json.dumps(result)))
@@ -528,6 +671,10 @@ def process(req):
         return dict(summary=' · '.join(parts) or 'Дополнительные компоненты не выбраны.',local=local,
                     voices=compact_voices()+list(neural())+list(system_voices()),timed=True)
     if action=='prepare':
+        global last_cast
+        last_cast=0
+        actors.clear()
+        speakers.clear()
         # Called only within an explicitly started translation. The short
         # synthetic inputs initialise lazy kernels locally and are discarded.
         cfg=req.get('options',{})

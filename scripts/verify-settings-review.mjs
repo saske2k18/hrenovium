@@ -56,7 +56,8 @@ async function setup() {
   base=await waitFor(async()=>'http://127.0.0.1:'+
       (await readFile(join(profile,'DevToolsActivePort'),'utf8')).split(/\r?\n/)[0],'port');
   browser=await connect((await (await fetch(base+'/json/version')).json()).webSocketDebuggerUrl);
-  const first=(await list()).find(t=>t.type==='page'&&t.url==='about:blank').id;
+  const first=await waitFor(async()=>(await list()).find(t=>t.type==='page'&&
+      t.url==='about:blank'&&t.webSocketDebuggerUrl)?.id,'initial settings tab',20000);
   await Promise.all(['settings','personal','tool'].map(async key=>{
     const id=key==='settings'?first:
         (await browser.send('Target.createTarget',{url:'about:blank'})).targetId;

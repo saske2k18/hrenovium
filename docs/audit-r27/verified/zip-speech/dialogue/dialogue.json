@@ -1,0 +1,96 @@
+{
+  "trace": {
+    "starts": [
+      {
+        "time": 6.796375,
+        "rate": 1,
+        "offset": 0,
+        "duration": 0.775875,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 8.312663,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.55775,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 13.277253,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.660375,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 19.790397,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.2064583333333334,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 21.803653,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.1295833333333334,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 26.270099,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.0777916666666667,
+        "sourceRate": 24000,
+        "videoRate": 1
+      },
+      {
+        "time": 28.049145,
+        "rate": 1,
+        "offset": 0,
+        "duration": 1.0135833333333333,
+        "sourceRate": 24000,
+        "videoRate": 1
+      }
+    ],
+    "ended": 7,
+    "interrupted": 0
+  },
+  "fullFetches": 1,
+  "transcript": [
+    [
+      "6.54",
+      "00:06\nДоброе утро.\nGood morning."
+    ],
+    [
+      "8.06",
+      "00:08\nТы видел мой синий блокнот?\nHave you seen my blue notebook?"
+    ],
+    [
+      "13.02",
+      "00:13\nЯ видел это на кухонном столе.\nI saw it on the kitchen table."
+    ],
+    [
+      "19.54",
+      "00:19\nБольшое спасибо.\nThank you very much."
+    ],
+    [
+      "21.54",
+      "00:21\nМне это нужно для работы.\nI need it for work."
+    ],
+    [
+      "26.02",
+      "00:26\nДобро пожаловать.\nYou are welcome."
+    ],
+    [
+      "27.78",
+      "00:27\nХорошего дня!\nHave a great day!"
+    ]
+  ],
+  "negative": -0.19544499999999942
+}

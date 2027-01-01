@@ -82,6 +82,18 @@ class VideoSetup:Form {
     static Package[] packages;
     static string[] enabled=new string[0];
     static HashSet<string> installed=new HashSet<string>();
+    // Until 1.26 the voices selection also contained three Piper voices.
+    // Carry over only the model files the user had actually selected.
+    static string[] MigrateVoices(string[] prior,HashSet<string> hashes){
+        if(prior==null || !prior.Contains("voices"))return prior;
+        var keep=new List<string>(prior);
+        foreach(var group in new[]{"irina","dmitri","lessac"}){
+            if(!keep.Contains(group) && packages.Any(p=>p.group==group &&
+               p.name.EndsWith(".onnx",StringComparison.Ordinal) && hashes.Contains(p.hash)))
+                keep.Add(group);
+        }
+        return keep.ToArray();
+    }
     static bool Available(Package p){
         if(!enabled.Contains(p.group) || !installed.Contains(p.hash))return false;
         var name=p.name=="media.zip"?"media-downloader":p.name=="gpu.zip"?"cuda":
@@ -89,9 +101,9 @@ class VideoSetup:Form {
         var path=Path.Combine(Root,name);
         return File.Exists(path) || Directory.Exists(path);
     }
-    static string[] groups={"media","local","asr","languages","voices","gpu"};
-    static string[] names={"Видео и музыка","Перевод на компьютере","Распознавание речи","Немецкий, испанский и французский","Голоса для озвучки","Ускорение NVIDIA"};
-    static string[] desc={"Скачивание, обрезка и сжатие видео, MP3","Английский и русский в обе стороны","Whisper для видео без субтитров","Включает перевод на компьютере","Женский и мужской · RU, женский · EN","Включает распознавание речи · CUDA 12"};
+    static string[] groups={"media","local","asr","languages","voices","gpu","irina","dmitri","lessac"};
+    static string[] names={"Видео и музыка","Перевод на компьютере","Распознавание речи","Немецкий, испанский и французский","Компактная озвучка · RU","Ускорение NVIDIA","Ирина · RU","Дмитрий · RU","Lessac · EN"};
+    static string[] desc={"Скачивание, обрезка и сжатие видео, MP3","Английский и русский в обе стороны","Whisper для видео без субтитров","Включает перевод на компьютере","Женский и мужской голоса вместе","Включает распознавание речи · CUDA 12","Дополнительный женский голос","Дополнительный мужской голос","Дополнительный женский голос"};
     static bool IsDark(){
         if(SystemInformation.HighContrast)return false;
         try{return Convert.ToInt32(Microsoft.Win32.Registry.GetValue(
@@ -110,6 +122,7 @@ class VideoSetup:Form {
     Dictionary<string,CheckBox> boxes=new Dictionary<string,CheckBox>();
     Label heading,subtitle,status,profileInfo;
     TextBox error;
+    Panel optionsPanel;
     Button apply,back,clear,transfer;
     bool confirmRemoval,offerLaunch;
     ActivityBar bar;
@@ -168,6 +181,7 @@ class VideoSetup:Form {
                     g.DrawLines(pen,new[]{new Point(11,21),new Point(16,9),new Point(21,21)});
                     g.DrawLine(pen,13,17,19,17);
                     break;
+                case 6: case 7: case 8:
                 case 4:
                     for(int i=0;i<5;i++){
                         int height=new[]{3,7,10,6,3}[i];
@@ -196,7 +210,7 @@ class VideoSetup:Form {
         protected override void OnMouseLeave(EventArgs e){base.OnMouseLeave(e);hover=false;Invalidate();}
         protected override void OnPaint(PaintEventArgs e){
             var g=e.Graphics;
-            var form=(VideoSetup)Parent;
+            var form=(VideoSetup)FindForm();
             g.Clear(form.BackColor);
             g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
             int center=Height/2,side=form.U(22);
@@ -312,6 +326,7 @@ class VideoSetup:Form {
         int d=dpi;
         try{d=(int)GetDpiForWindow(Handle);}catch(EntryPointNotFoundException){}
         if(d>0&&d!=dpi)LayoutForDpi(d);
+        else LayoutPhase();
     }
     static void DisposeFont(Font f){if(f!=null)f.Dispose();}
     void DisposeFonts(){
@@ -344,7 +359,7 @@ class VideoSetup:Form {
         // Control.Font can retain the old instance if two scales round
         // to the same pixel size. Only release fonts no control still owns.
         foreach(var f in old)
-            if(f!=null&&!Controls.Cast<Control>().Any(c=>ReferenceEquals(c.Font,f)))f.Dispose();
+            if(f!=null&&!Controls.Cast<Control>().Concat(boxes.Values.Cast<Control>()).Any(c=>ReferenceEquals(c.Font,f)))f.Dispose();
         LayoutPhase();
         ResumeLayout(true);
         Invalidate(true);
@@ -358,7 +373,7 @@ class VideoSetup:Form {
         var button=new SetupButton{Text=text,primary=primary,Cursor=Cursors.Hand};
         Controls.Add(button);return button;
     }
-    static string SizeOf(long length){return Math.Ceiling(length/1048576.0)+" МБ";}
+    static string SizeOf(long length){return Math.Ceiling(length/1000000.0)+" МБ";}
 #if BUNDLE
     string Title(){return SetupBuild.Label;}
 #else
@@ -377,7 +392,8 @@ class VideoSetup:Form {
     void Place(Control c,int x,int y,int w,int h){
         c.SetBounds(U(x),U(y),U(x+w)-U(x),U(y+h)-U(y));
     }
-    void LayoutPhase(){
+    void LayoutPhase(){LayoutAtHeight(0);}
+    void LayoutAtHeight(int heightLimit){
         SuspendLayout();
         bool choose=!busy&&!done;
         bool list=choose&&!update;
@@ -389,7 +405,8 @@ class VideoSetup:Form {
         offerImport=done&&!fromBrowser&&!systemLevel&&MayLaunch();
 #endif
         int extra=showProfile?52:0;
-        int h=list?508+extra:choose?166:busy?116:140;
+        int rows=groups.Length*52;
+        int h=list?196+rows+extra:choose?166:busy?116:140;
         if(failed)h+=70;
         int detailHeight=update&&choose?56:26;
         if(busy){
@@ -401,6 +418,22 @@ class VideoSetup:Form {
         var work=Screen.FromPoint(center).WorkingArea;
         bool onScreen=StartPosition!=FormStartPosition.Manual||work.Contains(center);
         int limit=onScreen?work.Height-(Height-ClientSize.Height)-U(12):U(h);
+        if(heightLimit>0)limit=heightLimit;
+        // Scroll just the component choices. Keep the summary, the primary
+        // action and Cancel reachable even on a 720p display or at high DPI.
+        int fullRows=rows;
+        int available=Math.Max(0,limit*96/dpi);
+        if(list && h>available){
+            if(failed && showProfile && available<h-fullRows+52){
+                showProfile=false;
+                h-=extra;
+                extra=0;
+            }
+            // Fit complete rows at the first and last scroll positions.
+            rows=Math.Min(fullRows,Math.Max(1,(available-(h-fullRows))/52)*52);
+            h-=fullRows-rows;
+        }
+        bool compact=list && rows<fullRows;
         bool scroll=limit<U(h);
         var target=new Size(U(w)+(scroll?SystemInformation.VerticalScrollBarWidth:0),Math.Min(U(h),Math.Max(U(100),limit)));
         bool reposition=onScreen&&Visible&&WindowState==FormWindowState.Normal&&ClientSize!=target;
@@ -417,22 +450,33 @@ class VideoSetup:Form {
         Place(subtitle,84,44,w-(list?208:108),detailHeight);
         clear.Visible=list;
         Place(clear,w-122,35,102,40);
+        optionsPanel.SuspendLayout();
+        optionsPanel.Visible=list;
+        optionsPanel.AutoScrollPosition=Point.Empty;
+        optionsPanel.AutoScroll=compact;
+        optionsPanel.AutoScrollMinSize=compact?new Size(0,U(fullRows)):Size.Empty;
+        Place(optionsPanel,0,80,w,rows);
         for(int i=0;i<groups.Length;i++){
             var row=boxes[groups[i]];
             row.Visible=list;
-            Place(row,12,80+i*52,w-24,52);
+            Place(row,12,i*52,w-(compact?36:24),52);
+        }
+        optionsPanel.ResumeLayout(true);
+        if(compact && optionsPanel.ContainsFocus){
+            foreach(var row in boxes.Values)
+                if(row.Focused)optionsPanel.ScrollControlIntoView(row);
         }
         profileInfo.Visible=showProfile;
-        Place(profileInfo,24,446,w-48,46);
+        Place(profileInfo,24,134+rows,w-48,46);
         transfer.Visible=offerImport;
         Place(transfer,16,h-58,252,42);
         status.Visible=list;
-        Place(status,24,398,w-48,46);
+        Place(status,24,86+rows,w-48,46);
         error.Visible=failed;
         if(failed){
             int required=TextRenderer.MeasureText(error.Text,detailFont,new Size(U(w-52),Int32.MaxValue),TextFormatFlags.WordBreak|TextFormatFlags.TextBoxControl|TextFormatFlags.NoPrefix).Height;
             error.ScrollBars=required>U(58)?ScrollBars.Vertical:ScrollBars.None;
-            Place(error,24,list?446+extra:108,w-48,62);
+            Place(error,24,list?134+rows+extra:108,w-48,62);
         }
         bar.Visible=busy;
         Place(bar,24,busy?h-28:88,w-48,4);
@@ -464,13 +508,17 @@ class VideoSetup:Form {
             AccessibleName="Ошибка",BorderStyle=BorderStyle.None,BackColor=BackColor,
             ForeColor=contrast?ink:dark?Color.FromArgb(255,165,154):Color.FromArgb(171,45,37)};
         Controls.Add(error);
+        optionsPanel=new Panel{TabIndex=0,TabStop=false,Margin=Padding.Empty,Padding=Padding.Empty,
+            BackColor=BackColor,AccessibleName="Компоненты HrenOvium"};
+        Controls.Add(optionsPanel);
         for(int i=0;i<groups.Length;i++){
             string group=groups[i];
             string amount=SizeOf(packages.Where(p=>p.group==group).Sum(p=>p.size));
             var cb=new Choice{Text=names[i],index=i,amount=amount,
                 AccessibleDescription=desc[i]+". "+amount,TabIndex=i,Visible=!update,
                 Checked=existing ? enabled.Contains(group) : group=="media",Cursor=Cursors.Hand};
-            boxes.Add(group,cb);Controls.Add(cb);
+            cb.Margin=Padding.Empty;
+            boxes.Add(group,cb);optionsPanel.Controls.Add(cb);
             cb.CheckedChanged+=delegate{RefreshState(group);};
         }
         bar=new ActivityBar{Visible=false};
@@ -670,6 +718,7 @@ class VideoSetup:Form {
                     var selection=json.Deserialize<State>(File.ReadAllText(state));
                     enabled=selection.groups;
                     installed=new HashSet<string>(selection.hashes??new string[0]);
+                    enabled=MigrateVoices(enabled,installed);
                 }
 #if BUNDLE && !PREVIEW
                 upgrade=InstalledHere();

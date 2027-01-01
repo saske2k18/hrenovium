@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {writeFile} from 'node:fs/promises';
 import {waitFor} from './chromium-test-cdp.mjs';
 
-export async function voiceProbe(page) {
+export async function voiceProbe(page,seconds=15) {
   let world;
   page.on('Runtime.executionContextCreated',({context})=>{
     if(context.origin.startsWith('chrome-extension://ndhjhjmpgogamhnpmmbofookpjppfdln')) world=context.id;
@@ -12,16 +12,44 @@ export async function voiceProbe(page) {
   await page.send('Runtime.enable');
   async function run(fn){
     const res=await page.send('Runtime.evaluate',{
-      contextId:world,expression:'('+fn.toString()+')()',returnByValue:true,
+      contextId:world,expression:'('+fn.toString()+')('+Math.min(40,seconds)+')',returnByValue:true,
     });
     if(res.exceptionDetails)throw new Error(res.exceptionDetails.exception?.description);
     return res.result.value;
   }
   return {
     reset(){world=null;},
-    async attach(){
+    async tagBuffers(){
       await waitFor(()=>world,'video content script');
       await run(()=>{
+        // Test fixture only. Match the bytes returned by the native voice
+        // engine to the exact AudioBuffer handed to start(), not to a label.
+        const responses=new Map();
+        const tags=globalThis.studioTags=new WeakMap();
+        const connect=chrome.runtime.connect.bind(chrome.runtime);
+        const decode=BaseAudioContext.prototype.decodeAudioData;
+        chrome.runtime.connect=(...args)=>{
+          const channel=connect(...args);
+          if(channel.name==='studio')channel.onMessage.addListener(msg=>{
+            if(msg?.audio && /^ru-voca-[mf]$/.test(msg.voice)){
+              responses.set(msg.audio,{preset:msg.voice,role:msg.role||0});
+            }
+          });
+          return channel;
+        };
+        BaseAudioContext.prototype.decodeAudioData=function(bytes,...args){
+          const key=new Uint8Array(bytes).toBase64();
+          const tag=responses.get(key);
+          responses.delete(key);
+          const decoded=decode.call(this,bytes,...args);
+          if(tag)decoded.then(buffer=>tags.set(buffer,tag),()=>{});
+          return decoded;
+        };
+      });
+    },
+    async attach(){
+      await waitFor(()=>world,'video content script');
+      await run((limit)=>{
         const original=AudioNode.prototype.connect;
         const start=AudioBufferSourceNode.prototype.start;
         const stop=AudioBufferSourceNode.prototype.stop;
@@ -31,7 +59,7 @@ export async function voiceProbe(page) {
           if(this instanceof GainNode && node===this.context.destination && !data.meter){
             const meter=data.meter=this.context.createScriptProcessor(1024,1,1);
             meter.onaudioprocess=e=>{
-              if(data.started && data.pcm.length<this.context.sampleRate*15)data.pcm.push(...e.inputBuffer.getChannelData(0));
+              if(data.started && data.pcm.length<this.context.sampleRate*limit)data.pcm.push(...e.inputBuffer.getChannelData(0));
             };
             original.call(this,meter);
             original.call(meter,node);
@@ -41,19 +69,13 @@ export async function voiceProbe(page) {
         AudioBufferSourceNode.prototype.start=function(...args){
           data.started++;
           const video=document.getElementById('media');
-          data.starts.push({time:video.currentTime,contextStart:this.context.currentTime,rate:this.playbackRate.value,offset:args[1]||0,
+          data.starts.push({time:video.currentTime,...globalThis.studioTags?.get(this.buffer),rate:this.playbackRate.value,offset:args[1]||0,
             duration:this.buffer.duration,sourceRate:this.buffer.sampleRate,videoRate:video.playbackRate});
           this.addEventListener('ended',()=>{data.ended++;});
           return start.apply(this,args);
         };
         AudioBufferSourceNode.prototype.stop=function(...args){
           data.interrupted++;
-          const video=document.getElementById('media');
-          const start=data.starts.at(-1);
-          if(start){
-            start.stoppedAt=video.currentTime;
-            start.sampleAtStop=this.context.currentTime;
-          }
           return stop.apply(this,args);
         };
       });
@@ -78,7 +100,6 @@ export async function voiceProbe(page) {
       const bytes=Buffer.from(pcm,'base64');
       if(file)await writeFile(file,bytes);
       assert([16000,24000,48000].includes(rate));
-      if(interrupted)console.error('Interrupted output',JSON.stringify(await this.timing()));
       assert.equal(interrupted,0,'a spoken sentence was cut off');
       let speech=0;
       for(let i=0;i<bytes.length;i+=2)if(Math.abs(bytes.readInt16LE(i))>300)speech++;

@@ -106,6 +106,12 @@ try{
       });
       stage='playing';
       await waitFor(()=>current('player.readyState>=2 && !player.paused && player.currentTime>0.04'),'media started',16500);
+      // Chromium can present a direct OGG response in a video element.
+      // duration may still be NaN at the first play() above.
+      if (await current('player.duration > 0 && player.duration < 4')) {
+        await run(m=>{m.loop=true;m.playbackRate=.5;});
+        item.shortLoop=!!await current('player.loop && player.playbackRate===.5');
+      }
       if(name==='rutube')await delay(2000);
       if(await current('player.getBoundingClientRect().top>innerHeight-60')){
         await run(m=>m.scrollIntoView({block:'center',behavior:'instant'}));
@@ -133,6 +139,7 @@ try{
       stage='audio track';
       await run(m=>{m.muted=false;if(m.paused)void m.play().catch(()=>{});});
       await waitFor(()=>current('!player.paused && !player.muted && player.volume>0'),'original audio',2500);
+      stage='effect on';
       await click(page,'sound-on');
       await delay(180);
       item.sound=!!await waitFor(()=>current('player.muted && !player.paused'),'effect on',3500);

@@ -27,6 +27,22 @@ try {
  $list=[System.Web.Script.Serialization.JavaScriptSerializer]::new().Deserialize($stream.ReadToEnd(),$packages.FieldType)
  $packages.SetValue($null,$list)
 } finally { $stream.Dispose() }
+$migrate=$type.GetMethod('MigrateVoices',$static)
+if(!$migrate){throw 'Missing voice selection migration'}
+foreach($legacy in @('','irina','dmitri','lessac','irina,dmitri,lessac')){
+  $hashes=[Collections.Generic.HashSet[string]]::new()
+  $set=@('voices')+@($legacy.Split(',') | Where-Object {$_})
+  foreach($package in $list){if($package.group -in $set){[void]$hashes.Add($package.hash)}}
+  $values=[object[]]::new(2)
+  $values[0]=[string[]]@('media','voices','gpu')
+  $values[1]=$hashes
+  $answer=$migrate.Invoke($null,$values)
+  if(($answer -join ',') -ne ((@('media','voices','gpu')+@($set | Select-Object -Skip 1)) -join ',')){throw 'Legacy selection changed'}
+  $values[0]=[string[]]$answer
+  if(($migrate.Invoke($null,$values) -join ',') -ne ($answer -join ',')){throw 'Voice migration not idempotent'}
+}
+if(@($list | Where-Object group -eq voices | Measure-Object -Property size -Sum)[0].Sum -gt 33000000){throw 'Unexpected voice size'}
+'PASS compact and three separate fallback models including legacy selection'
 $type.GetField('update',$static).SetValue($null,[bool]$Update)
 if($FromBrowser -or $ManualUpgrade){
  if(!$Stable -or !$bundle){throw 'Browser updates require a Stable bundle'}
@@ -59,10 +75,14 @@ function Test-SetupText([string]$Value,[Drawing.Font]$Font,[int]$Width,[int]$Hei
  if($required.Width -gt $Width -or $required.Height -gt $Height){throw "Text overflow [$Value] $required in $Width x $Height"}
 }
 function Test-SetupLayout {
- $controls=@($form.Controls | Where-Object Visible)
+ $panel=Get-SetupControl optionsPanel
+ $controls=@($form.Controls | Where-Object Visible)+@($panel.Controls | Where-Object Visible)
  foreach($c in $controls){
-  if(!$form.ClientRectangle.Contains($c.Bounds)){throw "Outside form $($c.Text) $($c.Bounds)"}
+  if($c.Parent -eq $panel -and $panel.AutoScroll){
+   if($c.Left -lt 0 -or $c.Right -gt $panel.ClientSize.Width){throw "Row too wide $($c.Text)"}
+  }elseif(!$c.Parent.ClientRectangle.Contains($c.Bounds)){throw "Outside parent $($c.Text) $($c.Bounds)"}
   foreach($other in $controls){
+   if($other.Parent -ne $c.Parent){continue}
    if($other -ne $c -and $other.Bounds.IntersectsWith($c.Bounds)){throw "Overlapping controls $($other.Text) / $($c.Text)"}
   }
   if($c -is [Windows.Forms.Label]){
@@ -104,8 +124,8 @@ function Test-SetupVariant([int]$Dpi,[bool]$Dark,[string]$Prefix){
    $label=if ($Stable) {"HrenOvium Stable 1.$Revision"} else {"HrenOvium Preview 1.$Revision"}
    if ($form.Text -ne $label -or $file.ProductName -ne $label -or $file.FilePrivatePart -ne $Revision) {throw 'Installer identity does not match the browser'}
   }
-  $boxes=@($form.Controls | Where-Object {$_ -is [System.Windows.Forms.CheckBox]} |Sort-Object Top)
-  if ($boxes.Count -ne 6 -or !$boxes[0].Checked -or @($boxes | Where-Object Checked).Count -ne 1){throw 'First-run component list'}
+  $boxes=@((Get-SetupControl optionsPanel).Controls | Where-Object {$_ -is [System.Windows.Forms.CheckBox]} |Sort-Object TabIndex)
+  if ($boxes.Count -ne 9 -or !$boxes[0].Checked -or @($boxes | Where-Object Checked).Count -ne 1){throw 'First-run component list'}
   $form.ShowInTaskbar=$false
   $form.StartPosition='Manual'
   $form.Location=[Drawing.Point]::new(-20000,-20000)
@@ -124,6 +144,29 @@ function Test-SetupVariant([int]$Dpi,[bool]$Dark,[string]$Prefix){
    for ($i=0;$i -lt $boxes.Count;$i++){
     $box=$boxes[$i]
     if (!$box.Visible -or !$box.CanSelect -or !$box.TabStop -or $box.TabIndex -ne $i -or !$box.AccessibleDescription){throw "Inaccessible option $i"}
+   }
+   if($Dpi){
+    $panel=Get-SetupControl optionsPanel
+    $layout=$type.GetMethod('LayoutAtHeight',$instance)
+    foreach($limit in @(626,([int][Math]::Round(346*$Dpi/96)))){
+     $layout.Invoke($form,@([int]$limit))
+     [Windows.Forms.Application]::DoEvents()
+     Test-SetupLayout
+     if($panel.ClientSize.Height % $boxes[0].Height -ne 0){throw 'Initial module rows are clipped'}
+     if($form.AutoScroll -or !$panel.AutoScroll -or !$panel.VerticalScroll.Visible -or
+        $panel.HorizontalScroll.Visible -or $form.ClientSize.Height -gt $limit){throw "Small screen scrolling $Dpi / $limit"}
+     foreach($n in @(8,7,0,3,8,0)){
+      $box=$boxes[$n]
+      [void]$box.Focus()
+      [Windows.Forms.Application]::DoEvents()
+      if(!$box.Focused -or !$panel.ClientRectangle.Contains($box.Bounds)){throw "Cannot reach module $n at $Dpi / $limit"}
+      if(!$form.ClientRectangle.Contains($form.AcceptButton.Bounds) -or !$form.ClientRectangle.Contains($form.CancelButton.Bounds)){throw 'Buttons off screen'}
+     }
+     if($limit -eq 626){Save-SetupFrame "$Prefix-compact.png"}
+    }
+    $layout.Invoke($form,@(0))
+    [Windows.Forms.Application]::DoEvents()
+    Test-SetupLayout
    }
    # Only invoke checkbox clicks on the hidden form. Never send input to the desktop.
    $click.Invoke($boxes[3],@([EventArgs]::Empty))
@@ -187,7 +230,7 @@ try {
    $form.StartPosition='Manual'
    $form.Location=[Drawing.Point]::new(-20000,-20000)
    $form.Show()
-   $rows=@($form.Controls | Where-Object {$_ -is [Windows.Forms.CheckBox]} |Sort-Object Top)
+   $rows=@((Get-SetupControl optionsPanel).Controls | Where-Object {$_ -is [Windows.Forms.CheckBox]} |Sort-Object TabIndex)
    if(@($rows | Where-Object Checked).Count -ne 3 -or !$rows[0].Checked -or !$rows[2].Checked -or !$rows[5].Checked){throw 'Saved component choices'}
    $clear=Get-SetupControl clear
    if($clear -eq $form.AcceptButton -or $clear -eq $form.CancelButton){throw 'Unexpected clear action'}

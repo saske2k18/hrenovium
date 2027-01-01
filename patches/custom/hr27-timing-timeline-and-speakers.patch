@@ -1,0 +1,445 @@
+diff --git a/chrome/browser/resources/hrenovium_sites/content.js b/chrome/browser/resources/hrenovium_sites/content.js
+index 61c0e59..382e733 100644
+--- a/chrome/browser/resources/hrenovium_sites/content.js
++++ b/chrome/browser/resources/hrenovium_sites/content.js
+@@ -96,6 +96,32 @@
+     #details button:disabled {opacity:.55; cursor:default}
+     #details :focus-visible {outline:2px solid var(--accent);outline-offset:-2px}
+     #details button.secondary {color:var(--muted); justify-content:center; font-size:12px}
++    #details :is(#dub-sync,#phrase-paging) {display:flex;gap:4px;margin-block:4px}
++    #details :is(#dub-sync,#phrase-paging) button {
++      background:var(--fill);min-height:31px;height:auto;justify-content:center;
++      padding:3px 4px;flex:1;min-width:0;font:600 12px system-ui;font-variant-numeric:tabular-nums
++    }
++    #details #dub-sync #sync-zero {flex:1.55;color:var(--accent)}
++    #details #phrase-search {
++      box-sizing:border-box;width:100%;height:34px;background:var(--fill);border:1px solid #ffffff2a;
++      border-radius:9px;font:13px system-ui;padding:4px 8px;color:inherit;margin:4px 0 2px;
++    }
++    #details #phrase-search::placeholder {color:var(--muted)}
++    #details #phrase-count {font-variant-numeric:tabular-nums;display:block;margin:4px 2px}
++    #details #phrase-list {max-height:clamp(125px,35vh,300px);overflow:auto;overscroll-behavior:contain}
++    #details #phrase-list button {
++      display:grid;grid-template-columns:minmax(0,1fr);justify-items:start;gap:4px;
++      text-align:left;height:auto;white-space:normal;overflow-wrap:anywhere;line-height:1.35;
++      padding:8px;cursor:pointer;min-height:34px;
++    }
++    #details #phrase-list button[aria-current] {background:var(--fill)}
++    #details #phrase-list strong {font-variant-numeric:tabular-nums;font-size:12px;color:var(--accent)}
++    #details #phrase-list small {letter-spacing:normal;color:var(--muted);font:12px/1.35 system-ui}
++    #details :is(#dub-sync,#phrase-list,#phrase-paging) button:hover {background:var(--hover)}
++    @media (forced-colors:active) {
++      #details #phrase-search {border:1px solid FieldText}
++      #details #phrase-list button[aria-current] {border:2px solid Highlight}
++    }
+     #details header {display:flex;align-items:center; gap:4px; margin:-2px 0 6px}
+     #details header strong {flex:1; padding-inline:4px; font-size:14px; font-weight:600;letter-spacing:-.24px}
+     #details header svg {width:18px;height:18px}
+@@ -803,6 +829,101 @@
+       quick.append(b);
+     }
+     if(!control.voiceOnly)entry(main,'Качество и дорожки','formats','quality',()=>show('files'),true);
++    // The correction belongs to this player. It is not a site preference.
++    let skew=0,skipRows=0;
++    const timeline=page('timeline','Расшифровка','dub','open-timeline');
++    const sync=add(timeline,'div','','dub-sync');
++    const earlier=btn(sync,'−50','sync-minus',()=>correct(skew-50));
++    earlier.title='Сдвинуть перевод на 50 мс раньше';
++    const offset=btn(sync,'0 мс','sync-zero',()=>correct(0));
++    offset.title='Сбросить сдвиг перевода';
++    const later=btn(sync,'+50','sync-plus',()=>correct(skew+50));
++    later.title='Сдвинуть перевод на 50 мс позже';
++    for(const b of [earlier,offset,later])b.setAttribute('aria-label',b.title);
++    const search=add(timeline,'input','','phrase-search');
++    search.type='search';search.placeholder='Поиск по двум языкам';
++    search.spellcheck=false;search.autocomplete='off';
++    search.setAttribute('aria-label',search.placeholder);
++    const total=add(timeline,'small','','phrase-count');
++    total.setAttribute('role','status');
++    const phrases=add(timeline,'div','','phrase-list');
++    const paging=add(timeline,'div','','phrase-paging');
++    const size=40;
++    const prev=btn(paging,'Назад','phrase-prev',()=>{skipRows=Math.max(0,skipRows-size);drawLines();});
++    const more=btn(paging,'Далее','phrase-next',()=>{skipRows+=size;drawLines();});
++    const clean=t=>String(t||'').toLocaleLowerCase().replaceAll('ё','е');
++    const subtitleTime=()=>m.currentTime-skew/1000;
++    const stampTime=t=>[...(t>=3600?[Math.floor(t/3600)]:[]),Math.floor(t/60)%60,Math.floor(t)%60]
++        .map(n=>String(n).padStart(2,'0')).join(':');
++    function showOffset(){
++      earlier.disabled=skew<=(recording?0:-3000);
++      later.disabled=skew>=3000;
++      offset.textContent=(skew>0?'+':'')+skew+' мс';
++      offset.setAttribute('aria-label','Сдвиг перевода '+offset.textContent+'. Сбросить');
++      earlier.title=recording?'Текущую речь нельзя услышать до распознавания':'На 50 мс раньше';
++    }
++    function correct(ms){
++      skew=Math.max(recording?0:-3000,Math.min(3000,ms));
++      showOffset();
++      if(recording)flushLive();
++      if(session && !recording){
++        silence();
++        for(const item of cache.values())if(item)delete item.origin;
++        redraw?.();
++      }
++    }
++    function drawLines(keep=false){
++      if(timeline.hidden)return;
++      const pos=phrases.scrollTop;
++      const focused=phrases.getRootNode().activeElement?.dataset.stamp;
++      const query=clean(search.value.trim());
++      const matches=query?saved.filter(c=>clean(c.text).includes(query)||clean(c.translation).includes(query)):saved;
++      if(skipRows>=matches.length)skipRows=0;
++      const end=Math.min(matches.length,skipRows+size);
++      phrases.replaceChildren();
++      total.textContent=matches.length?(skipRows+1)+'–'+end+' из '+matches.length:
++          query?'Совпадений нет':'Здесь появятся переведённые фразы.';
++      for(const row of matches.slice(skipRows,end)){
++        const b=btn(phrases,'','',()=>{
++          const time=Math.max(0,row.start);
++          // A complete response can be buffered but not seekable. Setting
++          // currentTime then may reset the recording to zero.
++          const allowed=m.seekable;
++          for(let i=0;i<allowed.length;i++)
++            if(allowed.start(i)<=time && allowed.end(i)>=time){
++              m.currentTime=time;note('');return;
++            }
++          note('Плеер не поддерживает переход к этой фразе.');
++        });
++        b.dataset.stamp=String(row.start);
++        add(b,'strong',stampTime(row.start)+(row.role?' · Голос '+row.role:''));
++        add(b,'span',row.translation);
++        if(row.text!==row.translation)add(b,'small',row.text);
++        if(row.start<=subtitleTime() && subtitleTime()<row.end)b.setAttribute('aria-current','true');
++        if(keep && focused===b.dataset.stamp)b.focus({preventScroll:true});
++      }
++      if(focused && !phrases.getRootNode().activeElement)search.focus({preventScroll:true});
++      paging.hidden=matches.length<=size;
++      prev.disabled=!skipRows;more.disabled=end===matches.length;
++      phrases.scrollTop=keep?pos:0;
++      positionPanel(control);control.positionCaptions?.();
++    }
++    function resetLines(){
++      search.value='';skipRows=0;phrases.replaceChildren();total.textContent='';
++    }
++    search.addEventListener('input',()=>{skipRows=0;drawLines();});
++    search.addEventListener('keydown',e=>{
++      e.stopPropagation();
++      if(e.key==='Enter'){e.preventDefault();phrases.firstElementChild?.focus();}
++      if(e.key==='Escape'){
++        e.preventDefault();
++        if(search.value){search.value='';skipRows=0;drawLines();}
++        else show('dub','open-timeline');
++      }
++    });
++    tool(dub.firstElementChild,'Расшифровка и синхронизация','open-timeline','caption',()=>{
++      show('timeline');showOffset();drawLines();search.focus({preventScroll:true});
++    });
+     const openDub=entry(main,'Перевести видео','translate','language',()=>show('dub'),true);
+     async function takeMoment(button) {
+       const seconds=m.currentTime;
+@@ -849,7 +970,7 @@
+         control.playerPanel=helper.build({
+           m, section:extra, signal:control.life.signal, note,
+           close:()=>setExpanded(control,false), resize:()=>positionPanel(control),
+-          subtitles:()=>saved.findLast(t=>t.start<=m.currentTime && m.currentTime<t.end)?.translation || '',
++          subtitles:()=>current?.translation || saved.findLast(t=>t.start<=subtitleTime() && subtitleTime()<t.end)?.translation || '',
+         });
+       }
+       show('player');
+@@ -959,6 +1080,9 @@
+     method.options[1].title='Для коротких записей с этого сайта. Браузер может загрузить запись повторно, до 16 МБ.';
+     const voice=row(config,'Голос','voice',{auto:'Автоматически',multi:'По дикторам',none:'Без озвучки'});
+     const display=row(config,'Субтитры','display',{both:'Два языка',one:'Только перевод',off:'Выключены'});
++    const startup=row(config,'Старт','first-phrase',{now:'Сразу',wait:'С подготовкой'});
++    startup.title='С подготовкой — пауза до первой готовой реплики для записи с субтитрами или доступным аудио.';
++    startup.onchange=()=>{void commit();note(startup.value==='wait'?'Запись подождёт первую фразу. Можно продолжить вручную.':'');};
+     const mixer=add(dub,'div','','mixer');
+     const volume=range(mixer,'Оригинал','original',30);
+     const gain=range(mixer,'Перевод','gain',90);
+@@ -1014,8 +1138,8 @@
+       }
+       Object.assign(caption.style,{left:left+'px',width:Math.max(0,right-left)+'px',top:Math.max(0,bottom)+'px'});
+     }
+-    const preferences=['from','to','method','voice','display','original','gain'];
+-    const fields=[from,to,method,voice,display,volume,gain];
++    const preferences=['from','to','method','voice','display','original','gain','startup'];
++    const fields=[from,to,method,voice,display,volume,gain,startup];
+     async function load() {
+       const {dubPrefs:p={}}=await chrome.storage.local.get('dubPrefs');
+       for(const [i,k] of preferences.entries()) if(p[k]!=null && i!==3) fields[i].value=p[k];
+@@ -1102,7 +1226,42 @@
+       caption.hidden=display.value==='off';
+       captionPosition();
+     }
++    let holdStart,holdTimer;
++    const holding='Готовлю первую реплику. Для просмотра без ожидания нажмите «Воспроизвести».';
++    function abandonHold(){
++      clearTimeout(holdTimer);holdTimer=undefined;holdStart=null;
++      if(status.textContent===holding)note('');
++    }
++    function preparedStart(){
++      if(!holdStart)return;
++      const {time,src}=holdStart;
++      abandonHold();
++      if(session && !control.life.signal.aborted && m.paused && !m.ended && !m.seeking &&
++         m.isConnected && m.currentSrc===src && Math.abs(m.currentTime-time)<.15){
++        void m.play().catch(()=>{if(session && m.paused)note('Перевод готов. Запустите видео.');});
++      }
++    }
++    const awaitingStart='Готовлю первые фразы. Запустите видео для просмотра.';
+     const spokenQueue=[];
++    const delayed=[];
++    let delayAlarm;
++    function flushLive(){
++      clearTimeout(delayAlarm);
++      if(!session || stalled || m.seeking || m.paused)return;
++      while(delayed.length){
++        const {item,ready}=delayed[0];
++        const diff=ready+skew/1000-m.currentTime;
++        if(diff>.009){
++          delayAlarm=setTimeout(flushLive,Math.max(10,diff*1000/Math.max(.25,m.playbackRate)));
++          return;
++        }
++        delayed.shift();play(item);
++      }
++    }
++    function clearLive(){
++      clearTimeout(delayAlarm);
++      delayed.length=0;
++    }
+     let stalled=false, pending=null, ahead=null, controller=null, resumeLine=null;
+     let nextBoundary=Infinity, speechStart=0, redraw;
+     function updateOriginalLevel(){
+@@ -1121,7 +1280,7 @@
+     }
+     function play(item,offset=0) {
+       if(m.paused || m.seeking || stalled)return;
+-      if(item.live && item.timed && (m.currentTime-item.end)/m.playbackRate>4)return;
++      if(item.live && item.timed && (subtitleTime()-item.end)/m.playbackRate>4)return;
+       // A late ASR result can arrive just after the previous one starts.
+       // Never chase a long backlog; suppress obsolete translations on dequeue too.
+       if(item.live && playing){
+@@ -1137,13 +1296,14 @@
+       // Native tempo fitting uses overlap-add. Changing the WebAudio rate
+       // instead would also change pitch. Keep the correct offset on resume.
+       if(!item.live){
+-        const late=Math.max(0,m.currentTime-item.start);
++        const now=subtitleTime();
++        const late=Math.max(0,now-item.start);
+         if(item.origin==null){
+-          const room=(item.end-m.currentTime)/m.playbackRate;
+-          item.origin=late>.2 && room>=item.audio.duration ? m.currentTime : item.start;
++          const room=(item.end-now)/m.playbackRate;
++          item.origin=late>.2 && room>=item.audio.duration ? now : item.start;
+         }
+-        if(m.currentTime<item.origin-.05)item.origin=item.start;
+-        offset=Math.max(0,(m.currentTime-item.origin)/m.playbackRate);
++        if(now<item.origin-.05)item.origin=item.start;
++        offset=Math.max(0,(now-item.origin)/m.playbackRate);
+         if(offset<.08)offset=0;
+         if(offset>=item.audio.duration-.015)return;
+       }
+@@ -1162,7 +1322,7 @@
+       playing.start(0,offset);
+     }
+     function reset(){
+-      clearTimeout(tick);
++      clearTimeout(tick);clearLive();
+       resumeLine=null;
+       generation++;silence();lastTime=m.currentTime;
+       recording?.reset();
+@@ -1177,29 +1337,31 @@
+     }
+     function resume(){
+       stalled=false;
++      if(status.textContent===awaitingStart)note('');
+       const held=resumeLine;
+       resumeLine=null;
+       if(held && !m.seeking && !m.paused && Math.abs(held.time-m.currentTime)<.35 &&
+          held.offset<held.item.audio.duration-.015)play(held.item,held.offset);
+     }
+     function stop(quiet=false){
++      if(quiet)abandonHold();else preparedStart();
+       generation++;session=false;
+-      clearTimeout(tick);stalled=false;pending=null;resumeLine=null;redraw=null;
++      clearTimeout(tick);clearLive();stalled=false;pending=null;resumeLine=null;redraw=null;
+       controller?.abort();controller=null;ahead=null;stopSample();
+       observer?.abort();recording?.stop();recording=null;
+       silence();audio?.close().catch(()=>{});audio=null;
+       if(track && track.mode==='hidden') track.mode=trackMode;
+       track=null;cache.clear();
+       reflect();sampleState();dub.firstElementChild.querySelector('strong').removeAttribute('title');start.removeAttribute('aria-description');
+-      for(const el of [from,to,voice,method]) el.disabled=false;
++      for(const el of [from,to,voice,method,startup]) el.disabled=false;
+       if(!working && channel) {
+         channel.disconnect(); channel=null;
+         for(const cb of awaiting.values()) cb.reject(Error('Перевод остановлен'));
+         awaiting.clear();
+       }
+-      if(!quiet && !working) note('');
++      showOffset();if(!quiet && !working) note('');
+     }
+-    control.endSession=()=>{saved=[];stop(true);output.textContent='';};
++    control.endSession=()=>{saved=[];resetLines();skew=0;stop(true);output.textContent='';};
+     control.isDubbing=()=>!!session;
+     let localSpeech=false;
+     async function translate(data,live=false) {
+@@ -1216,16 +1378,18 @@
+         item.audio=await audio.decodeAudioData(bytes.buffer);
+       }
+       if(!session || generation!==epoch) return null;
+-      const record={start:item.start,end:item.end,text:item.text,translation:item.translation,voice:response.voice};
++      const record={start:item.start,end:item.end,text:item.text,translation:item.translation,voice:response.voice,role:response.role||0};
+       if(!saved.some(v=>Math.abs(v.start-item.start)<.03)){
+         saved.push(record);saved.sort((a,b)=>a.start-b.start);exportButton.hidden=false;
++        if(status.textContent===awaitingStart)note('');
++        if(!timeline.hidden)drawLines(true);
+         if(data.pcm && localSpeech)globalThis.hrenoviumAnalyzePhrase?.(m,record);
+       }
+       return item;
+     }
+     function subtitles(){
+-      if(m.paused || m.seeking || stalled || (!track?.cues && !ahead))return;
+-      const t=m.currentTime;
++      if(m.ended || m.seeking || stalled || (!track?.cues && !ahead))return;
++      const t=subtitleTime();
+       if(current && (t>=current.end || t<current.start-.05))silence();
+       const cues=ahead||track.cues;
+       let lo=0,hi=cues.length;
+@@ -1240,18 +1404,18 @@
+         if(cues[i].endTime>t){active=cues[i];break;}
+       }
+       nextBoundary=Math.min(active?.endTime??Infinity,cues[lo]?.startTime??Infinity);
+-      if(active){
++      if(active && !m.paused){
+         const item=cache.get(active);
+         if(item && item!==current)play(item);
+       }
+       if(pending)return;
+       let next=active && !cache.has(active)?active:null;
+-      for(let i=lo;!next && i<Math.min(cues.length,lo+12) && cues[i].startTime<=t+15;i++){
++      for(let i=lo;!next && i<Math.min(cues.length,lo+12) && cues[i].startTime<=t+(holdStart?45:15);i++){
+         if(!cache.has(cues[i]))next=cues[i];
+       }
+-      if(!next)return;
++      if(!next){preparedStart();return;}
+       const text=next.text?.replace(/<[^>]*>/g,'').trim().slice(0,2000);
+-      if(!text && !next.pcm){cache.set(next,null);return;}
++      if(!text && !next.pcm){cache.set(next,null);if(holdStart)queueMicrotask(()=>redraw?.());return;}
+       const speaker=/^<v\s+([^>]+)>/.exec(next.text||'')?.[1]||'';
+       const source=from.value==='auto'?track?.language?.split('-')[0]||'auto':from.value;
+       const epoch=generation;
+@@ -1259,6 +1423,7 @@
+       job.then(item=>{
+         if(!session || epoch!==generation)return;
+         cache.set(next,item);
++        if(item)preparedStart();
+         while(cache.size>32)cache.delete(cache.keys().next().value);
+       }).catch(e=>{if(session && epoch===generation){stop(true);note(e.message);}}).finally(()=>{
+         if(pending===job){pending=null;redraw?.();}
+@@ -1350,7 +1515,9 @@
+         const epoch=generation;
+         translate({pcm:encodePcm(data),start,end},true).then(item=>{
+           if(item && !m.paused && epoch===generation){
+-            play(item);listening('Речь · '+lang[to.value]);
++            if(delayed.length>=3)delayed.shift();
++            delayed.push({item,ready:m.currentTime});
++            flushLive();listening('Речь · '+lang[to.value]);
+           }
+         }).catch(e=>{if(session && epoch===generation){stop(true);note(e.message);}}).finally(()=>{busy=false;});
+       }
+@@ -1384,19 +1551,34 @@
+       target();
+       stopSample();session=true; ++generation;sampleState();
+       const life=controller=new AbortController();
++      // Only resume a pause we initiated. Never take over an already paused
++      // video, a live stream, a new source, or a user's own play/seek.
++      if(startup.value==='wait' && method.value!=='live' && !m.paused && !m.ended &&
++          !m.seeking && !m.mediaKeys && Number.isFinite(m.duration)){
++        holdStart={time:m.currentTime,src:m.currentSrc};
++        m.pause();
++        // Keep a slow native engine from locking playback indefinitely.
++        holdTimer=setTimeout(()=>{
++          if(!holdStart)return;
++          preparedStart();
++          if(session)note('Озвучка ещё готовится. Видео продолжает идти.');
++        },30000);
++      }
+       audio=new AudioContext({sampleRate:24000});
+       mix=audio.createGain();mix.gain.value=+gain.value/100;mix.connect(audio.destination);
+       observer=new AbortController();
+       const on=(name,cb)=>m.addEventListener(name,cb,{signal:observer.signal});
+-      on('pause',suspend);on('seeking',reset);
++      on('pause',()=>{suspend();redraw?.();});
++      on('play',abandonHold);
++      on('seeking',()=>{abandonHold();reset();});
+       on('ratechange',()=>{reset();cache.clear();redraw?.();});
+       on('waiting',()=>{stalled=true;suspend();});
+       on('playing',resume);
+       on('canplay',()=>{stalled=false;});
+       on('emptied',()=>stop(true));on('ended',()=>stop());
+-      for(const el of [from,to,voice,method])el.disabled=true;
+-      saved=[];output.textContent='';reflect();
+-      note('Подготовка перевода…');
++      for(const el of [from,to,voice,method,startup])el.disabled=true;
++      saved=[];resetLines();output.textContent='';reflect();
++      note(holdStart?holding:'Подготовка перевода…');
+       try{
+         await audio.resume();
+         await commit();
+@@ -1428,12 +1610,13 @@
+           const render=redraw=()=>{
+             if(!session || life.signal.aborted)return;
+             clearTimeout(tick);
+-            if(m.paused || m.seeking || stalled)return;
++            if(m.ended || m.seeking || stalled)return;
+             try{
+               subtitles();
++              if(m.paused)return;
+               // No continuous 35 ms polling. Prepare the next phrase as soon
+               // as the native request returns, and wake near the next cue.
+-              const remaining=1000*(nextBoundary-m.currentTime)/Math.max(.25,m.playbackRate);
++              const remaining=1000*(nextBoundary-subtitleTime())/Math.max(.25,m.playbackRate);
+               if(remaining<600)tick=setTimeout(render,Math.max(12,remaining-12));
+             }catch(e){stop(true);note(e.message);}
+           };
+@@ -1441,11 +1624,12 @@
+           render();
+           listening((track?'Перевод по субтитрам · ':'Перевод с опережением · ')+lang[to.value]);
+         } else {
+-          recording=listen();
++          skew=Math.max(skew,0);
++          recording=listen();showOffset();preparedStart();
+           listening('Распознаю речь · '+lang[to.value]);
+           if(method.value==='ahead')note('Аудио заранее недоступно. Перевожу по мере звучания.');
+         }
+-        if(m.paused)note('Запустите видео, чтобы услышать перевод.');
++        if(m.paused)note(holdStart?holding:ahead||track?awaitingStart:'Запустите видео, чтобы услышать перевод.');
+       }catch(e){if(session && !life.signal.aborted){stop(true);note(e.message);}}
+     }
+     addEventListener('pagehide',()=>{if(session)stop(true);},{once:true,signal:control.life.signal});
+diff --git a/chrome/browser/resources/hrenovium_sites/manifest.json b/chrome/browser/resources/hrenovium_sites/manifest.json
+index 3d4cbed..321d13d 100644
+--- a/chrome/browser/resources/hrenovium_sites/manifest.json
++++ b/chrome/browser/resources/hrenovium_sites/manifest.json
+@@ -1,6 +1,6 @@
+ {
+   "manifest_version": 3,
+-  "version": "1.5.6",
++  "version": "1.5.7",
+   "icons": {
+     "16": "brand16.png",
+     "32": "brand32.png",
+diff --git a/chrome/browser/ui/webui/hrenovium_build_version.h b/chrome/browser/ui/webui/hrenovium_build_version.h
+index 041beb0..d473d10 100644
+--- a/chrome/browser/ui/webui/hrenovium_build_version.h
++++ b/chrome/browser/ui/webui/hrenovium_build_version.h
+@@ -10,7 +10,7 @@
+ #include "base/strings/string_number_conversions.h"
+ 
+ // One revision for About, Settings, chrome://version and the updater.
+-inline constexpr int kCurrentHrenoviumBuildRevision = 26;
++inline constexpr int kCurrentHrenoviumBuildRevision = 27;
+ 
+ inline std::string HrenoviumReleaseLabel(int revision) {
+   return "HrenOvium Stable 1." + base::NumberToString(revision);
