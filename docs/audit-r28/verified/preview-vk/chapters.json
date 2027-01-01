@@ -1,0 +1,90 @@
+[
+  {
+    "service": "VK Видео",
+    "enabled": false,
+    "first": {
+      "players": 2,
+      "lines": 34,
+      "ad": true,
+      "end": true,
+      "duration": 0,
+      "time": 0,
+      "paused": true,
+      "ready": 0,
+      "seeking": false,
+      "seekable": 0,
+      "undo": false
+    },
+    "playing": {
+      "players": 2,
+      "lines": 34,
+      "ad": true,
+      "end": true,
+      "duration": 4218.965312499999,
+      "time": 1.052415,
+      "paused": false,
+      "ready": 4,
+      "seeking": false,
+      "seekable": 4218.965312499999,
+      "undo": false
+    },
+    "pass": true
+  },
+  {
+    "service": "VK Видео",
+    "enabled": true,
+    "first": {
+      "players": 2,
+      "lines": 34,
+      "ad": true,
+      "end": true,
+      "duration": 0,
+      "time": 0,
+      "paused": true,
+      "ready": 0,
+      "seeking": false,
+      "seekable": 0,
+      "undo": false
+    },
+    "playing": {
+      "players": 2,
+      "lines": 34,
+      "ad": true,
+      "end": true,
+      "duration": 4218.965312499999,
+      "time": 65,
+      "paused": false,
+      "ready": 1,
+      "seeking": true,
+      "seekable": 4218.965312499999,
+      "undo": true
+    },
+    "restored": {
+      "players": 2,
+      "lines": 34,
+      "ad": true,
+      "end": true,
+      "duration": 4218.965312499999,
+      "time": 1.214335,
+      "paused": false,
+      "ready": 1,
+      "seeking": true,
+      "seekable": 4218.965312499999,
+      "undo": false
+    },
+    "continued": {
+      "players": 2,
+      "lines": 34,
+      "ad": true,
+      "end": true,
+      "duration": 4218.965312499999,
+      "time": 2.976671,
+      "paused": false,
+      "ready": 4,
+      "seeking": false,
+      "seekable": 4218.965312499999,
+      "undo": false
+    },
+    "pass": true
+  }
+]

@@ -1,0 +1,1734 @@
+diff --git a/chrome/browser/extensions/api/tabs/tabs_api.cc b/chrome/browser/extensions/api/tabs/tabs_api.cc
+index cc08f2c..2dbfa88 100644
+--- a/chrome/browser/extensions/api/tabs/tabs_api.cc
++++ b/chrome/browser/extensions/api/tabs/tabs_api.cc
+@@ -2049,6 +2049,19 @@ bool TabsRemoveFunction::RemoveTab(int tab_id, std::string* error) {
+     return false;
+   }
+ 
++  // Only constrain the built-in tab organizer. Recheck the renderer and
++  // tab strip synchronously on the UI thread after its confirmation dialog.
++#if BUILDFLAG(ENABLE_EXTENSIONS)
++  if (extension() &&
++      extension()->id() == "ndhjhjmpgogamhnpmmbofookpjppfdln" &&
++      source_url().path() == "/tabs.html" &&
++      !chrome::CanCloseHrenoviumTab(window->GetBrowserWindowInterface(),
++                                   contents)) {
++    *error = "This tab is active, protected, or has unfinished work.";
++    return false;
++  }
++#endif
++
+   if (IsDSERemoval(extension()->id(), *browser_context(), render_frame_host(),
+                    *contents, user_gesture())) {
+     ukm::builders::Extensions_Tabs_RemoveDSE(
+diff --git a/chrome/browser/resources/component_extension_resources.grd b/chrome/browser/resources/component_extension_resources.grd
+index 58fae26..ba411c4 100644
+--- a/chrome/browser/resources/component_extension_resources.grd
++++ b/chrome/browser/resources/component_extension_resources.grd
+@@ -103,6 +103,10 @@
+         <include name="IDR_HRENOVIUM_RECORD_CSS" file="hrenovium_sites/record.css" type="BINDATA" />
+         <include name="IDR_HRENOVIUM_RECORD_JS" file="hrenovium_sites/record.js" type="BINDATA" />
+         <include name="IDR_HRENOVIUM_SHOT_START_JS" file="hrenovium_sites/shot-start.js" type="BINDATA" />
++        <include name="IDR_HRENOVIUM_TABS_HTML" file="hrenovium_sites/tabs.html" type="BINDATA" />
++        <include name="IDR_HRENOVIUM_TABS_JS" file="hrenovium_sites/tabs.js" type="BINDATA" />
++        <include name="IDR_HRENOVIUM_TABS_CSS" file="hrenovium_sites/tabs.css" type="BINDATA" />
++        <include name="IDR_HRENOVIUM_DEFERRED_TABS_JS" file="hrenovium_sites/deferred_tabs.js" type="BINDATA" />
+         <include name="IDR_HRENOVIUM_PROJECTS_HTML" file="hrenovium_sites/projects.html" type="BINDATA" />
+         <include name="IDR_HRENOVIUM_PROJECTS_JS" file="hrenovium_sites/projects.js" type="BINDATA" />
+         <include name="IDR_HRENOVIUM_PROJECTS_CSS" file="hrenovium_sites/projects.css" type="BINDATA" />
+diff --git a/chrome/browser/resources/hrenovium_sites/deferred_tabs.js b/chrome/browser/resources/hrenovium_sites/deferred_tabs.js
+new file mode 100644
+index 0000000..0fd9140
+--- /dev/null
++++ b/chrome/browser/resources/hrenovium_sites/deferred_tabs.js
+@@ -0,0 +1,139 @@
++'use strict';
++
++// Only one scheduled wake-up is needed even if multiple pages are waiting.
++// No page titles, screenshots, cookies, content or window identifiers on disk.
++(()=>{
++  const credentials = /(?:^|[\s./_:+?=&-])(?:auth(?:orize|entication)?|oauth2?|callback|logout|log[-_]?in|sign[-_]?(?:in|up)|sso|password|passcode|passwd|magic[-_]?link|reset|invite|join|verify|token|key|api[-_]?key|secret|sig(?:nature)?|shared?|private|guest|sess(?:ion(?:id)?)?|bearer|otp|jwt|temporary|temp|tmp|expires?|confirm|activation|access[-_]?token|redeem|recovery)(?:$|[\s./_:+?=&-])/iu;
++  const opaque = /(?:[a-f0-9]{20,}|[a-z0-9_-]{32,}|\b[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\b|(?:^|[^a-z0-9])(?=[a-z0-9_-]{16,}(?:[^a-z0-9_-]|$))(?=[a-z0-9_-]*\d)(?=[a-z0-9_-]*[a-z])[a-z0-9_-]+)/i;
++  const unsafeText = /[\p{Cc}\p{Cf}\p{Cs}]/u;
++  function safeLink(text) {
++    if (typeof text !== 'string' || text.length > 2048 || !/^https?:\/\//i.test(text) ||
++        unsafeText.test(text) || /[\\\s]/u.test(text)) return '';
++    try {
++      const url = new URL(text);
++      const host = url.hostname;
++      if (url.username || url.password || url.port || !host.includes('.') ||
++          !/^[a-z0-9.-]+$/.test(host) ||
++          /(?:^|\.)(?:localhost|local|intranet|internal|localdomain|lan|home|onion|arpa|corp|localnet|testnet|\d+)$/i.test(host) ||
++          host.endsWith('.') || host.includes('..') || /@/.test(text.split('/')[2])) return '';
++      if (/(?:^|\.)(?:bit\.ly|clck\.ru|t\.co|tinyurl\.com|we\.tl|1drv\.ms|discord\.gg|meet\.google\.com|zoom\.us|teams\.microsoft\.com)$/i.test(host)) return '';
++      const path = decodeURIComponent(url.pathname);
++      if (unsafeText.test(path) || path.includes('/+') || /[\\@%;?&#=]/u.test(path) ||
++          credentials.test(host + path) || opaque.test(path) ||
++          host.split('.').some(part => !part.startsWith('xn--') && opaque.test(part))) return '';
++      // Keep public numeric page/article identifiers and YouTube video IDs.
++      // Tracking parameters are dropped. Other parameters, signed paths and
++      // authentication fragments make the entire URL ineligible.
++      const keep = new URLSearchParams();
++      for (const [k,v] of url.searchParams) {
++        if (/^(utm_[a-z_]+|gclid|fbclid|yclid)$/i.test(k)) continue;
++        if (keep.has(k)) return '';
++        if ((k === 'id' || k === 'page') && /^\d{1,12}$/.test(v) ||
++            k === 'v' && /^(?:www\.|m\.)?youtube\.com$/.test(host) &&
++            path === '/watch' && /^[a-z0-9_-]{11}$/i.test(v)) {
++          keep.set(k, v);
++        } else return '';
++      }
++      if (url.hash) {
++        const fragment = decodeURIComponent(url.hash.slice(1));
++        if (credentials.test(fragment) || opaque.test(fragment) ||
++            !/^[\p{L}\d._-]{1,60}$/u.test(fragment)) return '';
++      }
++      url.hash = '';
++      url.search = keep.toString();
++      return url.href.length <= 2048 ? url.href : '';
++    } catch { return ''; }
++  }
++  const name='hrenovium-snoozed-pages', limit=120;
++  const store=chrome.storage.local;
++  const idOk=value=>typeof value==='string' && /^[a-f0-9-]{36}$/.test(value);
++  async function get(){
++    const {deferredPages=[]}=await store.get('deferredPages');
++    if(!Array.isArray(deferredPages))throw Error('state');
++    return deferredPages.filter(row=>row && idOk(row.id) && row.url &&
++      row.url===safeLink(row.url) && Number.isSafeInteger(row.at) && row.at>0).slice(0,limit);
++  }
++  async function schedule(rows){
++    if(!rows.length){await chrome.alarms.clear(name);return}
++    const when=Math.max(Date.now()+30000,Math.min(...rows.map(p=>p.at)));
++    await chrome.alarms.create(name,{when,persistAcrossSessions:true});
++  }
++  let tail=Promise.resolve();
++  function serial(body){
++    const job=tail.catch(()=>{}).then(body);
++    tail=job;
++    return job;
++  }
++  async function commit(rows){
++    if(rows.length)await schedule(rows);
++    await store.set({deferredPages:rows});
++    if(!rows.length)await schedule(rows);
++  }
++  async function open(row,focus){
++    const tabs=await chrome.tabs.query({windowType:'normal'});
++    const found=tabs.find(t=>!t.incognito&&t.url===row.url&&!t.pendingUrl);
++    if(found){
++      if(focus){
++        await chrome.tabs.update(found.id,{active:true});
++        await chrome.windows.update(found.windowId,{focused:true});
++      }
++      return;
++    }
++    const last=await chrome.windows.getLastFocused({windowTypes:['normal']}).catch(()=>null);
++    const windowId=last&&!last.incognito?last.id:tabs.find(t=>!t.incognito)?.windowId;
++    if(!Number.isInteger(windowId))throw Error('no regular window');
++    const page=await chrome.tabs.create({windowId,active:focus,url:row.url});
++    if(!page?.id)throw Error('could not open');
++  }
++  async function wake(){
++    let rows=await get();
++    if(!rows.length){await chrome.alarms.clear(name);return}
++    const now=Date.now();
++    const due=rows.filter(x=>x.at<=now).sort((a,b)=>a.at-b.at).slice(0,8);
++    await schedule(rows);
++    for(const row of due){
++      try{
++        await open(row,false);
++        rows=rows.filter(r=>r.id!==row.id);
++        await store.set({deferredPages:rows});
++      }catch{break}
++    }
++    await schedule(rows);
++  }
++  const resume=()=>serial(wake).catch(()=>{});
++  chrome.runtime.onInstalled.addListener(resume);
++  chrome.runtime.onStartup.addListener(resume);
++  chrome.alarms.onAlarm.addListener(a=>{if(a.name===name)resume()});
++  chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
++    if(msg?.type!=='deferredPage' || sender.id!==chrome.runtime.id ||
++       sender.url?.split('#')[0]!==chrome.runtime.getURL('tabs.html') ||
++       sender.tab?.incognito || !sender.tab?.id)return;
++    const run=async()=>{
++      let rows=await get();
++      if(msg.action==='list')return {rows};
++      if(msg.action==='add'){
++        const tab=await chrome.tabs.get(msg.tab);
++        const url=safeLink(tab.url);
++        if(!url||url!==msg.url||tab.url!==msg.source||tab.pendingUrl||tab.incognito||
++           tab.windowId!==sender.tab.windowId||tab.active||tab.highlighted||tab.pinned||
++           tab.audible||tab.groupId!==-1||tab.splitViewId>=0||tab.discarded||
++           tab.status!=='complete'||!tab.autoDiscardable)throw Error('protected');
++        if(!Number.isSafeInteger(msg.at)||msg.at<Date.now()+30000||
++           msg.at>Date.now()+366*86400000)throw Error('date');
++        if(rows.length>=limit)throw Error('limit');
++        if(rows.some(r=>r.url===url))throw Error('already');
++        const id=crypto.randomUUID();
++        rows.push({id,url,at:msg.at});
++        await commit(rows);
++        return {id};
++      }
++      const row=rows.find(p=>p.id===msg.id);
++      if(!row||!['cancel','open'].includes(msg.action))throw Error('record');
++      if(msg.action==='open')await open(row,true);
++      await commit(rows.filter(r=>r.id!==row.id));
++      return {};
++    };
++    serial(run).then(value=>reply({ok:true,...value}),err=>reply({ok:false,reason:err.message}));
++    return true;
++  });
++})();
+diff --git a/chrome/browser/resources/hrenovium_sites/manifest.json b/chrome/browser/resources/hrenovium_sites/manifest.json
+index 321d13d..f0d0266 100644
+--- a/chrome/browser/resources/hrenovium_sites/manifest.json
++++ b/chrome/browser/resources/hrenovium_sites/manifest.json
+@@ -1,6 +1,6 @@
+ {
+   "manifest_version": 3,
+-  "version": "1.5.7",
++  "version": "1.5.8",
+   "icons": {
+     "16": "brand16.png",
+     "32": "brand32.png",
+diff --git a/chrome/browser/resources/hrenovium_sites/projects.css b/chrome/browser/resources/hrenovium_sites/projects.css
+index 703c7e7..c7a3abe 100644
+--- a/chrome/browser/resources/hrenovium_sites/projects.css
++++ b/chrome/browser/resources/hrenovium_sites/projects.css
+@@ -772,3 +772,48 @@ footer {
+     box-shadow: inset 0 1px 0 light-dark(#fffe, #ffffff40), inset 0 0 0 1px light-dark(#1938611c, #ffffff1a), 0 6px 22px light-dark(#13284912, #0003);
+   }
+ }
++
++.project-options {
++  display: grid;
++  gap: 7px;
++  margin-block: 16px 6px;
++}
++#editor .project-options label {
++  margin: 0;
++  cursor: pointer;
++  display: flex;
++  align-items: flex-start;
++  font-weight: 400;
++  font-size: 13px;
++  gap: 8px;
++  line-height: 1.45;
++}
++#editor .project-options input { flex: 0 0 auto; margin: 2px 0 0; }
++#history-dialog {
++  width: 455px;
++  max-width: calc(100vw - 28px);
++  max-height: calc(100dvh - 28px);
++  overflow: auto;
++  box-shadow: 0 14px 52px #12121a26;
++}
++#history-info { margin-block: 8px 14px; line-height: 1.45; }
++#history-items > div {
++  padding: 11px 0;
++  display: flex;
++  align-items: center;
++  justify-content: space-between;
++  flex-wrap: wrap;
++  gap: 8px;
++  border-top: 1px solid var(--line);
++}
++#history-items span { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
++#history-items small { display: block; color: var(--muted); line-height: 1.45; margin-top: 3px; }
++#history-items button { background: var(--field); }
++#history-items button:hover { background: var(--hover); }
++#history-dialog footer { margin-top: 17px; }
++#history-clear { margin-inline-end: auto; }
++@media (width <= 500px) {
++  #history-dialog { padding: 16px; }
++  #history-items span { flex-basis: 100%; }
++  #history-dialog footer { justify-content: space-between; }
++}
+diff --git a/chrome/browser/resources/hrenovium_sites/projects.html b/chrome/browser/resources/hrenovium_sites/projects.html
+index b02e9e0..9cc9f42 100644
+--- a/chrome/browser/resources/hrenovium_sites/projects.html
++++ b/chrome/browser/resources/hrenovium_sites/projects.html
+@@ -14,6 +14,7 @@
+ </head>
+ <body>
+   <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
++    <symbol id="i-history" viewBox="0 0 20 20"><path d="M3.3 7A7.2 7.2 0 1 1 3.5 13M2.5 3.8 3 7.6l3.8-.5M10 6v4l2.8 1.8"/></symbol>
+     <symbol id="i-new" viewBox="0 0 20 20"><path d="M4.2 10h11.6M10 4.2v11.6"/></symbol>
+     <symbol id="i-search" viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5.6"/><path d="m13 13 4.1 4.1"/></symbol>
+     <symbol id="i-window" viewBox="0 0 20 20"><rect x="2" y="3.3" width="16" height="13.4" rx="2.7"/><path d="M2 7.3h16M8 3.3v4M12 3.3v4"/></symbol>
+@@ -38,6 +39,9 @@
+     <aside aria-label="Список проектов">
+       <header>
+         <h1>Проекты</h1>
++        <a href="tabs.html" target="_blank" rel="noopener" aria-label="Порядок во вкладках" title="Группы, дубликаты и отложенные вкладки">
++          <svg aria-hidden="true"><use href="#i-window"/></svg>
++        </a>
+         <button id="new" title="Выбрать вкладки этого окна для нового проекта" aria-label="Новый проект">
+           <svg aria-hidden="true"><use href="#i-new"/></svg>
+         </button>
+@@ -73,6 +77,7 @@
+             <div id="menu" hidden>
+               <button id="export"><svg aria-hidden="true"><use href="#i-export"/></svg>Экспорт ссылок (.txt)</button>
+               <button id="load-all" title="Открыть новое окно и сразу загрузить все страницы"><svg aria-hidden="true"><use href="#i-all"/></svg>Загрузить все</button>
++              <button id="revisions"><svg aria-hidden="true"><use href="#i-history"/></svg>История версий</button>
+               <button id="remove" class="danger"><svg aria-hidden="true"><use href="#i-remove"/></svg>Удалить проект…</button>
+             </div>
+           </div>
+@@ -93,6 +98,10 @@
+             <label for="name">Название проекта</label>
+             <input id="name" aria-describedby="privacy" maxlength="80" autocomplete="off" spellcheck="false" placeholder="Название">
+             <p id="privacy">Проверьте адреса и названия групп. В проект попадут только отмеченные вкладки.</p>
++            <div class="project-options">
++              <label><input id="remember-scroll" type="checkbox">Запомнить прокрутку открытых страниц</label>
++              <label><input id="remember-revisions" type="checkbox">Хранить до пяти предыдущих версий в профиле</label>
++            </div>
+             <button id="append"><svg aria-hidden="true"><use href="#i-new"/></svg>Добавить из текущего окна</button>
+             <p id="omitted" hidden></p>
+           </div>
+@@ -109,6 +118,15 @@
+   </main>
+   <p id="unavailable" hidden></p>
+   <p id="notice" role="status" aria-live="polite" hidden></p>
++  <dialog id="history-dialog" aria-labelledby="history-heading">
++    <h2 id="history-heading">История версий</h2>
++    <p id="history-info"></p>
++    <div id="history-items"></div>
++    <footer>
++      <button id="history-clear" class="danger">Очистить историю</button>
++      <button id="history-done" class="primary" autofocus>Готово</button>
++    </footer>
++  </dialog>
+   <dialog id="confirm" aria-labelledby="question" aria-describedby="reason">
+     <h2 id="question"></h2>
+     <p id="reason"></p>
+diff --git a/chrome/browser/resources/hrenovium_sites/projects.js b/chrome/browser/resources/hrenovium_sites/projects.js
+index 57fcd2a..33f6d1c 100644
+--- a/chrome/browser/resources/hrenovium_sites/projects.js
++++ b/chrome/browser/resources/hrenovium_sites/projects.js
+@@ -9,6 +9,7 @@
+     hour:'2-digit', minute:'2-digit'});
+   const validId = id => typeof id === 'string' &&
+       /^[a-f\d]{8}-[a-f\d]{4}-4[a-f\d]{3}-[89ab][a-f\d]{3}-[a-f\d]{12}$/.test(id);
++  const revisionKey = id => 'revisions:' + id;
+   const key = id => 'project:' + id;
+   const fold = text => text.normalize('NFKC').toLocaleLowerCase('ru').replaceAll('ё', 'е');
+   const bytes = value => new TextEncoder().encode(JSON.stringify(value)).length;
+@@ -85,8 +86,11 @@
+       require(g && colors.includes(g.color) && g.title === label(g.title, 160) &&
+           typeof g.collapsed === 'boolean');
+     }
++    require(project.keepHistory===undefined || typeof project.keepHistory==='boolean');
++    require(project.rememberScroll===undefined || typeof project.rememberScroll==='boolean');
+     const seen = new Set();
+     project.tabs.forEach((tab,i,tabs) => {
++      require(tab && (tab.y===undefined || project.rememberScroll && Number.isSafeInteger(tab.y) && tab.y>=0 && tab.y<=33554432));
+       require(tab?.url && safeLink(tab.url) === tab.url && typeof tab.pin === 'boolean' &&
+           typeof tab.pair === 'boolean' && Number.isInteger(tab.group) && tab.group >= -1 &&
+           tab.group < project.groups.length && (!tab.pin || tab.group === -1 && (!i || tabs[i-1].pin)));
+@@ -102,7 +106,7 @@
+   }
+ 
+   function inflate(project) {
+-    const rows = project.tabs.map(tab => ({url:tab.url, pin:tab.pin, group:project.groups[tab.group], on:true}));
++    const rows = project.tabs.map(tab => ({url:tab.url, pin:tab.pin, group:project.groups[tab.group], y:tab.y||0, on:true}));
+     project.tabs.forEach((tab,i) => {
+       if (tab.pair) rows[i].pair = rows[i+1].pair = {};
+     });
+@@ -119,11 +123,13 @@
+     const rows = draft.rows.filter(r => r.on);
+     require(rows.length && rows.length <= maxRows, 'Выберите от 1 до ' + maxRows + ' вкладок.');
+     const groups = [...new Set(rows.map(r => r.group).filter(Boolean))];
++    const scroll=ui('remember-scroll').checked, history=ui('remember-revisions').checked;
+     const project = {
++      ...(scroll?{rememberScroll:true}:{}),...(history?{keepHistory:true}:{}),
+       version:1, id:draft.original?.id || crypto.randomUUID(), revision:crypto.randomUUID(),
+       updated:Date.now(), name, active:rows.indexOf(draft.active),
+       groups:groups.map(g => ({title:g.title, color:g.color, collapsed:g.collapsed && draft.active.group !== g})),
+-      tabs:rows.map((r,i) => ({url:r.url, pin:r.pin, group:groups.indexOf(r.group),
++      tabs:rows.map((r,i) => ({...(scroll && r.y?{y:r.y}:{}),url:r.url, pin:r.pin, group:groups.indexOf(r.group),
+         pair:!!r.pair && r.pair === rows[i+1]?.pair})),
+     };
+     return validate(project);
+@@ -152,7 +158,7 @@
+ 
+   // One write updates both the notebook index and the window. A tombstone
+   // clears the body on deletion even if cleanup of the empty key is interrupted.
+-  async function commit(original, item) {
++  async function commit(original, item, restoreRevision) {
+     await navigator.locks.request('hrenovium-projects-v1', async () => {
+       const all = await getIndex();
+       const id = original?.id || item.id;
+@@ -166,6 +172,15 @@
+       const next = all.filter(p => p.id !== id);
+       if (item) next.unshift({id, name:item.name});
+       const data = {projectIndex:next, [key(id)]:item};
++      if(original && item?.keepHistory){
++        const old=await revisions(original);
++        if(restoreRevision)require(old.some(v=>v.revision===restoreRevision),'Эта версия уже удалена.');
++        const list=[original,...old].slice(0,5);
++        while(list.length>1 && bytes(list)>512*1024)list.pop();
++        data[revisionKey(id)]=list;
++      }else if(original){
++        data[revisionKey(id)]=null;
++      }
+       if (item) {
+         const size = await local.getBytesInUse(null);
+         const replacing = await local.getBytesInUse(Object.keys(data));
+@@ -173,7 +188,8 @@
+             'В профиле не хватает места. Выберите меньше вкладок.');
+       }
+       await local.set(data);
+-      if (!item) await local.remove(key(id)).catch(() => {});
++      if (!item) await local.remove([key(id),revisionKey(id)]).catch(() => {});
++      else if(original && !item.keepHistory)await local.remove(revisionKey(id)).catch(()=>{});
+     });
+   }
+ 
+@@ -208,7 +224,7 @@
+       if (!url) { ++omitted; continue; }
+       if (old.has(url)) { ++repeated; continue; }
+       if (tab.url !== url) ++trimmed;
+-      const row = {url, pin:tab.pinned, group:groupMap.get(tab.groupId), on:rows.length < maxRows};
++      const row = {url, tabId:tab.id, window:tab.windowId, originalUrl:tab.url, pin:tab.pinned, group:groupMap.get(tab.groupId), on:rows.length < maxRows};
+       if (Number.isInteger(tab.splitViewId) && tab.splitViewId >= 0) {
+         if (!pairs.has(tab.splitViewId)) pairs.set(tab.splitViewId,{});
+         row.pair = pairs.get(tab.splitViewId);
+@@ -295,6 +311,13 @@
+         const actual = finalGroups.find(a => a.id === groupIds[i]);
+         require(actual && (actual.title || '') === g.title && actual.color === g.color && actual.collapsed === g.collapsed);
+       });
++      if(item.rememberScroll){
++        const positions=item.tabs.flatMap((t,i)=>t.y?[{tabId:ids[i],url:t.url,y:t.y}]:[]);
++        if(positions.length) {
++          const ack=await chrome.runtime.sendMessage({type:'restoreProjectScroll',positions,windowId:w.id}).catch(()=>null);
++          if(!ack?.ok)notice('Окно открыто. Не удалось восстановить часть позиций прокрутки.',true);
++        }
++      }
+       if (loadAll) {
+         const loading = await Promise.allSettled(final.filter(t => t.status === 'unloaded')
+             .map(t => chrome.tabs.reload(t.id)));
+@@ -589,6 +612,8 @@
+ 
+   function begin(model, original) {
+     draft = {...model, original};
++    ui('remember-scroll').checked=!!original?.rememberScroll;
++    ui('remember-revisions').checked=!!original?.keepHistory;
+     ui('name').value = original?.name || '';
+     ui('name').removeAttribute('aria-invalid');
+     render();
+@@ -604,12 +629,107 @@
+     ui(current?'edit':'first').focus();
+   }
+   async function create() { begin(await capture(),null); }
++  async function snapshotScroll() {
++    // Limit injection to completed, explicitly selected ordinary documents.
++    // The target may have navigated while the editor was open.
++    const queue=draft.rows.filter(r=>r.on && Number.isInteger(r.tabId));
++    let unavailable=0;
++    async function readNext(){
++      while(queue.length){
++        const row=queue.shift();
++        try{
++          const tab=await chrome.tabs.get(row.tabId);
++          if(tab.incognito || tab.discarded || tab.status!=='complete' ||
++              tab.pendingUrl || tab.windowId!==row.window || tab.url!==row.originalUrl)continue;
++          const [value]=await chrome.scripting.executeScript({target:{tabId:row.tabId},
++            func:expected=>location.href===expected ? Math.round(scrollY) : null,
++            args:[row.originalUrl]});
++          const y=value?.result;
++          row.y=Number.isSafeInteger(y) && y>0 && y<=33554432 ? y : 0;
++        }catch{unavailable++;}
++      }
++    }
++    await Promise.all(Array.from({length:Math.min(4,queue.length)},readNext));
++    return unavailable;
++  }
++
++  async function revisions(project) {
++    const k=revisionKey(project.id);
++    const all=(await local.get(k))[k]||[];
++    require(Array.isArray(all) && all.length<=5);
++    for(const item of all){
++      require(validate(item).id===project.id && item.revision!==project.revision);
++    }
++    return all;
++  }
++
++  async function historyDialog(){
++    menu(false);
++    ui('more').focus();
++    const item=current;
++    const all=await revisions(item);
++    const box=ui('history-dialog'), list=ui('history-items');
++    list.replaceChildren();
++    ui('history-clear').hidden=!all.length;
++    ui('history-info').textContent=all.length?
++      'Восстановление меняет список страниц в проекте. Открытые окна останутся на месте.':
++      item.keepHistory?'Здесь появится предыдущая версия, когда вы сохраните изменения.':
++      'Чтобы сохранять версии в этом профиле, нажмите «Изменить» и включите историю.';
++    for(const [i,entry] of all.entries()){
++      const row=el('div'), label=el('span',entry.name);
++      label.append(el('small',date.format(entry.updated)+' · '+entry.tabs.length+' '+noun(entry.tabs.length)));
++      const restore=el('button','Восстановить');
++      restore.dataset.restore=String(i);
++      restore.setAttribute('aria-label','Восстановить «'+entry.name+'», '+date.format(entry.updated));
++      row.append(label,restore);
++      list.append(row);
++    }
++    const choice=await new Promise(resolve=>{
++      const life=new AbortController();
++      list.addEventListener('click',e=>{
++        const target=e.target.closest('button[data-restore]');
++        if(target && trusted(e))box.close(target.dataset.restore);
++      },{signal:life.signal});
++      ui('history-done').addEventListener('click',()=>box.close(''),{signal:life.signal});
++      ui('history-clear').addEventListener('click',e=>{if(trusted(e))box.close('clear');},{signal:life.signal});
++      box.addEventListener('close',()=>{life.abort();resolve(box.returnValue);},{once:true});
++      box.returnValue='';
++      box.showModal();
++    });
++    if(!choice)return;
++    const clear=choice==='clear', from=all[Number(choice)];
++    if(!clear && !from)return;
++    if(!await confirmAction(clear?'Очистить историю?':'Восстановить «'+from.name+'»?',
++        clear?'Предыдущие версии этого проекта будут удалены. Текущая версия останется.':
++        'Текущая версия останется в истории. Открытые страницы не изменятся.',
++        clear?'Очистить':'Восстановить'))return;
++    await ordinaryWindow(true);
++    if(clear){
++      await navigator.locks.request('hrenovium-projects-v1',async()=>{
++        await checkRevision(item);
++        await local.remove(revisionKey(item.id));
++      });
++      notice('Предыдущие версии удалены.');
++    }else{
++      const restored=validate({...from,keepHistory:true,revision:crypto.randomUUID(),updated:Date.now()});
++      await commit(item,restored,from.revision);
++      current=restored;
++      await refresh();
++      notice('Версия восстановлена.');
++    }
++    ui('heading').focus();
++  }
++
+   async function save() {
+     await ordinaryWindow(true);
+-    const item = serialize();
+-    if (draft.conflict) item.id = crypto.randomUUID();
++    if(draft.original?.keepHistory && !ui('remember-revisions').checked &&
++       !await confirmAction('Отключить историю?', 'При сохранении предыдущие версии этого проекта будут удалены.', 'Отключить'))return;
++    let item, unavailable=0;
+     ui('sheet').inert = true;
+     try {
++      if(ui('remember-scroll').checked)unavailable=await snapshotScroll();
++      item=serialize();
++      if (draft.conflict) item.id = crypto.randomUUID();
+       await commit(draft.conflict ? null : draft.original, item);
+     } finally {
+       ui('sheet').inert = false;
+@@ -621,7 +741,7 @@
+     ui('name').value = '';
+     render();
+     ui('heading').focus();
+-    notice('Проект сохранён в этом профиле.');
++    notice(unavailable?'Проект сохранён. Прокрутка доступна не для всех страниц.':'Проект сохранён в этом профиле.');
+   }
+ 
+   action('first',create);
+@@ -638,6 +758,7 @@
+     (ui('list').querySelector('[aria-current]') || ui('query')).focus();
+   });
+   action('more',() => menu(ui('menu').hidden));
++  action('revisions',historyDialog);
+   action('export',async () => {
+     menu(false);
+     ui('more').focus();
+@@ -648,7 +769,7 @@
+     ui('more').focus();
+     const target = current;
+     if (!await confirmAction('Удалить «' + target.name + '»?',
+-        'Список вкладок будет удалён из профиля. Заметки останутся в разделе «Все заметки».', 'Удалить')) return;
++        'Список вкладок и история версий будут удалены из профиля. Заметки останутся в разделе «Все заметки».', 'Удалить')) return;
+     await ordinaryWindow(true);
+     await commit(target,null);
+     ui('query').value = '';
+diff --git a/chrome/browser/resources/hrenovium_sites/tabs.css b/chrome/browser/resources/hrenovium_sites/tabs.css
+new file mode 100644
+index 0000000..2e5db7f
+--- /dev/null
++++ b/chrome/browser/resources/hrenovium_sites/tabs.css
+@@ -0,0 +1,115 @@
++:root {
++  color-scheme: light dark;
++  --paper: light-dark(#fff, #202124);
++  --rail: var(--hr-panel-bg, light-dark(#f3f4f6, #292a2e));
++  --ink: light-dark(#1d1e22, #f5f5f6);
++  --muted: light-dark(#5c5e65, #bec0c8);
++  --line: light-dark(#1419281b, #ffffff21);
++  --field: light-dark(#161e2e0c, #ffffff0f);
++  --hover: light-dark(#121e310c, #fff1);
++  --link: var(--hr-accent-ink, light-dark(#34363b, #edeef0));
++  --primary: var(--hr-accent, light-dark(#37383d, #e3e3e7));
++  --on-primary: var(--hr-on-accent, light-dark(white, #212226));
++  --selection: color-mix(in srgb, var(--hr-tint, var(--link)) 13%, var(--paper));
++  --danger: light-dark(#af2720, #ff968e);
++  background: var(--paper);
++  color: var(--ink);
++  font: 14px/1.45 'Segoe UI Variable', 'Segoe UI', sans-serif;
++  accent-color: var(--primary);
++}
++
++* {
++  box-sizing: border-box;
++}
++
++[hidden],
++.symbols {
++  display: none !important;
++}
++
++body {
++  font: inherit;
++  color: inherit;
++}
++
++body,
++h1,
++h2,
++p {
++  margin: 0;
++}
++
++
++main { margin: 0 auto; max-width: 848px; padding: 48px 32px 72px; }
++header,nav,.head,.row,.actions,footer { display:flex; align-items:center; gap:12px; }
++header { margin-bottom:28px; }
++.grow, .item { flex:1; min-width:0; }
++.symbol { display:grid; place-items:center; background:var(--selection); width:52px; height:52px; border-radius:17px; }
++svg { display:block; width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.55; stroke-linecap:round; stroke-linejoin:round; }
++.symbol svg { width:28px; height:28px; }
++h1 { font-size:29px; letter-spacing:-.7px; font-weight:650; line-height:1.24; }
++h2 { font-size:20px; font-weight:620; letter-spacing:-.26px; }
++h3 { font-weight:600; font-size:15px; margin:0 0 6px; }
++p,small { color:var(--muted); line-height:1.52; }
++small { display:block; font-size:13px; overflow-wrap:anywhere; }
++button,select,input { font:inherit; font-weight:500; color:inherit; background:var(--field); border-radius:11px; border:1px solid transparent; max-width:100%; min-height:36px; padding:6px 12px; }
++button { cursor:pointer; }
++button svg { margin:auto; }
++button:hover:not(:disabled), select:hover { background:var(--hover); }
++button:active:not(:disabled) { background:var(--selection); }
++button:disabled, select:disabled { opacity:.51; cursor:default; }
++button.primary { background:var(--primary); color:var(--on-primary); font-weight:600; padding:8px 18px; }
++button.primary:hover:not(:disabled) { background:color-mix(in srgb,var(--primary) 88%,var(--on-primary)); }
++button.primary:active:not(:disabled) { background:var(--primary); }
++button:focus-visible,select:focus-visible,input:focus-visible { outline:2px solid var(--link); outline-offset:3px; }
++select option { background:var(--paper); color:var(--ink); }
++#refresh { border-radius:50%; width:38px; padding:8px; }
++nav { background:var(--field); gap:3px; padding:4px; border-radius:15px; margin-bottom:35px; }
++nav button { flex:1; background:transparent; color:var(--muted); }
++nav [aria-pressed=true],nav [aria-pressed=true]:hover:not(:disabled) { background:var(--paper); box-shadow:0 1px 5px #0001; color:var(--ink); font-weight:600; }
++.head { justify-content:space-between; flex-wrap:wrap; }
++.hint { margin:8px 0 22px; max-width:67ch; }
++.box { border:1px solid var(--line); border-radius:18px; margin:12px 0; overflow:hidden; }
++.row { padding:13px 18px; overflow-wrap:anywhere; }
++.row+.row { border-top:1px solid var(--line); }
++.row.title { background:var(--rail); min-height:49px; }
++.title strong { font-weight:600; }
++.row b { font-weight:550; }
++input[type=checkbox] { width:17px; height:17px; min-height:0; flex:none; margin:0 2px 0 0; }
++.row label { display:flex; gap:10px; align-items:center; min-width:0; }
++.row label:has(input:enabled) { cursor:pointer; }
++.row label:has(input:disabled) { color:var(--muted); }
++.row.title span { margin-inline-start:auto; }
++.row .tools { display:flex; flex-wrap:wrap; gap:6px; justify-content:flex-end; }
++.row .tools button { padding:5px 10px; }
++footer, .actions { justify-content:flex-end; margin-top:17px; }
++footer:has(button:only-child[hidden]) { display:none; }
++.form { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(205px,.9fr) auto; align-items:end; gap:14px; }
++.form label { display:grid; gap:7px; font-weight:500; }
++.form :is(input,select) { width:100%; padding:8px 10px; min-height:40px; }
++#reason { margin:8px 0 32px; font-size:13px; }
++#status { color:var(--link); font-weight:500; margin:14px 0 0; }
++#status[data-problem] { color:var(--danger); }
++.empty { padding:23px 18px; background:var(--rail); border-radius:16px; }
++aside { margin-top:36px; border-top:1px solid var(--line); padding-top:21px; }
++aside p { font-size:13px; max-width:79ch; line-height:1.8; }
++kbd { font:inherit; padding:1px 4px; border-radius:5px; background:var(--field); border:1px solid var(--line); }
++dialog { border:none; width:min(430px,calc(100vw - 28px)); color:var(--ink); background:var(--paper); border-radius:22px; padding:24px; box-shadow:0 20px 70px #0003; overflow-wrap:anywhere; }
++dialog p { margin:10px 0 18px; }
++dialog::backdrop { background:#09101d61; }
++@media (max-width:690px) {
++ main { padding:26px 16px 54px; }
++ h1 { font-size:25px; }
++ h2 { font-size:18px; }
++ .form { grid-template-columns:minmax(0,1fr); align-items:stretch; }
++ .row { padding:12px 14px; flex-wrap:wrap; gap:8px; }
++ .row .tools { flex-basis:100%; }
++ .row .tools button { flex:1; }
++ nav button { font-size:13px; padding:6px 2px; }
++ nav { margin-bottom:25px; }
++ .actions { flex-wrap:wrap; }
++}
++@media (forced-colors:active) {
++ button,select,input,.box,nav,dialog { border:1px solid ButtonText; }
++ [aria-pressed=true] { outline:2px solid Highlight; }
++}
+diff --git a/chrome/browser/resources/hrenovium_sites/tabs.html b/chrome/browser/resources/hrenovium_sites/tabs.html
+new file mode 100644
+index 0000000..004bffa
+--- /dev/null
++++ b/chrome/browser/resources/hrenovium_sites/tabs.html
+@@ -0,0 +1,72 @@
++<!doctype html>
++<html lang="ru">
++<head>
++  <meta charset="utf-8">
++  <meta name="viewport" content="width=device-width, initial-scale=1">
++  <meta name="color-scheme" content="light dark">
++  <meta name="referrer" content="no-referrer">
++  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' chrome://theme/colors.css; connect-src 'none'; img-src 'self'; base-uri 'none'; form-action 'none'">
++  <title>Вкладки · HrenOvium</title>
++  <link id="hrenovium-palette" rel="stylesheet" href="chrome://theme/colors.css?sets=ui,chrome">
++  <script defer src="palette.js"></script>
++  <link rel="stylesheet" href="tabs.css">
++  <script defer src="tabs.js"></script>
++</head>
++<body>
++  <main>
++    <header>
++      <span class="symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="14" height="14" rx="3"/><path d="M7 6a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-1M3 11h14"/></svg></span>
++      <div class="grow">
++        <h1>Вкладки</h1>
++        <p id="subtitle">Текущее окно</p>
++      </div>
++      <button id="refresh" title="Обновить список" aria-label="Обновить список"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16.5 8A6.9 6.9 0 1 0 16 13M16.5 4v4H12"/></svg></button>
++    </header>
++    <nav aria-label="Действия с вкладками">
++      <button data-section="group" aria-pressed="true">Группы</button>
++      <button data-section="duplicate" aria-pressed="false">Дубликаты</button>
++      <button data-section="snooze" aria-pressed="false">Отложить</button>
++    </nav>
++    <section id="group">
++      <div class="head"><h2>Собрать похожие страницы</h2>
++        <select id="group-by" aria-label="Способ группировки"><option value="theme">По темам</option><option value="host">По сайтам</option></select>
++      </div>
++      <p class="hint">Проверьте состав групп. Закреплённые страницы, разделённые вкладки и существующие группы останутся на месте.</p>
++      <div id="proposed"></div>
++      <footer><button id="apply" class="primary">Создать группы</button></footer>
++    </section>
++    <section id="duplicate" hidden>
++      <h2>Страницы с одинаковым адресом</h2>
++      <p class="hint">Оставьте одну вкладку. Для закрытия копий потребуется подтверждение. Адрес сравнивается целиком, включая параметры.</p>
++      <div id="copies"></div>
++      <footer><button id="undo" hidden>Вернуть закрытые</button></footer>
++    </section>
++    <section id="snooze" hidden>
++      <h2>Вернуться к странице позже</h2>
++      <p class="hint">Сохранится только ссылка. В назначенное время страница откроется в фоне. Если браузер закрыт, она вернётся при запуске.</p>
++      <div class="form">
++        <label>Страница<select id="choose"></select></label>
++        <label>Дата и местное время<input type="datetime-local" id="when" required></label>
++        <button id="delay" class="primary">Отложить</button>
++      </div>
++      <p id="reason"></p>
++      <h3>Отложены в этом профиле</h3>
++      <div id="queue"></div>
++    </section>
++    <p id="status" role="status" aria-live="polite"></p>
++    <aside><h3>Другие возможности</h3>
++      <p>Нажмите <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>K</kbd> и введите «Вертикальные», чтобы перенести вкладки вбок или обратно. Для второго аккаунта найдите «Профили». Каждый профиль хранит свои cookie, историю и настройки.</p>
++    </aside>
++  </main>
++  <dialog aria-labelledby="confirm-title">
++    <form method="dialog">
++      <h2 id="confirm-title"></h2>
++      <p id="message"></p>
++      <div class="actions">
++        <button id="cancel" value="cancel" autofocus>Отмена</button>
++        <button class="primary" id="confirm" value="ok"></button>
++      </div>
++    </form>
++  </dialog>
++</body>
++</html>
+diff --git a/chrome/browser/resources/hrenovium_sites/tabs.js b/chrome/browser/resources/hrenovium_sites/tabs.js
+new file mode 100644
+index 0000000..8b5112c
+--- /dev/null
++++ b/chrome/browser/resources/hrenovium_sites/tabs.js
+@@ -0,0 +1,386 @@
++'use strict';
++(()=>{
++  const credentials = /(?:^|[\s./_:+?=&-])(?:auth(?:orize|entication)?|oauth2?|callback|logout|log[-_]?in|sign[-_]?(?:in|up)|sso|password|passcode|passwd|magic[-_]?link|reset|invite|join|verify|token|key|api[-_]?key|secret|sig(?:nature)?|shared?|private|guest|sess(?:ion(?:id)?)?|bearer|otp|jwt|temporary|temp|tmp|expires?|confirm|activation|access[-_]?token|redeem|recovery)(?:$|[\s./_:+?=&-])/iu;
++  const opaque = /(?:[a-f0-9]{20,}|[a-z0-9_-]{32,}|\b[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\b|(?:^|[^a-z0-9])(?=[a-z0-9_-]{16,}(?:[^a-z0-9_-]|$))(?=[a-z0-9_-]*\d)(?=[a-z0-9_-]*[a-z])[a-z0-9_-]+)/i;
++  const unsafeText = /[\p{Cc}\p{Cf}\p{Cs}]/u;
++  function safeLink(text) {
++    if (typeof text !== 'string' || text.length > 2048 || !/^https?:\/\//i.test(text) ||
++        unsafeText.test(text) || /[\\\s]/u.test(text)) return '';
++    try {
++      const url = new URL(text);
++      const host = url.hostname;
++      if (url.username || url.password || url.port || !host.includes('.') ||
++          !/^[a-z0-9.-]+$/.test(host) ||
++          /(?:^|\.)(?:localhost|local|intranet|internal|localdomain|lan|home|onion|arpa|corp|localnet|testnet|\d+)$/i.test(host) ||
++          host.endsWith('.') || host.includes('..') || /@/.test(text.split('/')[2])) return '';
++      if (/(?:^|\.)(?:bit\.ly|clck\.ru|t\.co|tinyurl\.com|we\.tl|1drv\.ms|discord\.gg|meet\.google\.com|zoom\.us|teams\.microsoft\.com)$/i.test(host)) return '';
++      const path = decodeURIComponent(url.pathname);
++      if (unsafeText.test(path) || path.includes('/+') || /[\\@%;?&#=]/u.test(path) ||
++          credentials.test(host + path) || opaque.test(path) ||
++          host.split('.').some(part => !part.startsWith('xn--') && opaque.test(part))) return '';
++      // Keep public numeric page/article identifiers and YouTube video IDs.
++      // Tracking parameters are dropped. Other parameters, signed paths and
++      // authentication fragments make the entire URL ineligible.
++      const keep = new URLSearchParams();
++      for (const [k,v] of url.searchParams) {
++        if (/^(utm_[a-z_]+|gclid|fbclid|yclid)$/i.test(k)) continue;
++        if (keep.has(k)) return '';
++        if ((k === 'id' || k === 'page') && /^\d{1,12}$/.test(v) ||
++            k === 'v' && /^(?:www\.|m\.)?youtube\.com$/.test(host) &&
++            path === '/watch' && /^[a-z0-9_-]{11}$/i.test(v)) {
++          keep.set(k, v);
++        } else return '';
++      }
++      if (url.hash) {
++        const fragment = decodeURIComponent(url.hash.slice(1));
++        if (credentials.test(fragment) || opaque.test(fragment) ||
++            !/^[\p{L}\d._-]{1,60}$/u.test(fragment)) return '';
++      }
++      url.hash = '';
++      url.search = keep.toString();
++      return url.href.length <= 2048 ? url.href : '';
++    } catch { return ''; }
++  }
++  const el=id=>document.getElementById(id);
++  const nav=[...document.querySelectorAll('nav button')];
++  let self, busy=false, page='group', choices=[], mergeUndo=[];
++  let tabs=[];
++  const date=new Intl.DateTimeFormat('ru-RU',{year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
++  function report(message='',problem=false){
++    el('status').textContent=message;
++    el('status').toggleAttribute('data-problem',problem);
++  }
++  function ensure(value,message='Вкладки изменились. Обновите список и попробуйте ещё раз.'){
++    if(!value)throw new Error(message);
++    return value;
++  }
++  const problem='Действие недоступно. Проверьте, остались ли страницы в этом окне.';
++  function showProblem(e){
++    report(typeof e?.message==='string' && /^[А-ЯЁ]/.test(e.message)?e.message:problem,true);
++  }
++  function node(tag,name='',text=''){
++    const a=document.createElement(tag);
++    if(name)a.className=name;
++    if(text)a.textContent=text;
++    return a;
++  }
++  function action(text,fn){
++    const b=node('button','',text);
++    b.type='button';
++    b.onclick=()=>run(fn);
++    return b;
++  }
++  function confirm(title,message,ok){
++    const d=document.querySelector('dialog');
++    el('confirm-title').textContent=title;
++    el('message').textContent=message;
++    el('confirm').textContent=ok;
++    d.returnValue='';
++    return new Promise(resolve=>{
++      d.addEventListener('close',()=>resolve(d.returnValue==='ok'),{once:true});
++      d.showModal();
++    });
++  }
++  async function run(fn){
++    if(busy)return;
++    busy=true;
++    report();
++    try{await fn()}
++    catch(e){showProblem(e)}
++    finally{busy=false}
++  }
++  function select(section){
++    if(busy)return;
++    page=section;
++    for(const n of nav){
++      const on=n.dataset.section===section;
++      n.setAttribute('aria-pressed',String(on));
++      el(n.dataset.section).hidden=!on;
++    }
++    run(refresh);
++  }
++  function isPage(t){
++    if(t.id===self.id||t.incognito||t.windowId!==self.windowId)return false;
++    try{
++      const u=new URL(t.url);
++      return ['https:','http:'].includes(u.protocol)&&!u.username&&!u.password;
++    } catch {return false}
++  }
++  function plain(t){
++    return isPage(t)&&!t.pinned&&t.groupId===-1&&!(t.splitViewId>=0)&&!t.pendingUrl;
++  }
++  function eligible(t){
++    return plain(t)&&!t.active&&!t.highlighted&&!t.audible&&t.status==='complete'&&
++      !t.discarded&&t.autoDiscardable;
++  }
++  async function current(previous,close=false){
++    const t=await chrome.tabs.get(previous.id);
++    ensure(t.url===previous.url&&(close?eligible(t):plain(t)));
++    return t;
++  }
++  async function protectedPage(t){
++    try{
++      const lives=await chrome.scripting.executeScript({target:{tabId:t.id,allFrames:true},func:()=>{
++        if(document.visibilityState!=='hidden' || document.designMode==='on' ||
++           document.pictureInPictureElement || document.querySelector('[contenteditable]:not([contenteditable="false"])'))return true;
++        for(const m of document.querySelectorAll('audio,video'))if(!m.paused&&!m.ended)return true;
++        for(const e of document.querySelectorAll('input:not([type=hidden]):not([type=submit]):not([type=button]),textarea,select')){
++          if(e instanceof HTMLSelectElement){
++            if([...e.options].some(o=>o.selected!==o.defaultSelected)&&e.selectedIndex>0)return true;
++          }else if(e.value!==e.defaultValue || (e.type==='checkbox'||e.type==='radio')&&e.checked!==e.defaultChecked)return true;
++        }
++        return false;
++      }});
++      return !lives.some(r=>r.frameId===0)||lives.some(r=>r.result!==false);
++    }catch{return true}
++  }
++  async function ready(t){
++    const a=await current(t,true);
++    ensure(!await protectedPage(a),'Страница занята или содержит правки. Вкладка осталась открытой.');
++    return current(a,true);
++  }
++  const short=t=>(t.title||new URL(t.url).hostname).slice(0,200);
++  const host=t=>new URL(t.url).hostname.replace(/^www\./,'');
++  const categories=[
++    ['Разработка','blue',/(?:github\.com|gitlab|stackoverflow|developer\.|docs\.rs|код\b|программир|javascript|python|software|coding)/i],
++    ['Видео и музыка','pink',/(?:youtube|rutube|видео|сериал|подкаст|музык|music|video|audio|podcast)/i],
++    ['Учёба и книги','purple',/(?:wikipedia|статья|лекци|учеб|учёб|учить|курсы?|книг|наук|образовани|research|school|lesson|learn|book|study)/i],
++    ['Покупки','orange',/(?:ozon|wildberries|market\.|алиэкспресс|купить|магазин|покупк|товар|корзин|shop|product|store)/i],
++    ['Новости','cyan',/(?:новости|новостн|news|газета|известия|события)/i],
++    ['Путешествия','green',/(?:аэропорт|билет|авиа|автобус|поезд|путешеств|туризм|гостиниц|отел[ьи]|travel|flight|hotel|trip)/i],
++    ['Дизайн','yellow',/(?:figma|дизайн|иллюстрац|палитр|макет|моделир|design|artwork|photo)/i],
++  ];
++  function proposals(){
++    const bins=new Map(),rest=[];
++    for(const t of tabs.filter(plain)){
++      const found=el('group-by').value==='theme'&&categories.find(([, ,r])=>r.test(host(t)+' '+short(t)));
++      const [name,color]=found||[host(t),'grey'];
++      if(!bins.has(name))bins.set(name,{name,color,tabs:[]});
++      bins.get(name).tabs.push(t);
++    }
++    for(const [k,b] of bins)if(b.tabs.length<2){rest.push(...b.tabs);bins.delete(k)}
++    for(const t of rest){
++      const name=host(t);
++      if(!bins.has(name))bins.set(name,{name,color:'grey',tabs:[]});
++      bins.get(name).tabs.push(t);
++    }
++    return [...bins.values()].filter(b=>b.tabs.length>=2);
++  }
++  function updateButton(){
++    const n=choices.filter(x=>x.rows.filter(r=>r.box.checked).length>=2).length;
++    el('apply').disabled=!n;
++    el('apply').textContent=n?'Создать группы · '+n:'Создать группы';
++  }
++  function renderGroups(){
++    const list=el('proposed');list.replaceChildren();choices=[];
++    for(const b of proposals()){
++      const box=node('div','box'),title=node('div','row title'),header=node('label');
++      const main=node('input');main.type='checkbox';main.checked=true;
++      header.append(main,node('strong','',b.name));title.append(header,node('span','',String(b.tabs.length)));box.append(title);
++      const rows=[];
++      for(const t of b.tabs){
++        const label=node('label','row'),input=node('input');
++        input.type='checkbox';input.checked=true;
++        const item=node('div','item');item.append(node('b','',short(t)),node('small','',host(t)));
++        label.append(input,item);box.append(label);rows.push({box:input,tab:t});
++        input.onchange=()=>{
++          main.checked=rows.every(r=>r.box.checked);
++          main.indeterminate=!main.checked&&rows.some(r=>r.box.checked);
++          updateButton();
++        };
++      }
++      main.onchange=()=>{for(const r of rows)r.box.checked=main.checked;updateButton()};
++      choices.push({...b,rows});list.append(box);
++    }
++    if(!list.children.length)list.append(node('p','empty','В этом окне нет двух свободных вкладок с общей темой или сайтом.'));
++    updateButton();
++  }
++  async function group(){
++    const batches=choices.map(b=>({...b,tabs:b.rows.filter(r=>r.box.checked).map(r=>r.tab)})).filter(b=>b.tabs.length>=2);
++    const created=[];
++    try{
++      for(const b of batches){
++        const fresh=await Promise.all(b.tabs.map(t=>current(t)));
++        const groupId=await chrome.tabs.group({createProperties:{windowId:self.windowId},tabIds:fresh.map(t=>t.id)});
++        created.push({groupId,ids:fresh.map(t=>t.id)});
++        await chrome.tabGroups.update(groupId,{title:b.name,color:b.color,collapsed:false});
++      }
++    } catch(e) {
++      for(const {groupId,ids} of created){
++        const same=await chrome.tabs.query({windowId:self.windowId,groupId}).catch(()=>[]);
++        const kept=same.map(t=>t.id).filter(id=>ids.includes(id));
++        if(kept.length)await chrome.tabs.ungroup(kept).catch(()=>{});
++      }
++      throw e;
++    }
++    await refresh();
++    report('Создано групп — '+created.length+'.');
++  }
++  function renderCopies(){
++    const list=el('copies');list.replaceChildren();
++    const groups=new Map();
++    for(const t of tabs){
++      if(!groups.has(t.url))groups.set(t.url,[]);
++      groups.get(t.url).push(t);
++    }
++    for(const data of groups.values()){
++      if(data.length<2)continue;
++      data.sort((a,b)=>Number(eligible(a))-Number(eligible(b))||b.lastAccessed-a.lastAccessed||a.index-b.index);
++      const box=node('div','box'),header=node('div','row title');
++      const info=node('div','item');
++      info.append(node('strong','',short(data[0])),node('small','',host(data[0])));
++      header.append(info,node('span','',String(data.length)));box.append(header);
++      const selected=[];
++      const update=()=>{
++        const n=selected.filter(x=>x.inp.checked).length;
++        b.disabled=n===0||n>=data.length;
++        b.textContent=n?'Закрыть копии · '+n:'Выберите копии';
++      };
++      const b=action('Закрыть копии',async()=>{
++        const leaving=selected.filter(s=>s.inp.checked).map(s=>s.t);
++        const keeping=selected.filter(s=>!s.inp.checked).map(s=>s.t);
++        ensure(leaving.length&&keeping.length);
++        if(!await confirm('Закрыть выбранные копии?',
++            'На сайте '+host(data[0])+' останется вкладок — '+keeping.length+
++            '. Страницы с обнаруженными правками останутся открытыми. Вернуть можно только адреса.',
++            'Закрыть копии'))return;
++        let n=0;
++        for(const t of leaving){
++          try{
++            await ready(t);
++            const current=await Promise.all(keeping.map(k=>chrome.tabs.get(k.id).catch(()=>null)));
++            if(!current.some(k=>k&&k.windowId===self.windowId&&k.url===t.url&&!k.pendingUrl))break;
++            await close(t);
++            mergeUndo.push({url:t.url,index:t.index});
++            n++;
++          }catch{}
++        }
++        await refresh();
++        report('Закрыто копий — '+n+'.'+(leaving.length===n?'':' Защищённые и изменившиеся вкладки остались открытыми.'),!n);
++      });
++      for(const [i,t] of data.entries()){
++        const row=node('label','row'),inp=node('input');inp.type='checkbox';
++        inp.disabled=!eligible(t);inp.checked=i>0&&!inp.disabled;inp.onchange=update;
++        selected.push({inp,t});
++        const text=node('div','item');
++        text.append(node('b','','Вкладка '+(t.index+1)+' · '+short(t)));
++        if(inp.disabled)text.append(node('small','','Останется открытой'));
++        row.append(inp,text);box.append(row);
++      }
++      const foot=node('div','row');foot.append(b);box.append(foot);
++      list.append(box);update();
++    }
++    if(!list.children.length)list.append(node('p','empty','В этом окне нет повторяющихся адресов.'));
++    el('undo').hidden=!mergeUndo.length;
++  }
++  async function close(t){
++    await current(t,true);
++    // Browser checks the page again inside TabsRemoveFunction before closing.
++    try{await chrome.tabs.remove(t.id)}
++    catch{throw Error('Это защищённая вкладка. Она осталась открытой.')}
++  }
++  async function restore(){
++    mergeUndo.sort((a,b)=>a.index-b.index);
++    let count=0;
++    while(mergeUndo.length){
++      const {url,index}=mergeUndo[0];
++      await chrome.tabs.create({windowId:self.windowId,index,url,active:false});
++      mergeUndo.shift();count++;
++    }
++    await refresh();report('Восстановлено страниц — '+count+'.');
++  }
++  function timeValue(ms){
++    return new Date(ms-new Date(ms).getTimezoneOffset()*60000).toISOString().slice(0,16);
++  }
++  async function schedule(action,params={}){
++    const result=await chrome.runtime.sendMessage({type:'deferredPage',action,...params});
++    const messages={
++      protected:'Вкладка занята, открыта в группе или изменилась.',
++      date:'Укажите время как минимум через минуту, в пределах года.',
++      limit:'Уже отложено 120 страниц. Откройте или удалите одну из них.',
++      already:'Этот адрес уже отложен.',
++    };
++    return ensure(result?.ok&&result,messages[result?.reason]||'Не удалось изменить список отложенных страниц.');
++  }
++  function available(){
++    const current=tabs.find(t=>t.id===Number(el('choose').value));
++    const valid=current&&eligible(current)&&safeLink(current.url)===current.url;
++    el('delay').disabled=!valid;
++    el('reason').textContent=!current?'Откройте публичную страницу в другой вкладке.':
++      valid?'Адрес сохранится локально до возврата страницы. Перед закрытием браузер проверит наличие правок.':
++      !eligible(current)?'Нужна обычная фоновая вкладка вне группы, без закрепления и воспроизведения.':
++      'Ссылка с учётными данными, локальным адресом или дополнительными параметрами не сохраняется.';
++  }
++  async function renderQueue(){
++    const {rows}=await schedule('list');
++    const select=el('choose');
++    const id=Number(select.value);
++    const candidates=[...tabs].sort((a,b)=>b.lastAccessed-a.lastAccessed);
++    select.replaceChildren();
++    for(const t of candidates){
++      const option=node('option','',short(t)+' · '+host(t));
++      option.value=String(t.id);select.append(option);
++    }
++    select.disabled=!candidates.length;
++    const match=candidates.find(t=>t.id===id)||
++      candidates.find(t=>eligible(t)&&safeLink(t.url)===t.url);
++    if(match)select.value=String(match.id);
++    const when=el('when');
++    when.min=timeValue(Date.now()+60000);when.max=timeValue(Date.now()+365*86400000);
++    if(!when.value)when.value=timeValue(Date.now()+3600000);
++    available();
++    const list=el('queue');list.replaceChildren();
++    const box=node('div','box');
++    for(const r of rows.sort((a,b)=>a.at-b.at)){
++      const row=node('div','row'),info=node('div','item'),tools=node('div','tools');
++      info.append(node('b','',date.format(r.at)),node('small','',r.url));
++      const open=action('Открыть',async()=>{await schedule('open',{id:r.id});await refresh()});
++      const cancel=action('Убрать',async()=>{
++        if(!await confirm('Убрать отложенную страницу?',
++            'Ссылка на '+new URL(r.url).hostname+' исчезнет из списка. Страница не откроется по расписанию.','Убрать'))return;
++        await schedule('cancel',{id:r.id});await refresh();report('Напоминание удалено.');
++      });
++      tools.append(open,cancel);row.append(info,tools);box.append(row);
++    }
++    list.append(rows.length?box:node('p','empty','Вы пока ничего не отложили.'));
++  }
++  async function delayPage(){
++    const t=ensure(tabs.find(t=>t.id===Number(el('choose').value)));
++    const at=new Date(el('when').value).getTime(), url=safeLink(t.url);
++    ensure(url&&url===t.url);
++    ensure(Number.isSafeInteger(at)&&at>=Date.now()+30000&&at<=Date.now()+366*86400000,
++      'Выберите время хотя бы через минуту, в пределах года.');
++    if(!await confirm('Отложить страницу?',
++         'Вкладка «'+short(t)+'» закроется. Адрес снова откроется '+date.format(at)+'. Заполненные поля не сохраняются.',
++         'Отложить'))return;
++    await ready(t);
++    const {id}=await schedule('add',{tab:t.id,at,url,source:t.url});
++    try{await close(t)}
++    catch(e){await schedule('cancel',{id});throw e}
++    await refresh();report('Страница вернётся '+date.format(at)+'.');
++  }
++  async function refresh(){
++    self=await chrome.tabs.getCurrent();
++    ensure(self?.id&&!self.incognito,'Откройте эту страницу в обычном окне.');
++    tabs=(await chrome.tabs.query({windowId:self.windowId})).filter(isPage).sort((a,b)=>a.index-b.index);
++    el('subtitle').textContent='Веб-страниц в этом окне — '+tabs.length;
++    if(page==='group')renderGroups();
++    else if(page==='duplicate')renderCopies();
++    else await renderQueue();
++  }
++  for(const n of nav)n.onclick=()=>select(n.dataset.section);
++  el('refresh').onclick=()=>run(refresh);
++  el('group-by').onchange=()=>run(refresh);
++  el('apply').onclick=()=>run(group);
++  el('undo').onclick=()=>run(restore);
++  el('choose').onchange=()=>{report();available()};
++  el('when').oninput=()=>report();
++  el('delay').onclick=()=>run(delayPage);
++  chrome.storage.onChanged.addListener((s,area)=>{
++    if(!busy&&area==='local'&&s.deferredPages&&page==='snooze')run(refresh);
++  });
++  document.addEventListener('visibilitychange',()=>{
++    if(!document.hidden&&!busy)run(refresh);
++  });
++  run(refresh);
++})();
+diff --git a/chrome/browser/resources/hrenovium_sites/worker.js b/chrome/browser/resources/hrenovium_sites/worker.js
+index 497fd76..cbf316b 100644
+--- a/chrome/browser/resources/hrenovium_sites/worker.js
++++ b/chrome/browser/resources/hrenovium_sites/worker.js
+@@ -1,4 +1,4 @@
+-importScripts('filter_updates.js');
++importScripts('filter_updates.js','deferred_tabs.js');
+ 
+ const blockedHosts = [
+   'doubleclick.net', 'googlesyndication.com', 'googleadservices.com',
+@@ -993,3 +993,90 @@ chrome.runtime.onConnect.addListener(client => {
+     nextStudioJob();
+   });
+ });
++
++// Remember only the requested offsets of the newly created project window.
++// Session storage survives worker suspension but never a browser restart.
++{
++  const k='pendingProjectPositions';
++  const limit=480;
++  let points=new Map(), ready=false;
++  let tasks=chrome.storage.session.get(k).then(data=>{
++    if(Array.isArray(data[k]))points=new Map(data[k].slice(-limit));
++  }).catch(()=>{}).finally(()=>{ready=true;});
++  function enqueue(task){
++    const done=tasks.then(task);
++    tasks=done.catch(()=>{});
++    return done;
++  }
++  function persist(){
++    return points.size?chrome.storage.session.set({[k]:[...points]}):chrome.storage.session.remove(k);
++  }
++  async function applyPosition(tabId){
++    const point=points.get(tabId);
++    if(!point)return;
++    const t=await chrome.tabs.get(tabId).catch(()=>null);
++    if(t && !t.incognito && t.windowId===point.windowId && t.status!=='complete' &&
++        (!t.pendingUrl || t.pendingUrl===point.url))return;
++    points.delete(tabId);
++    if(!t || t.incognito || t.windowId!==point.windowId || t.url!==point.url ||
++       t.pendingUrl || t.status!=='complete' || Date.now()>point.until)return;
++    await chrome.scripting.executeScript({target:{tabId},args:[point.url,point.y],
++      func:(url,y)=>{
++        if(location.href!==url || scrollY>0 || window!==window.top)return;
++        const life=new AbortController();
++        const abort=()=>life.abort();
++        for(const name of ['wheel','touchstart','pointerdown','keydown','pagehide']){
++          addEventListener(name,abort,{signal:life.signal,capture:true,passive:true});
++        }
++        let steps=0,last=0;
++        function attempt(){
++          if(life.signal.aborted || location.href!==url || Math.abs(scrollY-last)>2)return abort();
++          scrollTo({top:y,behavior:'instant'});
++          last=scrollY;
++          if(last>=y-1 || ++steps>=14)return abort();
++          setTimeout(attempt,200);
++        }
++        attempt();
++      }}).catch(()=>{});
++  }
++  chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
++    if(msg?.type!=='restoreProjectScroll' || sender.id!==chrome.runtime.id ||
++       sender.url?.split('#')[0]!==chrome.runtime.getURL('projects.html') ||
++       !sender.tab || sender.tab.incognito || sender.frameId!==0 ||
++       !Number.isInteger(msg.windowId) || msg.windowId<0 || msg.windowId===sender.tab.windowId ||
++       !Array.isArray(msg.positions) || msg.positions.length>120)return;
++    enqueue(async()=>{
++      const windowId=msg.windowId;
++      const tabs=await chrome.tabs.query({windowId,windowType:'normal'});
++      const chosen=[];
++      for(const row of msg.positions){
++        const tab=tabs.find(t=>t.id===row?.tabId);
++        if(!tab || tab.incognito || typeof row.url!=='string' || row.url.length>2048 ||
++           !/^https?:\/\//.test(row.url) || (tab.pendingUrl||tab.url)!==row.url ||
++           !Number.isInteger(row.y) || row.y<1 || row.y>33554432)continue;
++        chosen.push([tab.id,{windowId,y:row.y,url:row.url,until:Date.now()+86400000}]);
++      }
++      for(const [id,p] of chosen)points.set(id,p);
++      while(points.size>limit)points.delete(points.keys().next().value);
++      await persist();
++      // Account for a short page that completed before the listener was armed.
++      for(const [id] of chosen)await applyPosition(id);
++      await persist();
++      return {ok:chosen.length===msg.positions.length};
++    }).then(reply,()=>reply({ok:false}));
++    return true;
++  });
++  const consume=(id,remove)=>{
++    if(ready && !points.has(id))return;
++    void enqueue(async()=>{
++      if(!points.has(id))return;
++      if(remove)points.delete(id);else await applyPosition(id);
++      await persist();
++    }).catch(()=>{});
++  };
++  chrome.tabs.onUpdated.addListener((id,changes)=>{
++    if(changes.status==='complete')consume(id,false);
++  });
++  chrome.tabs.onRemoved.addListener(id=>consume(id,true));
++  chrome.tabs.onDetached.addListener(id=>consume(id,true));
++}
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+index d7d24e3..b7262da 100644
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+@@ -1300,13 +1300,18 @@ let lastOffer = '';
+ function reflectUpdate(status: LocalUpdateStatus): void {
+   verifiedUpdateReady = status.checkCompleted && status.available;
+   const sha = verifiedUpdateReady ? status.sha256 : '';
++  const summary =
++      loadTimeData.getStringF('personalCurrentVersionStatus', status.currentVersion, status.message);
++  // The profile also broadcasts checks from other tabs. An identical
++  // successful report must not erase the time of this tab's manual check.
++  const sameResult = status.checkCompleted && sha === lastOffer &&
++      summary === updateSummary.textContent;
+   if (sha !== lastOffer || !verifiedUpdateReady) {
+     confirmLocalUpdate.checked = false;
+     lastOffer = sha;
+-    if (!updateBusy) updateStatus.textContent = '';
++    if (!updateBusy && !sameResult) updateStatus.textContent = '';
+   }
+-  updateSummary.textContent =
+-      loadTimeData.getStringF('personalCurrentVersionStatus', status.currentVersion, status.message);
++  updateSummary.textContent = summary;
+   syncInstallUpdateButton();
+ }
+ 
+diff --git a/chrome/browser/ui/browser_commands.cc b/chrome/browser/ui/browser_commands.cc
+index 76bbe6d..726f517 100644
+--- a/chrome/browser/ui/browser_commands.cc
++++ b/chrome/browser/ui/browser_commands.cc
+@@ -3309,6 +3309,19 @@ bool CanSleepHrenoviumTab(TabStripModel* model, int index, PrefService* prefs) {
+   return unit && unit->IsAutoDiscardable();
+ }
+ 
++bool CanCloseHrenoviumTab(BrowserWindowInterface* browser,
++                          content::WebContents* contents) {
++  if (!browser || !contents || !browser->GetTabStripModel() ||
++      !browser->GetProfile() || !browser->GetProfile()->IsRegularProfile()) {
++    return false;
++  }
++  auto* model = browser->GetTabStripModel();
++  const int index = model->GetIndexOfWebContents(contents);
++  return CanSleepHrenoviumTab(model, index, browser->GetProfile()->GetPrefs()) &&
++         !model->GetSplitForTab(index) && !model->GetTabGroupForTab(index) &&
++         !contents->GetController().GetPendingEntry();
++}
++
+ int DiscardPersonalBackgroundTabs(BrowserWindowInterface* browser) {
+   if (!browser || !browser->GetTabStripModel() || !browser->GetProfile()) {
+     return 0;
+diff --git a/chrome/browser/ui/browser_commands.h b/chrome/browser/ui/browser_commands.h
+index 0021ea5..20ffa6d 100644
+--- a/chrome/browser/ui/browser_commands.h
++++ b/chrome/browser/ui/browser_commands.h
+@@ -405,6 +405,9 @@ void ExecAskGoogleAboutThisPage(
+ GURL StripPersonalTrackingParams(const GURL& url);
+ void CopyPersonalCleanUrl(BrowserWindowInterface* browser,
+                           const GURL& optional_url = GURL());
++// Recheck the live page immediately before a requested snooze or merge.
++bool CanCloseHrenoviumTab(BrowserWindowInterface* browser,
++                          content::WebContents* contents);
+ int DiscardPersonalBackgroundTabs(BrowserWindowInterface* browser);
+ int CountPersonalDiscardedTabs(BrowserWindowInterface* browser);
+ void OpenPersonalSandboxWindow(BrowserWindowInterface* browser);
+diff --git a/chrome/browser/ui/views/frame/multi_contents_resize_area.cc b/chrome/browser/ui/views/frame/multi_contents_resize_area.cc
+index 37a68df..c8095a2 100644
+--- a/chrome/browser/ui/views/frame/multi_contents_resize_area.cc
++++ b/chrome/browser/ui/views/frame/multi_contents_resize_area.cc
+@@ -75,9 +75,11 @@ BEGIN_METADATA(MultiContentsResizeHandle)
+ END_METADATA
+ 
+ MultiContentsResizeArea::MultiContentsResizeArea(
+-    MultiContentsView* multi_contents_view)
+-    : ResizeArea(multi_contents_view),
+-      multi_contents_view_(multi_contents_view) {
++    MultiContentsView* multi_contents_view,
++    views::ResizeAreaDelegate* grid_delegate)
++    : ResizeArea(grid_delegate ? grid_delegate : multi_contents_view),
++      multi_contents_view_(multi_contents_view),
++      grid_delegate_(grid_delegate) {
+   flex_layout_manager_ =
+       SetLayoutManager(std::make_unique<views::FlexLayout>());
+   flex_layout_manager_->SetMainAxisAlignment(views::LayoutAlignment::kCenter)
+@@ -130,6 +132,10 @@ bool MultiContentsResizeArea::OnKeyPressed(const ui::KeyEvent& event) {
+     return false;
+   }
+ 
++  if (grid_delegate_) {
++    grid_delegate_->OnResize(resize_amount, true);
++    return true;
++  }
+   multi_contents_view_->OnResize(resize_amount, true);
+ 
+   if ((axis() == Axis::kHorizontal ? multi_contents_view_->width()
+diff --git a/chrome/browser/ui/views/frame/multi_contents_resize_area.h b/chrome/browser/ui/views/frame/multi_contents_resize_area.h
+index 460c40a..76c2913 100644
+--- a/chrome/browser/ui/views/frame/multi_contents_resize_area.h
++++ b/chrome/browser/ui/views/frame/multi_contents_resize_area.h
+@@ -55,7 +55,9 @@ class MultiContentsResizeArea : public views::ResizeArea {
+ 
+   DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kMultiContentsResizeAreaElementId);
+ 
+-  explicit MultiContentsResizeArea(MultiContentsView* multi_contents_view);
++  explicit MultiContentsResizeArea(
++      MultiContentsView* multi_contents_view,
++      views::ResizeAreaDelegate* grid_delegate = nullptr);
+ 
+   void SetLayout(split_tabs::SplitTabLayout layout);
+ 
+@@ -78,6 +80,7 @@ class MultiContentsResizeArea : public views::ResizeArea {
+   std::pair<int, int> GetAccessibleAlertStringIds();
+ 
+   raw_ptr<MultiContentsView> multi_contents_view_;
++  raw_ptr<views::ResizeAreaDelegate> grid_delegate_;
+   raw_ptr<MultiContentsResizeHandle> resize_handle_;
+ 
+   raw_ptr<views::FlexLayout> flex_layout_manager_;
+diff --git a/chrome/browser/ui/views/frame/multi_contents_view.cc b/chrome/browser/ui/views/frame/multi_contents_view.cc
+index 7733ea6..b045454 100644
+--- a/chrome/browser/ui/views/frame/multi_contents_view.cc
++++ b/chrome/browser/ui/views/frame/multi_contents_view.cc
+@@ -7,8 +7,11 @@
+ #include <algorithm>
+ #include <cmath>
+ #include <cstdlib>
++#include <map>
+ 
+ #include "base/check_deref.h"
++#include "base/i18n/number_formatting.h"
++#include "base/memory/raw_ref.h"
+ #include "base/time/time.h"
+ #include "base/notreached.h"
+ #include "chrome/browser/actor/ui/actor_overlay_web_view.h"
+@@ -50,6 +53,7 @@
+ #include "ui/gfx/geometry/outsets.h"
+ #include "ui/gfx/geometry/rect.h"
+ #include "ui/gfx/geometry/rounded_corners_f.h"
++#include "ui/views/accessibility/view_accessibility.h"
+ #include "ui/views/layout/flex_layout_types.h"
+ #include "ui/views/layout/layout_types.h"
+ #include "ui/views/layout/proposed_layout.h"
+@@ -67,6 +71,177 @@ bool AnimatePreviewSheet() {
+ }
+ }
+ 
++// The standard two-tab divider is coupled to SplitTabVisualData. Three
++// columns need two X boundaries, a grid needs one X and one Y boundary.
++// Keep separate fractional positions per live split without writing URLs or
++// screen dimensions to the profile.
++class MultiContentsView::Grid {
++ public:
++  struct Position {
++    double left = 1.0 / 3;
++    double right = 2.0 / 3;
++    double column = 0.5;
++    double row = 0.5;
++  };
++
++  class Divider final : public views::ResizeAreaDelegate {
++   public:
++    Divider(Grid& grid, bool second) : grid_(grid), second_(second) {
++      auto* owner = grid_->owner_.get();
++      area_ = owner->AddChildView(
++          std::make_unique<MultiContentsResizeArea>(owner, this));
++      area_->SetVisible(false);
++    }
++
++    void OnResize(int delta, bool done) override {
++      grid_->Resize(second_, delta, done);
++    }
++
++    raw_ptr<MultiContentsResizeArea> area_;
++
++   private:
++    const raw_ref<Grid> grid_;
++    const bool second_;
++  };
++
++  explicit Grid(MultiContentsView* view)
++      : owner_(view), first_(*this, false), second_(*this, true) {}
++
++  void Detach() {
++    first_.area_ = nullptr;
++    second_.area_ = nullptr;
++  }
++
++  void SetCount(int count) {
++    if (count_ == count) {
++      return;
++    }
++    count_ = count;
++    initial_.reset();
++    second_.area_->SetLayout(count == 4 ? split_tabs::SplitTabLayout::kStacked
++                                        : split_tabs::SplitTabLayout::kSideBySide);
++    first_.area_->SetVisible(count >= 3);
++    second_.area_->SetVisible(count >= 3);
++  }
++
++  void Hide(views::ProposedLayout& layout) const {
++    layout.child_layouts.emplace_back(first_.area_.get(), false, gfx::Rect());
++    layout.child_layouts.emplace_back(second_.area_.get(), false, gfx::Rect());
++  }
++
++  void Layout(views::ProposedLayout& layout,
++              const gfx::Rect& area,
++              int count) const {
++    const auto id = ActiveSplit();
++    const auto it = id ? positions_.find(*id) : positions_.end();
++    const Position p = it == positions_.end() ? Position() : it->second;
++    const int gap = kSplitViewContentInset;
++    const int width = std::max(0, area.width() - gap * (count == 3 ? 2 : 1));
++    const int height = std::max(0, area.height() - gap);
++    const int x = area.x();
++    const int y = area.y();
++    const int h = area.height();
++    auto child = [&](int i, const gfx::Rect& bounds, bool shown = true) {
++      layout.child_layouts.emplace_back(
++          owner_->contents_container_views_[i].get(), shown, bounds);
++    };
++    layout.child_layouts.emplace_back(owner_->resize_area_.get(), false,
++                                       gfx::Rect());
++    if (count == 3) {
++      const int a = std::round(width * p.left);
++      const int b = std::round(width * p.right);
++      child(0, gfx::Rect(x, y, a, h));
++      child(1, gfx::Rect(x + a + gap, y, b - a, h));
++      child(2, gfx::Rect(x + b + 2 * gap, y, width - b, h));
++      child(3, gfx::Rect(), false);
++      layout.child_layouts.emplace_back(first_.area_.get(), true,
++                                        gfx::Rect(x + a, y, gap, h));
++      layout.child_layouts.emplace_back(second_.area_.get(), true,
++                                        gfx::Rect(x + b + gap, y, gap, h));
++    } else {
++      const int a = std::round(width * p.column);
++      const int b = std::round(height * p.row);
++      const int right = x + a + gap;
++      const int bottom = y + b + gap;
++      child(0, gfx::Rect(x, y, a, b));
++      child(1, gfx::Rect(right, y, width - a, b));
++      child(2, gfx::Rect(x, bottom, a, height - b));
++      child(3, gfx::Rect(right, bottom, width - a, height - b));
++      layout.child_layouts.emplace_back(first_.area_.get(), true,
++                                        gfx::Rect(x + a, y, gap, h));
++      layout.child_layouts.emplace_back(
++          second_.area_.get(), true, gfx::Rect(x, y + b, area.width(), gap));
++    }
++  }
++
++ private:
++  std::optional<split_tabs::SplitTabId> ActiveSplit() const {
++    auto* active =
++        owner_->browser_view_->browser()->GetTabStripModel()->GetActiveTab();
++    if (!active) {
++      return std::nullopt;
++    }
++    return active->GetSplit();
++  }
++
++  void Resize(bool second, int delta, bool done) {
++    auto id = ActiveSplit();
++    if (!id || count_ < 3 || owner_->sheet_contents_) {
++      initial_.reset();
++      return;
++    }
++    const auto& views = owner_->contents_container_views_;
++    const bool vertical = count_ == 4 && second;
++    const int length = vertical
++                           ? views[0]->height() + views[2]->height()
++                           : views[0]->width() + views[1]->width() +
++                                 (count_ == 3 ? views[2]->width() : 0);
++    if (length <= 0) {
++      initial_.reset();
++      return;
++    }
++    if (positions_.size() >= 128 && !positions_.contains(*id)) {
++      auto* model = owner_->browser_view_->browser()->GetTabStripModel();
++      std::erase_if(positions_, [model](const auto& entry) {
++        return !model->ContainsSplit(entry.first);
++      });
++      if (positions_.size() >= 128) {
++        positions_.erase(positions_.begin());
++      }
++    }
++    auto& p = positions_[*id];
++    double& value = count_ == 3 ? (second ? p.right : p.left)
++                                : (second ? p.row : p.column);
++    if (!initial_ || origin_ != id || moving_second_ != second) {
++      initial_ = value;
++      origin_ = id;
++      moving_second_ = second;
++    }
++    const double min = count_ == 3 ? (second ? p.left + 0.15 : 0.15) : 0.18;
++    const double max = count_ == 3 ? (second ? 0.85 : p.right - 0.15) : 0.82;
++    const double target = *initial_ + static_cast<double>(delta) / length;
++    const double snap = count_ == 3 ? (second ? 2.0 / 3 : 1.0 / 3) : 0.5;
++    value = std::clamp(std::abs(target - snap) * length < 7 ? snap : target,
++                       min, max);
++    if (done) {
++      initial_.reset();
++      auto* area = second ? second_.area_.get() : first_.area_.get();
++      area->GetViewAccessibility().AnnounceText(
++          base::FormatPercent(static_cast<int>(std::round(value * 100))));
++    }
++    owner_->InvalidateLayout();
++  }
++
++  raw_ptr<MultiContentsView> owner_;
++  Divider first_;
++  Divider second_;
++  int count_ = 0;
++  bool moving_second_ = false;
++  std::optional<double> initial_;
++  std::optional<split_tabs::SplitTabId> origin_;
++  std::map<split_tabs::SplitTabId, Position> positions_;
++};
++
+ void MultiContentsView::ContentsSeparators::Reset() {
+   top_separator = nullptr;
+   leading_separator = nullptr;
+@@ -111,6 +286,7 @@ MultiContentsView::MultiContentsView(
+     contents_container_views_.push_back(extra);
+   }
+ 
++  grid_ = std::make_unique<Grid>(this);
+   drop_target_view_ =
+       AddChildView(std::make_unique<MultiContentsDropTargetView>());
+   drop_target_controller_ =
+@@ -215,6 +391,7 @@ MultiContentsView::~MultiContentsView() {
+   drop_target_view_ = nullptr;
+   lens_overlay_view_ = nullptr;
+   resize_area_ = nullptr;
++  grid_->Detach();
+   contents_separators_.Reset();
+   background_view_ = nullptr;
+   RemoveAllChildViews();
+@@ -301,6 +478,7 @@ void MultiContentsView::SetWebContentsAtIndex(
+         contents_container_views_.begin(), contents_container_views_.end(),
+         [](const auto& v) { return v->GetVisible(); });
+     resize_area_->SetVisible(visible_count == 2);
++    grid_->SetCount(visible_count);
+     UpdateContentsBorderAndOverlay();
+     InvalidateLayout();
+   }
+@@ -323,6 +501,7 @@ void MultiContentsView::ShowSplitView(
+         contents_container_views_.begin(), contents_container_views_.end(),
+         [](const auto& v) { return v->GetVisible(); });
+     resize_area_->SetVisible(visible_count == 2);
++    grid_->SetCount(visible_count);
+     resize_area_->SetLayout(visual_data.split_layout());
+     UpdateContentsBorderAndOverlay();
+   } else {
+@@ -342,6 +521,7 @@ void MultiContentsView::TrimSplitContainers(int visible_count) {
+       changed = true;
+     }
+   }
++  grid_->SetCount(clamped);
+   const bool should_show_resize = (clamped == 2);
+   if (resize_area_->GetVisible() != should_show_resize) {
+     resize_area_->SetVisible(should_show_resize);
+@@ -378,6 +558,7 @@ void MultiContentsView::CloseSplitView() {
+     contents_container_views_[i]->SetVisible(false);
+   }
+   resize_area_->SetVisible(false);
++  grid_->SetCount(1);
+   UpdateContentsBorderAndOverlay();
+ 
+   SafeInvoke(GetActiveContentsView()->web_contents())
+@@ -632,6 +813,9 @@ views::ProposedLayout MultiContentsView::CalculateProposedLayout(
+     available_space.Inset(split_view_insets_);
+   }
+ 
++  if (sheet || visible_count < 3) {
++    grid_->Hide(layouts);
++  }
+   if (sheet && visible_count >= 2) {
+     // The preview overlays the existing arrangement. In particular the
+     // renderer behind a single sheet keeps its pre-preview viewport width.
+@@ -683,43 +867,8 @@ views::ProposedLayout MultiContentsView::CalculateProposedLayout(
+     sheet_bounds.set_width(sheet_width);
+     layouts.child_layouts.emplace_back(sheet, true, sheet_bounds);
+     layouts.child_layouts.emplace_back(resize_area_.get(), false, gfx::Rect());
+-  } else if (visible_count == 3) {
+-    const int gap = kSplitViewContentInset;
+-    const int col_w = std::max(0, (available_space.width() - gap * 2) / 3);
+-    const int x0 = available_space.x();
+-    const int y0 = available_space.y();
+-    const int h = available_space.height();
+-    layouts.child_layouts.emplace_back(contents_container_views_[0].get(), true,
+-                                       gfx::Rect(x0, y0, col_w, h));
+-    layouts.child_layouts.emplace_back(resize_area_.get(), false, gfx::Rect());
+-    layouts.child_layouts.emplace_back(
+-        contents_container_views_[1].get(), true,
+-        gfx::Rect(x0 + col_w + gap, y0, col_w, h));
+-    const int x2 = x0 + (col_w + gap) * 2;
+-    layouts.child_layouts.emplace_back(
+-        contents_container_views_[2].get(), true,
+-        gfx::Rect(x2, y0, std::max(0, available_space.right() - x2), h));
+-    layouts.child_layouts.emplace_back(contents_container_views_[3].get(),
+-                                       false, gfx::Rect());
+-  } else if (visible_count >= 4) {
+-    const int gap = kSplitViewContentInset;
+-    const int col_w = std::max(0, (available_space.width() - gap) / 2);
+-    const int row_h = std::max(0, (available_space.height() - gap) / 2);
+-    const int x0 = available_space.x();
+-    const int y0 = available_space.y();
+-    const int x1 = x0 + col_w + gap;
+-    const int y1 = y0 + row_h + gap;
+-    const int w1 = std::max(0, available_space.right() - x1);
+-    const int h1 = std::max(0, available_space.bottom() - y1);
+-    layouts.child_layouts.emplace_back(contents_container_views_[0].get(), true,
+-                                       gfx::Rect(x0, y0, col_w, row_h));
+-    layouts.child_layouts.emplace_back(resize_area_.get(), false, gfx::Rect());
+-    layouts.child_layouts.emplace_back(contents_container_views_[1].get(), true,
+-                                       gfx::Rect(x1, y0, w1, row_h));
+-    layouts.child_layouts.emplace_back(contents_container_views_[2].get(), true,
+-                                       gfx::Rect(x0, y1, col_w, h1));
+-    layouts.child_layouts.emplace_back(contents_container_views_[3].get(), true,
+-                                       gfx::Rect(x1, y1, w1, h1));
++  } else if (visible_count >= 3) {
++    grid_->Layout(layouts, available_space, visible_count);
+   } else {
+     ViewSizes sizes = GetViewSizes(available_space);
+ 
+diff --git a/chrome/browser/ui/views/frame/multi_contents_view.h b/chrome/browser/ui/views/frame/multi_contents_view.h
+index b4e98c9..c42c48a 100644
+--- a/chrome/browser/ui/views/frame/multi_contents_view.h
++++ b/chrome/browser/ui/views/frame/multi_contents_view.h
+@@ -325,6 +325,8 @@ class MultiContentsView
+   // The handle responsible for resizing the two contents views as relative to
+   // each other.
+   raw_ptr<MultiContentsResizeArea> resize_area_ = nullptr;
++  class Grid;
++  std::unique_ptr<Grid> grid_;
+ 
+   // The views that are shown for entering split view. E.g., this is shown when
+   // the user drags a link to the edge of the contents view.
+diff --git a/chrome/browser/ui/views/frame/personal_command_palette.cc b/chrome/browser/ui/views/frame/personal_command_palette.cc
+index f70abd5..1cbbcc6 100644
+--- a/chrome/browser/ui/views/frame/personal_command_palette.cc
++++ b/chrome/browser/ui/views/frame/personal_command_palette.cc
+@@ -123,7 +123,8 @@ void OpenPersonalTool(BrowserWindowInterface* browser, const GURL& url) {
+   }
+   // Focus the existing editor, including a draft with a query string.
+   // Never reload a document while a note or recording is in progress.
+-  const bool projects = url.path() == "/projects.html";
++  const bool projects = url.path() == "/projects.html" ||
++                        url.path() == "/tabs.html";
+   bool activated = false;
+   GlobalBrowserCollection::GetInstance()->ForEach(
+       [&](BrowserWindowInterface* window) {
+@@ -798,6 +799,21 @@ class PersonalCommandPalette : public views::View,
+                ru ? u"Рабочие окна, группы вкладок и заметки" : u"Saved windows, groups and notes",
+                "projects.html", kGridViewIcon,
+                u"сохранить окно рабочее окно проект восстановить вкладки projects workspace");
++      add_tool(ru ? u"Порядок во вкладках" : u"Organize tabs",
++               ru ? u"Группы, дубликаты и отложенные страницы"
++                  : u"Group, merge duplicates and snooze pages",
++               "tabs.html", kGridViewIcon,
++               u"дубли объединить группировка сайты тема отложить дата время tabs snooze duplicates");
++      add_cmd(ru ? u"Вертикальные или горизонтальные вкладки"
++                 : u"Toggle vertical tabs",
++              ru ? u"Поменять положение панели вкладок"
++                 : u"Switch between side and top tabs",
++              IDC_TOGGLE_VERTICAL_TABS);
++      add_cmd(ru ? u"Профили для разных аккаунтов"
++                 : u"Profiles for separate accounts",
++              ru ? u"Открыть профиль с отдельными cookie и историей"
++                 : u"Open a workspace with separate cookies and history",
++              IDC_MANAGE_CHROME_PROFILES);
+     }
+     add_cmd(l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_COPY_URL), l10n_util::GetStringUTF16(IDS_HRENOVIUM_NATIVE_PALETTE_STRIP_HINT),
+             IDC_PERSONAL_COPY_CLEAN_URL);
+diff --git a/chrome/browser/ui/webui/hrenovium_build_version.h b/chrome/browser/ui/webui/hrenovium_build_version.h
+index d473d10..71e6b24 100644
+--- a/chrome/browser/ui/webui/hrenovium_build_version.h
++++ b/chrome/browser/ui/webui/hrenovium_build_version.h
+@@ -10,7 +10,7 @@
+ #include "base/strings/string_number_conversions.h"
+ 
+ // One revision for About, Settings, chrome://version and the updater.
+-inline constexpr int kCurrentHrenoviumBuildRevision = 27;
++inline constexpr int kCurrentHrenoviumBuildRevision = 28;
+ 
+ inline std::string HrenoviumReleaseLabel(int revision) {
+   return "HrenOvium Stable 1." + base::NumberToString(revision);

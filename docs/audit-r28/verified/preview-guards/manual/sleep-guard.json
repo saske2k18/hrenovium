@@ -1,0 +1,177 @@
+{
+  "mode": "manual",
+  "checks": {
+    "UI count agrees with chrome.tabs.query": true,
+    "ordinary tab discarded": true,
+    "one tab discarded": true,
+    "settings remained loaded": true,
+    "settings document retained": true,
+    "pinned remained loaded": true,
+    "pinned document retained": true,
+    "selected remained loaded": true,
+    "selected document retained": true,
+    "edited remained loaded": true,
+    "edited document retained": true,
+    "form text intact": true,
+    "notebook remained loaded": true,
+    "notebook document retained": true,
+    "notebook text intact": true,
+    "video remained loaded": true,
+    "video document retained": true,
+    "muted playback continued": true,
+    "ordinary tab reloaded after explicit activation": true
+  },
+  "before": {
+    "settings": {
+      "active": true,
+      "highlighted": true,
+      "pinned": false,
+      "discarded": false,
+      "autoDiscardable": true,
+      "audible": false,
+      "muted": false,
+      "status": "complete"
+    },
+    "plain": {
+      "active": false,
+      "highlighted": false,
+      "pinned": false,
+      "discarded": false,
+      "autoDiscardable": true,
+      "audible": false,
+      "muted": false,
+      "status": "complete"
+    },
+    "pinned": {
+      "active": false,
+      "highlighted": false,
+      "pinned": true,
+      "discarded": false,
+      "autoDiscardable": true,
+      "audible": false,
+      "muted": false,
+      "status": "complete"
+    },
+    "selected": {
+      "active": false,
+      "highlighted": true,
+      "pinned": false,
+      "discarded": false,
+      "autoDiscardable": true,
+      "audible": false,
+      "muted": false,
+      "status": "complete"
+    },
+    "edited": {
+      "active": false,
+      "highlighted": false,
+      "pinned": false,
+      "discarded": false,
+      "autoDiscardable": true,
+      "audible": false,
+      "muted": false,
+      "status": "complete"
+    },
+    "notebook": {
+      "active": false,
+      "highlighted": false,
+      "pinned": false,
+      "discarded": false,
+      "autoDiscardable": true,
+      "audible": false,
+      "muted": false,
+      "status": "complete"
+    },
+    "video": {
+      "active": false,
+      "highlighted": false,
+      "pinned": false,
+      "discarded": false,
+      "autoDiscardable": true,
+      "audible": false,
+      "muted": true,
+      "status": "complete"
+    }
+  },
+  "after": {
+    "settings": {
+      "active": true,
+      "highlighted": true,
+      "pinned": false,
+      "discarded": false,
+      "autoDiscardable": true,
+      "audible": false,
+      "muted": false,
+      "status": "complete"
+    },
+    "plain": {
+      "active": false,
+      "highlighted": false,
+      "pinned": false,
+      "discarded": true,
+      "autoDiscardable": true,
+      "audible": false,
+      "muted": false,
+      "status": "unloaded"
+    },
+    "pinned": {
+      "active": false,
+      "highlighted": false,
+      "pinned": true,
+      "discarded": false,
+      "autoDiscardable": true,
+      "audible": false,
+      "muted": false,
+      "status": "complete"
+    },
+    "selected": {
+      "active": false,
+      "highlighted": true,
+      "pinned": false,
+      "discarded": false,
+      "autoDiscardable": true,
+      "audible": false,
+      "muted": false,
+      "status": "complete"
+    },
+    "edited": {
+      "active": false,
+      "highlighted": false,
+      "pinned": false,
+      "discarded": false,
+      "autoDiscardable": true,
+      "audible": false,
+      "muted": false,
+      "status": "complete"
+    },
+    "notebook": {
+      "active": false,
+      "highlighted": false,
+      "pinned": false,
+      "discarded": false,
+      "autoDiscardable": true,
+      "audible": false,
+      "muted": false,
+      "status": "complete"
+    },
+    "video": {
+      "active": false,
+      "highlighted": false,
+      "pinned": false,
+      "discarded": false,
+      "autoDiscardable": true,
+      "audible": false,
+      "muted": true,
+      "status": "complete"
+    }
+  },
+  "detachedBackgroundTabs": 6,
+  "backgroundTicksBefore": 2,
+  "hiddenPlaybackProgress": [
+    0.605,
+    0.864
+  ],
+  "uiCount": 1,
+  "backgroundTicksAfter": 3,
+  "completed": true
+}

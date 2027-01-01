@@ -1,0 +1,90 @@
+[
+  {
+    "service": "RUTUBE",
+    "enabled": false,
+    "first": {
+      "players": 1,
+      "lines": 34,
+      "ad": true,
+      "end": true,
+      "duration": 4218.92,
+      "time": 0.164569,
+      "paused": false,
+      "ready": 4,
+      "seeking": false,
+      "seekable": 4218.92,
+      "undo": false
+    },
+    "playing": {
+      "players": 1,
+      "lines": 34,
+      "ad": true,
+      "end": true,
+      "duration": 4218.92,
+      "time": 0.953439,
+      "paused": false,
+      "ready": 4,
+      "seeking": false,
+      "seekable": 4218.92,
+      "undo": false
+    },
+    "pass": true
+  },
+  {
+    "service": "RUTUBE",
+    "enabled": true,
+    "first": {
+      "players": 1,
+      "lines": 34,
+      "ad": true,
+      "end": true,
+      "duration": 4218.92,
+      "time": 1.259372,
+      "paused": false,
+      "ready": 4,
+      "seeking": false,
+      "seekable": 4218.92,
+      "undo": false
+    },
+    "playing": {
+      "players": 1,
+      "lines": 34,
+      "ad": true,
+      "end": true,
+      "duration": 4218.92,
+      "time": 65,
+      "paused": false,
+      "ready": 1,
+      "seeking": true,
+      "seekable": 4218.92,
+      "undo": true
+    },
+    "restored": {
+      "players": 1,
+      "lines": 34,
+      "ad": true,
+      "end": true,
+      "duration": 4218.92,
+      "time": 1.470128,
+      "paused": false,
+      "ready": 1,
+      "seeking": true,
+      "seekable": 4218.92,
+      "undo": false
+    },
+    "continued": {
+      "players": 1,
+      "lines": 34,
+      "ad": true,
+      "end": true,
+      "duration": 4218.92,
+      "time": 3.232007,
+      "paused": false,
+      "ready": 4,
+      "seeking": false,
+      "seekable": 4218.92,
+      "undo": false
+    },
+    "pass": true
+  }
+]

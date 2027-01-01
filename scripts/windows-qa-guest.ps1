@@ -1,5 +1,5 @@
-# Windows PowerShell, disposable QA guest only. All clicks are confined to
-# the foreground installer of the expected digest on this test machine.
+﻿# Windows PowerShell, disposable QA guest only. All clicks are confined to
+# the verified installer or a separate verified browser in this offline guest.
 $ErrorActionPreference='Stop'
 if ($PSCommandPath -ine 'D:\QA.PS1' -or
     (Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='D:'").VolumeName -ne 'HRENQA' -or
@@ -89,6 +89,93 @@ function Invoke-TestPage([string]$Expression,[switch]$Settings) {
         if($Settings){return}
         return $json.result.result.value
     }finally{$cancel.Dispose()}
+}
+function Read-PaneGeometry {
+    $list=Invoke-RestMethod -UseBasicParsing -Uri "http://127.0.0.1:$localPort/json/list"
+    $cells=@()
+    foreach($url in $urls){
+        $tab=$list | Where-Object {$_.type -eq 'page' -and $_.url -eq $url} | Select-Object -First 1
+        if(!$tab -or !$tab.webSocketDebuggerUrl.StartsWith("ws://127.0.0.1:$localPort/devtools/page/")){return}
+        $socket=[Net.WebSockets.ClientWebSocket]::new()
+        $socket.Options.Proxy=$null
+        try{
+            $null=$socket.ConnectAsync([uri]$tab.webSocketDebuggerUrl,[Threading.CancellationToken]::None).GetAwaiter().GetResult()
+            $dim=Invoke-TestPage 'document.querySelector("h1")&&document.visibilityState==="visible"?({w:innerWidth,h:innerHeight}):null'
+            if(!$dim -or $dim.w -lt 100 -or $dim.h -lt 100){return}
+            $cells+=$dim
+        }finally{$socket.Dispose()}
+    }
+    if($cells.Count -eq $urls.Count){return $cells}
+}
+function Test-PaneResize([int]$Count) {
+    if($Count -notin 2,3,4 -or (Get-Window)){throw 'Only a fresh guest window may be used'}
+    $profile="$root\PaneTest$Count"
+    if(Test-Path $profile){throw 'Use a fresh guest profile'}
+    $null=New-Item -ItemType Directory -Path "$profile\Default" -Force
+    $urls=@(1..$Count|ForEach-Object {$origin+'/'+$_})
+    $data=@{personal_browser=@{saved_split_layouts=@(@{title="PaneTrial$Count";urls=$urls;active=0})}}
+    $data|ConvertTo-Json -Compress -Depth 6|Set-Content "$profile\Default\Preferences" -Encoding ASCII
+    $flags=@('--no-first-run','--no-default-browser-check','--mute-audio','--disable-background-networking',
+        "--user-data-dir=$profile",'--remote-debugging-port=0','--no-proxy-server','--force-renderer-accessibility',
+        '--disable-backgrounding-occluded-windows','--disable-features=CalculateNativeWinOcclusion',
+        '--window-size=1160,658','--window-position=12,8','--lang=ru',($origin+'/0'))
+    $appProcess=Start-Process -FilePath $browser -ArgumentList $flags -WindowStyle Normal -PassThru
+    $win=Wait-Result {Get-Window} 'pane test browser'
+    $h=$win.MainWindowHandle
+    $proc=Get-CimInstance Win32_Process -Filter ('ProcessId='+$win.Id)
+    if($win.Id -ne $appProcess.Id -or $win.Path -ne $browser -or !$proc.CommandLine.Contains("--user-data-dir=$profile") -or
+       (Get-Digest $browser) -ne $meta.files.'chrome.exe'){throw 'Only the verified guest executable may receive a drag'}
+    $null=[QAGuestInput]::SetForegroundWindow($h)
+    $localPort=[int](Wait-Result {Get-Content "$profile\DevToolsActivePort" -First 1 -ErrorAction SilentlyContinue} 'pane test port')
+    $null=Wait-Result {
+        (Invoke-RestMethod -Uri "http://127.0.0.1:$localPort/json/list" -UseBasicParsing) |
+          Where-Object {$_.url -eq $origin+'/0' -and $_.title -eq 'QA 0'}
+    } 'pane home'
+    Start-Sleep -Seconds 2
+    [QAGuestInput]::Palette($h,$win.Id,$false)
+    $node=[Windows.Automation.AutomationElement]::FromHandle($h)
+    $tree=[Windows.Automation.TreeScope]::Descendants
+    $null=Wait-Result {
+        $items=$node.FindAll($tree,[Windows.Automation.Condition]::TrueCondition)
+        $found=@($items|Where-Object {$_.Current.Name -like "*PaneTrial$Count*" -and !$_.Current.IsOffscreen})
+        $edits=@($items|Where-Object {$_.Current.ProcessId -eq $win.Id -and $_.Current.ControlType -eq [Windows.Automation.ControlType]::Edit -and $_.Current.HasKeyboardFocus})
+        $found.Count -and $edits.Count -eq 1
+    } 'pane layout in focused palette' 25
+    [QAGuestInput]::Palette($h,$win.Id,$true)
+    $cells=@(Wait-Result {Read-PaneGeometry} 'visible panes')
+    $cond=[Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty,[Windows.Automation.ControlType]::Slider)
+    $howMany=[Math]::Min(2,$Count-1)
+    for($i=0;$i -lt $howMany;$i++){
+        Start-Sleep -Milliseconds 650
+        $dividers=@($node.FindAll($tree,$cond) | Where-Object {!$_.Current.IsOffscreen -and $_.Current.ProcessId -eq $win.Id} | Sort-Object {$_.Current.BoundingRectangle.X})
+        if($dividers.Count -ne $howMany){throw 'Missing browser dividers'}
+        $r=$dividers[$i].Current.BoundingRectangle
+        if($r.Width -lt 2 -or $r.Height -lt 2 -or [Math]::Min($r.Width,$r.Height) -gt 12){throw 'Not a divider'}
+        $movesX=$r.Width -lt $r.Height
+        $cx=[int]($r.X+$r.Width/2)
+        $cy=[int]($r.Y+$r.Height/2)
+        Report "Grid $Count left drag $i axisX=$movesX at $cx $cy"
+        [QAGuestInput]::Drag($h,$win.Id,$cx,$cy,$movesX)
+        Start-Sleep -Milliseconds 850
+        $next=@(Wait-Result {Read-PaneGeometry} 'resized cells')
+        $pos=0;$neg=0
+        $sizes=@()
+        for($j=0;$j -lt $Count;$j++){
+            $dx=$next[$j].w-$cells[$j].w
+            $dy=$next[$j].h-$cells[$j].h
+            if(($movesX -and $dy) -or (!$movesX -and $dx)){throw 'Unexpected resize axis'}
+            $delta=$dx+$dy
+            if($delta -gt 18){$pos++}
+            if($delta -lt -18){$neg++}
+            $sizes+=[string]$delta
+        }
+        Report ('Grid delta '+($sizes -join ','))
+        $expected=if($Count -eq 4){2}else{1}
+        if($pos -ne $expected -or $neg -ne $expected){throw 'Wrong pane motion'}
+        $cells=$next
+    }
+    Report "Pointer resize $Count verified"
+    Close-TestBrowser
 }
 function Start-FeedUpdate {
     $dest="$root\feed\candidate"
@@ -210,6 +297,71 @@ public class QAGuestInput {
     [DllImport("user32.dll")] static extern void mouse_event(uint flags,uint x,uint y,uint data,UIntPtr info);
     [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
     [DllImport("kernel32.dll")] public static extern bool GetExitCodeProcess(IntPtr process,out uint result);
+    [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h,uint mode);
+    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h,uint msg,IntPtr wp,IntPtr lp);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h,out uint pid);
+    static void CheckBrowser(IntPtr h,int id) {
+        uint pid;
+        if(h==IntPtr.Zero || h!=GetForegroundWindow() || GetWindowThreadProcessId(h,out pid)==0 || pid!=id)
+            throw new Exception("Test browser focus changed");
+    }
+    public static void Palette(IntPtr top,int id,bool enter) {
+        CheckBrowser(top,id);
+        if(!enter) {
+            if(!PostMessage(top,0x111,(IntPtr)54047,IntPtr.Zero))throw new Exception("Palette command");
+        }else if(!PostMessage(top,0x100,(IntPtr)13,(IntPtr)1)||
+                 !PostMessage(top,0x101,(IntPtr)13,(IntPtr)unchecked((int)0xc0000001)))
+            throw new Exception("Palette selection");
+    }
+    static void Pointer(IntPtr top,int id,int x,int y) {
+        CheckBrowser(top,id);
+        if(GetAncestor(WindowFromPoint(new Point{x=x,y=y}),2)!=top || !SetCursorPos(x,y))
+            throw new Exception("Pointer outside the test browser");
+        System.Threading.Thread.Sleep(125);
+    }
+    public static void Drag(IntPtr top,int id,int x,int y,bool movesX) {
+        Pointer(top,id,x,y);
+        CheckBrowser(top,id);
+        mouse_event(2,0,0,0,UIntPtr.Zero);
+        try {
+            System.Threading.Thread.Sleep(170);
+            for(int j=1;j<=6;j++)Pointer(top,id,x+(movesX?8*j:0),y+(movesX?0:8*j));
+        } finally { mouse_event(4,0,0,0,UIntPtr.Zero); }
+    }
+    static System.Net.Sockets.TcpListener listener;
+    public static int Serve() {
+        var local=new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback,0);
+        local.Start(); listener=local;
+        System.Threading.ThreadPool.QueueUserWorkItem(delegate(object state){
+            try{
+                for(int n=0;n<150;n++){
+                    var client=local.AcceptTcpClient();
+                    System.Threading.ThreadPool.QueueUserWorkItem(delegate(object obj){
+                        using(var c=(System.Net.Sockets.TcpClient)obj){
+                            try {
+                                c.ReceiveTimeout=10000;c.SendTimeout=5000;
+                                var stream=c.GetStream();
+                                var buffer=new byte[4096];
+                                int count=stream.Read(buffer,0,buffer.Length);
+                                if(count<=0)return;
+                                var request=System.Text.Encoding.ASCII.GetString(buffer,0,count);
+                                if(!request.StartsWith("GET /"))return;
+                                string index=request.Length>5 ? request.Substring(5,1) : "0";
+                                if(!"01234".Contains(index))index="0";
+                                string body="<!doctype html><meta charset=utf-8><title>QA "+index+"</title><body style='background:#e8effb;font:24px Segoe UI;padding:7%'><h1>Page "+index+"</h1>Pane resize test";
+                                var bytes=System.Text.Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: "+body.Length+"\r\nConnection: close\r\n\r\n"+body);
+                                stream.Write(bytes,0,bytes.Length);
+                            }catch(System.IO.IOException){}
+                             catch(System.Net.Sockets.SocketException){}
+                        }
+                    },client);
+                }
+            }catch(System.Net.Sockets.SocketException){}
+             catch(ObjectDisposedException){}
+        });
+        return ((System.Net.IPEndPoint)local.LocalEndpoint).Port;
+    }
+    public static void StopPages() {if(listener!=null)listener.Stop();}
     public static void Click(IntPtr top,IntPtr control,int x,int y) {
         Point p = new Point{x=x,y=y};
         if(control==IntPtr.Zero || top!=GetForegroundWindow() || control!=WindowFromPoint(p) ||
@@ -268,6 +420,12 @@ public class QAGuestInput {
     Confirm-Selection
     Close-TestBrowser
     Confirm-Bookmark
+    if($meta.phase -eq 'manual' -and $meta.revision -ge 28){
+        $origin='http://127.0.0.1:'+([QAGuestInput]::Serve())
+        try {foreach($panes in 2,3,4){Test-PaneResize $panes}}
+        finally {[QAGuestInput]::StopPages()}
+        Confirm-Bookmark
+    }
     if($meta.phase -eq 'prepare'){
         @{revision=$meta.revision;dll=(Get-Digest $dll)}|ConvertTo-Json|Set-Content "$root\baseline.json" -Encoding ASCII
     }

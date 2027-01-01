@@ -18,17 +18,17 @@ const replies = new Map([
 let installedRules = [];
 const registered=new Map();
 const alarms=new Map();
-let alarmFired;
+const alarmListeners=[];
 let requestCount = 0;
 let observeResponse;
 const messages = [];
 const chrome = {
-  alarms: {onAlarm:{addListener(cb){alarmFired=cb;}},create:async(n,v)=>alarms.set(n,v),clear:async n=>alarms.delete(n)},
+  alarms: {onAlarm:{addListener(cb){alarmListeners.push(cb);}},create:async(n,v)=>alarms.set(n,v),clear:async n=>alarms.delete(n)},
   webRequest: {onCompleted: {addListener(callback) { observeResponse = callback; }}},
   contextMenus: {onClicked: {addListener() {}}},
-  tabs: {onRemoved: {addListener() {}}, onUpdated: {addListener() {}}},
+  tabs: {onDetached: {addListener() {}}, onRemoved: {addListener() {}}, onUpdated: {addListener() {}}},
   storage: {
-    session: {getKeys: async () => []},
+    session: {getKeys: async () => [], get: async () => ({})},
     local: {
       get: async defaults => ({...defaults, ...structuredClone(state)}),
       set: async changed => Object.assign(state, structuredClone(changed)),
@@ -69,10 +69,17 @@ const fetch = async (url, options) => {
 };
 const context = vm.createContext({chrome, fetch, console, URL, AbortSignal,
                                   crypto: webcrypto, TextEncoder, Blob});
-if(source.includes("importScripts('filter_updates.js')")){
-  const filters=await readFile(join(root,'chrome/browser/resources/hrenovium_sites/filter_updates.js'),'utf8');
-  context.importScripts=file=>{assert.equal(file,'filter_updates.js');vm.runInContext(filters,context);};
+const assets=join(root,'chrome/browser/resources/hrenovium_sites');
+const scripts=new Map();
+for(const file of ['filter_updates.js','deferred_tabs.js']){
+  if(source.includes("'"+file+"'"))scripts.set(file,await readFile(join(assets,file),'utf8'));
 }
+context.importScripts=(...files)=>{
+  for(const file of files){
+    assert(scripts.has(file),'Unexpected site service script '+file);
+    vm.runInContext(scripts.get(file),context,{filename:file});
+  }
+};
 vm.runInContext(source, context);
 const evaluate = code => vm.runInContext(code, context);
 const refresh = () => evaluate('refreshSubscriptions()');
@@ -102,14 +109,15 @@ replies.set(lists[1], undefined);
 assert.equal((await refresh()).ok, false);
 assert.deepEqual(rule(100).condition.requestDomains, ['fresh.example.test']);
 assert.deepEqual(rule(101).condition.requestDomains, ['cross.example.test']);
-if(alarmFired) {
+if(alarmListeners.length) {
   assert.equal(alarms.size,0);
   state.autoFilterUpdates=true;
   state.lastSubscriptionAttempt=0;
   replies.set(lists[1], '||more.example.test^$third-party');
   await evaluate('scheduleLists()');
   assert.equal(alarms.size,1);
-  await alarmFired({name:[...alarms.keys()][0]});
+  const fired={name:[...alarms.keys()][0]};
+  for(const listen of alarmListeners)await listen(fired);
   assert.deepEqual(rule(101).condition.requestDomains,['more.example.test']);
   assert([...alarms.values()][0].when-Date.now()>86000000);
   state.autoFilterUpdates=false;

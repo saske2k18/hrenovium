@@ -37,7 +37,9 @@ try{
   const endpoint=await waitFor(async()=>'http://127.0.0.1:'+(await readFile(join(profile,'DevToolsActivePort'),'utf8')).split(/\r?\n/)[0],'port',30000);
   const get=async path=>(await fetch(endpoint+path)).json();
   browser=await connect((await get('/json/version')).webSocketDebuggerUrl);
-  const info=(await get('/json/list')).find(t=>t.type==='page' && t.url==='about:blank');
+  // The debugger endpoint can be available before the first target exists.
+  const info=await waitFor(async()=>(await get('/json/list')).find(t=>
+    t.type==='page' && t.url==='about:blank' && t.webSocketDebuggerUrl),'blank test page',15000);
   page=await connect(info.webSocketDebuggerUrl);
   const run=expr=>evaluate(page,expr);
   const counts={},bytes={};

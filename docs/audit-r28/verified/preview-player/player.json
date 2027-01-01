@@ -1,0 +1,186 @@
+[
+  {
+    "first": [
+      34,
+      34
+    ],
+    "screen": [
+      1080,
+      728,
+      1080,
+      728
+    ],
+    "tools": true
+  },
+  {
+    "test": "loaded on demand",
+    "actual": false,
+    "ok": true
+  },
+  {
+    "test": "containment 1080",
+    "actual": [
+      0,
+      136,
+      120,
+      692,
+      189
+    ],
+    "ok": true
+  },
+  {
+    "test": "containment 390",
+    "actual": [
+      0,
+      39,
+      149,
+      99,
+      127
+    ],
+    "ok": true
+  },
+  {
+    "test": "containment 1280",
+    "actual": [
+      0,
+      236,
+      128,
+      792,
+      373
+    ],
+    "ok": true
+  },
+  {
+    "test": "measurable signal",
+    "actual": [
+      -33.9,
+      -36,
+      -37
+    ],
+    "ok": true
+  },
+  {
+    "test": "frequency response",
+    "actual": [
+      -44.2,
+      -31.5,
+      -30.5
+    ],
+    "ok": true
+  },
+  {
+    "test": "compressor output",
+    "actual": [
+      -39,
+      -26.3,
+      -25.3
+    ],
+    "ok": true
+  },
+  {
+    "test": "released processing",
+    "actual": "closed",
+    "ok": true
+  },
+  {
+    "test": "one forward",
+    "actual": 12.059999,
+    "ok": true
+  },
+  {
+    "test": "one back",
+    "actual": 12.019999,
+    "ok": true
+  },
+  {
+    "test": "native PNG size",
+    "actual": [
+      480,
+      270
+    ],
+    "ok": true
+  },
+  {
+    "test": "no unused space under controls",
+    "actual": 1,
+    "ok": true
+  },
+  {
+    "test": "scaled and cropped",
+    "actual": [
+      960,
+      424,
+      "Подпись к контрольному кадру"
+    ],
+    "ok": true
+  },
+  {
+    "test": "pause in player",
+    "actual": true,
+    "ok": true
+  },
+  {
+    "test": "seek in player",
+    "actual": 24.392302,
+    "ok": true
+  },
+  {
+    "test": "player dismissed",
+    "actual": false,
+    "ok": true
+  },
+  {
+    "test": "resume on same site",
+    "actual": 15.008774,
+    "ok": true
+  },
+  {
+    "test": "EQ after reload",
+    "actual": -10,
+    "ok": true
+  },
+  {
+    "test": "cleared history",
+    "actual": true,
+    "ok": true
+  },
+  {
+    "test": "speed in floating player",
+    "actual": 1.5,
+    "ok": true
+  },
+  {
+    "test": "floating captions and speed",
+    "actual": [
+      "Плавающая подпись",
+      "1",
+      true,
+      640,
+      446
+    ],
+    "ok": true
+  },
+  {
+    "test": "audio controls reachable",
+    "actual": [
+      "auto",
+      "1"
+    ],
+    "ok": true
+  },
+  {
+    "test": "sound only",
+    "actual": false,
+    "ok": true
+  },
+  {
+    "test": "site restores its own audio",
+    "actual": true,
+    "ok": true
+  },
+  {
+    "test": "audio after source change",
+    "actual": true,
+    "ok": true
+  }
+]

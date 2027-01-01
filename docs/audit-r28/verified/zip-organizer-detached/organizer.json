@@ -1,0 +1,35 @@
+{
+  "groups": [
+    934,
+    864,
+    919,
+    986
+  ],
+  "grouped": [
+    "topic",
+    "topic",
+    "site",
+    "site"
+  ],
+  "copies": [
+    790,
+    760,
+    775,
+    767
+  ],
+  "duplicates": "exact only, cancel, merge, undo",
+  "protected": [
+    "group",
+    "sensitive URL",
+    "form",
+    "beforeunload"
+  ],
+  "snooze": "past date, cancel, schedule, open now, alarm, no focus change",
+  "queued": [
+    960,
+    786,
+    945,
+    806
+  ],
+  "reopened": 3
+}

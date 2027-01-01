@@ -18,7 +18,9 @@ const voiceId=process.argv.find(s=>s.startsWith('--voice='))?.slice(8);
 const timing=process.argv.includes('--timing');
 const interrupt=process.argv.find(s=>s.startsWith('--hold-action='))?.split('=')[1];
 if(interrupt)assert(timing && ['paused','stop','seek','play'].includes(interrupt));
-const hold=timing && (!!interrupt||process.argv.includes('--hold'));
+const aheadTrial=process.argv.includes('--ahead') &&
+    (process.argv.includes('--origin') || process.argv.includes('--hold'));
+const hold=(timing || aheadTrial) && (!!interrupt||process.argv.includes('--hold'));
 const warm=timing && !hold && process.argv.includes('--warm');
 const baseline=process.argv.includes('--before');
 const preview=process.argv.includes('--preview');
@@ -213,7 +215,7 @@ try{
     await delay(1500);
     await readControl('#start-dub','function(){this.scrollIntoView({block:"center"});}');
     await probe.attach();
-    if(timing){
+    if(timing || aheadTrial){
       // Opening the UI can take longer than the first cue on a loaded
       // machine. Measure cue timing from a controlled playback origin.
       await evaluate(page,'media.pause();media.currentTime=0');

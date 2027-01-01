@@ -10,12 +10,14 @@ import {connect, evaluate, waitFor} from './chromium-test-cdp.mjs';
 
 const [exe, expected, ...args] = process.argv.slice(2);
 const lang = args.includes('--lang=en') ? 'en' : 'ru';
+const repeat = args.includes('--repeat');
 const stable = args.includes('--stable-candidate');
-const positional = args.filter(arg => arg !== '--lang=en' && arg !== '--stable-candidate');
+const positional = args.filter(arg => arg !== '--lang=en' && arg !== '--stable-candidate' && arg !== '--repeat');
 const [manifestFile] = positional;
 assert(positional.length <= 1 && (!stable || (expected === 'current' && manifestFile)));
+assert(!repeat || (expected === 'current' && manifestFile));
 assert(exe && ['available', 'current'].includes(expected),
-       'Usage: node verify-public-update.mjs CHROME_EXE available|current [SIGNED_MANIFEST] [--stable-candidate] [--lang=en]');
+       'Usage: node verify-public-update.mjs CHROME_EXE available|current [SIGNED_MANIFEST] [--stable-candidate] [--lang=en] [--repeat]');
 const profile = await mkdtemp(join(tmpdir(), 'hrenovium-public-update-'));
 const switches = [];
 let server, revision;
@@ -80,6 +82,36 @@ try {
     };
   })()`), 'result from the public update channel', 42000);
   console.log('Update result:', result.summary);
+  // A second tab broadcasts its own automatic and manual checks to
+  // the first one. Identical replies must preserve the completion time.
+  if (repeat) {
+    const status = () => evaluate(page,
+        'document.querySelector("#update-status").textContent.trim()');
+    const before = await status();
+    assert(before);
+    const {targetId} = await browser.send('Target.createTarget', {url:'chrome://personal-settings/'});
+    const ws = await waitFor(async () =>
+        (await (await fetch(endpoint + '/json/list')).json()).find(p => p.id === targetId)?.webSocketDebuggerUrl,
+        'second settings tab');
+    const other = await connect(ws);
+    try {
+      await waitFor(() => evaluate(other, `
+          document.readyState === 'complete' &&
+          document.querySelector('#update-summary')?.textContent.startsWith(${JSON.stringify(prefix)}) &&
+          document.querySelector('#check-update-btn')?.disabled === false`),
+          'automatic check in another tab');
+      await evaluate(other, 'document.querySelector("#check-update-btn").click()');
+      await waitFor(() => evaluate(other, `
+          !document.querySelector('#check-update-btn').disabled &&
+          !!document.querySelector('#update-status').textContent.trim()`), 'manual check in another tab');
+      await delay(350);
+      assert.equal(await status(), before);
+      console.log('PASS unchanged result across two settings tabs');
+    } finally {
+      other.close();
+      await browser.send('Target.closeTarget', {targetId});
+    }
+  }
   if (expected === 'available') assert(automatic, 'No automatic notice');
   assert.equal(result.confirmationEnabled, expected === 'available', result.summary);
   if (expected === 'current') {
