@@ -1004,6 +1004,62 @@ def clip_port(request):
         send(id=request['id'],error='Не удалось создать видео. Проверьте файл и компоненты.')
 
 
+def image_avif(first):
+    """One bounded frame from the local Files page. No input file or URL."""
+    token = first.get('id')
+    if not isinstance(token, str) or not re.fullmatch('[a-f0-9-]{36}', token):
+        return
+    try:
+        width, height, quality = (first.get(k) for k in ('width', 'height', 'quality'))
+        if (any(type(n) is not int for n in (width, height, quality)) or
+                not 1 <= quality <= 100 or not 1 <= width <= 8192 or
+                not 1 <= height <= 8192 or width * height > 16_000_000):
+            raise ValueError()
+        encoder = BIN / 'ffmpeg.exe'
+        if not encoder.is_file():
+            send(id=token, error='Установите медиамодуль для сохранения AVIF.')
+            return
+        size = width * height * 4
+        raw = bytearray()
+        while len(raw) < size:
+            send(id=token, kind='next', offset=len(raw))
+            packet = read_packet(900_000)
+            if packet is None:
+                return
+            if (packet.get('id') != token or packet['action'] != 'image.chunk'
+                    or packet.get('offset') != len(raw) or not isinstance(packet.get('data'), str)):
+                raise ValueError()
+            chunk = base64.b64decode(packet['data'], validate=True)
+            if len(chunk) != min(393216, size - len(raw)):
+                raise ValueError()
+            raw.extend(chunk)
+        with tempfile.TemporaryDirectory(prefix='hr-avif-') as folder:
+            output = Path(folder) / 'frame.avif'
+            result = sp.run([str(encoder), '-nostdin', '-loglevel', 'error', '-nostats',
+                '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s:v', f'{width}x{height}', '-i', 'pipe:0',
+                '-frames:v', '1', '-an', '-c:v', 'libaom-av1', '-still-picture', '1',
+                '-cpu-used', '7', '-row-mt', '1', '-threads', '2', '-pix_fmt', 'yuv444p',
+                '-crf', str(round((100-quality)*0.63)), '-f', 'avif', str(output)],
+                input=raw, stdout=sp.DEVNULL, stderr=sp.DEVNULL, timeout=100, creationflags=CREATE)
+            del raw
+            if result.returncode or not output.is_file() or not 32 < output.stat().st_size <= 32_000_000:
+                raise ValueError()
+            with output.open('rb') as stream:
+                if stream.read(12)[4:] != b'ftypavif':
+                    raise ValueError()
+                stream.seek(0)
+                offset = 0
+                while part := stream.read(393216):
+                    send(id=token, kind='part', offset=offset,
+                         data=base64.b64encode(part).decode('ascii'))
+                    offset += len(part)
+        send(id=token, kind='complete', size=offset)
+    except sp.TimeoutExpired:
+        send(id=token, error='Не удалось закончить за 100 секунд. Попробуйте меньший размер.')
+    except (ValueError, OSError, sp.SubprocessError, TypeError):
+        send(id=token, error='Не удалось создать AVIF. Проверьте изображение и медиамодуль.')
+
+
 def configure_inference():
     # This is a private, per-port Python worker. Configure its libraries
     # before the first import, never the browser or the user's environment.
@@ -1019,6 +1075,9 @@ def configure_inference():
 def main():
     first = read_packet(4_000_000)
     if first is None:
+        return
+    if first['action'] == 'image.avif':
+        image_avif(first)
         return
     editing = first['action'] == 'clip.begin'
     if editing:

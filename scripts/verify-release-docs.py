@@ -51,6 +51,11 @@ for pair in links:
         require(link.path.startswith(showcase), "Review old screenshot: " + target)
         require(p.suffix == ".png" and p.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n", target)
         images.add(link.path)
-require(binaries == {"HrenOvium-setup-x64.exe", "HrenOvium-windows-x64.zip"}, "Expected EXE and ZIP")
+required_assets = {"HrenOvium-setup-x64.exe", "HrenOvium-windows-x64.zip"}
+if rev >= 30:
+    # The file verification panel links directly to the release's checksum list.
+    required_assets.add("SHA256SUMS.txt")
+require(binaries == required_assets, "Unexpected or missing release links: " +
+        ", ".join(sorted(required_assets ^ binaries)))
 require(images, "Check release-specific UI images in the public README")
 print(f"{name} | {len(links)} checked references | {len(images)} release images")

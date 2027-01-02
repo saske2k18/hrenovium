@@ -1,0 +1,264 @@
+[
+  {
+    "count": 3,
+    "first": [
+      {
+        "w": 381,
+        "h": 714,
+        "seen": true,
+        "ready": true
+      },
+      {
+        "w": 380,
+        "h": 714,
+        "seen": true,
+        "ready": true
+      },
+      {
+        "w": 381,
+        "h": 714,
+        "seen": true,
+        "ready": true
+      }
+    ],
+    "sliders": {
+      "count": 2,
+      "rects": [
+        {
+          "h": 24,
+          "w": 4
+        },
+        {
+          "h": 24,
+          "w": 4
+        }
+      ]
+    },
+    "divider0": [
+      {
+        "w": 431,
+        "h": 714,
+        "seen": true,
+        "ready": true
+      },
+      {
+        "w": 330,
+        "h": 714,
+        "seen": true,
+        "ready": true
+      },
+      {
+        "w": 381,
+        "h": 714,
+        "seen": true,
+        "ready": true
+      }
+    ],
+    "divider1": [
+      {
+        "w": 431,
+        "h": 714,
+        "seen": true,
+        "ready": true
+      },
+      {
+        "w": 380,
+        "h": 714,
+        "seen": true,
+        "ready": true
+      },
+      {
+        "w": 331,
+        "h": 714,
+        "seen": true,
+        "ready": true
+      }
+    ]
+  },
+  {
+    "count": 4,
+    "first": [
+      {
+        "w": 580,
+        "h": 348,
+        "seen": true,
+        "ready": true
+      },
+      {
+        "w": 580,
+        "h": 348,
+        "seen": true,
+        "ready": true
+      },
+      {
+        "w": 580,
+        "h": 348,
+        "seen": true,
+        "ready": true
+      },
+      {
+        "w": 580,
+        "h": 348,
+        "seen": true,
+        "ready": true
+      }
+    ],
+    "sliders": {
+      "count": 2,
+      "rects": [
+        {
+          "h": 4,
+          "w": 24
+        },
+        {
+          "h": 24,
+          "w": 4
+        }
+      ]
+    },
+    "divider0": [
+      {
+        "w": 580,
+        "h": 398,
+        "seen": true,
+        "ready": true
+      },
+      {
+        "w": 580,
+        "h": 398,
+        "seen": true,
+        "ready": true
+      },
+      {
+        "w": 580,
+        "h": 298,
+        "seen": true,
+        "ready": true
+      },
+      {
+        "w": 580,
+        "h": 298,
+        "seen": true,
+        "ready": true
+      }
+    ],
+    "divider1": [
+      {
+        "w": 630,
+        "h": 398,
+        "seen": true,
+        "ready": true
+      },
+      {
+        "w": 530,
+        "h": 398,
+        "seen": true,
+        "ready": true
+      },
+      {
+        "w": 630,
+        "h": 298,
+        "seen": true,
+        "ready": true
+      },
+      {
+        "w": 530,
+        "h": 298,
+        "seen": true,
+        "ready": true
+      }
+    ],
+    "vertical": [
+      {
+        "w": 500,
+        "h": 419,
+        "seen": true,
+        "ready": true
+      },
+      {
+        "w": 420,
+        "h": 419,
+        "seen": true,
+        "ready": true
+      },
+      {
+        "w": 500,
+        "h": 314,
+        "seen": true,
+        "ready": true
+      },
+      {
+        "w": 420,
+        "h": 314,
+        "seen": true,
+        "ready": true
+      }
+    ],
+    "returned": [
+      {
+        "w": 630,
+        "h": 398,
+        "seen": true,
+        "ready": true
+      },
+      {
+        "w": 530,
+        "h": 398,
+        "seen": true,
+        "ready": true
+      },
+      {
+        "w": 630,
+        "h": 298,
+        "seen": true,
+        "ready": true
+      },
+      {
+        "w": 530,
+        "h": 298,
+        "seen": true,
+        "ready": true
+      }
+    ]
+  },
+  {
+    "count": 2,
+    "first": [
+      {
+        "w": 579,
+        "h": 714,
+        "seen": true,
+        "ready": true
+      },
+      {
+        "w": 579,
+        "h": 714,
+        "seen": true,
+        "ready": true
+      }
+    ],
+    "sliders": {
+      "count": 1,
+      "rects": [
+        {
+          "h": 24,
+          "w": 4
+        }
+      ]
+    },
+    "divider0": [
+      {
+        "w": 629,
+        "h": 714,
+        "seen": true,
+        "ready": true
+      },
+      {
+        "w": 529,
+        "h": 714,
+        "seen": true,
+        "ready": true
+      }
+    ]
+  }
+]

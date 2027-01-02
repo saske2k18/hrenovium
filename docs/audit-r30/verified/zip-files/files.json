@@ -1,0 +1,542 @@
+[
+  {
+    "label": "no parsers on startup",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "untouched settings",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "reject http://files.test/simple.txt",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "reject https://127.0.0.1/simple.txt",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "reject https://files.test/hidden.exe.pdf",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "reject https://files.test/empty",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "invalid links made no requests",
+    "result": 0,
+    "expected": 0
+  },
+  {
+    "label": "priority",
+    "result": [
+      "guide.zip",
+      "top.txt",
+      "next.txt"
+    ],
+    "expected": [
+      "guide.zip",
+      "top.txt",
+      "next.txt"
+    ]
+  },
+  {
+    "label": "duplicate active",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "downloads viewport",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "downloads controls",
+    "result": [],
+    "expected": []
+  },
+  {
+    "label": "downloads-dark viewport",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "downloads-dark controls",
+    "result": [],
+    "expected": []
+  },
+  {
+    "label": "downloads-compact viewport",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "downloads-compact controls",
+    "result": [],
+    "expected": []
+  },
+  {
+    "label": "parallel ranges",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "flushed prefix",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "second control locked",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "server high priority first",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "no network before explicit resume",
+    "result": 14,
+    "expected": 14
+  },
+  {
+    "label": "resume request used stored offset",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "resumed bytes",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "anonymous ranges",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "duplicate saved",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "changed validator explanation",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "no redirect followed",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "retry after cut connection",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "ordinary response weak.txt",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "ordinary response simple.txt",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "paced delivery",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "limit bytes",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "sorted queue",
+    "result": "Архивы/sorted.zip",
+    "expected": "Архивы/sorted.zip"
+  },
+  {
+    "label": "sorted ordinary file",
+    "result": "Документы/normal.txt",
+    "expected": "Документы/normal.txt"
+  },
+  {
+    "label": "search file",
+    "result": 1,
+    "expected": 1
+  },
+  {
+    "label": "flat queue",
+    "result": "flat.zip",
+    "expected": "flat.zip"
+  },
+  {
+    "label": "no temporary data",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "no retained URLs",
+    "result": [],
+    "expected": []
+  },
+  {
+    "label": "SHA-256",
+    "result": "e6cf1dfe2e1555c018aa4e4485f0bc293150398d02f43faff8be846d44f6c365",
+    "expected": "e6cf1dfe2e1555c018aa4e4485f0bc293150398d02f43faff8be846d44f6c365"
+  },
+  {
+    "label": "plain text viewer",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "digest mismatch",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "digest comparison",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "verification viewport",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "verification controls",
+    "result": [],
+    "expected": []
+  },
+  {
+    "label": "checksum reset",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "old digest cancelled",
+    "result": "e6cf1dfe2e1555c018aa4e4485f0bc293150398d02f43faff8be846d44f6c365",
+    "expected": "e6cf1dfe2e1555c018aa4e4485f0bc293150398d02f43faff8be846d44f6c365"
+  },
+  {
+    "label": "streaming SHA-256",
+    "result": "727cabf43651fb4086cfc2228cfc4f051252e982e6c88352e7814d6a8249c01b",
+    "expected": "727cabf43651fb4086cfc2228cfc4f051252e982e6c88352e7814d6a8249c01b"
+  },
+  {
+    "label": "large digest comparison",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "empty file digest",
+    "result": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "expected": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "label": "image viewer",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "excess size blocked",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "preserved ratio",
+    "result": "136",
+    "expected": "136"
+  },
+  {
+    "label": "conversion viewport",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "conversion controls",
+    "result": [],
+    "expected": []
+  },
+  {
+    "label": "encode webp",
+    "result": "ok",
+    "expected": "ok"
+  },
+  {
+    "label": "output type webp",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "read webp",
+    "result": 136,
+    "expected": 136
+  },
+  {
+    "label": "encode jpeg",
+    "result": "ok",
+    "expected": "ok"
+  },
+  {
+    "label": "output type jpeg",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "read jpeg",
+    "result": 136,
+    "expected": 136
+  },
+  {
+    "label": "encode png",
+    "result": "ok",
+    "expected": "ok"
+  },
+  {
+    "label": "output type png",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "read png",
+    "result": 136,
+    "expected": 136
+  },
+  {
+    "label": "image reset",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "table with password excluded",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "multiple tables",
+    "result": 2,
+    "expected": 2
+  },
+  {
+    "label": "spans",
+    "result": [
+      [
+        "Название",
+        "Размер"
+      ],
+      [
+        "Подшипник",
+        "608"
+      ],
+      [
+        "Защита",
+        "2RS"
+      ],
+      [
+        "",
+        "Z"
+      ],
+      [
+        "=1+1",
+        ""
+      ]
+    ],
+    "expected": [
+      [
+        "Название",
+        "Размер"
+      ],
+      [
+        "Подшипник",
+        "608"
+      ],
+      [
+        "Защита",
+        "2RS"
+      ],
+      [
+        "",
+        "Z"
+      ],
+      [
+        "=1+1",
+        ""
+      ]
+    ]
+  },
+  {
+    "label": "tables viewport",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "tables controls",
+    "result": [],
+    "expected": []
+  },
+  {
+    "label": "tables-compact viewport",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "tables-compact controls",
+    "result": [],
+    "expected": []
+  },
+  {
+    "label": "text cell not formula",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "change table",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "stale preview rejected",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "same URL reload rejected",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "delimited data",
+    "result": [
+      [
+        "Номер",
+        "Название",
+        "Цена"
+      ],
+      [
+        "001",
+        "A; B",
+        "1,25"
+      ],
+      [
+        "002",
+        "Строка\nс переносом",
+        "12"
+      ]
+    ],
+    "expected": [
+      [
+        "Номер",
+        "Название",
+        "Цена"
+      ],
+      [
+        "001",
+        "A; B",
+        "1,25"
+      ],
+      [
+        "002",
+        "Строка\nс переносом",
+        "12"
+      ]
+    ]
+  },
+  {
+    "label": "invalid quotation",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "invalid PDF page",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "reorder documents",
+    "result": "Итог.pdf",
+    "expected": "Итог.pdf"
+  },
+  {
+    "label": "documents viewport",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "documents controls",
+    "result": [],
+    "expected": []
+  },
+  {
+    "label": "documents-small viewport",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "documents-small controls",
+    "result": [],
+    "expected": []
+  },
+  {
+    "label": "content and page order",
+    "result": [
+      "Страница 2",
+      "Итог 3",
+      "Страница 2",
+      "Первая страница"
+    ],
+    "expected": [
+      "Страница 2",
+      "Итог 3",
+      "Страница 2",
+      "Первая страница"
+    ]
+  },
+  {
+    "label": "split first",
+    "result": [
+      "Итог 3"
+    ],
+    "expected": [
+      "Итог 3"
+    ]
+  },
+  {
+    "label": "split last",
+    "result": [
+      "Первая страница"
+    ],
+    "expected": [
+      "Первая страница"
+    ]
+  },
+  {
+    "label": "PDF reset",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "no embedded resource requests",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "no unhandled errors",
+    "result": [],
+    "expected": []
+  }
+]

@@ -307,3 +307,5 @@ hr28-workspaces-and-adjustable-grids.patch
 hr29-local-unified-library.patch
 hr29-keep-index-drafts.patch
 hr29-transcript-save-focus.patch
+hr30-files-and-full-page-capture.patch
+hr30-recording-names-and-streamed-checks.patch

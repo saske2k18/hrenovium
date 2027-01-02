@@ -1,0 +1,109 @@
+{
+  "shape": [
+    1189,
+    2190,
+    357
+  ],
+  "layout": [
+    348,
+    559,
+    348,
+    559,
+    true,
+    true
+  ],
+  "theme": "light",
+  "paper": "rgb(252, 253, 255)",
+  "results": [
+    {
+      "label": "height and width without browser scrollbar",
+      "actual": [
+        1189,
+        2190
+      ],
+      "expected": [
+        1189,
+        2190
+      ]
+    },
+    {
+      "label": "one header, no duplicated or lost rows",
+      "actual": [
+        [
+          0,
+          "1a4558"
+        ],
+        [
+          44,
+          "f9f8ef"
+        ],
+        [
+          365,
+          "dce7f1"
+        ],
+        [
+          730,
+          "f9f8ef"
+        ],
+        [
+          1095,
+          "dce7f1"
+        ],
+        [
+          1460,
+          "f9f8ef"
+        ],
+        [
+          1825,
+          "dce7f1"
+        ]
+      ],
+      "expected": [
+        [
+          0,
+          "1a4558"
+        ],
+        [
+          44,
+          "f9f8ef"
+        ],
+        [
+          365,
+          "dce7f1"
+        ],
+        [
+          730,
+          "f9f8ef"
+        ],
+        [
+          1095,
+          "dce7f1"
+        ],
+        [
+          1460,
+          "f9f8ef"
+        ],
+        [
+          1825,
+          "dce7f1"
+        ]
+      ]
+    },
+    {
+      "label": "restored scroll and styles",
+      "actual": [
+        357,
+        false
+      ],
+      "expected": [
+        357,
+        false
+      ]
+    },
+    {
+      "label": "reload cannot reclaim the recording",
+      "actual": true,
+      "expected": true
+    }
+  ]
+}

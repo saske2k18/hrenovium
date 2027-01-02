@@ -1,0 +1,206 @@
+diff --git a/chrome/browser/resources/component_extension_resources.grd b/chrome/browser/resources/component_extension_resources.grd
+index 0471e10..40a04c1 100644
+--- a/chrome/browser/resources/component_extension_resources.grd
++++ b/chrome/browser/resources/component_extension_resources.grd
+@@ -114,6 +114,9 @@
+         <include name="IDR_HRENOVIUM_FILE_QUEUE_JS" file="hrenovium_sites/file_queue.js" type="BINDATA" />
+         <include name="IDR_HRENOVIUM_FILE_RULES_JS" file="hrenovium_sites/file_rules.js" type="BINDATA" />
+         <include name="IDR_HRENOVIUM_FILE_WORKER_JS" file="hrenovium_sites/file_worker.js" type="BINDATA" />
++        <include name="IDR_HRENOVIUM_FILE_HASH_WORKER_JS" file="hrenovium_sites/file_hash_worker.js" type="BINDATA" />
++        <include name="IDR_HRENOVIUM_NOBLE_SHA256_JS" file="hrenovium_sites/noble-sha256.js" type="BINDATA" />
++        <include name="IDR_HRENOVIUM_NOBLE_LICENSE_TXT" file="hrenovium_sites/noble-license.txt" type="BINDATA" />
+         <include name="IDR_HRENOVIUM_FILE_PDF_WORKER_JS" file="hrenovium_sites/file_pdf_worker.js" type="BINDATA" />
+         <include name="IDR_HRENOVIUM_FILE_TOOLS_JS" file="hrenovium_sites/file_tools.js" type="BINDATA" />
+         <include name="IDR_HRENOVIUM_PDF_LIB_MIN_JS" file="hrenovium_sites/pdf-lib.min.js" type="BINDATA" />
+diff --git a/chrome/browser/resources/hrenovium_sites/file_hash_worker.js b/chrome/browser/resources/hrenovium_sites/file_hash_worker.js
+new file mode 100644
+index 0000000..7382839
+--- /dev/null
++++ b/chrome/browser/resources/hrenovium_sites/file_hash_worker.js
+@@ -0,0 +1,31 @@
++// The file handle is supplied by the file picker. No filesystem paths,
++// network access or messages to the native host are needed here.
++import {sha256} from './noble-sha256.js';
++
++self.onmessage = async ({data: file}) => {
++  self.onmessage = null;
++  try {
++    if (!(file instanceof File) || file.size > 1024 ** 3) throw Error();
++    const reader = file.stream().getReader({mode: 'byob'});
++    const hasher = sha256.create();
++    let buffer = new ArrayBuffer(1024 * 1024);
++    let offset = 0, last = 0;
++    for (;;) {
++      const {value, done} = await reader.read(new Uint8Array(buffer));
++      if (done) break;
++      if (!value.byteLength || offset + value.byteLength > file.size) throw Error();
++      hasher.update(value);
++      offset += value.byteLength;
++      // The stream transfers the buffer, so reuse the one returned with the view.
++      buffer = value.buffer;
++      if (offset < file.size && performance.now() - last >= 250) {
++        self.postMessage({progress: Math.floor(offset * 100 / file.size)});
++        last = performance.now();
++      }
++    }
++    if (offset !== file.size) throw Error();
++    self.postMessage({hash: hasher.digest().toHex()});
++  } catch {
++    self.postMessage({error: true});
++  }
++};
+diff --git a/chrome/browser/resources/hrenovium_sites/file_tools.js b/chrome/browser/resources/hrenovium_sites/file_tools.js
+index d57e49e..1b07feb 100644
+--- a/chrome/browser/resources/hrenovium_sites/file_tools.js
++++ b/chrome/browser/resources/hrenovium_sites/file_tools.js
+@@ -149,9 +149,10 @@ function images({$,save,status,bytes}){
+ function integrity({$,item,bytes,status}) {
+   const input=$('hash-file'),result=$('computed'),expected=$('expected'),reset=$('hash-reset');
+   const viewer=$('file-view'),tip=(...args)=>status('hash-status',...args);
+-  let stamp=0,source=null,hash='';
++  let stamp=0,source=null,hash='',worker=null;
+   function clear(clearInput=true) {
+     ++stamp;
++    worker?.terminate();worker=null;
+     source?.release();source=null;hash='';
+     $('digest').value='';
+     viewer.replaceChildren();
+@@ -190,20 +191,38 @@ function integrity({$,item,bytes,status}) {
+     const file=input.files[0],ticket=stamp;
+     if(!file)return;
+     reset.disabled=false;
+-    if(file.size>128*1024*1024){
+-      tip('Выберите файл размером до 128 МиБ.','error');return;
++    if(file.size>1024**3){
++      tip('Выберите файл размером до 1 ГиБ.','error');return;
+     }
+-    try{
+-      tip('Считаем SHA-256…');
+-      const buf=await file.arrayBuffer();
++    const finish=value=>{
+       if(stamp!==ticket)return;
+-      const digest=await crypto.subtle.digest('SHA-256',buf);
+-      if(stamp!==ticket)return;
+-      hash=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
++      worker?.terminate();worker=null;
++      if(!/^[a-f0-9]{64}$/.test(value)){
++        tip('Файл недоступен. Выберите его заново.','error');return;
++      }
++      hash=value;
+       $('digest').value=hash;
+       result.hidden=false;compare();
+-      await preview(file,ticket).catch(()=>{});
+-    }catch{if(stamp===ticket)tip('Файл недоступен. Выберите его заново.','error')}
++      preview(file,ticket).catch(()=>{});
++    };
++    try{
++      tip('Считаем SHA-256…');
++      if(file.size<=4*1024*1024){
++        const buf=await file.arrayBuffer();
++        if(stamp!==ticket)return;
++        const digest=await crypto.subtle.digest('SHA-256',buf);
++        finish(new Uint8Array(digest).toHex());
++        return;
++      }
++      worker=new Worker('file_hash_worker.js',{type:'module'});
++      worker.onmessage=({data})=>{
++        if(stamp!==ticket)return;
++        if(Number.isInteger(data.progress))tip('Считаем SHA-256… '+data.progress+' %');
++        else finish(data.hash);
++      };
++      worker.onerror=worker.onmessageerror=()=>finish('');
++      worker.postMessage(file);
++    }catch{finish('')}
+   };
+   expected.oninput=compare;
+   reset.onclick=()=>clear();
+diff --git a/chrome/browser/resources/hrenovium_sites/files.html b/chrome/browser/resources/hrenovium_sites/files.html
+index 8700356..1f3c0c6 100644
+--- a/chrome/browser/resources/hrenovium_sites/files.html
++++ b/chrome/browser/resources/hrenovium_sites/files.html
+@@ -141,7 +141,7 @@
+           <label class="field">Ожидаемая сумма<input type="text" id="expected" placeholder="64 шестнадцатеричных знака" spellcheck="false" autocomplete="off" maxlength="100"></label>
+           <p id="hash-status" role="status"></p>
+           <div id="file-view" hidden></div>
+-          <p class="hint">До 128 МиБ. Для текста и изображений доступен локальный просмотр. Данные не отправляются на сервер.</p>
++          <p class="hint">До 1 ГиБ. Нажмите «Очистить» для отмены. Текст и изображения можно просмотреть на компьютере.</p>
+           <button id="hash-reset" disabled>Очистить</button>
+         </div>
+       </section>
+diff --git a/chrome/browser/resources/hrenovium_sites/noble-license.txt b/chrome/browser/resources/hrenovium_sites/noble-license.txt
+new file mode 100644
+index 0000000..5b91e4c
+--- /dev/null
++++ b/chrome/browser/resources/hrenovium_sites/noble-license.txt
+@@ -0,0 +1,21 @@
++The MIT License (MIT)
++
++Copyright (c) 2022 Paul Miller (https://paulmillr.com)
++
++Permission is hereby granted, free of charge, to any person obtaining a copy
++of this software and associated documentation files (the “Software”), to deal
++in the Software without restriction, including without limitation the rights
++to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
++copies of the Software, and to permit persons to whom the Software is
++furnished to do so, subject to the following conditions:
++
++The above copyright notice and this permission notice shall be included in
++all copies or substantial portions of the Software.
++
++THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
++AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
++LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
++OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
++THE SOFTWARE.
+diff --git a/chrome/browser/resources/hrenovium_sites/noble-sha256.js b/chrome/browser/resources/hrenovium_sites/noble-sha256.js
+new file mode 100644
+index 0000000..a2eda10
+--- /dev/null
++++ b/chrome/browser/resources/hrenovium_sites/noble-sha256.js
+@@ -0,0 +1 @@
++var D=t=>t/2**32|0,F=t=>t>>>0;function B(t,e,n,r){let o=D(n),i=F(n);t.setUint32(e,r?i:o,r),t.setUint32(e+4,r?o:i,r)}function k(t){return t instanceof Uint8Array||ArrayBuffer.isView(t)&&t.constructor.name==="Uint8Array"&&"BYTES_PER_ELEMENT"in t&&t.BYTES_PER_ELEMENT===1}var A=t=>t?`"${t}" `:"";function w(t,e=""){if(typeof t!="number")throw new TypeError(A(e)+"expected number, got "+typeof t);if(!Number.isSafeInteger(t)||t<0)throw new RangeError(A(e)+"expected integer >= 0, got "+t);return t}function V(t,e=""){if(typeof t!="boolean")throw new TypeError(A(e)+"expected boolean, got type="+typeof t);return t}function _(t,e,n=""){if(k(t)&&(e===void 0||t.length===e))return t;e!==void 0&&w(e,"length");let r=k(t),o=e!==void 0?` of length ${e}`:"",i=r?`length=${t.length}`:`type=${typeof t}`,c=A(n)+"expected Uint8Array"+o+", got "+i;throw r?new RangeError(c):new TypeError(c)}function E(t,e=!0){if(e!==!0&&e!==!1)throw new TypeError('"checkFinished" expected boolean, got type='+typeof e);if(t.destroyed)throw new Error("hash was destroyed");if(e&&t.finished)throw new Error("digest() was already called")}function M(t,e){_(t,void 0,"output");let n=e.outputLen;if(!(t.length>=n))throw new RangeError('"output" expected length >= '+n)}function L(t){return new DataView(t.buffer,t.byteOffset,t.byteLength)}function P(t,e,n,r=!1){let o=Uint8Array.prototype,i=Object.getPrototypeOf,c=ArrayBuffer.isView,s=Object.prototype.hasOwnProperty,a=Object.getOwnPropertyDescriptor(i(o),Symbol.toStringTag).get;return Object.freeze(Object.assign((f,l)=>r&&l!==void 0||!c(f)||i(f)!==o||a.call(f)!=="Uint8Array"||s.call(f,"length")||s.call(f,"buffer")||s.call(f,"byteOffset")||s.call(f,"byteLength")||f.length>e?t(f,l):n(f,f.length),t))}function G(t,e,n){let r=e(void 0);return t.outputLen=r.outputLen,t.blockLen=r.blockLen,t.canXOF=r.canXOF,t.create=o=>e(o),n&&Object.assign(t,n),Object.freeze(t)}function R(t,e){return G((r,o)=>{let i=t(o);try{return i.update(r).digest()}catch(c){throw i.destroy(),c}},t,e)}var $=t=>({oid:Uint8Array.from([6,9,96,134,72,1,101,3,4,2,t])});var m=class{blockLen;outputLen;canXOF=!1;padOffset;isLE;buffer;view;finished=!1;length=0;pos=0;destroyed=!1;constructor(e,n,r,o){w(e,"blockLen"),w(n,"outputLen"),w(r,"padOffset"),V(o,"isLE"),this.blockLen=e,this.outputLen=n,this.padOffset=r,this.isLE=o,this.buffer=new Uint8Array(e),this.view=L(this.buffer)}update(e){E(this),_(e);let{view:n,buffer:r,blockLen:o}=this,i=e.length,c=!1;for(let s=0;s<i;){let a=Math.min(o-this.pos,i-s);if(a===o){if(i-s<2*o&&e.byteLength-s>=o){r.set(i===o?e:e.subarray(s,s+o)),this.process(n,0),r.fill(0),s+=o,c=!0;continue}let u=L(e);for(;o<=i-s;s+=o)this.process(u,s);c=!0;continue}r.set(s===0&&a===i?e:e.subarray(s,s+a),this.pos),this.pos+=a,s+=a,this.pos===o&&(this.process(n,0),this.pos=0,c=!0)}return this.length+=e.length,c&&this.roundClean(),this}digestInto(e){E(this),M(e,this),this.finished=!0;let{buffer:n,view:r,blockLen:o,isLE:i}=this,{pos:c}=this;n[c++]=128,n.fill(0,c),this.padOffset>o-c&&(this.process(r,0),n.fill(0)),B(r,o-8,this.length*8,i),this.process(r,0),this.roundClean();let s=this.outputLen,a=s/4,u=this.get();if(s%4||a>u.length)throw new Error("invalid outputLen");for(let f=0,l=0;f<a;f++,l+=4){let p=u[f];i?(e[l]=p,e[l+1]=p>>>8,e[l+2]=p>>>16,e[l+3]=p>>>24):(e[l]=p>>>24,e[l+1]=p>>>16,e[l+2]=p>>>8,e[l+3]=p)}}digest(){let{buffer:e,outputLen:n}=this;this.digestInto(e);let r=e.slice(0,n);return this.destroy(),r}_cloneIntoMeta(e){let{buffer:n,length:r,finished:o,destroyed:i,pos:c}=this;return e.destroyed=i,e.finished=o,e.length=r,e.pos=c,c&&e.buffer.set(n),e}clone(){return this._cloneInto()}};function U(t,e,n){let r=0;for(let o=2,i=0;i<t.length;o++){let c=2;for(;o%c;)c++;if(c===o){let s=e(o)%1*4294967296|0;t[i++]=s,r=(r<<5)-r+s|0}}if(r!==n)throw new Error("invalid SHA2 constants");return t}var I=U(new Uint32Array(8),Math.sqrt,-1516613119);var N=U(new Int32Array(64),Math.cbrt,-366505483),O=new Int32Array(new ArrayBuffer(64)),T=!1;function K(t,e,n){t[e]=n>>>24,t[e+1]=n>>>16,t[e+2]=n>>>8,t[e+3]=n}var X=new Int32Array(8);function C(t,e){let n=t[0],r=t[1],o=t[2],i=t[3],c=t[4],s=t[5],a=t[6],u=t[7],f=0,l=0;for(let p=0;p<64;p+=2){let h=p&15,b=e[h];if(p>=16){let x=e[h+1&15],d=e[h+14&15];b=(b+((x>>>7|x<<25)^(x>>>18|x<<14)^x>>>3)|0)+(e[h+9&15]+((d>>>17|d<<15)^(d>>>19|d<<13)^d>>>10)|0)|0,e[h]=b}f=((u+N[p]|0)+b|0)+(a^c&(s^a))|0,f=f+((c>>>6|c<<26)^(c>>>11|c<<21)^(c>>>25|c<<7))|0,l=((n>>>2|n<<30)^(n>>>13|n<<19)^(n>>>22|n<<10))+(n&r^o&(n^r))|0,u=a,a=s,s=c,c=i+f|0,i=o,o=r,r=n,n=f+l|0;let y=p+1&15,g=e[y];if(p>=16){let x=e[y+1&15],d=e[y+14&15];g=(g+((x>>>7|x<<25)^(x>>>18|x<<14)^x>>>3)|0)+(e[y+9&15]+((d>>>17|d<<15)^(d>>>19|d<<13)^d>>>10)|0)|0,e[y]=g}f=((u+N[p+1]|0)+g|0)+(a^c&(s^a))|0,f=f+((c>>>6|c<<26)^(c>>>11|c<<21)^(c>>>25|c<<7))|0,l=((n>>>2|n<<30)^(n>>>13|n<<19)^(n>>>22|n<<10))+(n&r^o&(n^r))|0,u=a,a=s,s=c,c=i+f|0,i=o,o=r,r=n,n=f+l|0}t[0]=n+t[0]|0,t[1]=r+t[1]|0,t[2]=o+t[2]|0,t[3]=i+t[3]|0,t[4]=c+t[4]|0,t[5]=s+t[5]|0,t[6]=a+t[6]|0,t[7]=u+t[7]|0}function Y(t,e,n,r,o,i){i.set(n);for(let s=0;;s+=64){let a=Math.min(64,Math.max(0,e-s)),u=0;for(;u+4<=a;u+=4){let h=s+u;o[u>>>2]=t[h]<<24|t[h+1]<<16|t[h+2]<<8|t[h+3]}for(let h=u>>>2;h<16;h++)o[h]=0;let f=0,l=24;for(;u<a;u++,l-=8)f|=t[s+u]<<l;e>=s&&a<64&&(o[u>>>2]=f|128<<l);let p=e-s<56;if(p&&(o[15]=e*8),C(i,o),p)break}let c=new Uint8Array(r);for(let s=0;s<r;s+=4)K(c,s,i[s>>>2]);return c}function z(t,e,n,r){let o=!T,i=o?O:new Int32Array(16),c=o?X:new Int32Array(8);o&&(T=!0);try{return Y(t,e,n,r,i,c)}finally{for(let s=0;s<16;s++)i[s]=0;for(let s=0;s<8;s++)c[s]=0;o&&(T=!1)}}function J(t,e){let n=t.outputLen;return P(t,119,(r,o)=>z(r,o,e,n))}var H=class extends m{S;constructor(e,n){super(64,e,8,!1);let r=new Int32Array(8);r.set(n),this.S=r}get(){return this.S}_cloneInto(e){return(e||=new this.constructor).S.set(this.S),this._cloneIntoMeta(e)}process(e,n){for(let r=0;r<16;r++,n+=4)O[r]=e.getInt32(n,!1);C(this.S,O)}roundClean(){for(let e=0;e<16;e++)O[e]=0}destroy(){this.destroyed=!0,this.buffer.fill(0);for(let e=0;e<8;e++)this.S[e]=0}},j=class extends H{constructor(){super(32,I)}};var q=J(R(()=>new j,$(1)),I);export{q as sha256};
+diff --git a/chrome/browser/resources/hrenovium_sites/record.js b/chrome/browser/resources/hrenovium_sites/record.js
+index 3741ea8..437f2b1 100644
+--- a/chrome/browser/resources/hrenovium_sites/record.js
++++ b/chrome/browser/resources/hrenovium_sites/record.js
+@@ -28,6 +28,7 @@
+   let clipUrl = '';
+   let page = 'waiting';
+   let downloadId = null;
++  let filenameKey = '';
+ 
+   function message(text = '', error = false) {
+     $('notice').textContent = text;
+@@ -588,6 +589,10 @@
+   function downloadState(id, state) {
+     if (id !== downloadId || state === 'in_progress') return;
+     downloadId = null;
++    if (filenameKey) {
++      chrome.storage.session.remove(filenameKey).catch(() => {});
++      filenameKey = '';
++    }
+     $('editDraft').disabled = $('pickVideo').disabled = $('save').disabled = $('discard').disabled = false;
+     const ok = state === 'complete';
+     if (ok) $('privacy').textContent = 'Чтобы начать новую запись, удалите черновик. Скачанный файл останется на диске.';
+@@ -603,8 +608,18 @@
+       const date = new Date(clip.created);
+       const stamp = new Date(date.getTime() - date.getTimezoneOffset() * 60000)
+           .toISOString().slice(0, 19).replace('T', ' ').replaceAll(':', '-');
++      // Our filename listener also handles recordings. Preserve the original
++      // name and location for the default mode, including repeated saves.
++      const filename = 'Запись ' + stamp + '.webm';
++      const url = clipUrl;
++      const {hrSortFiles} = await chrome.storage.local.get('hrSortFiles');
++      const mode = hrSortFiles === 'ru' ? 'ru' : 'flat';
++      filenameKey = 'hrFileName:' + url;
++      await chrome.storage.session.set({
++        [filenameKey]: {name: filename, mode, expires: Date.now() + 120000},
++      });
+       const id = await chrome.downloads.download({
+-        url: clipUrl, filename: 'Запись ' + stamp + '.webm', conflictAction: 'uniquify',
++        url, filename, conflictAction: 'uniquify',
+       });
+       downloadId = id;
+       // Small files may already have completed before the API returned an id.

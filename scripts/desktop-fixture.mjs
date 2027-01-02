@@ -23,7 +23,7 @@ export function video(req,res,data,type='video/webm') {
   respond(res,data.subarray(start,end+1),type,match?206:200,{'Accept-Ranges':'bytes',
     ...(match?{'Content-Range':'bytes '+start+'-'+end+'/'+data.length}:{})});
 }
-export async function desktopFixture(exe,out,serve,run,flags=[]){
+export async function desktopFixture(exe,out,serve,run,flags=[],localDownloads=false){
   const flag=process.argv.indexOf('--test-extension');
   if(flag>=0){
     const dir=resolve(process.argv[flag+1]);
@@ -45,6 +45,16 @@ export async function desktopFixture(exe,out,serve,run,flags=[]){
   await new Promise(r=>server.listen(0,'127.0.0.1',r));
   const port=server.address().port;
   const profile=join(dir,'profile');
+  if(localDownloads) {
+    // CDP's Browser.setDownloadBehavior would replace the requested names.
+    const dest=join(dir,'received');
+    await mkdir(dest);
+    await mkdir(join(profile,'Default'),{recursive:true});
+    await writeFile(join(profile,'Default','Preferences'),JSON.stringify({
+      download:{default_directory:dest,prompt_for_download:false,directory_upgrade:true},
+      savefile:{default_directory:dest},
+    }));
+  }
   child=spawn(resolve(exe),['--user-data-dir='+profile,'--headless=new','--mute-audio','--no-default-browser-check',
     '--no-first-run','--disable-background-networking','--no-proxy-server','--disable-quic','--remote-debugging-port=0',
     '--ignore-certificate-errors-spki-list='+spki,'--host-resolver-rules=MAP * 127.0.0.1:'+port,

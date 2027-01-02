@@ -82,3 +82,19 @@ and `build/pdf.worker.min.mjs` from
 [pdfjs-dist 6.5.438](https://www.npmjs.com/package/pdfjs-dist/v/6.5.438).
 The package license is included as `pdfjs-license.txt` in the built-in
 component and linked from the local index. No remote PDF service is used.
+
+## 12. Local PDF assembly
+
+[pdf-lib 1.17.1](https://www.npmjs.com/package/pdf-lib/v/1.17.1) is distributed under the MIT license.
+The built-in component bundles the unmodified UMD file `dist/pdf-lib.min.js`
+and its copyright and permission notice in `pdf-lib-license.txt`. It runs
+locally in a worker to assemble selected pages. The PDF reader remains
+[PDF.js](https://github.com/mozilla/pdf.js).
+
+## 13. Streaming checksums
+
+The file checker uses [@noble/hashes 2.5.1](https://www.npmjs.com/package/@noble/hashes/v/2.5.1)
+for SHA-256 on files above 4 MiB. The built-in component includes the tree-shaken ESM
+bundle `noble-sha256.js` and the [MIT license](https://github.com/paulmillr/noble-hashes/blob/main/LICENSE)
+in `noble-license.txt`. Copyright (c) 2022 Paul Miller (https://paulmillr.com).
+Bundle instructions appear in [BUILD.md](BUILD.md#загрузки-файлы-и-снимки).

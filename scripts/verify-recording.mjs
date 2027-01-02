@@ -350,7 +350,7 @@ try {
   await click('save');
   await waitFor(() => read("notice.textContent.includes('Файл сохранён')"), 'download complete');
   const file = (await readdir(downloadPath)).find(name => name.endsWith('.webm'));
-  assert(file);
+  assert.match(file,/^Запись \d{4}-\d\d-\d\d \d\d-\d\d-\d\d\.webm$/u,'preserve recording filename');
   const bytes = await readFile(join(downloadPath, file));
   assert.equal(bytes.subarray(0, 4).toString('hex'), '1a45dfa3');
   assert(bytes.includes(Buffer.from('V_VP8')) && bytes.includes(Buffer.from('A_OPUS')));
@@ -381,6 +381,18 @@ try {
   await waitFor(async () => (await readdir(downloadPath)).filter(n=>n.endsWith('.webm')).length===2 &&
       await read("notice.textContent.includes('Файл сохранён')"), 'unique second download');
   assert.deepEqual(await readFile(join(downloadPath, file)), bytes, 'existing file is untouched');
+  const copy=file.slice(0,-5)+' (1).webm';
+  assert.deepEqual(await readFile(join(downloadPath,copy)),bytes,'unique copy keeps date and contents');
+  const remaining=()=>read("chrome.storage.session.get(null).then(s=>Object.keys(s).filter(k=>k.startsWith('hrFileName:')).length)");
+  await waitFor(async()=>await remaining()===0,'no saved Blob names');
+  await read("chrome.storage.local.set({hrSortFiles:'ru'})");
+  await click('save');
+  await waitFor(() => read("notice.textContent.includes('Файл сохранён')"),'sorted recording');
+  await waitFor(async()=> (await readdir(downloadPath,{recursive:true})).includes(join('Видео',file)),'recording in selected folder');
+  assert.deepEqual(await readFile(join(downloadPath,'Видео',file)),bytes,'sorted name and contents');
+  await waitFor(async()=>await remaining()===0,'name cleared after sorting');
+  await read("chrome.storage.local.remove('hrSortFiles')");
+  console.log('PASS recording name, repeated save, selected folder, no temporary names');
   await click('discard');
   await render('remove-confirm');
   await click('keep');

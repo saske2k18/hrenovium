@@ -189,6 +189,7 @@ try {
     await click('save');
     await waitFor(()=>read("notice.textContent.includes('Файл сохранён')"),'WebM download');
     const file = (await readdir(downloadPath)).find(name=>name.endsWith('.webm'));
+    assert.match(file,/^Запись \d{4}-\d\d-\d\d \d\d-\d\d-\d\d\.webm$/u,'preserve tab recording filename');
     const bytes=await readFile(join(downloadPath,file));
     assert.equal(bytes.subarray(0,4).toString('hex'),'1a45dfa3');
     assert.equal(bytes.includes(Buffer.from('A_OPUS')),tone);

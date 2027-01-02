@@ -72,7 +72,7 @@ const context = vm.createContext({chrome, fetch, console, URL, AbortSignal,
                                   crypto: webcrypto, TextEncoder, Blob});
 const assets=join(root,'chrome/browser/resources/hrenovium_sites');
 const scripts=new Map();
-for(const file of ['filter_updates.js','deferred_tabs.js','local_library.js']){
+for(const file of ['filter_updates.js','deferred_tabs.js','local_library.js','file_rules.js']){
   if(source.includes("'"+file+"'"))scripts.set(file,await readFile(join(assets,file),'utf8'));
 }
 context.importScripts=(...files)=>{

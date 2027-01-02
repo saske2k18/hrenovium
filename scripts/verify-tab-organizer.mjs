@@ -12,15 +12,26 @@ await desktopFixture(exe,out,(req,res)=>{
    '/copy':'Семинар','/later':'Примеры типографики','/unsafe?token=sample':'Служебная страница','/notes':'Форма для заметок',
    '/guard':'Обработчик выхода'})[req.url]||'Исходный материал';
  respond(res,'<!doctype html><meta charset="utf-8"><title>'+title+'</title><h1>'+title+'</h1><input id="message">');
-},async({open,shot})=>{
+},async({open,shot,browser})=>{
+ // The debug socket can open before Chromium creates the initial window.
+ // Wait for that window so the first target cannot land in a second one.
+ const initial=await waitFor(async()=>{
+   const pages=(await browser.send('Target.getTargets')).targetInfos;
+   const blank=pages.find(t=>t.type==='page'&&t.url==='about:blank');
+   if(!blank)return false;
+   return (await browser.send('Browser.getWindowForTarget',{targetId:blank.targetId})).windowId;
+ },'initial browser window');
+ const windowOf=async p=>(await browser.send('Browser.getWindowForTarget',{targetId:p.id})).windowId;
  const add=async(path,host=origin)=>{
    const p=await open(host+path);
+   assert.equal(await windowOf(p),initial,'sample in initial window');
    await waitFor(()=>evaluate(p,'!!document.querySelector("h1")&&document.readyState==="complete"'),'article '+path);
    return p;
  };
  await add('/one');await add('/two','https://journal.test');
  await add('/three');await add('/four');
  const page=await open(component+'tabs.html');
+ assert.equal(await windowOf(page),initial,'organizer in initial window');
  const read=s=>evaluate(page,s);
  const click=async selector=>{
    const s=JSON.stringify(selector);
@@ -48,6 +59,10 @@ await desktopFixture(exe,out,(req,res)=>{
  const confirm=()=>click('dialog[open] #confirm');
  const cancel=()=>click('dialog[open] #cancel');
  await waitFor(async()=>(await boxes('proposed')).length>0,'group suggestions');
+ const starts=(await tabs()).map(t=>t[0]);
+ assert.deepEqual(starts,[origin+'/one','https://journal.test/two',origin+'/three',origin+'/four'],'four sample tabs in same window');
+ report.fixture=starts.length;
+ assert.equal(await read('document.querySelector("#subtitle").innerText.split(" ").pop()'),'4','all four visible to organizer');
  await shotAt('groups',934,864);
  assert((await boxes('proposed')).some(x=>x.includes('Учёба и книги')));
  await change('host');await delay(240);const hosts=await boxes('proposed');
