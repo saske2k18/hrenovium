@@ -1,0 +1,22 @@
+[
+  {
+    "label": "SHA-256 installer",
+    "result": "efff280f9e49683411d75fb27ac0fd31fbb415de5d52a074c5a327ac97f78750",
+    "expected": "efff280f9e49683411d75fb27ac0fd31fbb415de5d52a074c5a327ac97f78750"
+  },
+  {
+    "label": "SHA-256 1 GiB",
+    "result": "2e3ddffa44b2ee7d3c6a1584ce1fafa0ab386f31f7d41cda2a22b79136c4dcb1",
+    "expected": "2e3ddffa44b2ee7d3c6a1584ce1fafa0ab386f31f7d41cda2a22b79136c4dcb1"
+  },
+  {
+    "label": "reject 1 GiB plus one byte",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "no unhandled errors",
+    "result": [],
+    "expected": []
+  }
+]

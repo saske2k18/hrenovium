@@ -1,0 +1,1507 @@
+diff --git a/chrome/browser/extensions/api/content_settings/content_settings_api.cc b/chrome/browser/extensions/api/content_settings/content_settings_api.cc
+index 371a040..359af50 100644
+--- a/chrome/browser/extensions/api/content_settings/content_settings_api.cc
++++ b/chrome/browser/extensions/api/content_settings/content_settings_api.cc
+@@ -4,13 +4,16 @@
+ 
+ #include "chrome/browser/extensions/api/content_settings/content_settings_api.h"
+ 
++#include <algorithm>
+ #include <set>
+ #include <string>
+ #include <utility>
+ 
+ #include "base/command_line.h"
++#include "base/feature_list.h"
+ #include "base/functional/bind.h"
+ #include "base/strings/stringprintf.h"
++#include "base/time/time.h"
+ #include "base/values.h"
+ #include "chrome/browser/content_settings/cookie_settings_factory.h"
+ #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
+@@ -24,9 +27,12 @@
+ #include "components/content_settings/core/browser/cookie_settings.h"
+ #include "components/content_settings/core/browser/host_content_settings_map.h"
+ #include "components/content_settings/core/common/content_settings.h"
++#include "components/content_settings/core/common/content_settings_constraints.h"
+ #include "components/content_settings/core/common/content_settings_types.h"
++#include "components/content_settings/core/common/features.h"
+ #include "content/public/browser/browser_task_traits.h"
+ #include "content/public/browser/browser_thread.h"
++#include "content/public/browser/render_frame_host.h"
+ #include "content/public/common/webplugininfo.h"
+ #include "extensions/browser/api/content_settings/content_settings_helpers.h"
+ #include "extensions/browser/api/content_settings/content_settings_service.h"
+@@ -35,7 +41,11 @@
+ #include "extensions/common/api/extension_types.h"
+ #include "extensions/common/constants.h"
+ #include "extensions/common/error_utils.h"
++#include "extensions/common/extension.h"
++#include "extensions/common/manifest.h"
++#include "net/base/registry_controlled_domains/registry_controlled_domain.h"
+ #include "net/cookies/site_for_cookies.h"
++#include "url/url_constants.h"
+ 
+ using content::BrowserThread;
+ 
+@@ -65,6 +75,48 @@ bool RemoveContentType(base::ListValue& args,
+   return *content_type != ContentSettingsType::DEFAULT;
+ }
+ 
++// The built-in privacy page never writes a persistent exception for devices.
++// Scope this behavior to the component. Keep other extensions' API unchanged.
++constexpr char kHrenoviumSites[] = "ndhjhjmpgogamhnpmmbofookpjppfdln";
++
++bool IsSitePanel(const extensions::Extension* extension, const GURL& source) {
++  return extension && extension->id() == kHrenoviumSites &&
++         extensions::Manifest::IsComponentLocation(extension->location()) &&
++         source.SchemeIs(extensions::kExtensionScheme) &&
++         source.host() == kHrenoviumSites && source.path() == "/privacy.html";
++}
++
++bool IsDeviceGrant(ContentSettingsType type) {
++  return type == ContentSettingsType::MEDIASTREAM_CAMERA ||
++         type == ContentSettingsType::MEDIASTREAM_MIC ||
++         type == ContentSettingsType::GEOLOCATION;
++}
++
++bool SupportedDevice(ContentSettingsType type) {
++  // The newer geolocation permission has two independent choices. Keep its
++  // native prompt in charge if it has been explicitly enabled on Windows.
++  if (type == ContentSettingsType::GEOLOCATION &&
++      base::FeatureList::IsEnabled(
++          content_settings::features::kApproximateGeolocationPermission)) {
++    return false;
++  }
++  return IsDeviceGrant(type) &&
++         std::ranges::contains(
++             content_settings::GetTypesWithTemporaryGrantsInHcsm(), type);
++}
++
++bool TemporaryGrant(const content_settings::SettingInfo& info) {
++  return info.metadata.session_model() ==
++         content_settings::mojom::SessionModel::ONE_TIME;
++}
++
++bool CanGrant(ContentSetting setting, const content_settings::SettingInfo& info) {
++  return setting == CONTENT_SETTING_ASK &&
++         info.source == content_settings::SettingSource::kUser &&
++         info.primary_pattern == ContentSettingsPattern::Wildcard() &&
++         info.secondary_pattern == ContentSettingsPattern::Wildcard();
++}
++
+ // Errors.
+ constexpr char kIncognitoContextError[] =
+     "Can't modify regular settings from an incognito context.";
+@@ -186,6 +238,25 @@ ContentSettingsContentSettingGetFunction::Run() {
+       content_settings::ContentSettingToString(setting);
+   CHECK(!setting_string.empty(), base::NotFatalUntil::M161);
+   result.Set(ContentSettingsStore::kContentSettingKey, setting_string);
++  if (!incognito && profile->IsRegularProfile() &&
++      IsSitePanel(extension(), source_url()) &&
++      primary_url.SchemeIsHTTPOrHTTPS() && primary_url == secondary_url) {
++    if (content_type == ContentSettingsType::COOKIES) {
++      // The browsing-data remover treats cookies as a site-wide resource,
++      // including sibling hosts. Report that boundary before any removal.
++      auto domain = net::registry_controlled_domains::GetDomainAndRegistry(
++          primary_url, net::registry_controlled_domains::INCLUDE_PRIVATE_REGISTRIES);
++      result.Set("hrCookieSite",
++                 domain.empty() ? std::string(primary_url.host()) : domain);
++    } else if (SupportedDevice(content_type) &&
++               primary_url.SchemeIs(url::kHttpsScheme)) {
++      content_settings::SettingInfo details;
++      auto current =
++          map->GetContentSetting(primary_url, primary_url, content_type, &details);
++      result.Set("hrOneTime", TemporaryGrant(details));
++      result.Set("hrCanGrant", CanGrant(current, details));
++    }
++  }
+ 
+   return RespondNow(WithArguments(std::move(result)));
+ }
+@@ -320,6 +391,59 @@ ContentSettingsContentSettingSetFunction::Run() {
+     return RespondNow(Error(extension_misc::kIncognitoSessionOnlyErrorMessage));
+   }
+ 
++  if (extension_id() == kHrenoviumSites &&
++      extensions::Manifest::IsComponentLocation(extension()->location()) &&
++      IsDeviceGrant(content_type)) {
++    const GURL origin = primary_pattern.ToRepresentativeUrl();
++    Profile* profile = Profile::FromBrowserContext(browser_context());
++    if (!IsSitePanel(extension(), source_url()) ||
++        !render_frame_host() || render_frame_host()->GetParentOrOuterDocument() ||
++        !render_frame_host()->IsActive() || !user_gesture() ||
++        !profile->IsRegularProfile() || incognito ||
++        !SupportedDevice(content_type) || !origin.is_valid() ||
++        !origin.SchemeIs(url::kHttpsScheme) ||
++        primary_pattern != ContentSettingsPattern::FromURLNoWildcard(origin) ||
++        secondary_pattern != ContentSettingsPattern::Wildcard()) {
++      return RespondNow(Error("One-time access requires a user action for one HTTPS site."));
++    }
++    auto* map = HostContentSettingsMapFactory::GetForProfile(profile);
++    content_settings::SettingInfo details;
++    auto current =
++        map->GetContentSetting(origin, origin, content_type, &details);
++    if (setting == CONTENT_SETTING_ALLOW && CanGrant(current, details)) {
++      content_settings::ContentSettingConstraints once;
++      once.set_session_model(content_settings::mojom::SessionModel::ONE_TIME);
++      if (content_settings::ShouldTypeExpireActively(content_type)) {
++        once.set_lifetime(base::Minutes(15));
++      }
++      map->SetContentSettingDefaultScope(
++          origin, origin, content_type, CONTENT_SETTING_ALLOW, once);
++      content_settings::SettingInfo after;
++      const auto effective =
++          map->GetContentSetting(origin, origin, content_type, &after);
++      if (effective != CONTENT_SETTING_ALLOW || !TemporaryGrant(after)) {
++        // Never allow the preference provider to turn a temporary request
++        // into a durable grant if this profile lacks a one-time provider.
++        if (effective == CONTENT_SETTING_ALLOW &&
++            after.source == content_settings::SettingSource::kUser &&
++            after.primary_pattern == primary_pattern) {
++          map->SetContentSettingDefaultScope(origin, origin, content_type,
++                                             CONTENT_SETTING_DEFAULT);
++        }
++        return RespondNow(Error("Temporary access unavailable."));
++      }
++      return RespondNow(NoArguments());
++    }
++    if (setting == CONTENT_SETTING_ASK &&
++        current == CONTENT_SETTING_ALLOW && TemporaryGrant(details) &&
++        details.primary_pattern == primary_pattern) {
++      map->SetContentSettingDefaultScope(origin, origin, content_type,
++                                         CONTENT_SETTING_DEFAULT);
++      return RespondNow(NoArguments());
++    }
++    return RespondNow(Error("A separate site permission is already in effect."));
++  }
++
+   scoped_refptr<ContentSettingsStore> store =
+       ContentSettingsService::Get(browser_context())->content_settings_store();
+   store->SetExtensionContentSetting(extension_id(), primary_pattern,
+diff --git a/chrome/browser/resources/component_extension_resources.grd b/chrome/browser/resources/component_extension_resources.grd
+index 40a04c1..ba2feda 100644
+--- a/chrome/browser/resources/component_extension_resources.grd
++++ b/chrome/browser/resources/component_extension_resources.grd
+@@ -108,6 +108,11 @@
+         <include name="IDR_HRENOVIUM_RECORD_CSS" file="hrenovium_sites/record.css" type="BINDATA" />
+         <include name="IDR_HRENOVIUM_RECORD_JS" file="hrenovium_sites/record.js" type="BINDATA" />
+         <include name="IDR_HRENOVIUM_SHOT_START_JS" file="hrenovium_sites/shot-start.js" type="BINDATA" />
++        <include name="IDR_HRENOVIUM_AUTO_CLEAN_JS" file="hrenovium_sites/auto_clean.js" type="BINDATA" />
++        <include name="IDR_HRENOVIUM_PRIVACY_HTML" file="hrenovium_sites/privacy.html" type="BINDATA" />
++        <include name="IDR_HRENOVIUM_PRIVACY_CSS" file="hrenovium_sites/privacy.css" type="BINDATA" />
++        <include name="IDR_HRENOVIUM_PRIVACY_JS" file="hrenovium_sites/privacy.js" type="BINDATA" />
++        <include name="IDR_HRENOVIUM_SITE_PROXY_JS" file="hrenovium_sites/site_proxy.js" type="BINDATA" />
+         <include name="IDR_HRENOVIUM_FILES_HTML" file="hrenovium_sites/files.html" type="BINDATA" />
+         <include name="IDR_HRENOVIUM_FILES_JS" file="hrenovium_sites/files.js" type="BINDATA" />
+         <include name="IDR_HRENOVIUM_FILES_CSS" file="hrenovium_sites/files.css" type="BINDATA" />
+diff --git a/chrome/browser/resources/hrenovium_sites/auto_clean.js b/chrome/browser/resources/hrenovium_sites/auto_clean.js
+new file mode 100644
+index 0000000..270d048
+--- /dev/null
++++ b/chrome/browser/resources/hrenovium_sites/auto_clean.js
+@@ -0,0 +1,111 @@
++// Opt-in, per exact origin. Never walk the history. Only erase an origin
++// observed in an open, regular tab in this session. A stored rule by itself
++// never triggers removal on startup.
++(() => {
++  'use strict';
++  const key='hrAutoClean';
++  const observed='hrAutoSeen';
++  const receipts='hrLastClean';
++  const origin=value=>{
++    try {
++      const url=new URL(value);
++      if(/^https?:$/.test(url.protocol))return url.origin;
++    } catch {}
++    return '';
++  };
++  function valid(r){
++    if(!r || !r.origin || origin(r.origin)!==r.origin || typeof r.site!=='string')return false;
++    const host=new URL(r.origin).hostname;
++    return !r.site || (host===r.site || host.endsWith('.'+r.site)) &&
++      r.site.length>0 && r.site.length<254 && r.site.includes('.') &&
++      /^[a-z\d][a-z\d.-]*[a-z\d]$/.test(r.site);
++  }
++  async function rules(){
++    const data=(await chrome.storage.local.get(key))[key];
++    return (Array.isArray(data)?data:[]).slice(0,100).filter(valid);
++  }
++  function inUse(url,r){
++    if(url===r.origin)return true;
++    if(!r.site || !url)return false;
++    const host=new URL(url).hostname;
++    return host===r.site || host.endsWith('.'+r.site);
++  }
++  async function sites(){
++    const tabs=await chrome.tabs.query({});
++    const live=new Set();
++    for(const t of tabs){
++      if(t.incognito)continue;
++      if(t.url)live.add(origin(t.url));
++      if(t.pendingUrl)live.add(origin(t.pendingUrl));
++    }
++    live.delete('');
++    return live;
++  }
++  let enabled=null,revision=0,task=Promise.resolve(),timer=0;
++  let latestRules;
++  async function snapshot(){
++    const current=await rules();
++    enabled=current.length>0;
++    latestRules=current;
++    const state=await chrome.storage.session.get([observed,receipts]);
++    let remaining=new Set((state[observed]||[]).filter(o=>current.some(r=>r.origin===o)));
++    const dates=(state[receipts]||[]).filter(v=>current.some(r=>v.origin===r.origin));
++    // Capture open sources first, including newly enabled rules.
++    const live=enabled?await sites():new Set();
++    for(const r of current)if(live.has(r.origin))remaining.add(r.origin);
++    for(const address of remaining){
++      const item=current.find(r=>r.origin===address);
++      if(!item || [...live].some(url=>inUse(url,item)))continue;
++      // Re-read both the rule and the tab list at the point of removal.
++      // Abort on a navigation or policy change while either was pending.
++      const stamp=revision;
++      const [now,again]=await Promise.all([sites(),rules()]);
++      if(stamp!==revision || !again.some(r=>r.origin===address && r.site===item.site) ||
++          [...now].some(url=>inUse(url,item)))continue;
++      let okay=false;
++      try{
++        const types={localStorage:true,indexedDB:true,cacheStorage:true,serviceWorkers:true};
++        if(item.site)types.cookies=true;
++        await chrome.browsingData.remove({origins:[address]},types);
++        okay=true;
++      }catch{}
++      remaining.delete(address);
++      const old=dates.findIndex(v=>v.origin===address);
++      if(old>=0)dates.splice(old,1);
++      dates.unshift({origin:address,time:Date.now(),okay});
++    }
++    if(!enabled){
++      if(state[observed]||state[receipts])await chrome.storage.session.remove([observed,receipts]);
++      return;
++    }
++    const seen=[...remaining];
++    if(JSON.stringify(seen)!==JSON.stringify(state[observed]) ||
++       JSON.stringify(dates)!==JSON.stringify(state[receipts])){
++      await chrome.storage.session.set({[observed]:seen,[receipts]:dates});
++    }
++  }
++  function schedule(force=false){
++    if(!force && enabled===false)return;
++    ++revision;clearTimeout(timer);
++    timer=setTimeout(()=>{task=task.then(snapshot,snapshot).catch(()=>{enabled=null})},force?25:650);
++  }
++  chrome.tabs.onRemoved.addListener(()=>schedule());
++  chrome.tabs.onUpdated.addListener((id,changes,t)=>{
++    if(t?.incognito || !(changes.url || changes.status==='complete'))return;
++    if(changes.url || !latestRules || latestRules.some(r=>r.origin===origin(t?.url)))schedule();
++  });
++  chrome.storage.onChanged.addListener((changes,area)=>{
++    if(area==='local' && changes[key]){enabled=null;schedule(true)}
++  });
++  chrome.runtime.onStartup.addListener(()=>schedule(true));
++  chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
++    if(msg?.type!=='hrRefreshAutoClean' || sender.id!==chrome.runtime.id ||
++       sender.url?.split('#')[0]!==chrome.runtime.getURL('privacy.html'))return;
++    ++revision;
++    clearTimeout(timer);
++    task=task.then(snapshot,snapshot).then(()=>reply(true),()=>{enabled=null;reply(false)});
++    return true;
++  });
++  // Leave the worker dormant on installations without cleanup rules.
++  void rules().then(items=>{latestRules=items;enabled=!!items.length;if(enabled)schedule(true)}).catch(()=>{});
++})();
+diff --git a/chrome/browser/resources/hrenovium_sites/manifest.json b/chrome/browser/resources/hrenovium_sites/manifest.json
+index a7f356f..2429866 100644
+--- a/chrome/browser/resources/hrenovium_sites/manifest.json
++++ b/chrome/browser/resources/hrenovium_sites/manifest.json
+@@ -1,6 +1,6 @@
+ {
+   "manifest_version": 3,
+-  "version": "1.6.0",
++  "version": "1.6.1",
+   "icons": {
+     "16": "brand16.png",
+     "32": "brand32.png",
+@@ -25,6 +25,7 @@
+     "browsingData",
+     "downloads",
+     "nativeMessaging",
++    "proxy",
+     "webRequest"
+   ],
+   "action": {
+diff --git a/chrome/browser/resources/hrenovium_sites/popup.html b/chrome/browser/resources/hrenovium_sites/popup.html
+index f418cba..8861184 100644
+--- a/chrome/browser/resources/hrenovium_sites/popup.html
++++ b/chrome/browser/resources/hrenovium_sites/popup.html
+@@ -303,6 +303,8 @@
+     #protection-pane p, .rule-items { font-size:12px; color:var(--secondary); overflow-wrap:anywhere; }
+     #protection-pane button { padding:5px 9px; background:var(--control); }
+     #protection-pane button:enabled:hover { background:var(--hover); }
++    #open-site-details { justify-content:space-between; color:var(--accent); }
++    #open-site-details svg { width:16px; height:16px; }
+     #protection-back svg { transform:rotate(180deg); width:15px; height:15px; }
+     .rule-items>div { display:flex; gap:5px; align-items:center; justify-content:space-between;
+       padding:4px 0; border-top:1px solid var(--line); }
+@@ -491,6 +493,7 @@
+     </nav>
+     <section id="protection-pane" aria-label="Правила сайта" hidden>
+       <button id="protection-back" type="button"><svg aria-hidden="true"><use href="#next"/></svg>Назад</button>
++      <button id="open-site-details" type="button" disabled>Доступ, данные и соединения <svg aria-hidden="true"><use href="#next"/></svg></button>
+       <label><span>Защита от рекламных переходов</span><input id="site-navigation" type="checkbox" role="switch"></label>
+       <label><span>Пропуск интеграций</span><input id="site-sponsors" type="checkbox" role="switch"></label>
+       <p>Настройки зависят от общей защиты сайта и фильтров браузера.</p>
+diff --git a/chrome/browser/resources/hrenovium_sites/popup.js b/chrome/browser/resources/hrenovium_sites/popup.js
+index 61c7c25..f01eb93 100644
+--- a/chrome/browser/resources/hrenovium_sites/popup.js
++++ b/chrome/browser/resources/hrenovium_sites/popup.js
+@@ -218,9 +218,14 @@ async function init() {
+       chrome.contentSettings.cookies.set(
+           {primaryPattern: pattern, setting: cookiesEl.checked ? 'allow' : 'session_only'},
+           () => {
++            if(chrome.runtime.lastError){
++              cookiesEl.checked=!cookiesEl.checked;
++              statusEl.value='Правило cookie не удалось применить.';
++              return;
++            }
+             statusEl.value = cookiesEl.checked
+-                ? 'Cookies разрешены для ' + host
+-                : 'Cookies только для сессии на ' + host;
++                ? 'Cookie разрешены для ' + host
++                : 'Cookie до конца сеанса на ' + host;
+           });
+     });
+ 
+@@ -252,7 +257,21 @@ async function init() {
+       }
+     });
+ 
+-    clearBtn.addEventListener('click', () => {
++    let confirmingClear=0;
++    clearBtn.addEventListener('click', async event => {
++      if(!event.isTrusted || target.privateWindow || !await stillCurrent(target)){
++        statusEl.value='Откройте щит на активной странице в обычном окне.';
++        return;
++      }
++      if(performance.now()>=confirmingClear){
++        statusEl.value='Cookie удалятся для всего домена, включая поддомены. Возможен выход из аккаунтов. Чтобы продолжить, нажмите «Очистить данные» ещё раз.';
++        confirmingClear=performance.now()+12000;
++        setTimeout(()=>{
++          if(performance.now()>=confirmingClear && statusEl.value.startsWith('Cookie удалятся'))statusEl.value='';
++        },12500);
++        return;
++      }
++      confirmingClear=0;
+       if (!origin || !chrome.browsingData?.remove) {
+         statusEl.value = 'Очистка недоступна для этой страницы';
+         return;
+@@ -293,6 +312,11 @@ async function setupProtection(target){
+   const main=document.querySelector('main');
+   const status=el('rule-feedback');
+   const toggle=el('site-protection');
++  el('open-site-details').disabled=tabId===null;
++  el('open-site-details').onclick=async e=>{
++    if(!e.isTrusted || !await stillCurrent(target))return;
++    await chrome.tabs.create({windowId:target.windowId,url:chrome.runtime.getURL('privacy.html#tab='+tabId)});
++  };
+   const pick=el('pick-element');
+   const local='cosmetic:'+host;
+   const defaults={skipSponsors:false,preventAdNavigation:true,navigationExceptions:[],
+diff --git a/chrome/browser/resources/hrenovium_sites/privacy.css b/chrome/browser/resources/hrenovium_sites/privacy.css
+new file mode 100644
+index 0000000..ca23392
+--- /dev/null
++++ b/chrome/browser/resources/hrenovium_sites/privacy.css
+@@ -0,0 +1,37 @@
++#target{margin-bottom:20px}
++#target select{flex:1 1 230px;max-width:100%;text-overflow:ellipsis}
++#website:disabled{opacity:1;color:var(--hint)}
++#state{min-height:0;color:var(--okay);margin-bottom:14px;overflow-wrap:anywhere}
++#state[data-error]{color:var(--error)}
++#state:empty{display:none}
++.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
++.row>h3,.row>label{margin-right:auto}
++.panel+.panel{margin-top:20px}
++.panel p{margin:12px 0 18px;font-size:14px;color:var(--hint);line-height:1.55;overflow-wrap:anywhere}
++.panel p:last-child{margin-bottom:0}
++.panel p:empty{display:none}
++#devices-list .row,.line{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:16px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
++#devices-list b,.line strong{display:block;color:var(--ink);font-weight:620;font-size:15px}
++#devices-list .row > div,.line > div{flex:1 1 190px}
++#devices-list .row > div span,.line span,#watching{color:var(--hint);display:block;font-size:13px;margin-top:3px}
++#devices-list .row:last-child{border-bottom:1px solid var(--line)}
++.line:first-child{padding-top:0;border-top:0}
++.line:last-child{padding-bottom:0}
++#domains:not(:empty),#hits:not(:empty){margin-top:22px}
++#numbers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:17px 0}
++#numbers div{padding:10px 16px 14px;border:1px solid var(--line);border-radius:16px}
++#numbers strong{display:block;font-size:28px;font-weight:650;font-variant-numeric:tabular-nums;color:var(--tint)}
++.route{display:grid;grid-template-columns:1fr 2fr 1fr;gap:14px}
++.route label{min-width:0}
++.route input,.route select{width:100%;display:block;margin-top:6px}
++.sub{margin:26px 0 14px}
++dialog{background:var(--input);color:var(--ink);border:1px solid var(--line);border-radius:20px;max-width:min(450px,94vw);padding:24px;box-shadow:0 12px 65px #0e162845}
++dialog::backdrop{background:#121c335e}
++dialog p{margin:15px 0 24px;white-space:pre-line;overflow-wrap:anywhere}
++dialog .row{justify-content:flex-end}
++@media(max-width:640px){
++ .row select{flex:1 1 100%;width:100%}
++ .row{gap:9px}
++ #numbers,.route{grid-template-columns:1fr}
++ #devices-list button{width:100%}
++}
+diff --git a/chrome/browser/resources/hrenovium_sites/privacy.html b/chrome/browser/resources/hrenovium_sites/privacy.html
+new file mode 100644
+index 0000000..41afb38
+--- /dev/null
++++ b/chrome/browser/resources/hrenovium_sites/privacy.html
+@@ -0,0 +1,119 @@
++<!doctype html>
++<html lang="ru">
++<head>
++  <meta charset="utf-8">
++  <meta name="viewport" content="width=device-width, initial-scale=1">
++  <meta name="color-scheme" content="light dark">
++  <title>Доступ сайтов · HrenOvium</title>
++  <link id="hrenovium-palette" rel="stylesheet" href="chrome://theme/colors.css?sets=ui,chrome">
++  <script defer src="palette.js"></script>
++  <link rel="stylesheet" href="files.css">
++  <link rel="stylesheet" href="privacy.css">
++  <script type="module" src="privacy.js"></script>
++</head>
++<body>
++  <svg class="symbols" aria-hidden="true">
++    <symbol id="shield" viewBox="0 0 24 24"><path d="M12 2.5 21 6v5c0 5-4 9-9 10.5C7 20 3 16 3 11V6Z"/><path d="m8 12 3 3 5-6"/></symbol>
++    <symbol id="access" viewBox="0 0 24 24"><rect x="3" y="5" width="13" height="14" rx="4"/><path d="m16 10 5-3v10l-5-3z"/></symbol>
++    <symbol id="box" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12a8 3 0 0 0 16 0V6M4 12a8 3 0 0 0 16 0"/></symbol>
++    <symbol id="path" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M9 6h9a3 3 0 0 1 0 6H6a3 3 0 0 0 0 6h9"/></symbol>
++    <symbol id="report" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M8 16v-5m4 5V7m4 9v-3"/></symbol>
++    <symbol id="external" viewBox="0 0 24 24"><path d="M13 4h7v7m0-7L10 14M9 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3"/></symbol>
++  </svg>
++  <div class="workspace">
++    <aside>
++      <h1><svg aria-hidden="true"><use href="#shield"/></svg>Защита</h1>
++      <nav aria-label="Управление сайтом">
++        <a href="#devices"><svg aria-hidden="true"><use href="#access"/></svg>Разрешения</a>
++        <a href="#storage"><svg aria-hidden="true"><use href="#box"/></svg>Данные сайта</a>
++        <a href="#connections"><svg aria-hidden="true"><use href="#report"/></svg>Отчёт и запросы</a>
++        <a href="#proxy"><svg aria-hidden="true"><use href="#path"/></svg>Прокси</a>
++      </nav>
++      <button id="native"><svg aria-hidden="true"><use href="#external"/></svg>Все разрешения</button>
++    </aside>
++    <main>
++      <header><h2 tabindex="-1">Разрешения</h2></header>
++      <div id="target" class="row">
++        <label for="website">Вкладка</label>
++        <select id="website" dir="ltr"></select>
++        <button id="refresh">Обновить</button>
++      </div>
++      <div id="state" role="status" aria-live="polite"></div>
++      <section id="devices" hidden>
++        <div class="panel top">
++          <h3>Разовый доступ</h3>
++          <p>Разрешение действует для сайта, включая его другие вкладки в этом профиле. Доступ можно отозвать здесь.</p>
++          <div id="devices-list"></div>
++          <p class="hint">Для HTTPS. Браузер отзывает разовый доступ по правилам Chromium, в том числе после закрытия вкладок сайта. Сохранённые разрешения и запреты остаются без изменений.</p>
++          <button id="site-settings">Настройки выбранного сайта</button>
++        </div>
++      </section>
++      <section id="storage" hidden>
++        <div class="panel top">
++          <h3>Cookie и данные</h3>
++          <div class="row"><label for="cookie-mode">Cookie</label>
++            <select id="cookie-mode">
++              <option value="allow">Сохранять</option><option value="session_only">До конца сеанса</option>
++              <option value="block">Блокировать</option>
++            </select>
++            <button type="button" id="set-cookie">Применить</button>
++          </div>
++          <p id="cookie-info"></p>
++          <div class="row"><label for="clear-mode">После закрытия</label>
++            <select id="clear-mode">
++              <option value="none">Не очищать автоматически</option>
++              <option value="storage">Очищать хранилища страницы</option>
++              <option value="site">Хранилища и cookie всего домена</option>
++            </select>
++            <button class="primary" id="set-clear">Сохранить</button>
++          </div>
++          <p>При работающем браузере данные очищаются после закрытия последней вкладки или ухода с сайта. Включены Local Storage, IndexedDB, Cache Storage и сервис-воркеры.</p>
++          <p id="site-info"></p>
++        </div>
++        <h3 class="sub">Автоматическая очистка</h3>
++        <div id="clean-rules" class="panel"></div>
++      </section>
++      <section id="connections" hidden>
++        <div class="panel top">
++          <div class="row"><h3>Защита страницы</h3><button id="inspect">Проверить сейчас</button></div>
++          <p>Сетевые блокировки с момента загрузки документа. В статистику не входят скрытые элементы и пропуски в плеере.</p>
++          <div id="numbers" hidden>
++            <div><strong id="blocked"></strong>Блокировки</div>
++            <div><strong id="rules"></strong>Сработавшие правила</div>
++          </div>
++          <div id="hits"></div>
++          <p id="ad-state"></p>
++        </div>
++        <div class="panel">
++          <h3>Соединения с другими хостами</h3>
++          <p>На 10 минут для выбранной вкладки, пока открыт отчёт. Включены поддомены и запросы, которые могли быть заблокированы. Адреса страниц, параметры и содержимое запросов не записываются.</p>
++          <div class="row"><button id="listen" class="primary">Начать наблюдение</button><button id="forget" disabled>Очистить</button><output id="watching"></output></div>
++          <div id="domains"></div>
++        </div>
++      </section>
++      <section id="proxy" hidden>
++        <div class="panel top">
++          <h3>Прокси для одного хоста</h3>
++          <p>Только для выбранного имени сайта, без поддоменов. Укажите адрес доверенного сервера без логина и пароля.</p>
++          <div class="route">
++            <label>Протокол<select id="protocol"><option value="PROXY">HTTP</option><option value="HTTPS">HTTPS</option><option value="SOCKS5">SOCKS5</option></select></label>
++            <label>Сервер<input id="address" placeholder="127.0.0.1" maxlength="253" dir="ltr" spellcheck="false" autocomplete="off"></label>
++            <label>Порт<input id="port" inputmode="numeric" placeholder="8080" maxlength="5" dir="ltr" autocomplete="off"></label>
++          </div>
++          <p id="route-info"></p>
++          <button class="primary" id="save-route">Применить правило</button>
++        </div>
++        <h3 class="sub">Маршруты профиля</h3>
++        <div id="routes" class="panel"></div>
++      </section>
++    </main>
++    <dialog aria-labelledby="confirm-title">
++      <form method="dialog">
++        <h3 id="confirm-title"></h3>
++        <p id="question"></p>
++        <div class="row"><button id="cancel" value="cancel" autofocus>Отмена</button><button class="primary" id="confirm" value="yes">Подтвердить</button></div>
++      </form>
++    </dialog>
++  </div>
++</body>
++</html>
+diff --git a/chrome/browser/resources/hrenovium_sites/privacy.js b/chrome/browser/resources/hrenovium_sites/privacy.js
+new file mode 100644
+index 0000000..39f3560
+--- /dev/null
++++ b/chrome/browser/resources/hrenovium_sites/privacy.js
+@@ -0,0 +1,420 @@
++import * as proxy from './site_proxy.js';
++const $=id=>document.getElementById(id);
++const pages=['devices','storage','connections','proxy'];
++const newItem=(tag,text='')=>{
++  const node=document.createElement(tag);node.textContent=text;return node;
++};
++const clearKey='hrAutoClean';
++const selection=$('website');
++const box=document.querySelector('dialog');
++const clock=time=>new Date(time).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
++const origin=value=>{try{
++  const u=new URL(value);
++  return /^https?:$/.test(u.protocol)&&!u.password&&!u.username?u.origin:'';
++}catch{return ''}};
++const valid=t=>t&&!t.incognito&&t.id>0&&!t.pendingUrl&&origin(t.url);
++let generation=0,active,records=[],view,writing=false;
++function flash(text='',error=false){
++  $('state').textContent=text;
++  $('state').toggleAttribute('data-error',error);
++}
++function row(title,label,node) {
++  const div=newItem('div'),detail=newItem('div');
++  div.className='line';
++  detail.append(newItem('strong',title),newItem('span',label));
++  div.append(detail);
++  if(node)div.append(node);
++  return div;
++}
++function request(title,description,action){
++  if(box.open)return Promise.resolve(false);
++  $('confirm-title').textContent=title;
++  $('question').textContent=description;
++  $('confirm').textContent=action;
++  box.returnValue='cancel';
++  return new Promise(resolve=>{
++    box.addEventListener('close',()=>resolve(box.returnValue==='yes'),{once:true});
++    box.showModal();
++  });
++}
++function action(node,command){
++  node.onclick=async event=>{
++    if(!event.isTrusted||writing||node.disabled)return;
++    const seq=generation;
++    node.disabled=true;writing=true;flash();
++    try {await command(seq)}
++    catch {if(seq===generation)flash('Не удалось выполнить действие. Проверьте вкладку и действующие настройки.',true)}
++    finally {
++      writing=false;
++      if(node.isConnected && seq===generation)node.disabled=false;
++      if(generation!==seq)void render().catch(renderError);
++    }
++  };
++}
++async function current(seq){
++  const before=active;
++  if(!before || generation!==seq)throw Error('tab');
++  const tab=await chrome.tabs.get(before.id);
++  if(generation!==seq || active!==before || valid(tab)!==before.origin)throw Error('changed');
++  return before;
++}
++async function reload(wanted=active?.id){
++  const seq=++generation;
++  pauseWatch(true);flash();
++  const tabs=await chrome.tabs.query({});
++  if(seq!==generation)return;
++  records=tabs.filter(valid).sort((a,b)=>(b.lastAccessed||0)-(a.lastAccessed||0)).map(t=>{
++    const url=new URL(t.url);
++    return {id:t.id,origin:url.origin,host:url.hostname};
++  });
++  const counts=new Map();
++  for(const rec of records)counts.set(rec.origin,(counts.get(rec.origin)||0)+1);
++  const numbers=new Map();
++  selection.replaceChildren();
++  for(const rec of records){
++    const index=(numbers.get(rec.origin)||0)+1;
++    numbers.set(rec.origin,index);
++    const label=rec.origin+(counts.get(rec.origin)>1?' · вкладка '+index:'');
++    selection.add(new Option(label,String(rec.id)));
++  }
++  active=records.find(t=>t.id===wanted)||records[0];
++  if(!active)selection.add(new Option('Нет открытых сайтов',''));
++  else selection.value=String(active.id);
++  selection.disabled=!active;
++  await render();
++}
++async function render(){
++  const seq=++generation;
++  if(box.open)box.close('cancel');
++  const key=location.hash.slice(1);
++  view=pages.includes(key)?key:'devices';
++  for(const link of document.querySelectorAll('nav a')){
++    const name=link.hash.slice(1);
++    document.getElementById(name).hidden=name!==view;
++    if(name===view){
++      link.setAttribute('aria-current','page');
++      document.querySelector('h2').textContent=link.textContent;
++    }else link.removeAttribute('aria-current');
++  }
++  if(view!=='connections')pauseWatch(true);
++  if(!active)flash('Откройте сайт в обычной вкладке и нажмите «Обновить».');
++  if(view==='devices')await devices(seq);
++  if(view==='storage')await storage(seq);
++  if(view==='connections')await report(seq);
++  if(view==='proxy')await routes(seq);
++}
++function renderError(){flash('Не удалось получить состояние сайта. Нажмите «Обновить».',true)}
++
++async function devices(seq){
++  const list=$('devices-list');
++  list.replaceChildren();
++  $('site-settings').disabled=!active;
++  if(!active)return;
++  const secure=active.origin.startsWith('https://');
++  const controls=[['camera','Камера'],['microphone','Микрофон'],['location','Местоположение']];
++  for(const [id,title] of controls){
++    const api=chrome.contentSettings[id];
++    let detail;
++    try{if(api)detail=await api.get({primaryUrl:active.origin+'/'})}catch{}
++    if(seq!==generation)return;
++    const once=detail?.hrOneTime===true,grant=detail?.hrCanGrant===true;
++    const labels={block:'Запрещено',allow:'Разрешено',ask:'Спрашивать'};
++    const label=once?'Разрешено разово':labels[detail?.setting]||'Управляется браузером';
++    const button=newItem('button',once?'Отозвать':'Разрешить разово');
++    button.id='grant-'+id;
++    const value=secure?label:'Доступен только на сайтах HTTPS';
++    button.disabled=!(secure&&(grant||once));
++    if(button.disabled)button.title='Используйте настройки сайта или штатный запрос браузера.';
++    button.setAttribute('aria-label',title+' · '+button.textContent);
++    list.append(row(title,value,button));
++    action(button,async stamp=>{
++      const target=await current(stamp);
++      if(!once&&!await request(title+' · разовый доступ',
++          target.origin+'\n\nРазрешить этому сайту использовать ресурс сейчас? Это распространяется и на его другие вкладки.',
++          'Разрешить разово'))return;
++      await current(stamp);
++      const check=await api.get({primaryUrl:target.origin+'/'});
++      if(stamp!==generation || (once?check.hrOneTime!==true:check.hrCanGrant!==true))throw Error('state');
++      // These two capabilities are returned only by our component endpoint.
++      // Never use a generic browser's persistent allow or ask as a fallback.
++      await api.set({primaryPattern:target.origin+'/*',setting:once?'ask':'allow'});
++      const result=await api.get({primaryUrl:target.origin+'/'});
++      if(stamp!==generation)return;
++      if(once?result.hrOneTime:result.hrOneTime!==true)throw Error('grant');
++      await devices(stamp);
++      flash(once?'Разрешение отозвано.':'Доступ предоставлен разово. Вернитесь на сайт.');
++    });
++  }
++}
++function timeOf(item,dates) {
++  const receipt=dates.find(d=>d.origin===item.origin);
++  const scope=item.site?'Хранилища и cookie для '+item.site:'Только хранилища';
++  if(!receipt)return scope;
++  return scope+' · '+(receipt.okay?'Очищено в ':'Ошибка в ')+clock(receipt.time);
++}
++async function cleanRules(){
++  const data=await chrome.storage.local.get({[clearKey]:[]});
++  return Array.isArray(data[clearKey])?data[clearKey].filter(r=>r?.origin&&r.origin===origin(r.origin)):[];
++}
++async function editRule(previous,entry){
++  await navigator.locks.request('hrEditPrivacyRules',async()=>{
++    const all=await cleanRules();
++    const host=entry?.origin||previous?.origin;
++    if(!host || JSON.stringify(all.find(r=>r.origin===host))!==JSON.stringify(previous))
++      throw Error('changed');
++    const changed=all.filter(r=>r.origin!==host);
++    if(entry)changed.push(entry);
++    if(changed.length>100)throw Error('limit');
++    await chrome.storage.local.set({[clearKey]:changed});
++  });
++  const reply=await chrome.runtime.sendMessage({type:'hrRefreshAutoClean'});
++  if(!reply)throw Error('worker');
++}
++async function storage(seq){
++  const list=$('clean-rules'),target=active;
++  list.replaceChildren();
++  const api=chrome.contentSettings.cookies;
++  const [detail,all,marks]=await Promise.all([
++    target?api.get({primaryUrl:target.origin+'/'}).catch(()=>null):null,
++    cleanRules(),chrome.storage.session.get({hrLastClean:[]})
++  ]);
++  if(seq!==generation)return;
++  const match=all.find(r=>r.origin===target?.origin);
++  const domain=detail?.hrCookieSite;
++  const cookieOpt=$('clear-mode').querySelector('[value=site]');
++  const allowSite=!!target && !!domain && domain.includes('.') &&
++    (target.host===domain||target.host.endsWith('.'+domain)) && !/^\d+(?:\.\d+){3}$/.test(domain);
++  cookieOpt.disabled=!allowSite;
++  $('cookie-mode').value=detail?.setting||'';
++  $('set-cookie').disabled=$('cookie-mode').disabled=!detail;
++  $('clear-mode').value=match?.site?'site':match?'storage':'none';
++  $('set-clear').disabled=$('clear-mode').disabled=!target;
++  $('cookie-info').textContent='Дополнительные ограничения сторонних cookie и правила администратора сохраняются.';
++  $('site-info').textContent=allowSite?'Для режима с cookie браузер дождётся закрытия вкладок '+domain+' и его поддоменов. Это может завершить сеансы на этих сайтах.':'Автоматическое удаление cookie домена здесь недоступно.';
++  if(!all.length)list.append(newItem('p','Правил пока нет. Сайты сохраняют данные по обычным настройкам браузера.'));
++  for(const rule of all){
++    const remove=newItem('button','Отключить');
++    remove.setAttribute('aria-label','Отключить очистку '+rule.origin);
++    list.append(row(rule.origin,timeOf(rule,marks.hrLastClean),remove));
++    action(remove,async stamp=>{
++      await editRule(rule,null);
++      if(stamp===generation){await storage(stamp);flash('Правило отключено. Данные не удалялись.')}
++    });
++  }
++  action($('set-clear'),async stamp=>{
++    const mode=$('clear-mode').value;
++    if(!['none','site','storage'].includes(mode)||mode==='site'&&!allowSite)throw Error('value');
++    if(mode==='none'&&!match){flash('Автоматическая очистка отключена.');return}
++    const item=mode==='none'?null:{origin:target.origin,site:mode==='site'?domain:''};
++    if(item&&!await request('Очищать после закрытия?',
++          'Хранилища '+target.origin+' будут удаляться автоматически. Можно потерять черновики и автономные данные.'+
++          (item.site?'\n\nБудут удалены и все cookie домена '+domain+' с поддоменами. Возможен выход из аккаунтов.':' Cookie останутся.'),
++          'Включить очистку'))return;
++    await current(stamp);
++    await editRule(match,item);
++    if(stamp===generation){await storage(stamp);flash(item?'Правило сохранено.':'Автоматическая очистка отключена.')}
++  });
++  action($('set-cookie'),async stamp=>{
++    const setting=$('cookie-mode').value;
++    const name=$('cookie-mode').selectedOptions[0]?.text;
++    if(!['allow','session_only','block'].includes(setting))throw Error('setting');
++    if(!await request('Изменить правило cookie?',target.origin+'\n\n'+name+'. После изменения может потребоваться обновить страницу.','Применить'))return;
++    await current(stamp);
++    await api.set({primaryPattern:target.origin+'/*',setting});
++    if(seq!==generation)return;
++    await storage(stamp);
++    if($('cookie-mode').value===setting)flash('Правило cookie применено.');
++    else flash('Действует более приоритетная настройка браузера.',true);
++  });
++}
++
++// The page, never the service worker, owns this subscription. No listeners
++// for browsing traffic exist on its behalf until the button is pressed.
++let watch=null;
++const counts=new Map();
++let paintTimer=0,limitTimer=0;
++function showNames(){
++  clearTimeout(paintTimer);paintTimer=0;
++  const list=$('domains');
++  list.replaceChildren();
++  for(const [name,info] of [...counts].sort((a,b)=>b[1].n-a[1].n)){
++    const ago=clock(info.last);
++    list.append(row(name,info.kind+' · '+ago,newItem('strong',String(info.n))));
++  }
++  $('forget').disabled=!counts.size && !watch;
++}
++function pauseWatch(clear=false){
++  if(watch)chrome.webRequest.onBeforeRequest.removeListener(watch.onRequest);
++  clearTimeout(limitTimer);
++  watch=null;
++  $('listen').textContent='Начать наблюдение';
++  $('watching').textContent='';
++  if(clear)counts.clear();
++  showNames();
++}
++function beginWatch(source){
++  const until=Date.now()+600000;
++  const names={image:'Изображение',media:'Медиа',xmlhttprequest:'Данные',
++    script:'Скрипт',stylesheet:'Стили',font:'Шрифт',sub_frame:'Встроенная страница',
++    websocket:'WebSocket',ping:'Фоновый запрос'};
++  function onRequest(d){
++    if(d.incognito||d.tabId!==source.id||active!==source||view!=='connections')return;
++    if(Date.now()>until){pauseWatch();return}
++    let url;
++    try{url=new URL(d.url)}catch{return}
++    if(d.type==='main_frame'){
++      if(url.origin!==source.origin)pauseWatch(true);
++      return;
++    }
++    const name=url.hostname;
++    if(!name||name===source.host)return;
++    const label=counts.size>=80&&!counts.has(name)?'Остальные хосты':name;
++    const info=counts.get(label)||{n:0};
++    info.n+=1;info.kind=names[d.type]||'Прочее';info.last=Date.now();
++    counts.set(label,info);
++    if(!paintTimer)paintTimer=setTimeout(showNames,300);
++  }
++  chrome.webRequest.onBeforeRequest.addListener(onRequest,{
++    tabId:source.id,urls:['https://*/*','http://*/*','ws://*/*','wss://*/*']
++  });
++  watch={onRequest};
++  limitTimer=setTimeout(()=>pauseWatch(),600000);
++  $('watching').textContent='До '+clock(until)+' · до 80 имён';
++  $('listen').textContent='Остановить';
++  $('forget').disabled=false;
++}
++async function report(seq){
++  $('inspect').disabled=$('listen').disabled=!active;
++  $('blocked').textContent=$('rules').textContent='';
++  $('numbers').hidden=true;
++  $('hits').replaceChildren();$('ad-state').textContent='';
++  if(!active)return;
++  const settings=await chrome.storage.local.get({blockAds:true,adExceptSites:[]});
++  if(seq!==generation)return;
++  const excluded=settings.adExceptSites.some(x=>x===active.host||active.host.endsWith('.'+x));
++  $('ad-state').textContent=excluded?'Сайт в исключениях.':settings.blockAds?
++    'Блокировка рекламы включена.':'Блокировка рекламы выключена.';
++}
++action($('listen'),async seq=>{
++  if(watch){pauseWatch();return}
++  beginWatch(await current(seq));
++});
++$('forget').onclick=()=>pauseWatch(true);
++action($('inspect'),async seq=>{
++  const page=await current(seq);
++  const [stamp]=await chrome.scripting.executeScript({
++    target:{tabId:page.id,frameIds:[0]},func:()=>[location.origin,performance.timeOrigin]
++  });
++  if(stamp?.result?.[0]!==page.origin)throw Error('document');
++  const dnr=chrome.declarativeNetRequest;
++  try{
++    const [{rulesMatchedInfo},rules]=await Promise.all([
++      dnr.getMatchedRules({tabId:page.id,minTimeStamp:stamp.result[1]}),dnr.getDynamicRules()
++    ]);
++    const [after]=await chrome.scripting.executeScript({
++      target:{tabId:page.id,documentIds:[stamp.documentId]},func:()=>location.origin
++    });
++    if(seq!==generation||!after?.result||after.result!==page.origin||after.frameId!==0)return;
++    const blocks=new Set(rules.filter(v=>v.action.type==='block').map(v=>v.id));
++    const hits=new Map();
++    let n=0;
++    for(const entry of rulesMatchedInfo){
++      const {rule}=entry;
++      if(rule.rulesetId==='_dynamic'&&blocks.has(rule.ruleId)){
++        hits.set(rule.ruleId,(hits.get(rule.ruleId)||0)+1);++n;
++      }
++    }
++    $('numbers').hidden=false;
++    $('blocked').textContent=String(n);$('rules').textContent=String(hits.size);
++    const list=$('hits');list.replaceChildren();
++    for(const [rule,times] of [...hits].sort((a,b)=>b[1]-a[1]).slice(0,12)){
++      const label=rule===1?'Рекламные домены':rule===100?'Подписки и личные фильтры':
++        rule===101?'Фильтры сторонних запросов':'Сетевой фильтр';
++      list.append(row(label,'Правило № '+rule,newItem('strong',String(times))));
++    }
++    if(!n)list.append(newItem('p','У активных блокирующих правил пока нет зарегистрированных срабатываний.'));
++  }catch{if(generation===seq)flash('Документ сменился или достигнут лимит проверок. Повторите позже.',true)}
++});
++
++async function routes(seq){
++  const before=await proxy.inspect();
++  if(seq!==generation)return;
++  const list=$('routes'),target=active;
++  const item=before.rows.find(r=>r[0]===target?.host);
++  const fields=['protocol','address','port'];
++  for(const [index,name] of fields.entries()){
++    $(name).value=item?String(item[index+1]):index?'':'PROXY';
++  }
++  const eligible=target&&proxy.validHost(target.host);
++  $('route-info').textContent=!before.available?
++    'Настройкой управляет система или другой прокси. Существующий маршрут останется в силе.':
++    !eligible?'Выберите сайт с публичным именем. Локальные адреса и IP не поддерживаются.':
++    'Для других хостов используется прямое соединение. Системный прокси будет заменён в обычных окнах этого профиля до удаления последнего правила.';
++  for(const name of [...fields,'save-route'])$(name).disabled=!before.available||!eligible;
++  list.replaceChildren();
++  if(!before.rows.length)list.append(newItem('p','Правил HrenOvium пока нет.'));
++  for(const [host,mode,address,port] of before.rows){
++    const remove=newItem('button','Удалить');
++    remove.setAttribute('aria-label','Удалить прокси для '+host);
++    const target=[mode==='PROXY'?'HTTP':mode,address+':'+port].join(' · ');
++    list.append(row(host,target,remove));
++    action(remove,async stamp=>{
++      if(!await request('Удалить правило для '+host+'?',before.rows.length===1?
++          'Вновь заработают прежние настройки соединения.':'Соединения с этим хостом пойдут напрямую.','Удалить'))return;
++      if(stamp!==generation)return;
++      await navigator.locks.request('hrProxyRules',()=>proxy.apply(before,before.rows.filter(r=>r[0]!==host)));
++      if(stamp===generation){await routes(stamp);flash('Маршрут удалён.')}
++    });
++  }
++  action($('save-route'),async stamp=>{
++    const route=proxy.normalized(target.host,...fields.map(id=>$(id).value));
++    if(!route){flash('Нужны имя или IPv4 сервера и порт от 1 до 65535. Схемы, пути и пароли не поддерживаются.',true);return}
++    const reduced=before.rows.filter(r=>r[0]!==route[0]);
++    if(reduced.length>=32){flash('Можно указать до 32 маршрутов.',true);return}
++    const protocol=route[1]==='PROXY'?'HTTP':route[1];
++    if(!await request('Изменить маршрутизацию профиля?',
++        target.host+' → '+protocol+' '+route[2]+':'+route[3]+
++        '\n\nПрокси увидит обращения к этому хосту. Остальные хосты пойдут напрямую, в обход системного прокси. Если он вам нужен, оставьте текущие настройки.',
++        'Включить'))return;
++    await current(stamp);
++    await navigator.locks.request('hrProxyRules',()=>proxy.apply(before,[...reduced,route]));
++    if(stamp===generation){await routes(stamp);flash('Прокси настроен. Откройте сайт заново для проверки подключения.')}
++  });
++}
++
++$('native').onclick=()=>chrome.tabs.create({url:'chrome://settings/content'});
++action($('site-settings'),async seq=>{
++  const site=await current(seq);
++  await chrome.tabs.create({url:'chrome://settings/content/siteDetails?site='+encodeURIComponent(site.origin)});
++});
++$('refresh').onclick=()=>reload().catch(renderError);
++selection.onchange=()=>{
++  pauseWatch(true);flash();
++  active=records.find(t=>t.id===Number(selection.value));
++  void render().catch(renderError);
++};
++addEventListener('hashchange',()=>{
++  flash();pauseWatch(true);
++  render().then(()=>{document.querySelector('h2').focus();scrollTo(0,0)}).catch(renderError);
++});
++function changed(id){
++  if(id!==active?.id)return;
++  pauseWatch(true);
++  active=null;
++  selection.value='';
++  flash('Вкладка закрыта или перешла на другой сайт. Обновите список.',true);
++  void render().catch(renderError);
++}
++chrome.tabs.onRemoved.addListener(changed);
++chrome.tabs.onUpdated.addListener((id,changes)=>{
++  if(id===active?.id && changes.url && origin(changes.url)!==active.origin)changed(id);
++});
++addEventListener('pagehide',()=>pauseWatch(true));
++if(chrome.extension.inIncognitoContext) {
++  document.querySelector('.workspace').replaceChildren(newItem('h2','Управление сайтами доступно в обычном окне.'));
++}else{
++  const parameters=new URLSearchParams(location.hash.slice(1));
++  const preferred=Number(parameters.get('tab'));
++  if(preferred>0)history.replaceState(null,'',location.pathname+'#devices');
++  reload(preferred).catch(renderError);
++}
+diff --git a/chrome/browser/resources/hrenovium_sites/site_proxy.js b/chrome/browser/resources/hrenovium_sites/site_proxy.js
+new file mode 100644
+index 0000000..29acaab
+--- /dev/null
++++ b/chrome/browser/resources/hrenovium_sites/site_proxy.js
+@@ -0,0 +1,75 @@
++// The generated PAC data is the single source of truth. No URL, port,
++// bypass, or script text is accepted from a web document.
++const policy=chrome.proxy?.settings;
++const owner='controlled_by_this_extension';
++const maxRules=32;
++const header='// HrenOvium site proxy 1\nvar hrRoutes=';
++const footer=';\nfunction FindProxyForURL(url,host){\n'+
++  '  var name=host.toLowerCase().replace(/\\.$/,"");\n'+
++  '  for(var i=0;i<hrRoutes.length;i++){\n'+
++  '    var r=hrRoutes[i];\n'+
++  '    if(name===r[0])return r[1]+" "+r[2]+":"+r[3];\n'+
++  '  }\n'+
++  '  return "DIRECT";\n}';
++const ip=/^\d+(?:\.\d+){3}$/;
++export function validHost(value,server=false){
++  if(typeof value!=='string' || value.length>253 ||
++     !/^[a-z0-9.-]+$/.test(value) || value.split('.').some(p=>!p || p.length>63 || p.startsWith('-') || p.endsWith('-')))return false;
++  try{
++    if(new URL('https://'+value+'/').hostname!==value)return false;
++  }catch{return false}
++  if(!server && (!value.includes('.') || ip.test(value) ||
++      /(?:^|\.)(local|localhost|internal|onion|invalid|arpa)$/.test(value)))return false;
++  return true;
++}
++export function normalized(host,protocol,address,port){
++  const server=String(address).trim().toLowerCase();
++  if(!validHost(host) || !validHost(server,true) || server===host ||
++     !['PROXY','HTTPS','SOCKS5'].includes(protocol) ||
++     !/^[1-9]\d{0,4}$/.test(String(port)) || Number(port)>65535 ||
++     server==='0.0.0.0' || server==='255.255.255.255')return null;
++  return [host,protocol,server,Number(port)];
++}
++function script(rows){
++  if(!Array.isArray(rows) || !rows.length || rows.length>maxRules)throw Error('routes');
++  const hosts=new Set();
++  for(const row of rows){
++    if(!Array.isArray(row) || row.length!==4 || hosts.has(row[0]) ||
++       JSON.stringify(normalized(...row))!==JSON.stringify(row))throw Error('route');
++    hosts.add(row[0]);
++  }
++  return header+JSON.stringify(rows)+footer;
++}
++export async function inspect(){
++  if(!policy)return {available:false,rows:[]};
++  const {levelOfControl:level,value}=await policy.get({incognito:false});
++  if(level==='controllable_by_this_extension' && ['system','direct'].includes(value?.mode))
++    return {available:true,mode:value.mode,rows:[]};
++  if(level!==owner || value?.mode!=='pac_script' ||
++     !value.pacScript?.data?.startsWith(header))return {available:false,rows:[]};
++  const data=value.pacScript.data;
++  try {
++    const rows=JSON.parse(data.slice(header.length,-footer.length));
++    if(data===script(rows))return {available:true,mode:'pac_script',rows};
++  }catch{}
++  return {available:false,rows:[]};
++}
++export async function apply(expected,rows){
++  const latest=await inspect();
++  if(!latest.available || JSON.stringify(latest)!==JSON.stringify(expected))throw Error('changed');
++  if(rows.length){
++    await policy.set({scope:'regular_only',value:{mode:'pac_script',pacScript:{mandatory:true,data:script(rows)}}});
++  }else if(latest.rows.length){
++    await policy.clear({scope:'regular_only'});
++  }
++  const check=await inspect();
++  if(!check.available || JSON.stringify(check.rows)!==JSON.stringify(rows)){
++    if(rows.length && (await policy.get({incognito:false})).levelOfControl===owner){
++      if(latest.rows.length)
++        await policy.set({scope:'regular_only',value:{mode:'pac_script',pacScript:{mandatory:true,data:script(latest.rows)}}});
++      else await policy.clear({scope:'regular_only'});
++    }
++    throw Error('rejected');
++  }
++  return check;
++}
+diff --git a/chrome/browser/resources/hrenovium_sites/worker.js b/chrome/browser/resources/hrenovium_sites/worker.js
+index 157e64b..964033e 100644
+--- a/chrome/browser/resources/hrenovium_sites/worker.js
++++ b/chrome/browser/resources/hrenovium_sites/worker.js
+@@ -1,4 +1,4 @@
+-importScripts('filter_updates.js','deferred_tabs.js','local_library.js','file_rules.js');
++importScripts('filter_updates.js','deferred_tabs.js','local_library.js','file_rules.js','auto_clean.js');
+ 
+ const blockedHosts = [
+   'doubleclick.net', 'googlesyndication.com', 'googleadservices.com',
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.html b/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
+index 9bd1b44..185b4ad 100644
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.html
+@@ -399,8 +399,29 @@
+       <div id="trusted-cookie-list" class="chip-list"></div>
+       <div class="inline-actions">
+         <a class="nav-link" href="chrome-extension://ndhjhjmpgogamhnpmmbofookpjppfdln/options.html" target="_top">$i18n{personalAdBlockerBannersAndVideosSD}<svg class="setting-symbol" viewBox="0 0 20 20" aria-hidden="true"><use href="#hr-external"/></svg></a>
++        <a class="nav-link" href="chrome-extension://ndhjhjmpgogamhnpmmbofookpjppfdln/privacy.html" target="_top">$i18n{personalSiteAccess}<svg class="setting-symbol" viewBox="0 0 20 20" aria-hidden="true"><use href="#hr-external"/></svg></a>
+         <a class="nav-link" href="chrome://settings/content" target="_top">$i18n{personalCameraMicrophoneAndLocationPermissions}<svg class="setting-symbol" viewBox="0 0 20 20" aria-hidden="true"><use href="#hr-external"/></svg></a>
+       </div>
++      <div class="game-settings">
++        <label class="game-policy">
++          <span>$i18n{personalIdleLock}</span>
++          <select id="pref-idle-lock" aria-describedby="lock-hint">
++            <option value="0">$i18n{personalIdleOff}</option>
++            <option value="5">$i18n{personalIdleFive}</option>
++            <option value="15">$i18n{personalIdleFifteen}</option>
++            <option value="30">$i18n{personalIdleThirty}</option>
++            <option value="60">$i18n{personalIdleHour}</option>
++          </select>
++        </label>
++        <p class="hint" id="lock-hint">$i18n{personalIdleHint}</p>
++        <div id="lock-confirm" hidden>
++          <p role="alert" class="hint">$i18n{personalIdleWarning}</p>
++          <div class="inline-actions">
++            <button type="button" id="lock-cancel">$i18n{personalCancel}</button>
++            <button type="button" id="lock-apply"><svg class="setting-symbol" viewBox="0 0 20 20" aria-hidden="true"><use href="#hr-isolate"/></svg>$i18n{personalIdleApply}</button>
++          </div>
++        </div>
++      </div>
+       </div>
+     </section>
+ 
+diff --git a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+index b7262da..e0b50de 100644
+--- a/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
++++ b/chrome/browser/resources/new_tab_page_third_party/personal_settings.ts
+@@ -43,6 +43,11 @@ const elConfirmClose = document.querySelector<HTMLInputElement>('#pref-confirm-w
+ const elMemorySaver = document.querySelector<HTMLInputElement>('#pref-memory-saver')!;
+ const sleepGroups = document.querySelector<HTMLInputElement>('#pref-sleep-groups')!;
+ const gaming = document.querySelector<HTMLSelectElement>('#pref-gaming')!;
++const lockDelay = document.querySelector<HTMLSelectElement>('#pref-idle-lock')!;
++const lockConfirm = document.querySelector<HTMLDivElement>('#lock-confirm')!;
++const lockApply = document.querySelector<HTMLButtonElement>('#lock-apply')!;
++const lockCancel = document.querySelector<HTMLButtonElement>('#lock-cancel')!;
++let savedLockMinutes = 0;
+ const gameApps = document.querySelector<HTMLInputElement>('#game-apps')!;
+ const gameNote = document.querySelector<HTMLElement>('#game-note')!;
+ const gameAuto = document.querySelector<HTMLElement>('#game-auto')!;
+@@ -224,6 +229,11 @@ function applyState(
+   elMemorySaver.checked = state.memorySaverEnabled;
+   sleepGroups.checked = state.collapsedSleep;
+   gaming.value = String(state.gamingMode);
++  if (lockConfirm.hidden || state.lockMinutes !== savedLockMinutes) {
++    savedLockMinutes = state.lockMinutes;
++    lockDelay.value = String(savedLockMinutes);
++    lockConfirm.hidden = true;
++  }
+   gameNote.hidden = state.gamingMode === 0;
+   gameAuto.hidden = state.gamingMode !== 1;
+   if (gameError.hidden && document.activeElement !== gameApps) {
+@@ -466,6 +476,7 @@ const noChanges: PersonalSettingsChanges = {
+   memorySaverEnabled: null,
+   collapsedSleep: null,
+   gamingMode: null,
++  lockMinutes: null,
+   gameApps: null,
+   discardMinutes: null,
+   tabNormalWidth: null,
+@@ -635,6 +646,40 @@ for (const [field, input] of Object.entries(toggles)) {
+ elDwell.addEventListener('change', () => {
+   void saveSettings({topBarDwellMs: Number(elDwell.value)});
+ });
++async function saveIdleLock(minutes: number): Promise<void> {
++  lockConfirm.hidden = true;
++  lockDelay.disabled = true;
++  try {
++    await saveSettings({lockMinutes: minutes});
++    await refreshSettings();
++    if (savedLockMinutes !== minutes) {
++      lockDelay.value = String(savedLockMinutes);
++      saveStatus.textContent = loadTimeData.getString('personalCouldNotSaveSettingsTryAgain');
++    }
++  } finally {
++    lockDelay.disabled = false;
++    lockDelay.focus();
++  }
++}
++
++lockDelay.addEventListener('change', () => {
++  const minutes = Number(lockDelay.value);
++  lockConfirm.hidden = minutes === 0 || minutes === savedLockMinutes;
++  if (minutes === 0 && savedLockMinutes) {
++    void saveIdleLock(0);
++  }
++});
++lockApply.addEventListener('click', event => {
++  if (event.isTrusted && !lockConfirm.hidden && Number(lockDelay.value) > 0) {
++    void saveIdleLock(Number(lockDelay.value));
++  }
++});
++lockCancel.addEventListener('click', () => {
++  lockConfirm.hidden = true;
++  lockDelay.value = String(savedLockMinutes);
++  lockDelay.focus();
++});
++
+ gaming.addEventListener('change', () => {
+   gameNote.hidden = gaming.value === '0';
+   gameAuto.hidden = gaming.value !== '1';
+diff --git a/chrome/browser/ui/browser_commands.cc b/chrome/browser/ui/browser_commands.cc
+index 726f517..7f5bf24 100644
+--- a/chrome/browser/ui/browser_commands.cc
++++ b/chrome/browser/ui/browser_commands.cc
+@@ -89,6 +89,7 @@
+ #include "chrome/browser/ui/browser_live_tab_context.h"
+ #include "chrome/browser/ui/browser_tabstrip.h"
+ #include "chrome/browser/ui/browser_window.h"
++#include "chrome/browser/ui/hrenovium_idle_lock.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+ #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
+@@ -3391,7 +3392,7 @@ bool HrenoviumGamingActive(const PrefService& prefs) {
+ 
+ namespace {
+ // Owned by the window's PrefChangeRegistrar. Its repeating timer disappears
+-// when both options are off, and cannot keep a window or a profile alive.
++// when all options are off, and cannot keep a window or a profile alive.
+ class HrenoviumWindowPerformance {
+  public:
+   explicit HrenoviumWindowPerformance(BrowserWindowInterface* window)
+@@ -3403,18 +3404,53 @@ class HrenoviumWindowPerformance {
+       return;
+     }
+     const auto* prefs = window_->GetProfile()->GetPrefs();
++    idle_.Update(prefs->GetInteger(kHrenoviumIdleLock), ::GetTickCount64());
++    if (idle_.enabled()) {
++      SampleIdle();
++    }
+     if (prefs->GetBoolean(kHrenoviumCollapsedSleep) ||
+-        prefs->GetInteger(kHrenoviumGamingMode)) {
++        prefs->GetInteger(kHrenoviumGamingMode) || idle_.enabled()) {
+       timer_.Start(FROM_HERE, base::Seconds(20), this,
+                    &HrenoviumWindowPerformance::CheckBackgroundTabs);
+     }
+   }
+ 
+  private:
++  void SampleIdle() {
++    LASTINPUTINFO input = {};
++    input.cbSize = sizeof(input);
++    if (!::GetLastInputInfo(&input)) {
++      return;
++    }
++    const auto now = ::GetTickCount64();
++    if (!idle_.ShouldLock(now, input.dwTime)) {
++      return;
++    }
++    // More than one regular window may have reached the same threshold.
++    static uint64_t last_request = 0;
++    if (now - last_request < 30000u || !::GetForegroundWindow()) {
++      idle_.RetryAfterDelay(now);
++      return;
++    }
++    LASTINPUTINFO check = {};
++    check.cbSize = sizeof(check);
++    if (!::GetLastInputInfo(&check) || check.dwTime != input.dwTime) {
++      idle_.RetryAfterDelay(now);
++      return;
++    }
++    last_request = now;
++    if (!::LockWorkStation()) {
++      idle_.RetryAfterDelay(now);
++    }
++  }
++
+   void CheckBackgroundTabs() {
+     if (!window_ || !window_->GetTabStripModel()) {
+       return;
+     }
++    if (idle_.enabled()) {
++      SampleIdle();
++    }
+     auto* prefs = window_->GetProfile()->GetPrefs();
+     auto* model = window_->GetTabStripModel();
+     if (model->count() < 2) {
+@@ -3457,6 +3493,7 @@ class HrenoviumWindowPerformance {
+     }
+   }
+ 
++  HrenoviumIdleState idle_;
+   base::WeakPtr<BrowserWindowInterface> window_;
+   base::RepeatingTimer timer_;
+ };
+@@ -3472,6 +3509,7 @@ void ObserveHrenoviumPerformance(BrowserWindowInterface* browser,
+       std::make_unique<HrenoviumWindowPerformance>(browser));
+   registrar.Add(kHrenoviumCollapsedSleep, update);
+   registrar.Add(kHrenoviumGamingMode, update);
++  registrar.Add(kHrenoviumIdleLock, update);
+   update.Run();
+ }
+ #endif  // BUILDFLAG(IS_WIN)
+diff --git a/chrome/browser/ui/browser_ui_prefs.cc b/chrome/browser/ui/browser_ui_prefs.cc
+index d50235b..24ab1c2 100644
+--- a/chrome/browser/ui/browser_ui_prefs.cc
++++ b/chrome/browser/ui/browser_ui_prefs.cc
+@@ -4,6 +4,8 @@
+ 
+ #include "chrome/browser/ui/browser_ui_prefs.h"
+ 
++#include "chrome/browser/ui/hrenovium_idle_lock.h"
++
+ #include "chrome/browser/ui/personal_top_bar_prefs.h"
+ #include "chrome/browser/ui/hrenovium_performance.h"
+ 
+@@ -138,6 +140,7 @@ void RegisterBrowserUserPrefs(user_prefs::PrefRegistrySyncable* registry) {
+   registry->RegisterBooleanPref(prefs::kPersonalTopBarPinned, false);
+   registry->RegisterBooleanPref(chrome::kHrenoviumCollapsedSleep, false);
+   registry->RegisterIntegerPref(chrome::kHrenoviumGamingMode, 0);
++  registry->RegisterIntegerPref(chrome::kHrenoviumIdleLock, 0);
+   registry->RegisterStringPref(chrome::kHrenoviumGameApps, "");
+   registry->RegisterIntegerPref(hrenovium::kTopBarDwellMs,
+                                 hrenovium::kDefaultTopBarDwellMs);
+diff --git a/chrome/browser/ui/hrenovium_idle_lock.h b/chrome/browser/ui/hrenovium_idle_lock.h
+new file mode 100644
+index 0000000..47b0a72
+--- /dev/null
++++ b/chrome/browser/ui/hrenovium_idle_lock.h
+@@ -0,0 +1,70 @@
++// Copyright 2027 The HrenOvium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef CHROME_BROWSER_UI_HRENOVIUM_IDLE_LOCK_H_
++#define CHROME_BROWSER_UI_HRENOVIUM_IDLE_LOCK_H_
++
++#include <stdint.h>
++
++namespace chrome {
++
++inline constexpr char kHrenoviumIdleLock[] = "personal_browser.idle_lock_minutes";
++
++inline constexpr bool ValidHrenoviumLockMinutes(int minutes) {
++  return minutes == 0 || minutes == 5 || minutes == 15 ||
++         minutes == 30 || minutes == 60;
++}
++
++// GetLastInputInfo returns a 32-bit tick, which can wrap or move backwards.
++// Observe a full interval after opt-in or any change to the input sample. Do
++// not retain keystrokes or request a second lock before new input is observed.
++class HrenoviumIdleState {
++ public:
++  constexpr void Update(int minutes, uint64_t now) {
++    if (minutes_ != minutes) {
++      minutes_ = ValidHrenoviumLockMinutes(minutes) ? minutes : 0;
++      since_ = now;
++      sampled_ = false;
++      issued_ = false;
++    }
++  }
++
++  constexpr bool enabled() const { return minutes_ > 0; }
++
++  constexpr bool ShouldLock(uint64_t now, uint32_t last_input) {
++    if (!enabled()) {
++      return false;
++    }
++    if (!sampled_ || last_ != last_input || now < since_) {
++      since_ = now;
++      last_ = last_input;
++      sampled_ = true;
++      issued_ = false;
++      return false;
++    }
++    const auto wait = static_cast<uint32_t>(minutes_) * 60000u;
++    if (issued_ || now - since_ < wait ||
++        static_cast<uint32_t>(now) - last_input < wait) {
++      return false;
++    }
++    issued_ = true;
++    return true;
++  }
++
++  constexpr void RetryAfterDelay(uint64_t now) {
++    since_ = now;
++    issued_ = false;
++  }
++
++ private:
++  int minutes_ = 0;
++  uint64_t since_ = 0;
++  uint32_t last_ = 0;
++  bool sampled_ = false;
++  bool issued_ = false;
++};
++
++}  // namespace chrome
++
++#endif  // CHROME_BROWSER_UI_HRENOVIUM_IDLE_LOCK_H_
+diff --git a/chrome/browser/ui/views/frame/personal_command_palette.cc b/chrome/browser/ui/views/frame/personal_command_palette.cc
+index 927990e..2812c06 100644
+--- a/chrome/browser/ui/views/frame/personal_command_palette.cc
++++ b/chrome/browser/ui/views/frame/personal_command_palette.cc
+@@ -819,6 +819,15 @@ class PersonalCommandPalette : public views::View,
+                ru ? u"Рабочие окна, группы вкладок и заметки" : u"Saved windows, groups and notes",
+                "projects.html", kGridViewIcon,
+                u"сохранить окно рабочее окно проект восстановить вкладки projects workspace");
++      add_tool(ru ? u"Доступ сайтов" : u"Site access",
++               ru ? u"Разрешения, данные, прокси и журнал соединений"
++                  : u"Permissions, site data, proxy and connections",
++               "privacy.html", kGridViewIcon,
++               u"сайты разрешения разовый доступ камера микрофон "
++               u"хранение cookies геолокация данные следы очистка "
++               u"конфиденциальность журнал трафик защита блокировка "
++               u"прокси соединения privacy permissions proxy cookies "
++               u"location camera microphone tracking connections");
+       add_tool(ru ? u"Загрузки и файлы" : u"Downloads and files",
+                ru ? u"Очередь, PDF, таблицы, изображения и SHA-256"
+                   : u"Queue, PDF, spreadsheets, images and SHA-256",
+diff --git a/chrome/browser/ui/webui/hrenovium_build_version.h b/chrome/browser/ui/webui/hrenovium_build_version.h
+index 4d84129..7c8ddbd 100644
+--- a/chrome/browser/ui/webui/hrenovium_build_version.h
++++ b/chrome/browser/ui/webui/hrenovium_build_version.h
+@@ -10,7 +10,7 @@
+ #include "base/strings/string_number_conversions.h"
+ 
+ // One revision for About, Settings, chrome://version and the updater.
+-inline constexpr int kCurrentHrenoviumBuildRevision = 30;
++inline constexpr int kCurrentHrenoviumBuildRevision = 31;
+ 
+ inline std::string HrenoviumReleaseLabel(int revision) {
+   return "HrenOvium Stable 1." + base::NumberToString(revision);
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
+index dacf646..7b556f9 100644
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party.mojom
+@@ -104,6 +104,7 @@ struct PersonalSettingsState {
+   bool collapsed_sleep;
+   int32 gaming_mode;
+   string game_apps;
++  int32 lock_minutes;
+   array<string> tab_discard_exceptions;
+   int32 open_tabs_count;
+   int32 sleeping_tabs_count;
+@@ -125,6 +126,7 @@ struct PersonalSettingsChanges {
+   bool? collapsed_sleep;
+   int32? gaming_mode;
+   string? game_apps;
++  int32? lock_minutes;
+   int32? discard_minutes;
+   int32? tab_normal_width;
+   int32? tab_min_width;
+diff --git a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+index 5569506..00dfd3c 100644
+--- a/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
++++ b/chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_handler.cc
+@@ -39,6 +39,7 @@
+ #include "chrome/browser/sessions/tab_restore_service_factory.h"
+ #include "chrome/browser/shell_integration.h"
+ #include "chrome/browser/ui/browser_commands.h"
++#include "chrome/browser/ui/hrenovium_idle_lock.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+ #include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
+ #include "chrome/browser/ui/tabs/tab_strip_model.h"
+@@ -813,6 +814,9 @@ new_tab_page_third_party::mojom::PersonalSettingsStatePtr BuildSettingsState(
+   state->gaming_mode = std::clamp(
+       prefs->GetInteger(chrome::kHrenoviumGamingMode), 0, 2);
+   state->game_apps = prefs->GetString(chrome::kHrenoviumGameApps);
++  const int minutes = prefs->GetInteger(chrome::kHrenoviumIdleLock);
++  state->lock_minutes =
++      chrome::ValidHrenoviumLockMinutes(minutes) ? minutes : 0;
+   state->quiet_permissions =
+       prefs->GetBoolean(prefs::kPersonalQuietPermissions);
+   if (profile) {
+@@ -938,6 +942,12 @@ void NewTabPageThirdPartyHandler::SetPersonalSettings(
+       *changes->gaming_mode <= 2) {
+     prefs->SetInteger(chrome::kHrenoviumGamingMode, *changes->gaming_mode);
+   }
++  if (changes->lock_minutes && profile_->IsRegularProfile() &&
++      chrome::ValidHrenoviumLockMinutes(*changes->lock_minutes) &&
++      (*changes->lock_minutes == 0 ||
++       (web_contents_ && web_contents_->HasRecentInteraction()))) {
++    prefs->SetInteger(chrome::kHrenoviumIdleLock, *changes->lock_minutes);
++  }
+   if (changes->game_apps && changes->game_apps->size() <= 2048) {
+     const auto names = base::SplitString(*changes->game_apps, ",",
+         base::TRIM_WHITESPACE, base::SPLIT_WANT_NONEMPTY);
+diff --git a/chrome/browser/ui/webui/personal_ui_strings.cc b/chrome/browser/ui/webui/personal_ui_strings.cc
+index 4fd5b75..f2f7732 100644
+--- a/chrome/browser/ui/webui/personal_ui_strings.cc
++++ b/chrome/browser/ui/webui/personal_ui_strings.cc
+@@ -45,6 +45,18 @@ void AddPersonalShellStrings(content::WebUIDataSource* source) {
+       {"personalTabsAndMemory", "Вкладки и память", "Tabs and memory"},
+       {"personalCollapsedSleep", "Усыплять вкладки свёрнутых групп после 2 минут в фоне",
+        "Sleep tabs in collapsed groups after 2 minutes in the background"},
++      {"personalSiteAccess", "Разовый доступ, данные и соединения сайтов", "Temporary access, site data and connections"},
++      {"personalIdleLock", "Блокировка Windows при бездействии", "Lock Windows when idle"},
++      {"personalIdleOff", "Не блокировать", "Do not lock"},
++      {"personalIdleFive", "Через 5 минут", "After 5 minutes"},
++      {"personalIdleFifteen", "Через 15 минут", "After 15 minutes"},
++      {"personalIdleThirty", "Через 30 минут", "After 30 minutes"},
++      {"personalIdleHour", "Через час", "After one hour"},
++      {"personalIdleHint", "Пока открыто обычное окно профиля, браузер отсчитывает время без ввода с клавиатуры или мыши. Блокируется весь сеанс Windows со всеми приложениями.",
++       "While a regular profile window is open, the browser checks for keyboard or mouse inactivity. This locks the whole Windows session, including other apps."},
++      {"personalIdleWarning", "Блокировка возможна и во время просмотра видео или звонка. Для возврата потребуется вход в Windows.",
++       "Windows can also lock during a video or call. Sign in to Windows again to resume."},
++      {"personalIdleApply", "Включить блокировку Windows", "Enable Windows lock"},
+       {"personalGaming", "Игровой режим", "Game mode"},
+       {"personalGamingOff", "Выключен", "Off"},
+       {"personalGamingAuto", "При запуске игры", "Detect games"},

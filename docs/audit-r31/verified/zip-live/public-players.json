@@ -1,0 +1,156 @@
+[
+  {
+    "site": "vk",
+    "openedPublicPlayer": true,
+    "status": 200,
+    "ready": "complete",
+    "body": true,
+    "guard": true,
+    "overlay": 1,
+    "media": 11,
+    "metadata": 1,
+    "adContainers": 0,
+    "blockedDomains": 10,
+    "possibleAdHosts": [],
+    "playback": {
+      "advanced": true,
+      "metadata": true,
+      "error": 0,
+      "ad": false,
+      "width": 709,
+      "source": true,
+      "shadow": true
+    },
+    "videoTools": true,
+    "blockedAdHosts": [
+      "ads.vk.com",
+      "ad.mail.ru"
+    ]
+  },
+  {
+    "site": "rutube",
+    "status": 200,
+    "ready": "complete",
+    "body": true,
+    "guard": true,
+    "overlay": 1,
+    "media": 1,
+    "metadata": 1,
+    "adContainers": 0,
+    "blockedDomains": 8,
+    "possibleAdHosts": [],
+    "playback": {
+      "advanced": true,
+      "metadata": true,
+      "error": 0,
+      "ad": false,
+      "width": 892,
+      "source": true,
+      "shadow": false
+    },
+    "videoTools": true,
+    "descriptionTimes": 37,
+    "blockedAdHosts": [
+      "ad.adriver.ru",
+      "ads.gpm-ssp.ru",
+      "ssp.rutube.ru"
+    ]
+  },
+  {
+    "site": "youtube",
+    "status": 200,
+    "ready": "interactive",
+    "body": true,
+    "guard": true,
+    "overlay": 0,
+    "media": 1,
+    "metadata": 0,
+    "adContainers": 0,
+    "blockedDomains": 1,
+    "possibleAdHosts": [],
+    "blockedAdHosts": []
+  },
+  {
+    "site": "reading",
+    "playback": {
+      "tag": "video",
+      "advanced": false,
+      "metadata": false,
+      "error": 0,
+      "source": true,
+      "audioOnly": true,
+      "decodedAudio": false,
+      "shadow": true,
+      "reason": "timeout"
+    },
+    "status": 200,
+    "ready": "complete",
+    "body": true,
+    "guard": true,
+    "overlay": 0,
+    "media": 1,
+    "metadata": 0,
+    "adContainers": 0,
+    "blockedDomains": 0,
+    "possibleAdHosts": [],
+    "blockedAdHosts": []
+  },
+  {
+    "site": "speech",
+    "playback": {
+      "advanced": true,
+      "metadata": true,
+      "decodedAudio": true,
+      "error": 0,
+      "finished": false
+    },
+    "status": 200,
+    "ready": "complete",
+    "body": true,
+    "guard": true,
+    "overlay": 0,
+    "media": 6,
+    "metadata": 1,
+    "adContainers": 0,
+    "blockedDomains": 0,
+    "possibleAdHosts": [],
+    "blockedAdHosts": []
+  },
+  {
+    "site": "audio",
+    "playback": {
+      "tag": "audio",
+      "advanced": true,
+      "metadata": true,
+      "error": 0,
+      "decodedAudio": true,
+      "reason": "",
+      "ready": 4
+    },
+    "status": 200,
+    "ready": "complete",
+    "body": true,
+    "guard": true,
+    "overlay": 0,
+    "media": 1,
+    "metadata": 1,
+    "adContainers": 0,
+    "blockedDomains": 4,
+    "possibleAdHosts": [],
+    "blockedAdHosts": []
+  },
+  {
+    "site": "help",
+    "status": 200,
+    "ready": "complete",
+    "body": true,
+    "guard": true,
+    "overlay": 0,
+    "media": 4,
+    "metadata": 0,
+    "adContainers": 0,
+    "blockedDomains": 3,
+    "possibleAdHosts": [],
+    "blockedAdHosts": []
+  }
+]

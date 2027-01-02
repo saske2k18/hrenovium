@@ -1,0 +1,568 @@
+[
+  {
+    "label": "access width",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "access controls",
+    "value": [],
+    "expected": []
+  },
+  {
+    "label": "access-compact width",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "access-compact controls",
+    "value": [],
+    "expected": []
+  },
+  {
+    "label": "access-night width",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "access-night controls",
+    "value": [],
+    "expected": []
+  },
+  {
+    "label": "initial camera",
+    "value": "prompt",
+    "expected": "prompt"
+  },
+  {
+    "label": "grant-camera owner named",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "decline camera",
+    "value": "prompt",
+    "expected": "prompt"
+  },
+  {
+    "label": "grant-camera owner named",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "only named origin camera",
+    "value": "prompt",
+    "expected": "prompt"
+  },
+  {
+    "label": "other port camera",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "revoke camera",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "initial microphone",
+    "value": "prompt",
+    "expected": "prompt"
+  },
+  {
+    "label": "grant-microphone owner named",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "decline microphone",
+    "value": "prompt",
+    "expected": "prompt"
+  },
+  {
+    "label": "grant-microphone owner named",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "only named origin microphone",
+    "value": "prompt",
+    "expected": "prompt"
+  },
+  {
+    "label": "other port microphone",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "revoke microphone",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "initial location",
+    "value": "prompt",
+    "expected": "prompt"
+  },
+  {
+    "label": "grant-location owner named",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "decline location",
+    "value": "prompt",
+    "expected": "prompt"
+  },
+  {
+    "label": "grant-location owner named",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "only named origin location",
+    "value": "prompt",
+    "expected": "prompt"
+  },
+  {
+    "label": "other port location",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "revoke location",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "ordinary cross origin",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "other tab",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "only host, not URL",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "stop logging",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "real rule blocked",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "blocking report",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "connections width",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "connections controls",
+    "value": [],
+    "expected": []
+  },
+  {
+    "label": "connections-small width",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "connections-small controls",
+    "value": [],
+    "expected": []
+  },
+  {
+    "label": "clear observation",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "no persistent log",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "reject proxy input u:p@127.0.0.1",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "reject proxy input host.mock/abc",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "reject proxy input bad.invalid;DIRECT",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "reject proxy input bad\\value",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "reject proxy input http://name.test",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "save-route owner named",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "no silent proxy",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "save-route owner named",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "mandatory PAC",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "routes width",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "routes controls",
+    "value": [],
+    "expected": []
+  },
+  {
+    "label": "routes-small width",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "routes-small controls",
+    "value": [],
+    "expected": []
+  },
+  {
+    "label": "no direct fallback",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "no sibling route",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "default proxy restored",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "set-cookie owner named",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "cookie permission unchanged",
+    "value": "allow",
+    "expected": "allow"
+  },
+  {
+    "label": "set-cookie owner named",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "cookie block",
+    "value": "block",
+    "expected": "block"
+  },
+  {
+    "label": "cookie option limited to one port block",
+    "value": "allow",
+    "expected": "allow"
+  },
+  {
+    "label": "set-cookie owner named",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "cookie session_only",
+    "value": "session_only",
+    "expected": "session_only"
+  },
+  {
+    "label": "cookie option limited to one port session_only",
+    "value": "allow",
+    "expected": "allow"
+  },
+  {
+    "label": "set-cookie owner named",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "cookie allow",
+    "value": "allow",
+    "expected": "allow"
+  },
+  {
+    "label": "cookie option limited to one port allow",
+    "value": "allow",
+    "expected": "allow"
+  },
+  {
+    "label": "registered test worker",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "independent test worker",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "saved database cache and service worker",
+    "value": [
+      true,
+      true,
+      true
+    ],
+    "expected": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "label": "grant-camera owner named",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "temporary provider camera",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "grant-microphone owner named",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "temporary provider microphone",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "grant-location owner named",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "temporary provider location",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "other tab of same origin",
+    "value": [
+      "granted",
+      "granted",
+      "granted"
+    ],
+    "expected": [
+      "granted",
+      "granted",
+      "granted"
+    ]
+  },
+  {
+    "label": "set-clear owner named",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "no premature rule",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "set-clear owner named",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "storage width",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "storage controls",
+    "value": [],
+    "expected": []
+  },
+  {
+    "label": "storage-small width",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "storage-small controls",
+    "value": [],
+    "expected": []
+  },
+  {
+    "label": "grant lives with second tab",
+    "value": [
+      "granted",
+      "granted",
+      "granted"
+    ],
+    "expected": [
+      "granted",
+      "granted",
+      "granted"
+    ]
+  },
+  {
+    "label": "database cache and service worker with other tab",
+    "value": [
+      true,
+      true,
+      true
+    ],
+    "expected": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "label": "keep second tab",
+    "value": "erase",
+    "expected": "erase"
+  },
+  {
+    "label": "write during short visit",
+    "value": "temporary",
+    "expected": "temporary"
+  },
+  {
+    "label": "short tab storage erased",
+    "value": null,
+    "expected": null
+  },
+  {
+    "label": "write before navigation",
+    "value": "temporary",
+    "expected": "temporary"
+  },
+  {
+    "label": "last tab revokes temporary permissions",
+    "value": [
+      "prompt",
+      "prompt",
+      "prompt"
+    ],
+    "expected": [
+      "prompt",
+      "prompt",
+      "prompt"
+    ]
+  },
+  {
+    "label": "left the origin without closing",
+    "value": null,
+    "expected": null
+  },
+  {
+    "label": "target database cache and worker erased",
+    "value": [
+      false,
+      false,
+      false
+    ],
+    "expected": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "label": "unrelated database cache and worker retained",
+    "value": [
+      true,
+      true,
+      true
+    ],
+    "expected": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "label": "storage erased",
+    "value": null,
+    "expected": null
+  },
+  {
+    "label": "cookie kept in storage-only mode",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "unrelated origin retained",
+    "value": "sibling",
+    "expected": "sibling"
+  },
+  {
+    "label": "cookie scope",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "set-clear owner named",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "retain until sibling closes",
+    "value": true,
+    "expected": true
+  },
+  {
+    "label": "delete related cookie",
+    "value": "",
+    "expected": ""
+  },
+  {
+    "label": "no unrelated storage erased",
+    "value": "sibling",
+    "expected": "sibling"
+  },
+  {
+    "label": "no unhandled errors",
+    "value": [],
+    "expected": []
+  }
+]

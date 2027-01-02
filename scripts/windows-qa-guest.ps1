@@ -205,6 +205,99 @@ function Test-PaneResize([int]$Count) {
     }
     Close-TestBrowser
 }
+function Test-GuestIdleLock {
+    if($meta.phase -ne 'manual' -or $meta.revision -lt 31 -or (Get-Window) -or
+       $root -ne 'C:\HrenQA\ReleaseTest' -or [QAGuestInput]::IsLocked()){
+        throw 'Only the unlocked manual QA guest can test idle time'
+    }
+    $profile="$root\IdleTrial"
+    if(Test-Path $profile){throw 'Use a fresh guest profile'}
+    $flags=@('--no-first-run','--no-default-browser-check','--mute-audio','--disable-background-networking',
+        "--user-data-dir=$profile",'--remote-debugging-port=0','--no-proxy-server','--force-renderer-accessibility',
+        '--window-size=1134,654','--window-position=12,8','--lang=en-US','about:blank')
+    $appProcess=Start-Process -FilePath $browser -ArgumentList $flags -WindowStyle Normal -PassThru
+    $win=Wait-Result {Get-Window} 'idle test browser'
+    $h=$win.MainWindowHandle
+    $proc=Get-CimInstance Win32_Process -Filter ('ProcessId='+$win.Id)
+    if($win.Id -ne $appProcess.Id -or $win.Path -ne $browser -or !$proc.CommandLine.Contains("--user-data-dir=$profile") -or
+       (Get-Digest $browser) -ne $meta.files.'chrome.exe' -or (Get-Digest $dll) -ne $meta.files.'chrome.dll'){
+        throw 'Only the installed test build may be used for idle simulation'
+    }
+    $null=[QAGuestInput]::SetForegroundWindow($h)
+    $localPort=[int](Wait-Result {Get-Content "$profile\DevToolsActivePort" -First 1 -ErrorAction SilentlyContinue} 'idle port')
+    $tab=Wait-Result {
+        (Invoke-RestMethod -Uri "http://127.0.0.1:$localPort/json/list" -UseBasicParsing) |
+          Where-Object {$_.type -eq 'page' -and $_.url -eq 'about:blank'}|Select-Object -First 1
+    } 'fresh idle test page'
+    if(!$tab.webSocketDebuggerUrl.StartsWith("ws://127.0.0.1:$localPort/devtools/page/")){throw 'Wrong target'}
+    $socket=[Net.WebSockets.ClientWebSocket]::new()
+    $socket.Options.Proxy=$null
+    try {
+        $null=$socket.ConnectAsync([uri]$tab.webSocketDebuggerUrl,[Threading.CancellationToken]::None).GetAwaiter().GetResult()
+        Invoke-TestPage -Settings
+        Start-Sleep -Seconds 3
+        $null=Wait-Result {Invoke-TestPage 'location.href==="chrome://personal-settings/" && document.getElementById("pref-idle-lock")?.value==="0" && document.getElementById("lock-confirm").hidden'} 'idle off by default'
+        $ready=Invoke-TestPage '(()=>{const e=document.getElementById("pref-idle-lock");e.value="5";e.dispatchEvent(new Event("change",{bubbles:true}));const b=document.getElementById("lock-apply");b.scrollIntoView({block:"center",behavior:"instant"});return !document.getElementById("lock-confirm").hidden && b.textContent.includes("Windows")})()'
+        if(!$ready){throw 'Idle control is missing'}
+        Start-Sleep -Milliseconds 850
+        $node=[Windows.Automation.AutomationElement]::FromHandle($h)
+        # Navigation from an empty tab can leave focus in the address bar.
+        # First use the non-committing action and verify both the restored
+        # default and actual document focus before enabling Windows lock.
+        $cancelCondition=[Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty,'lock-cancel')
+        $cancelButton=Wait-Result {
+            $available=@($node.FindAll([Windows.Automation.TreeScope]::Descendants,$cancelCondition)|Where-Object {
+                $_.Current.ProcessId -eq $win.Id -and $_.Current.IsEnabled -and !$_.Current.IsOffscreen -and
+                $_.Current.ControlType -eq [Windows.Automation.ControlType]::Button -and $_.Current.Name -eq 'Cancel'
+            })
+            if($available.Count -eq 1){$available[0]}
+        } 'guest cancel control' 24
+        $c=$cancelButton.Current.BoundingRectangle
+        $canCancel=Invoke-TestPage '(()=>{const b=document.getElementById("lock-cancel");const r=b.getBoundingClientRect();return location.href==="chrome://personal-settings/" && !document.hidden && document.getElementById("pref-idle-lock").value==="5" && b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))})()'
+        if(!$canCancel -or $c.Width -lt 30 -or $c.Height -lt 15){throw 'Guest cancel target changed'}
+        [QAGuestInput]::ConfirmIdle($h,$win.Id,[int]($c.Left+$c.Width/2),[int]($c.Top+$c.Height/2))
+        $null=Wait-Result {Invoke-TestPage 'document.hasFocus() && document.activeElement===document.getElementById("pref-idle-lock") && document.querySelector("#lock-confirm").hidden && document.querySelector("#pref-idle-lock").value==="0"'} 'guest cancel and focus' 14
+        Report 'Cancel restored default and focus in the guest settings page'
+        $ready=Invoke-TestPage '(()=>{const e=document.getElementById("pref-idle-lock");e.value="5";e.dispatchEvent(new Event("change",{bubbles:true}));const b=document.getElementById("lock-apply");b.scrollIntoView({block:"center",behavior:"instant"});return !document.getElementById("lock-confirm").hidden && b.textContent.includes("Windows")})()'
+        if(!$ready){throw 'Idle control is missing'}
+        Start-Sleep -Milliseconds 850
+        $node=[Windows.Automation.AutomationElement]::FromHandle($h)
+        $condition=[Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty,'lock-apply')
+        $btn=Wait-Result {
+            $all=@($node.FindAll([Windows.Automation.TreeScope]::Descendants,$condition)|Where-Object {
+                $_.Current.ProcessId -eq $win.Id -and $_.Current.IsEnabled -and !$_.Current.IsOffscreen -and
+                $_.Current.ControlType -eq [Windows.Automation.ControlType]::Button -and $_.Current.Name -like '*Windows*'
+            })
+            if($all.Count -eq 1){$all[0]}
+        } 'confirm visible' 30
+        $b=$btn.Current.BoundingRectangle
+        if($b.Width -lt 50 -or $b.Height -lt 15){throw 'Button geometry'}
+        $still=Invoke-TestPage '(()=>{const b=document.getElementById("lock-apply");const r=b.getBoundingClientRect();return location.href==="chrome://personal-settings/" && document.hasFocus() && document.getElementById("pref-idle-lock").value==="5" && b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))})()'
+        if(!$still){throw 'Idle target changed'}
+        $elapsed=[Diagnostics.Stopwatch]::StartNew()
+        [QAGuestInput]::ConfirmIdle($h,$win.Id,[int]($b.Left+$b.Width/2),[int]($b.Top+$b.Height/2))
+        $null=Wait-Result {Invoke-TestPage 'document.querySelector("#lock-confirm").hidden&&!document.querySelector("#pref-idle-lock").disabled&&document.querySelector("#pref-idle-lock").value==="5"'} 'idle setting saved' 12
+        Report '5 minute Windows lock enabled by click in the disconnected fresh guest profile'
+    }finally{$socket.Dispose()}
+    $null=Wait-Result {
+        $prefs="$profile\Default\Preferences"
+        (Test-Path -LiteralPath $prefs) -and (Select-String -Quiet -LiteralPath $prefs -Pattern '"idle_lock_minutes"\s*:\s*5\s*[,}]')
+    } 'persisted idle setting' 25
+    $next=60
+    while(![QAGuestInput]::IsLocked()){
+        if($elapsed.Elapsed.TotalSeconds -gt 410 -or $win.HasExited){throw 'Waiting for idle lock'}
+        if($elapsed.Elapsed.TotalSeconds -ge $next){
+            Report ('Unlocked at '+[int]$elapsed.Elapsed.TotalSeconds+' seconds')
+            $next+=60
+        }
+        Start-Sleep -Milliseconds 850
+    }
+    if($elapsed.Elapsed.TotalSeconds -lt 299 -or $win.HasExited){throw 'Premature guest lock'}
+    Report ('WTSSessionInfoEx changed from unlocked to locked after '+[int]$elapsed.Elapsed.TotalSeconds+' seconds')
+    Close-TestBrowser
+    Confirm-Bookmark
+}
+
 function Start-FeedUpdate {
     $dest="$root\feed\candidate"
     New-Item -ItemType Directory -Force -Path $dest|Out-Null
@@ -365,6 +458,36 @@ public class QAGuestInput {
             throw new Exception("Pointer outside the test browser");
         System.Threading.Thread.Sleep(125);
     }
+    // The test only observes the Windows session state. The browser has
+    // to request its own lock through the normal, opt-in preference.
+    [DllImport("wtsapi32.dll", EntryPoint="WTSQuerySessionInformationW")]
+    static extern bool QuerySession(IntPtr server, int id, int kind,
+                                    out IntPtr data, out int bytes);
+    [DllImport("wtsapi32.dll")] static extern void WTSFreeMemory(IntPtr data);
+    public static bool IsLocked() {
+        int id = System.Diagnostics.Process.GetCurrentProcess().SessionId;
+        IntPtr data; int size;
+        if(!Environment.Is64BitProcess || id<=0 ||
+           !QuerySession(IntPtr.Zero,id,25,out data,out size))
+            throw new Exception("WTS session unavailable");
+        try {
+            // WTSINFOEXW.Level == 1, followed by the 8-byte aligned union
+            // WTSINFOEX_LEVEL_W. Check the session id before using SessionFlags.
+            if(size<20 || Marshal.ReadInt32(data)!=1 || Marshal.ReadInt32(data,8)!=id)
+                throw new Exception("Unexpected WTSSessionInfoEx layout");
+            int flags = Marshal.ReadInt32(data,16);
+            if(flags!=0 && flags!=1)throw new Exception("Unknown session state");
+            return flags==0;
+        } finally { WTSFreeMemory(data); }
+    }
+    public static void ConfirmIdle(IntPtr top,int id,int x,int y) {
+        Pointer(top,id,x,y);
+        CheckBrowser(top,id);
+        if(IsLocked() || GetAncestor(WindowFromPoint(new Point{x=x,y=y}),2)!=top)
+            throw new Exception("Idle confirmation target changed");
+        mouse_event(2,0,0,0,UIntPtr.Zero);
+        mouse_event(4,0,0,0,UIntPtr.Zero);
+    }
     public static void Drag(IntPtr top,int id,int x,int y,bool movesX) {
         Pointer(top,id,x,y);
         CheckBrowser(top,id);
@@ -471,9 +594,20 @@ public class QAGuestInput {
         try {foreach($panes in 2,3,4){Test-PaneResize $panes}}
         finally {[QAGuestInput]::StopPages()}
         Confirm-Bookmark
+        if($meta.revision -ge 31){Test-GuestIdleLock}
     }
     if($meta.phase -eq 'prepare'){
         @{revision=$meta.revision;dll=(Get-Digest $dll)}|ConvertTo-Json|Set-Content "$root\baseline.json" -Encoding ASCII
+    }
+    # The locked, offline manual test has no reusable state. The browser
+    # already exited normally. Do not unlock the guest or force a shutdown.
+    if($meta.phase -eq 'manual' -and $meta.revision -ge 31){
+        if(![QAGuestInput]::IsLocked() -or (Get-Window)){throw 'Invalid end state for idle check'}
+        Confirm-Bookmark
+        Report 'Locked QA overlay complete with test browser closed'
+        Report ('SUCCESS manual r'+$meta.revision+' bookmark+media+startup')
+        $port.Close()
+        return
     }
     Report ('SUCCESS '+$meta.phase+' r'+$meta.revision+' bookmark+media+startup')
     $port.Close()

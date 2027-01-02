@@ -1,0 +1,35 @@
+{
+  "paused": 8.539607,
+  "prebuffer": {
+    "time": 0,
+    "elapsedMs": 1764
+  },
+  "starts": [
+    {
+      "time": 8.011664,
+      "rate": 1,
+      "offset": 0,
+      "duration": 2.0103333333333335,
+      "sourceRate": 24000,
+      "videoRate": 1.25
+    },
+    {
+      "time": 8.611544,
+      "rate": 1,
+      "offset": 0.48923520000000026,
+      "duration": 2.0103333333333335,
+      "sourceRate": 24000,
+      "videoRate": 1.25
+    },
+    {
+      "time": 12.006314,
+      "rate": 1,
+      "offset": 0,
+      "duration": 1.0695,
+      "sourceRate": 24000,
+      "videoRate": 1.25
+    }
+  ],
+  "ended": 2,
+  "interrupted": 1
+}

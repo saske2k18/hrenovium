@@ -1,4 +1,4 @@
-# Сборка HrenOvium 1.30 для Windows x64
+# Сборка HrenOvium 1.31 для Windows x64
 
 Для сборки нужны Windows 10 или 11 x64 с поддержкой длинных путей (`LongPathsEnabled = 1`), PowerShell 7, Visual Studio 2022 с компонентом «Разработка классических приложений на C++», Windows SDK `10.0.28000.0` с метаданными WinRT для распознавания текста, Git, Python 3.11 или новее с `httplib2` в окружении `.venv`, Node.js и 7-Zip (`7z.exe`). Для проверок используйте Node.js 22 или новее со встроенным WebSocket. Дополнительные требования к установщику перечислены в [руководстве по компонентам](tools/studio/README.md).
 
@@ -6,12 +6,12 @@
 
 ## Исходники и сборка
 
-В [versions.lock.json](versions.lock.json) закреплён тег ungoogled-chromium-windows `158.0.8127.88-1.1`. Скрипт подготовки применяет [патчи HrenOvium](patches/custom/series) по порядку. После применения всей серии проверьте, что в `hrenovium_build_version.h` номер ревизии равен 30. Его используют браузер, установщики и средство подготовки выпуска. В интерфейсе видны **HrenOvium Stable 1.30** и **HrenOvium Preview 1.30**. Тег выпуска Stable на GitHub — `158.0.8127.88-1.1-r30`. В манифесте `tag` равен `158.0.8127.88-1.1`, а `build_revision` равен `30`. При одинаковой версии движка обновление с 1.29 определяется по ревизии.
+В [versions.lock.json](versions.lock.json) закреплён тег ungoogled-chromium-windows `158.0.8127.88-1.1`. Скрипт подготовки применяет [патчи HrenOvium](patches/custom/series) по порядку. После применения всей серии проверьте, что в `hrenovium_build_version.h` номер ревизии равен 31. Его используют браузер, установщики и средство подготовки выпуска. В интерфейсе видны **HrenOvium Stable 1.31** и **HrenOvium Preview 1.31**. Тег выпуска Stable на GitHub — `158.0.8127.88-1.1-r31`. В манифесте `tag` равен `158.0.8127.88-1.1`, а `build_revision` равен `31`. При одинаковой версии движка обновление с 1.30 определяется по ревизии.
 
 ```powershell
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-env.ps1
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\scripts\prepare-sources.ps1
-pwsh -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-and-verify.ps1 -PersonalNewTab -OutputDirectory dist/hr30-review -Jobs 8 -SkipRunTest
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-and-verify.ps1 -PersonalNewTab -OutputDirectory dist/hr31-review -Jobs 8 -SkipRunTest
 ```
 
 Для каждой сборки используйте новый каталог. Флаг `-SkipRunTest` откладывает проверку запуска. До установки проверьте содержимое архива и запустите проверки с распакованным браузером. Для обычной установки Stable используйте отдельную виртуальную машину Windows.
@@ -36,7 +36,7 @@ node scripts/verify-player-public.mjs "$browser" "$output/public-tools" example 
 
 Проверьте переходы между всеми подборками новой вкладки в узком и широком окнах. Повторите проверку при отключённых анимациях. Проверьте выбор Liquid Glass при первом запуске, ползунок в разделе оформления, сохранение выбора после перезапуска и независимость обычных страниц от настройки браузера. Для сравнения карусели запустите capture-native-satin.mjs с одинаковыми параметрами на предыдущей версии и кандидате. Файл draw-intervals.json содержит интервалы между вызовами Display::DrawAndSwap в миллисекундах. Эти данные характеризуют отрисовку, но по ним нельзя определить время вывода каждого кадра монитором.
 
-Патч `hr18-home-cleanup.patch` переносит возврат скрытых сайтов с главной в **Настройки → Оформление** (`chrome://settings/#appearance-title`). В тестовом профиле 1.29 скройте с главной сайт из закладок и обновитесь до 1.30. Проверьте, что закладка сохранилась, сайт скрыт, а плашки возврата на главной нет. В разделе «Тема и карусель вкладок» рядом с настройками обоев проверьте число скрытых сайтов. Нажмите «Вернуть скрытые сайты». Проверьте сообщение «Сайты снова видны на главной». Убедитесь, что сайт снова доступен на главной, а кнопка в настройках исчезла.
+Патч `hr18-home-cleanup.patch` переносит возврат скрытых сайтов с главной в **Настройки → Оформление** (`chrome://settings/#appearance-title`). В тестовом профиле 1.30 скройте с главной сайт из закладок и обновитесь до 1.31. Проверьте, что закладка сохранилась, сайт скрыт, а плашки возврата на главной нет. В разделе «Тема и карусель вкладок» рядом с настройками обоев проверьте число скрытых сайтов. Нажмите «Вернуть скрытые сайты». Проверьте сообщение «Сайты снова видны на главной». Убедитесь, что сайт снова доступен на главной, а кнопка в настройках исчезла.
 
 В 1.17 изменилось размещение кнопки загрузки под видео YouTube. На тестовой странице `/watch` проверьте два варианта строки действий, со штатной кнопкой «Скачать» и без неё. В обоих случаях должна быть видна одна кнопка загрузки HrenOvium. Сузьте окно и откройте панель. Убедитесь, что границы строки не обрезают панель и все команды доступны. Для защищённого видео проверьте, что штатные элементы остались без изменений.
 
@@ -65,11 +65,11 @@ foreach ($action in 'stop','play','seek','paused') {
 }
 ```
 
-У Preview и Stable общая локальная служба. Проверяйте её версию перед измерениями. Ключ `--legacy` для `verify-dialogue.mjs` нужен лишь для сравнения со службой 1.26. В текущей сборке проверьте обе роли, фактически поданный в Web Audio звук, время начала каждой фразы и остановку при перемотке. Для сравнения режимов на одной записи запускайте `verify-studio.mjs` с `--ahead --origin` и отдельно с `--ahead --hold`. [Результаты](docs/audit-r30/README.md).
+У Preview и Stable общая локальная служба. Проверяйте её версию перед измерениями. Ключ `--legacy` для `verify-dialogue.mjs` нужен лишь для сравнения со службой 1.26. В текущей сборке проверьте обе роли, фактически поданный в Web Audio звук, время начала каждой фразы и остановку при перемотке. Для сравнения режимов на одной записи запускайте `verify-studio.mjs` с `--ahead --origin` и отдельно с `--ahead --hold`. [Результаты](docs/audit-r31/README.md).
 
 ## Фильтры и локальный перевод
 
-Выпуск 1.30 использует снимок EasyList и EasyPrivacy. В каталоге исходников EasyList переключитесь на коммит `4c68e527bd86a59c16234a42c19a05516aabf9e9`. При проверке передайте путь к этому каталогу в `$easylist`. Список уже включён в серию, для сборки не нужно скачивать его повторно.
+Выпуск 1.31 использует снимок EasyList и EasyPrivacy. В каталоге исходников EasyList переключитесь на коммит `4c68e527bd86a59c16234a42c19a05516aabf9e9`. При проверке передайте путь к этому каталогу в `$easylist`. Список уже включён в серию, для сборки не нужно скачивать его повторно.
 
 ```powershell
 py -3.13 scripts/build-ad-domains.py $easylist "$env:TEMP/ad_domains.txt"
@@ -79,7 +79,7 @@ node scripts/verify-voice-queue.mjs "$src/chrome/browser/resources/hrenovium_sit
 node scripts/verify-studio-queue.mjs "$src/chrome/browser/resources/hrenovium_sites/worker.js"
 ```
 
-[Тестовый профиль, звук, синтетические и настоящие страницы](docs/audit-r30/README.md). Для офлайн-сценариев укажите исполняемый файл OpenSSL в переменной окружения `OPENSSL`. По умолчанию используется `C:/Program Files/Git/usr/bin/openssl.exe`. Сертификат действует только для локального теста. Для сборки установщика создайте чистый рабочий каталог с зависимостями из текущего `windows.lock`.
+[Тестовый профиль, звук, синтетические и настоящие страницы](docs/audit-r31/README.md). Для офлайн-сценариев укажите исполняемый файл OpenSSL в переменной окружения `OPENSSL`. По умолчанию используется `C:/Program Files/Git/usr/bin/openssl.exe`. Сертификат действует только для локального теста. Для сборки установщика создайте чистый рабочий каталог с зависимостями из текущего `windows.lock`.
 
 ## Группы, проекты и разделение экрана
 
@@ -140,29 +140,52 @@ py -3.13 scripts/fixtures/check-avif.py tools/studio "$env:LOCALAPPDATA/HrenOviu
 
 Для ключа `--limits` оставьте не менее двух свободных гигабайт во временной папке. Тест сравнит SHA-256 установщика и файла в 1 ГиБ с независимым расчётом, а затем проверит реакцию на лишний байт. Укажите в `$dist` каталог установщика. Без `--installer` тест пропустит проверку установщика. Размещайте `$output` внутри `$env:TEMP`. Сценарий снимка использует собственный рабочий стол Windows без его активации. Через интерфейс браузера он открывает щит на синтетической статье. Проверьте восстановление прокрутки после отмены и съёмки, границы цветных полос и единственный экземпляр шапки. Для теста очереди требуются Python, Node.js и OpenSSL. Временный профиль загружает файлы с сервера на локальной машине.
 
+## Разрешения сайтов и блокировка Windows
+
+Патч `hr31-site-privacy-and-lock.patch` использует одноразовый провайдер Chromium для разрешений камеры, микрофона и геолокации. Локальная страница проверяет возможность разового доступа до применения. Запрещено подменять отсутствие поддержки постоянным разрешением. Дополнительные сведения о типе разрешения и границе домена доступны только встроенной странице управления.
+
+```powershell
+node scripts/verify-site-privacy.mjs "$browser" "$output/privacy"
+node scripts/verify-idle-lock.mjs "$browser" "$output/idle"
+& "$src/third_party/llvm-build/Release+Asserts/bin/clang-cl.exe" /nologo /std:c++20 /Zs /I"$src" scripts/fixtures/idle-lock.cc
+```
+
+Для проверки `hr31-clear-confirmation.patch` откройте щит в отдельной тестовой Windows или через эти сценарии на изолированном рабочем столе. Папку результата создавайте под `TEMP`. Сценарий работает на собственном тестовом адресе.
+
+```powershell
+py -3.13 scripts/fixtures/isolated-article.py "$browser" "$env:TEMP/clear-$([guid]::NewGuid())" --clear
+py -3.13 scripts/fixtures/isolated-article.py "$browser" "$env:TEMP/clear-$([guid]::NewGuid())" --clear --dark
+```
+
+Эти проверки запускаются с отдельными профилями. `hr31-short-visits.patch` сохраняет в памяти только факт посещения выбранного источника до проверки оставшихся вкладок. Тест охватывает краткие посещения, переход на другой сайт, исходные данные в IndexedDB и Cache Storage и регистрацию Service Worker на двух независимых источниках. Тест доступа создаёт временные адреса HTTPS и собственный прокси, который отказывает в подключении. Реальные устройства и координаты не используются. Сценарий проверяет отзыв разрешения, вкладки одного источника, отдельный сайт, правила хранения, отчёт и отсутствие перехода на прямое соединение при отказе прокси. Запись об удалении данных фиксирует ответ API браузера. Для приёмки нужно также проверить сами данные после повторного открытия.
+
+В тесте интерфейса на основном компьютере нажимается только «Отмена». Условия блокировки проверяются статическими тестами C++. Начиная с 1.31, ручной сценарий `windows-qa.py manual` **в отключённой от сети гостевой Windows QEMU** отдельно запускает свежеустановленный браузер с новым профилем. Он выбирает пять минут, проверяет окно и щёлкает по кнопке подтверждения в гостевой системе. До и после паузы он проверяет [состояние сеанса Windows](https://learn.microsoft.com/en-us/windows/win32/api/wtsapi32/ns-wtsapi32-wtsinfoex_level1_w). Закладывайте дополнительные семь минут. Гостевой сценарий не запускается на основном компьютере.
+
+Дополнительные материалы по поведению браузера доступны в документации [Chrome Content Settings](https://developer.chrome.com/docs/extensions/reference/api/contentSettings), [Browsing Data](https://developer.chrome.com/docs/extensions/reference/api/browsingData), [Proxy](https://developer.chrome.com/docs/extensions/reference/api/proxy), [GetLastInputInfo](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getlastinputinfo) и [LockWorkStation](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-lockworkstation).
+
 ## Проверка на Windows
 
 Для проверки формы используйте каталог с доверенной локальной сборкой. Укажите доступные для записи пути на месте `$out` и `$dist`. Прогон открывает форму за пределами рабочего стола и не запускает установку. Он проверяет две темы, четыре масштаба, небольшую рабочую область, клавиатурный фокус и прежние наборы голосов.
 
 ```powershell
-powershell.exe -NoProfile -File scripts/verify-setup-form.ps1 -Path "$dist/HrenOvium-setup-x64.exe" -Out "$out/manual.png" -Revision 30 -Stable -ManualUpgrade -Matrix
-powershell.exe -NoProfile -File scripts/verify-setup-form.ps1 -Path "$dist/HrenOvium-setup-x64.exe" -Out "$out/browser.png" -Revision 30 -Stable -FromBrowser -Matrix
+powershell.exe -NoProfile -File scripts/verify-setup-form.ps1 -Path "$dist/HrenOvium-setup-x64.exe" -Out "$out/manual.png" -Revision 31 -Stable -ManualUpgrade -Matrix
+powershell.exe -NoProfile -File scripts/verify-setup-form.ps1 -Path "$dist/HrenOvium-setup-x64.exe" -Out "$out/browser.png" -Revision 31 -Stable -FromBrowser -Matrix
 ```
 
-Для публичного пакета соберите файлы браузера из архива в папку `HrenOvium-windows-x64` и упакуйте её в `dist/hrenovium-r30/HrenOvium-windows-x64.zip`. В корне этой папки должны лежать `chrome.exe`, `chrome.dll`, `resources.pak` и каталог `locales`. Проверьте, что файлы соответствуют сборке из `out/Default`. Установщик Stable включает `mini_installer.exe`, локальный установщик Preview включает ZIP этой же сборки. Сверьте содержимое каждого установщика с исходным пакетом.
+Для публичного пакета соберите файлы браузера из архива в папку `HrenOvium-windows-x64` и упакуйте её в `dist/hrenovium-r31/HrenOvium-windows-x64.zip`. В корне этой папки должны лежать `chrome.exe`, `chrome.dll`, `resources.pak` и каталог `locales`. Проверьте, что файлы соответствуют сборке из `out/Default`. Установщик Stable включает `mini_installer.exe`, локальный установщик Preview включает ZIP этой же сборки. Сверьте содержимое каждого установщика с исходным пакетом.
 
 Упаковка проверяет каждый файл. Путь назначения должен быть свободен.
 
 ```powershell
-$archive = Get-ChildItem dist/hr30-review -Filter *.zip
+$archive = Get-ChildItem dist/hr31-review -Filter *.zip
 if ($archive.Count -ne 1) {throw 'Expected one Windows archive'}
-py -3.13 scripts/package-desktop-zip.py $archive.FullName dist/hrenovium-r30/HrenOvium-windows-x64.zip
+py -3.13 scripts/package-desktop-zip.py $archive.FullName dist/hrenovium-r31/HrenOvium-windows-x64.zip
 ```
 
 Задайте в `$browser` путь к распакованному `chrome.exe`, в `$previous` путь к исполняемому файлу предыдущего публичного выпуска, в `$sample` путь к тестовому WebM длительностью от 21 секунды, в `$evidence` путь к пустой папке. Проверьте главную и значки отдельно командами `node scripts/verify-home-r15.mjs CHROME_EXE OUT_DIR` и `node scripts/verify-site-marks.mjs CHROME_EXE OUT_DIR`. Название сценария главной сохранилось с 1.15.
 
 ```powershell
-$rev = 30
+$rev = 31
 $dist = "dist/hrenovium-r$rev"
 $work = Join-Path $env:TEMP "hr-build-$rev"
 .\tools\studio\Build.ps1 -Source $src -Work $work -Installer "$src\out\Default\mini_installer.exe" -Output "$dist\HrenOvium-setup-x64.exe"
@@ -213,7 +236,7 @@ python scripts/prepare-release.py --source $src --repo $releaseRepo --dist $dist
 python .\scripts\sign-release-manifest.py path\to\release-manifest.json
 ```
 
-Проверьте обновление предыдущей Stable вручную и через подписанный манифест. После перезапуска проверьте версию и сохранность тестовой закладки. После успешной установки Stable в отдельной виртуальной машине повторите подготовку с флагом `--installed` и снова подпишите манифест. Поле `install_test_passed` получает значение `true`. Для совместимости с прежними загрузчиками поле `installed` сохраняет значение `false`. Проверьте итоговый файл командой `node scripts/verify-release-manifest.mjs MANIFEST_PATH 158.0.8127.88-1.1-r30`.
+Проверьте обновление предыдущей Stable вручную и через подписанный манифест. После перезапуска проверьте версию и сохранность тестовой закладки. После успешной установки Stable в отдельной виртуальной машине повторите подготовку с флагом `--installed` и снова подпишите манифест. Поле `install_test_passed` получает значение `true`. Для совместимости с прежними загрузчиками поле `installed` сохраняет значение `false`. Проверьте итоговый файл командой `node scripts/verify-release-manifest.mjs MANIFEST_PATH 158.0.8127.88-1.1-r31`.
 
 Для черновика выпуска сопровождающий запускает `scripts/publish-desktop.ps1 -Dist $dist -Commit $sha -PreviousBrowser $previous -CandidateBrowser $browser -Channel Draft`. Скрипт проверяет отправленный коммит и файлы выпуска. Передайте токен GitHub только в окружении текущего процесса. После проверки черновика используйте `-Channel Publish -DraftId $draftId`. Загрузите опубликованные файлы без авторизации, сверьте контрольные суммы и подпись манифеста. В `scripts/verify-public-update.mjs` ожидайте состояние `available` для прежней версии и `current` для новой. Установщик Preview и тестовые профили остаются локально.
 

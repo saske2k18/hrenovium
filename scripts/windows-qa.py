@@ -119,6 +119,10 @@ def main():
             launched = False
             progress = ''
             snapshot = 0
+            locked_overlay = args.phase == 'manual' and args.revision >= 31
+            end_marker = 'SUCCESS manual r%d bookmark+media+startup' % args.revision
+            final_state = 'Locked QA overlay complete with test browser closed'
+            finished_locked = False
             while proc.poll() is None:
                 if time.monotonic()-start > 1500:
                     raise TimeoutError('Guest test timeout')
@@ -143,9 +147,25 @@ def main():
                     print('Sent the guest-only QA command', flush=True)
                 if (work/'stop.qa').exists():
                     raise RuntimeError('Operator discarded QA run')
+                if locked_overlay and launched and serial.endswith(end_marker):
+                    lines = serial.splitlines()
+                    if (len(lines) < 2 or lines[-2] != final_state or
+                            'WTSSessionInfoEx changed from unlocked to locked after ' not in serial):
+                        raise RuntimeError('Incomplete guest lock evidence')
+                    # Windows rejects a normal shutdown while locked (1271).
+                    # Quit only this disposable QEMU child via its private QMP
+                    # pipe. The base is read-only and this overlay is not reused.
+                    # QMP may reach EOF before sending a reply to quit.
+                    guest.screen('locked')
+                    proc.stdin.write(b'{"execute":"quit"}\n')
+                    proc.stdin.flush()
+                    proc.wait(timeout=45)
+                    finished_locked = True
             serial = (work/'serial.txt').read_text('ascii', errors='replace')
             if 'SUCCESS' not in serial or 'FAILED' in serial or proc.returncode:
                 raise RuntimeError('Guest did not complete successfully')
+            if locked_overlay and not finished_locked:
+                raise RuntimeError('Missing terminal lock state')
             print('PASS', args.phase, flush=True)
         finally:
             if proc.poll() is None:

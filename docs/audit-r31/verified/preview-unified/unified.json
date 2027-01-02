@@ -1,0 +1,263 @@
+[
+  {
+    "label": "trusted recording saved",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "background recording refused",
+    "result": false,
+    "expected": false
+  },
+  {
+    "label": "password page not saved",
+    "result": 1,
+    "expected": 1
+  },
+  {
+    "label": "two pages imported",
+    "result": 2,
+    "expected": 2
+  },
+  {
+    "label": "index fits",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "narrow fits",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "index-dark fits",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "index rejects missing grams",
+    "result": 0,
+    "expected": 0
+  },
+  {
+    "label": "index keeps all three kinds",
+    "result": 3,
+    "expected": 3
+  },
+  {
+    "label": "short query scans only saved kinds",
+    "result": 3,
+    "expected": 3
+  },
+  {
+    "label": "index keeps Cyrillic words",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "video pointers with a time",
+    "result": [
+      "https://rutube.ru/video/00000000000000000000000000000000/",
+      "https://vkvideo.ru/video-123456789_123456789",
+      "https://www.youtube.com/watch?v=abc12345678",
+      "",
+      ""
+    ],
+    "expected": [
+      "https://rutube.ru/video/00000000000000000000000000000000/",
+      "https://vkvideo.ru/video-123456789_123456789",
+      "https://www.youtube.com/watch?v=abc12345678",
+      "",
+      ""
+    ]
+  },
+  {
+    "label": "all eight sources",
+    "result": [
+      "article",
+      "bookmarks",
+      "history",
+      "notes",
+      "pdf",
+      "projects",
+      "tabs",
+      "video"
+    ],
+    "expected": [
+      "article",
+      "bookmarks",
+      "history",
+      "notes",
+      "pdf",
+      "projects",
+      "tabs",
+      "video"
+    ]
+  },
+  {
+    "label": "no matches in password forms",
+    "result": 2,
+    "expected": 2
+  },
+  {
+    "label": "combined fits",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "combined-dark fits",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "case folding",
+    "result": [
+      "pdf"
+    ],
+    "expected": [
+      "pdf"
+    ]
+  },
+  {
+    "label": "match above page",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "match fits",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "jump to selected phrase",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "notes query",
+    "result": [
+      "notes"
+    ],
+    "expected": [
+      "notes"
+    ]
+  },
+  {
+    "label": "notes correct selection",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "projects query",
+    "result": [
+      "projects"
+    ],
+    "expected": [
+      "projects"
+    ]
+  },
+  {
+    "label": "projects correct selection",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "late refresh preserves draft",
+    "result": [
+      "5",
+      "guide.test"
+    ],
+    "expected": [
+      "5",
+      "guide.test"
+    ]
+  },
+  {
+    "label": "error preserves draft",
+    "result": [
+      "5",
+      "example.test/path",
+      [
+        "guide.test"
+      ]
+    ],
+    "expected": [
+      "5",
+      "example.test/path",
+      [
+        "guide.test"
+      ]
+    ]
+  },
+  {
+    "label": "article purged",
+    "result": [
+      "pdf",
+      "video"
+    ],
+    "expected": [
+      "pdf",
+      "video"
+    ]
+  },
+  {
+    "label": "domain and children excluded across sources",
+    "result": [
+      "history",
+      "pdf",
+      "video"
+    ],
+    "expected": [
+      "history",
+      "pdf",
+      "video"
+    ]
+  },
+  {
+    "label": "private urls not eligible",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "quota failure rolls back",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "no stale search after history change",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "settings persisted",
+    "result": [
+      5,
+      [
+        "guide.test"
+      ],
+      1
+    ],
+    "expected": [
+      5,
+      [
+        "guide.test"
+      ],
+      1
+    ]
+  },
+  {
+    "label": "no PDF after removal",
+    "result": [],
+    "expected": []
+  },
+  {
+    "label": "source bookmark untouched",
+    "result": 1,
+    "expected": 1
+  },
+  {
+    "label": "note untouched",
+    "result": 2,
+    "expected": 2
+  }
+]

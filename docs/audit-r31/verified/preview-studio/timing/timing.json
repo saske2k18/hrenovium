@@ -1,0 +1,31 @@
+{
+  "paused": 8.569352,
+  "starts": [
+    {
+      "time": 8.008525,
+      "rate": 1,
+      "offset": 0,
+      "duration": 2.0134166666666666,
+      "sourceRate": 24000,
+      "videoRate": 1.25
+    },
+    {
+      "time": 8.653711,
+      "rate": 1,
+      "offset": 0.5229687999999996,
+      "duration": 2.0134166666666666,
+      "sourceRate": 24000,
+      "videoRate": 1.25
+    },
+    {
+      "time": 12.012381,
+      "rate": 1,
+      "offset": 0,
+      "duration": 1.0780416666666666,
+      "sourceRate": 24000,
+      "videoRate": 1.25
+    }
+  ],
+  "ended": 2,
+  "interrupted": 1
+}

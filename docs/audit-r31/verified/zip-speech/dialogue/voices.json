@@ -1,0 +1,44 @@
+[
+  {
+    "phrase": 1,
+    "medianHz": 116.5,
+    "rms": 0.1153,
+    "caption": "00:06 · Голос 1"
+  },
+  {
+    "phrase": 2,
+    "medianHz": 188.3,
+    "rms": 0.1757,
+    "caption": "00:08 · Голос 1"
+  },
+  {
+    "phrase": 3,
+    "medianHz": 196.3,
+    "rms": 0.168,
+    "caption": "00:13 · Голос 2"
+  },
+  {
+    "phrase": 4,
+    "medianHz": 132.3,
+    "rms": 0.0841,
+    "caption": "00:19 · Голос 1"
+  },
+  {
+    "phrase": 5,
+    "medianHz": 129.0,
+    "rms": 0.1437,
+    "caption": "00:21 · Голос 1"
+  },
+  {
+    "phrase": 6,
+    "medianHz": 183.9,
+    "rms": 0.129,
+    "caption": "00:26 · Голос 2"
+  },
+  {
+    "phrase": 7,
+    "medianHz": 200.0,
+    "rms": 0.1448,
+    "caption": "00:27 · Голос 2"
+  }
+]

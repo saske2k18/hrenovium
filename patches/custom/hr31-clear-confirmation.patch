@@ -1,0 +1,120 @@
+diff --git a/chrome/browser/resources/hrenovium_sites/popup.html b/chrome/browser/resources/hrenovium_sites/popup.html
+index 8861184..c5b21d8 100644
+--- a/chrome/browser/resources/hrenovium_sites/popup.html
++++ b/chrome/browser/resources/hrenovium_sites/popup.html
+@@ -316,6 +316,20 @@
+     #range-actions button { flex:auto; justify-content:center; }
+     #rule-feedback:not(:empty) { display:block; padding:6px; margin:6px 0 0; font-size:12px;
+       color:var(--ink); background:var(--control); border-radius:9px; overflow-wrap:anywhere; }
++    #clear-dialog {
++      width:min(312px,calc(100vw - 28px));max-height:calc(100vh - 26px);
++      margin:auto;padding:17px;border-radius:16px;border:1px solid var(--line);
++      color:var(--ink);background:var(--paper);box-shadow:0 12px 36px #0016352b;
++    }
++    #clear-dialog::backdrop {background:rgb(8 19 34 / .38)}
++    #clear-heading {font-size:16px;line-height:1.35;font-weight:600;margin:0}
++    #clear-origin {color:var(--accent);overflow-wrap:anywhere;unicode-bidi:isolate;margin:5px 0 11px}
++    #clear-note {color:var(--secondary);margin:0 0 16px}
++    #clear-dialog div {display:flex;gap:8px;flex-wrap:wrap}
++    #clear-dialog button {flex:1;justify-content:center;min-height:36px;background:var(--control)}
++    #clear-confirm {color:var(--danger)}
++    #clear-dialog button:hover {box-shadow:inset 0 0 0 1px currentColor}
++    @media(forced-colors:active){#clear-dialog,#clear-dialog button{border:1px solid CanvasText}}
+   </style>
+ </head>
+ <body>
+@@ -518,6 +532,15 @@
+       <div role="status" id="rule-feedback"></div>
+     </section>
+   </main>
++  <dialog id="clear-dialog" role="alertdialog" aria-labelledby="clear-heading" aria-describedby="clear-origin clear-note">
++    <h3 id="clear-heading">Очистить данные сайта?</h3>
++    <p id="clear-origin" dir="ltr"></p>
++    <p id="clear-note">Данные этого сайта и cookie всего домена с поддоменами будут удалены. Возможен выход из аккаунтов. Страница обновится.</p>
++    <div>
++      <button type="button" id="clear-cancel" autofocus>Отмена</button>
++      <button type="button" id="clear-confirm">Очистить</button>
++    </div>
++  </dialog>
+   <script src="shot-start.js"></script>
+   <script src="popup.js"></script>
+ </body>
+diff --git a/chrome/browser/resources/hrenovium_sites/popup.js b/chrome/browser/resources/hrenovium_sites/popup.js
+index f01eb93..ba6451f 100644
+--- a/chrome/browser/resources/hrenovium_sites/popup.js
++++ b/chrome/browser/resources/hrenovium_sites/popup.js
+@@ -119,11 +119,11 @@ async function init() {
+   const isolatedBtn = el('open-isolated');
+   const statusEl = el('status');
+   bindTools(target, statusEl);
+-  clearBtn.disabled = !origin || !chrome.browsingData?.remove;
++  clearBtn.disabled = !origin || tabId===null || target.privateWindow || !chrome.browsingData?.remove;
+   isolatedBtn.disabled = tabId === null || !chrome.windows?.create;
+   readerEl.disabled = tabId === null;
+   if (tabId === null) {
+-    clearBtn.title = 'Удалить cookie и данные сайта';
++    clearBtn.title = 'Откройте щит на активной странице в обычном окне';
+     clearBtn.setAttribute('aria-label', clearBtn.title);
+   }
+ 
+@@ -214,7 +214,8 @@ async function init() {
+ 
+     cookiesEl.addEventListener('change', () => {
+       if (!origin || !chrome.contentSettings?.cookies) return;
+-      const pattern = origin.replace(/\/$/, '') + '/*';
++      const u=new URL(origin);
++      const pattern=u.protocol+'//'+u.hostname+':'+(u.port||(u.protocol==='https:'?'443':'80'))+'/*';
+       chrome.contentSettings.cookies.set(
+           {primaryPattern: pattern, setting: cookiesEl.checked ? 'allow' : 'session_only'},
+           () => {
+@@ -257,21 +258,40 @@ async function init() {
+       }
+     });
+ 
+-    let confirmingClear=0;
+-    clearBtn.addEventListener('click', async event => {
+-      if(!event.isTrusted || target.privateWindow || !await stillCurrent(target)){
++    const confirmDialog=el('clear-dialog');
++    const confirmClear=el('clear-confirm');
++    let expires=0,timeout=0;
++    function leaveConfirmation(){
++      expires=0;
++      clearTimeout(timeout);
++      if(confirmDialog.open)confirmDialog.close();
++      clearBtn.focus({preventScroll:true});
++    }
++    confirmDialog.addEventListener('cancel',event=>{
++      event.preventDefault();
++      leaveConfirmation();
++    });
++    el('clear-cancel').addEventListener('click',leaveConfirmation);
++    clearBtn.addEventListener('click',async event=>{
++      if(!event.isTrusted || clearBtn.disabled || target.privateWindow || !await stillCurrent(target)){
+         statusEl.value='Откройте щит на активной странице в обычном окне.';
+         return;
+       }
+-      if(performance.now()>=confirmingClear){
+-        statusEl.value='Cookie удалятся для всего домена, включая поддомены. Возможен выход из аккаунтов. Чтобы продолжить, нажмите «Очистить данные» ещё раз.';
+-        confirmingClear=performance.now()+12000;
+-        setTimeout(()=>{
+-          if(performance.now()>=confirmingClear && statusEl.value.startsWith('Cookie удалятся'))statusEl.value='';
+-        },12500);
++      if(confirmDialog.open)return;
++      statusEl.value='';
++      el('clear-origin').textContent=origin;
++      confirmDialog.showModal();
++      expires=performance.now()+12000;
++      timeout=setTimeout(leaveConfirmation,12000);
++    });
++    confirmClear.addEventListener('click',async event=>{
++      if(!event.isTrusted || !confirmDialog.open || !expires || target.privateWindow)return;
++      const valid=performance.now()<expires;
++      leaveConfirmation();
++      if(!valid || !await stillCurrent(target)){
++        statusEl.value='Проверьте активную вкладку и повторите действие.';
+         return;
+       }
+-      confirmingClear=0;
+       if (!origin || !chrome.browsingData?.remove) {
+         statusEl.value = 'Очистка недоступна для этой страницы';
+         return;

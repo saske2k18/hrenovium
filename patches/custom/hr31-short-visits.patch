@@ -1,0 +1,148 @@
+diff --git a/chrome/browser/resources/hrenovium_sites/auto_clean.js b/chrome/browser/resources/hrenovium_sites/auto_clean.js
+index 270d048..c135b8a 100644
+--- a/chrome/browser/resources/hrenovium_sites/auto_clean.js
++++ b/chrome/browser/resources/hrenovium_sites/auto_clean.js
+@@ -42,13 +42,33 @@
+     return live;
+   }
+   let enabled=null,revision=0,task=Promise.resolve(),timer=0;
+-  let latestRules;
++  let latestRules,reading;
++  // Only keep the selected origins. A committed tab can write storage and
++  // close again before the next debounced tabs.query.
++  const visits=new Map();
++  function observe(address) {
++    if(!address || enabled===false)return;
++    const note=items=>{
++      if(!items.some(r=>r.origin===address))return;
++      visits.set(address,{});
++      schedule();
++    };
++    if(latestRules)note(latestRules);
++    else {
++      const current=reading??=rules().finally(()=>{reading=null});
++      current.then(items=>note(latestRules||items)).catch(()=>{});
++    }
++  }
+   async function snapshot(){
+     const current=await rules();
+     enabled=current.length>0;
+     latestRules=current;
+     const state=await chrome.storage.session.get([observed,receipts]);
+     let remaining=new Set((state[observed]||[]).filter(o=>current.some(r=>r.origin===o)));
++    const captured=new Map(visits);
++    for(const address of captured.keys()) {
++      if(current.some(r=>r.origin===address))remaining.add(address);
++    }
+     const dates=(state[receipts]||[]).filter(v=>current.some(r=>v.origin===r.origin));
+     // Capture open sources first, including newly enabled rules.
+     const live=enabled?await sites():new Set();
+@@ -83,29 +103,51 @@
+        JSON.stringify(dates)!==JSON.stringify(state[receipts])){
+       await chrome.storage.session.set({[observed]:seen,[receipts]:dates});
+     }
++    for(const [address,token] of captured) {
++      if(visits.get(address)===token)visits.delete(address);
++    }
+   }
+   function schedule(force=false){
+     if(!force && enabled===false)return;
+-    ++revision;clearTimeout(timer);
+-    timer=setTimeout(()=>{task=task.then(snapshot,snapshot).catch(()=>{enabled=null})},force?25:650);
++    ++revision;
++    // Do not let unrelated navigation postpone removal indefinitely.
++    if(timer && !force)return;
++    clearTimeout(timer);
++    timer=setTimeout(()=>{timer=0;task=task.then(snapshot,snapshot).catch(()=>{enabled=null})},force?25:650);
+   }
+   chrome.tabs.onRemoved.addListener(()=>schedule());
+   chrome.tabs.onUpdated.addListener((id,changes,t)=>{
+     if(t?.incognito || !(changes.url || changes.status==='complete'))return;
+-    if(changes.url || !latestRules || latestRules.some(r=>r.origin===origin(t?.url)))schedule();
++    if(enabled===false)return;
++    observe(origin(changes.url || t?.url));
++    // The previous document might have left a selected origin.
++    if(changes.url)schedule();
+   });
+   chrome.storage.onChanged.addListener((changes,area)=>{
+-    if(area==='local' && changes[key]){enabled=null;schedule(true)}
++    if(area==='local' && changes[key]){
++      const list=changes[key].newValue;
++      latestRules=(Array.isArray(list)?list:[]).slice(0,100).filter(valid);
++      enabled=!!latestRules.length;
++      for(const address of visits.keys()){
++        if(!latestRules.some(r=>r.origin===address))visits.delete(address);
++      }
++      schedule(true);
++    }
+   });
+   chrome.runtime.onStartup.addListener(()=>schedule(true));
+   chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
+     if(msg?.type!=='hrRefreshAutoClean' || sender.id!==chrome.runtime.id ||
+        sender.url?.split('#')[0]!==chrome.runtime.getURL('privacy.html'))return;
+     ++revision;
+-    clearTimeout(timer);
++    clearTimeout(timer);timer=0;
+     task=task.then(snapshot,snapshot).then(()=>reply(true),()=>{enabled=null;reply(false)});
+     return true;
+   });
+   // Leave the worker dormant on installations without cleanup rules.
+-  void rules().then(items=>{latestRules=items;enabled=!!items.length;if(enabled)schedule(true)}).catch(()=>{});
++  reading=rules().finally(()=>{reading=null});
++  void reading.then(items=>{
++    if(latestRules)return;
++    latestRules=items;enabled=!!items.length;
++    if(enabled)schedule(true);
++  }).catch(()=>{});
+ })();
+diff --git a/chrome/browser/resources/hrenovium_sites/privacy.html b/chrome/browser/resources/hrenovium_sites/privacy.html
+index 41afb38..d465745 100644
+--- a/chrome/browser/resources/hrenovium_sites/privacy.html
++++ b/chrome/browser/resources/hrenovium_sites/privacy.html
+@@ -77,7 +77,7 @@
+         <div class="panel top">
+           <div class="row"><h3>Защита страницы</h3><button id="inspect">Проверить сейчас</button></div>
+           <p>Сетевые блокировки с момента загрузки документа. В статистику не входят скрытые элементы и пропуски в плеере.</p>
+-          <div id="numbers" hidden>
++          <div id="numbers" role="status" aria-atomic="true" hidden>
+             <div><strong id="blocked"></strong>Блокировки</div>
+             <div><strong id="rules"></strong>Сработавшие правила</div>
+           </div>
+diff --git a/chrome/browser/resources/hrenovium_sites/privacy.js b/chrome/browser/resources/hrenovium_sites/privacy.js
+index 39f3560..3ec9f83 100644
+--- a/chrome/browser/resources/hrenovium_sites/privacy.js
++++ b/chrome/browser/resources/hrenovium_sites/privacy.js
+@@ -105,6 +105,15 @@ async function render(){
+ }
+ function renderError(){flash('Не удалось получить состояние сайта. Нажмите «Обновить».',true)}
+ 
++// In contentSettings, omitting the port means every port. Use the
++// canonical URL and explicitly pin default ports too. An origin is never
++// widened into a wildcard pattern, even for an ordinary HTTPS address.
++function exactPattern(value){
++  const u=new URL(value);
++  if(!['http:','https:'].includes(u.protocol) || u.origin!==value)throw Error('origin');
++  const port=u.port || (u.protocol==='https:'?'443':'80');
++  return u.protocol+'//'+u.hostname+':'+port+'/*';
++}
+ async function devices(seq){
+   const list=$('devices-list');
+   list.replaceChildren();
+@@ -137,7 +146,7 @@ async function devices(seq){
+       if(stamp!==generation || (once?check.hrOneTime!==true:check.hrCanGrant!==true))throw Error('state');
+       // These two capabilities are returned only by our component endpoint.
+       // Never use a generic browser's persistent allow or ask as a fallback.
+-      await api.set({primaryPattern:target.origin+'/*',setting:once?'ask':'allow'});
++      await api.set({primaryPattern:exactPattern(target.origin),setting:once?'ask':'allow'});
+       const result=await api.get({primaryUrl:target.origin+'/'});
+       if(stamp!==generation)return;
+       if(once?result.hrOneTime:result.hrOneTime!==true)throw Error('grant');
+@@ -220,7 +229,7 @@ async function storage(seq){
+     if(!['allow','session_only','block'].includes(setting))throw Error('setting');
+     if(!await request('Изменить правило cookie?',target.origin+'\n\n'+name+'. После изменения может потребоваться обновить страницу.','Применить'))return;
+     await current(stamp);
+-    await api.set({primaryPattern:target.origin+'/*',setting});
++    await api.set({primaryPattern:exactPattern(target.origin),setting});
+     if(seq!==generation)return;
+     await storage(stamp);
+     if($('cookie-mode').value===setting)flash('Правило cookie применено.');

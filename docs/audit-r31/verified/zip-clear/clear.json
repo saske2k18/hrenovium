@@ -1,0 +1,113 @@
+{
+  "theme": "light",
+  "checks": [
+    {
+      "name": "fixture data available",
+      "result": true
+    },
+    {
+      "name": "untrusted action ignored",
+      "result": true
+    },
+    {
+      "name": "confirm button available",
+      "result": true
+    },
+    {
+      "name": "warning names exact origin",
+      "result": true
+    },
+    {
+      "name": "mentions sibling cookies and sessions",
+      "result": true
+    },
+    {
+      "name": "default choice is cancel",
+      "result": true
+    },
+    {
+      "name": "one click preserves cookie and storage",
+      "result": true
+    },
+    {
+      "name": "no reload before confirmation",
+      "result": true
+    },
+    {
+      "name": "both controls visible",
+      "result": true
+    },
+    {
+      "name": "no clipping in confirmation",
+      "result": true
+    },
+    {
+      "name": "programmatic acceptance rejected",
+      "result": true
+    },
+    {
+      "name": "cancel preserves data",
+      "result": true
+    },
+    {
+      "name": "confirm button available",
+      "result": true
+    },
+    {
+      "name": "warning names exact origin",
+      "result": true
+    },
+    {
+      "name": "mentions sibling cookies and sessions",
+      "result": true
+    },
+    {
+      "name": "default choice is cancel",
+      "result": true
+    },
+    {
+      "name": "one click preserves cookie and storage",
+      "result": true
+    },
+    {
+      "name": "no reload before confirmation",
+      "result": true
+    },
+    {
+      "name": "timeout preserves data",
+      "result": true
+    },
+    {
+      "name": "confirm button available",
+      "result": true
+    },
+    {
+      "name": "warning names exact origin",
+      "result": true
+    },
+    {
+      "name": "mentions sibling cookies and sessions",
+      "result": true
+    },
+    {
+      "name": "default choice is cancel",
+      "result": true
+    },
+    {
+      "name": "one click preserves cookie and storage",
+      "result": true
+    },
+    {
+      "name": "no reload before confirmation",
+      "result": true
+    },
+    {
+      "name": "confirmation removes both values",
+      "result": true
+    },
+    {
+      "name": "original target reloaded",
+      "result": true
+    }
+  ]
+}

@@ -14,7 +14,7 @@ if (exe.name!='chrome.exe' or not out.is_relative_to(root) or out == root or
         not exe.is_file() or exe.parent.name=='Default' or (out/'isolated.log').exists()):
     raise ValueError('test browser required')
 args=sys.argv[3:]
-if not all(x in ('--baseline','--dark') for x in args):
+if not all(x in ('--baseline','--dark','--clear') for x in args):
     raise ValueError('unexpected parameter')
 class Startup(ct.Structure):
     _fields_=[('cb',wt.DWORD),('lpReserved',wt.LPWSTR),('desktop',wt.LPWSTR),('title',wt.LPWSTR),

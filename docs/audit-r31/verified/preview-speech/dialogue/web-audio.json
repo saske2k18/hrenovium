@@ -1,0 +1,58 @@
+[
+  {
+    "phrase": 1,
+    "caption": "00:06 · Голос 1\nДоброе утро.\nGood morning.",
+    "recognized": "доброе утро!",
+    "skewMs": 254.6,
+    "duration": 0.7585,
+    "peak": 0.7024
+  },
+  {
+    "phrase": 2,
+    "caption": "00:08 · Голос 1\nТы видел мой синий блокнот?\nHave you seen my blue notebook?",
+    "recognized": "ты видел мой синие блокнот?",
+    "skewMs": 259.86,
+    "duration": 1.49375,
+    "peak": 0.7518
+  },
+  {
+    "phrase": 3,
+    "caption": "00:13 · Голос 2\nЯ видела это на кухонном столе.\nI saw it on the kitchen table.",
+    "recognized": "я видела это на куханном столе.",
+    "skewMs": 257.19,
+    "duration": 1.6628333333333334,
+    "peak": 0.8109
+  },
+  {
+    "phrase": 4,
+    "caption": "00:19 · Голос 1\nБольшое спасибо.\nThank you very much.",
+    "recognized": "большое спасибо!",
+    "skewMs": 252.39,
+    "duration": 1.0896666666666666,
+    "peak": 0.8459
+  },
+  {
+    "phrase": 5,
+    "caption": "00:21 · Голос 1\nМне это нужно для работы.\nI need it for work.",
+    "recognized": "мне это нужно для работы.",
+    "skewMs": 260.32,
+    "duration": 1.1250833333333334,
+    "peak": 0.8284
+  },
+  {
+    "phrase": 6,
+    "caption": "00:26 · Голос 2\nПожалуйста.\nYou are welcome.",
+    "recognized": "пожалуйста.",
+    "skewMs": 265.0,
+    "duration": 0.7661666666666667,
+    "peak": 0.6707
+  },
+  {
+    "phrase": 7,
+    "caption": "00:27 · Голос 2\nХорошего дня!\nHave a great day!",
+    "recognized": "хорошего дня!",
+    "skewMs": 265.64,
+    "duration": 1.0115416666666666,
+    "peak": 0.6785
+  }
+]

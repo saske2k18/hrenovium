@@ -1,0 +1,326 @@
+[
+  {
+    "label": "off by default",
+    "result": "0",
+    "expected": "0"
+  },
+  {
+    "label": "choices",
+    "result": [
+      0,
+      5,
+      15,
+      30,
+      60
+    ],
+    "expected": [
+      0,
+      5,
+      15,
+      30,
+      60
+    ]
+  },
+  {
+    "label": "confirmation required 5",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "visible Windows confirmation",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "cancel resets and returns focus",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "confirmation required 15",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "cancel resets and returns focus",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "confirmation required 30",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "cancel resets and returns focus",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "confirmation required 60",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "cancel resets and returns focus",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "confirmation required 5",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "visible Windows confirmation",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "cancel resets and returns focus",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "confirmation required 15",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "cancel resets and returns focus",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "confirmation required 30",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "cancel resets and returns focus",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "confirmation required 60",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "cancel resets and returns focus",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "confirmation required 5",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "visible Windows confirmation",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "cancel resets and returns focus",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "confirmation required 15",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "cancel resets and returns focus",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "confirmation required 30",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "cancel resets and returns focus",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "confirmation required 60",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "cancel resets and returns focus",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "still off after reopening",
+    "result": "0",
+    "expected": "0"
+  },
+  {
+    "label": "off by default",
+    "result": "0",
+    "expected": "0"
+  },
+  {
+    "label": "choices",
+    "result": [
+      0,
+      5,
+      15,
+      30,
+      60
+    ],
+    "expected": [
+      0,
+      5,
+      15,
+      30,
+      60
+    ]
+  },
+  {
+    "label": "confirmation required 5",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "visible Windows confirmation",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "cancel resets and returns focus",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "confirmation required 15",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "cancel resets and returns focus",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "confirmation required 30",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "cancel resets and returns focus",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "confirmation required 60",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "cancel resets and returns focus",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "confirmation required 5",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "visible Windows confirmation",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "cancel resets and returns focus",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "confirmation required 15",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "cancel resets and returns focus",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "confirmation required 30",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "cancel resets and returns focus",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "confirmation required 60",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "cancel resets and returns focus",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "confirmation required 5",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "visible Windows confirmation",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "cancel resets and returns focus",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "confirmation required 15",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "cancel resets and returns focus",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "confirmation required 30",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "cancel resets and returns focus",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "confirmation required 60",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "cancel resets and returns focus",
+    "result": true,
+    "expected": true
+  },
+  {
+    "label": "still off after reopening",
+    "result": "0",
+    "expected": "0"
+  }
+]

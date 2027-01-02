@@ -50,6 +50,8 @@ for pair in links:
     if link.path.startswith("docs/showcase/r"):
         require(link.path.startswith(showcase), "Review old screenshot: " + target)
         require(p.suffix == ".png" and p.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n", target)
+        if rev >= 31:
+            require(link.path not in images, "Review duplicate illustration: " + target)
         images.add(link.path)
 required_assets = {"HrenOvium-setup-x64.exe", "HrenOvium-windows-x64.zip"}
 if rev >= 30:

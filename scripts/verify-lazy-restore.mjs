@@ -65,6 +65,10 @@ try {
   await browser.send('Target.activateTarget', {targetId:background.id});
   await waitFor(() => hits.includes('/background'), 'background loaded on selection');
   const page = await connect(background.webSocketDebuggerUrl);
+  // A request reaching the server precedes the renderer committing the page.
+  await waitFor(() => evaluate(page,
+    'location.pathname === "/background" && document.readyState === "complete"'),
+    'restored page finished loading');
   assert.equal(await evaluate(page, 'document.title'), 'background');
   page.close();
   console.log('PASS clean restart restored active page, deferred background HTTP request until selection');

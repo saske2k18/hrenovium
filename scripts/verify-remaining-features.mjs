@@ -392,13 +392,13 @@ const server = http.createServer((req, res) => {
     siteHits++;
     res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8'});
     res.end(`<!doctype html><html lang="ru"><title>Тест приватности и видео</title><body>
-      <div id="onetrust-banner-sdk"><button id="onetrust-reject-all-handler" onclick="window.__rejected=true">Отклонить все</button></div>
+      <div id="onetrust-banner-sdk"><button id="onetrust-reject-all-handler" onclick="++window.__clicks">Отклонить все</button></div>
       <article><h2>Тестовая статья</h2><p>${'Текст для режима чтения hrenovium. '.repeat(25)}</p></article>
       <input id="text-input" type="text">
       <video id="vid" width="320" height="180" muted loop autoplay playsinline
         src="data:video/mp4;base64,AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAAAIZnJlZQAAAs1tZGF0"></video>
       <script>
-        window.__rejected = false;
+        window.__clicks = 0;
       </script></body></html>`);
     return;
   }
@@ -477,9 +477,14 @@ try {
 
   // Open site-test for consent banner + strict cookies + S/D speed
   const site = await openTabConn(sA, `${baseUrl}/site-test`);
-  await delay(800);
-  const consentClicked = await evaluate(site.conn, 'window.__rejected === true');
-  assert.equal(consentClicked, true, 'Consent reject button must auto-click on recognized CMP banner');
+  const consentStart = Date.now();
+  await waitFor(() => evaluate(site.conn,
+    'document.readyState === "complete" && window.__clicks > 0'),
+    'recognized banner rejected after document load', 5000, 60);
+  console.log('Consent rejection observed within ms', Date.now() - consentStart);
+  await delay(200);
+  assert.equal(await evaluate(site.conn, 'window.__clicks'), 1,
+    'Consent reject button must auto-click exactly once on recognized CMP banner');
 
   // Test S/D video speed step 0.05x, R reset 1.00x, and input ignoring
   const rates = await (async () => {
@@ -676,11 +681,13 @@ try {
   await evaluate(site.conn, 'document.cookie = "strictTest=yes; path=/"');
   assert((await evaluate(site.conn, 'document.cookie')).includes('strictTest=yes'), 'Trusted cookie domain must allow cookies under strict mode');
 
-  // Verify clear-site-data wipes site cookies when triggered via popup
-  await evaluate(extPopup.conn, 'document.querySelector("#clear-site-data").click()');
-  await delay(500);
-  assert.equal(await evaluate(site.conn, 'document.cookie'), '', 'Clear site data must remove origin cookies');
-  await evaluate(site.conn, 'document.cookie = "strictTest=yes; path=/"');
+  // A standalone extension URL, even with a matching origin in the
+  // query, has no authority to remove a site's data. The positive path
+  // opens the native shield in verify-article.mjs --clear.
+  assert(await evaluate(extPopup.conn, 'document.getElementById("clear-site-data").disabled'),'standalone cleanup unavailable');
+  await evaluate(extPopup.conn, 'document.getElementById("clear-site-data").dispatchEvent(new MouseEvent("click"))');
+  assert.equal(await evaluate(extPopup.conn, 'document.getElementById("clear-dialog").open'),false,'standalone confirmation unavailable');
+  assert.equal(await evaluate(site.conn, 'document.cookie'), 'strictTest=yes', 'Untrusted popup must preserve cookies');
 
   // Verify Stage 8 Memory Saver settings, sleep background tabs, quiet permissions & close guard
   await evaluate(setA.conn, `(() => {

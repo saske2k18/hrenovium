@@ -113,46 +113,99 @@ const count=1;
           await popup.send('Input.dispatchMouseEvent',{...pt,type,button:'left',clickCount:1});
         }
       }
-      await click('site-full-shot');
-      try{
-        await waitFor(async()=>/из [3-9]/.test(await status()),'capture starts',6500);
-        await click('site-full-shot');
-        await waitFor(async()=>/остановлена/.test(await status()),'cancel restores original position',5200);
-        assert.deepEqual(await view('[scrollY,document.querySelector("header").style.visibility]'),[357,'']);
-        await view('document.body.style.minHeight="40000px"');
-        await click('site-full-shot');
-        await waitFor(async()=>/велика/.test(await status()),'oversize');
-        assert.equal(await view('scrollY'),357);
-        await view('document.body.style.minHeight=""');
-        await click('site-full-shot');
-        const editor=await waitFor(async()=>(await list()).find(x=>x.type==='page' && x.url===component+'shot.html'),'editor',18000);
-        const socket=await connect(editor.webSocketDebuggerUrl);
-        pages.push(socket);
-        const results=[];
-        function test(label,actual,expected=true) {
-          results.push({label,actual,expected});assert.deepEqual(actual,expected,label);console.log('PASS',label);
-        }
-    await waitFor(()=>evaluate(socket,"!document.querySelector('#editor').hidden && document.querySelector('canvas').height > 1800"),'full resolution editor',8500);
-        test('height and width without browser scrollbar',await evaluate(socket,"[document.querySelector('canvas').width,document.querySelector('canvas').height]"),shape.slice(0,2));
-        const pixels=await evaluate(socket,`(()=>{
-          const c=document.querySelector('canvas');
-          const data=c.getContext('2d').getImageData(7,0,1,c.height).data;
-          const runs=[];
-          for(let y=0;y<c.height;++y){
-            const hex=[...data.slice(y*4,y*4+3)].map(v=>v.toString(16).padStart(2,'0')).join('');
-            if(runs.at(-1)?.[1]!==hex)runs.push([y,hex]);
-          }
-          return runs.slice(0,16);
+      if(args.includes('--clear')){
+        const checks=[];
+        const confirm=(name,result)=>{checks.push({name,result});assert.equal(result,true,name);console.log('PASS',name)};
+        const cookie=()=>view('document.cookie.includes("trial=preserve")');
+        const storage=()=>view('localStorage.trial==="preserve"');
+        const reload=await view('performance.timeOrigin');
+        await view('document.cookie="trial=preserve; path=/";localStorage.trial="preserve";true');
+        confirm('fixture data available',await cookie()&&await storage());
+        await read('document.getElementById("clear-site-data").click()');
+        await waitFor(async()=>/Откройте щит/.test(await status()),'untrusted action rejected');
+        confirm('untrusted action ignored',await cookie()&&await storage());
+        const visible=id=>read(`(()=>{
+          const control=document.getElementById(${JSON.stringify(id)}),r=control.getBoundingClientRect();
+          return !control.disabled&&r.width>20&&r.height>12&&r.bottom<=innerHeight+1&&control.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
         })()`);
-        test('one header, no duplicated or lost rows',pixels,[[0,'1a4558'],[44,'f9f8ef'],[365,'dce7f1'],[730,'f9f8ef'],[1095,'dce7f1'],[1460,'f9f8ef'],[1825,'dce7f1']]);
-        test('restored scroll and styles',await view('[scrollY,document.querySelector("header").hasAttribute("style")]'),[357,false]);
+        const opened=()=>read('document.getElementById("clear-dialog").open');
+        const restored=()=>waitFor(()=>read('!document.getElementById("clear-dialog").open&&document.activeElement?.id==="clear-site-data"'),'return to trigger');
+        const show=async()=>{
+          confirm('confirm button available',await visible('clear-site-data'));
+          await click('clear-site-data');
+          await waitFor(opened,'show domain warning');
+          await delay(350);
+          confirm('warning names exact origin',await read('document.getElementById("clear-origin").textContent')===origin);
+          confirm('mentions sibling cookies and sessions',await read('/cookie всего домена с поддоменами.*выход из аккаунтов/.test(document.getElementById("clear-note").textContent)'));
+          confirm('default choice is cancel',await read('document.activeElement?.id==="clear-cancel"'));
+          confirm('one click preserves cookie and storage',await cookie()&&await storage());
+          confirm('no reload before confirmation',await view('performance.timeOrigin')===reload);
+        };
+        await show();
+        const box=await read('[innerWidth,innerHeight,document.documentElement.scrollWidth,document.documentElement.scrollHeight]');
+        console.log('warning',JSON.stringify(box));
+        await writeFile(join(output,'confirm.png'),Buffer.from((await popup.send('Page.captureScreenshot')).data,'base64'));
+        confirm('both controls visible',await visible('clear-confirm')&&await visible('clear-cancel'));
+        confirm('no clipping in confirmation',box[0]===box[2]&&box[1]===box[3]&&await read('(()=>{const d=document.getElementById("clear-dialog");return d.scrollWidth===d.clientWidth&&d.scrollHeight===d.clientHeight})()'));
+        await read('document.getElementById("clear-confirm").click()');
+        confirm('programmatic acceptance rejected',await opened()&&await cookie()&&await storage());
+        await click('clear-cancel');
+        await restored();
+        confirm('cancel preserves data',await cookie()&&await storage());
+        if(!dark){
+          await show();
+          await waitFor(async()=>!(await opened()),'confirmation expired',16500);
+          await restored();
+          confirm('timeout preserves data',await cookie()&&await storage());
+        }
+        await show();
+        await click('clear-confirm');
+        await waitFor(async()=>view('document.readyState==="complete" && performance.timeOrigin>'+reload),'reload tab after second click',10500);
+        confirm('confirmation removes both values',!(await cookie())&&!(await storage()));
+        confirm('original target reloaded',await view('location.href')===origin+'/0');
+        await writeFile(join(output,'clear.json'),JSON.stringify({theme,checks},null,2)+'\n');
+      }else{
+        await click('site-full-shot');
+        try{
+          await waitFor(async()=>/из [3-9]/.test(await status()),'capture starts',6500);
+          await click('site-full-shot');
+          await waitFor(async()=>/остановлена/.test(await status()),'cancel restores original position',5200);
+          assert.deepEqual(await view('[scrollY,document.querySelector("header").style.visibility]'),[357,'']);
+          await view('document.body.style.minHeight="40000px"');
+          await click('site-full-shot');
+          await waitFor(async()=>/велика/.test(await status()),'oversize');
+          assert.equal(await view('scrollY'),357);
+          await view('document.body.style.minHeight=""');
+          await click('site-full-shot');
+          const editor=await waitFor(async()=>(await list()).find(x=>x.type==='page' && x.url===component+'shot.html'),'editor',18000);
+          const socket=await connect(editor.webSocketDebuggerUrl);
+          pages.push(socket);
+          const results=[];
+          function test(label,actual,expected=true) {
+            results.push({label,actual,expected});assert.deepEqual(actual,expected,label);console.log('PASS',label);
+          }
+      await waitFor(()=>evaluate(socket,"!document.querySelector('#editor').hidden && document.querySelector('canvas').height > 1800"),'full resolution editor',8500);
+          test('height and width without browser scrollbar',await evaluate(socket,"[document.querySelector('canvas').width,document.querySelector('canvas').height]"),shape.slice(0,2));
+          const pixels=await evaluate(socket,`(()=>{
+            const c=document.querySelector('canvas');
+            const data=c.getContext('2d').getImageData(7,0,1,c.height).data;
+            const runs=[];
+            for(let y=0;y<c.height;++y){
+              const hex=[...data.slice(y*4,y*4+3)].map(v=>v.toString(16).padStart(2,'0')).join('');
+              if(runs.at(-1)?.[1]!==hex)runs.push([y,hex]);
+            }
+            return runs.slice(0,16);
+          })()`);
+          test('one header, no duplicated or lost rows',pixels,[[0,'1a4558'],[44,'f9f8ef'],[365,'dce7f1'],[730,'f9f8ef'],[1095,'dce7f1'],[1460,'f9f8ef'],[1825,'dce7f1']]);
+          test('restored scroll and styles',await view('[scrollY,document.querySelector("header").hasAttribute("style")]'),[357,false]);
 
-        await writeFile(join(output,'page.png'),Buffer.from((await socket.send('Page.captureScreenshot')).data,'base64'));
-        await socket.send('Page.reload');
-        await waitFor(()=>evaluate(socket,"document.getElementById('reason')?.textContent.includes('щит')"),'no replay');
-        test('reload cannot reclaim the recording',true);
-        await writeFile(join(output,'long.json'),JSON.stringify({shape,layout,theme,paper,results},null,2)+'\n');
-      }catch(e){console.log('reason',await status().catch(()=>'<closed>'));throw e;}
+          await writeFile(join(output,'page.png'),Buffer.from((await socket.send('Page.captureScreenshot')).data,'base64'));
+          await socket.send('Page.reload');
+          await waitFor(()=>evaluate(socket,"document.getElementById('reason')?.textContent.includes('щит')"),'no replay');
+          test('reload cannot reclaim the recording',true);
+          await writeFile(join(output,'long.json'),JSON.stringify({shape,layout,theme,paper,results},null,2)+'\n');
+        }catch(e){console.log('reason',await status().catch(()=>'<closed>'));throw e;}
+      }
     }
     console.log('PASS article');
   } finally{

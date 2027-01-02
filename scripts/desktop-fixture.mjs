@@ -23,7 +23,7 @@ export function video(req,res,data,type='video/webm') {
   respond(res,data.subarray(start,end+1),type,match?206:200,{'Accept-Ranges':'bytes',
     ...(match?{'Content-Range':'bytes '+start+'-'+end+'/'+data.length}:{})});
 }
-export async function desktopFixture(exe,out,serve,run,flags=[],localDownloads=false){
+export async function desktopFixture(exe,out,serve,run,flags=[],localDownloads=false,localProxy=false){
   const flag=process.argv.indexOf('--test-extension');
   if(flag>=0){
     const dir=resolve(process.argv[flag+1]);
@@ -55,9 +55,14 @@ export async function desktopFixture(exe,out,serve,run,flags=[],localDownloads=f
       savefile:{default_directory:dest},
     }));
   }
+  if(localProxy){
+    if(localDownloads)throw Error('Use separate fixture configurations');
+    await mkdir(join(profile,'Default'),{recursive:true});
+    await writeFile(join(profile,'Default','Preferences'),JSON.stringify({proxy:{mode:'direct'}}));
+  }
   child=spawn(resolve(exe),['--user-data-dir='+profile,'--headless=new','--mute-audio','--no-default-browser-check',
-    '--no-first-run','--disable-background-networking','--no-proxy-server','--disable-quic','--remote-debugging-port=0',
-    '--ignore-certificate-errors-spki-list='+spki,'--host-resolver-rules=MAP * 127.0.0.1:'+port,
+    '--no-first-run','--disable-background-networking',...(localProxy?[]:['--no-proxy-server']),'--disable-quic','--remote-debugging-port=0',
+    '--ignore-certificate-errors-spki-list='+spki,'--host-resolver-rules=MAP * 127.0.0.1:'+port+(localProxy?', EXCLUDE 127.0.0.1':''),
     '--window-size=1060,880','--autoplay-policy=no-user-gesture-required',...flags,'about:blank'],{stdio:'ignore',windowsHide:true});
   const portFile=join(profile,'DevToolsActivePort');
   const endpoint=await waitFor(async()=>'http://127.0.0.1:'+(await readFile(portFile,'utf8')).split(/\r?\n/)[0],'port');
